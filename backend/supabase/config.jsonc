@@ -386,8 +386,9 @@
         "secret": "env(KAKAO_CLIENT_SECRET)",
         "email_optional": true
       },
+      // 구글 로그인은 P2 (PR #2 기획 리뷰, 11/27). 넣을 때 true로 바꾼다.
       "google": {
-        "enabled": true,
+        "enabled": false,
         "client_id": "env(GOOGLE_CLIENT_ID)",
         "secret": "env(GOOGLE_CLIENT_SECRET)",
         // 로컬에서 구글 로그인을 하려면 필요하다(위 apple 예시의 설명 참고).

@@ -6,6 +6,10 @@
 --   user@local.test  / password123  (일반 사용자, 닉네임 "루돌프")
 --   new@local.test   / password123  (프로필 없음: 가입 직후 상태)
 
+-- 로컬에서는 공개(12/21) 전이라도 일반 계정으로 쓰기를 시험할 수 있게 공개 시각을 과거로 둔다.
+-- 공개 전 화면을 보고 싶으면: update public.app_config set service_open_at = now() + interval '1 day';
+update public.app_config set service_open_at = now() - interval '1 day';
+
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   created_at, updated_at, raw_app_meta_data, raw_user_meta_data,

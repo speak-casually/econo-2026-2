@@ -47,6 +47,18 @@ storage bucket 'avatars' (public)
 - [ ] `user_settings.privacy_agreed_at`을 사용자가 직접 고치려 하면 `42501`.
 - [ ] `mark_home_visit`을 두 번 불러도 첫 시각이 유지된다.
 
+`backend/supabase/tests/database/base_guards.test.sql` (PR #5 리뷰, 11/27 기획 리뷰):
+- [ ] 공개 전 일반 사용자의 `complete_profile`은 `service_not_open`, 관리자는 성공한다. `is_admin()`은 `user_metadata`를 보지 않는다.
+- [ ] `complete_profile`의 사진 경로가 다른 사람 폴더, 폴더 없음, 파일명 없음(`<id>/`)이면 `invalid_photo_path`. 직접 update도 같은 경우 `42501`.
+- [ ] 탭·전각 공백만 있는 닉네임은 `23514`.
+- [ ] `first_home_visit_at`·`created_at` 직접 수정, `profiles` 직접 insert는 `42501`.
+- [ ] 마감 후 닉네임 수정은 `deadline_passed`, 사진 수정은 된다. 관리자 초기화(definer)는 된다.
+- [ ] Storage `avatars`: 본인 폴더는 올리기·조회·교체가 되고, 남의 폴더와 공개 전 올리기는 `42501`.
+
+직접 확인 (Storage API, `user@local.test`):
+- [ ] 본인 폴더에 올리기, 같은 경로 다시 올리기(`x-upsert`), 교체(`PUT`), 삭제가 모두 200. 남의 폴더는 막힌다.
+- [ ] `complete_profile`을 동시에 5번 부르면 성공 1, 나머지는 모두 `profile_exists`.
+
 CI(`.github/workflows/ci.yml`): `backend/supabase/**` 변경 PR에서 작업 디렉터리 `backend`로 `supabase start` → `supabase test db`가 돈다.
 
 ## 범위 밖

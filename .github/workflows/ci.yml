@@ -16,6 +16,7 @@ jobs:
           filters: |
             db:
               - 'backend/supabase/**'
+              - '.github/workflows/ci.yml'
 
   db:
     needs: changes
