@@ -13,17 +13,20 @@
 **카드**
 - 1인 1장. 편지 1~300자(공백만 불가), 스티커 최대 20개, 사진·음반 없음.
 - 숨김이 아닌 카드는 비로그인 포함 누구나 본다. 숨긴 카드는 작성자 본인과 관리자만 본다.
-- 걸기와 수정은 본인만, 걸기 마감(`tree_deadline_at`) 전까지. 삭제는 본인만, 언제든. 삭제하면 좋아요도 사라지고 마감 전이면 다시 걸 수 있다.
+- 걸기와 수정은 본인만, 공개(`is_service_open()`) 후부터 걸기 마감(`tree_deadline_at`) 전까지. 삭제는 본인만, 언제든. 삭제하면 좋아요도 사라지고 마감 전이면 다시 걸 수 있다.
 - 클라이언트가 바꿀 수 있는 열은 `template, drawing_path, stickers, letter`뿐이다. `like_count`와 `hidden`은 못 바꾼다.
-- 금칙어: 편지와 금칙어 모두 소문자로 바꾸고 공백을 지운 뒤 포함 여부를 본다. 걸리면 `banned_word`. 어떤 단어인지는 알려주지 않는다.
+- 금칙어(P0): 편지와 금칙어 모두 소문자로 바꾸고 공백을 지운 뒤 포함 여부를 본다. 걸리면 `banned_word`. 어떤 단어인지는 알려주지 않는다. 전화번호·URL 패턴 검사는 P1.
+- 걸기·수정은 1인 분당 10회(`rate_limited`, 기획 11/27).
 
 **좋아요**
-- 1인 1카드 1회, 취소 가능, 내 카드에도 가능. 걸기 마감 후에도 가능.
+- 1인 1카드 1회, 취소 가능, 내 카드에도 가능. 공개 후부터 **반응 마감(`react_deadline_at`, 12/31 23:59) 전까지**(기획 11/27). 걸기 마감 후에도 가능.
 - 개수(`like_count`)는 모두 본다. 누른 사람 목록은 카드 작성자만 본다(본인이 누른 것은 본인도 본다).
 - 숨긴 카드에는 id를 알아도 좋아요를 누를 수 없다.
 
 **신고**
-- 대상은 카드 또는 프로필. 한 사람이 같은 대상을 한 번만(`23505`). 사유 없음.
+- 대상은 카드 또는 프로필(선물 신고는 P1, BE-11). 한 사람이 같은 대상을 한 번만(`23505`).
+- **사유 필수 (기획 11/27)**: `reason`은 `abuse`(욕설·비하), `sexual`(성적인 내용), `spam`(광고·홍보), `privacy`(개인정보 노출), `other`(기타) 중 하나. 목록은 디자이너·PM 확인 후 바꿀 수 있다.
+- 1인 하루 20회(`rate_limited`). 공개 전에는 거부.
 - 신고 목록은 관리자만 본다. 자동 숨김은 없다.
 
 **무작위 조회**: 숨김이 아닌 카드에서 무작위 N장.
@@ -36,8 +39,9 @@ public.tree_cards(id uuid pk, user_id uuid unique default auth.uid() → profile
                   created_at, updated_at)
 public.card_likes(card_id uuid → tree_cards on delete cascade, user_id uuid default auth.uid(), created_at,
                   pk(card_id, user_id))
-public.reports(id uuid pk, reporter_id uuid default auth.uid(), target_type text  -- 'card' | 'profile'
-               , target_id uuid, created_at, unique(reporter_id, target_type, target_id))
+public.reports(id uuid pk, reporter_id uuid default auth.uid(), target_type text  -- 'card' | 'profile' | 'gift'(P1)
+               , target_id uuid, reason text  -- 'abuse' | 'sexual' | 'spam' | 'privacy' | 'other'
+               , created_at, unique(reporter_id, target_type, target_id))
 public.banned_words(word text pk)   -- 클라이언트 접근 없음
 public.random_tree_cards(p_limit int default 50) returns setof public.tree_cards  -- anon 허용
 ```

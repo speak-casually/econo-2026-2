@@ -11,7 +11,7 @@
 ## 동작 규칙
 
 **놓기** (`place_gift`)
-- 로그인, 그 그룹 멤버(`not_member`), 마감 전(`deadline_passed`).
+- 로그인, 공개 후(`service_not_open`), 그 그룹 멤버(`not_member`), 마감 전(`deadline_passed`). 놓기·수정과 사진 업로드는 1인 분당 10회(`rate_limited`, 기획 11/27).
 - 지정 선물: 받는 사람이 같은 그룹의 자기 외 멤버여야 한다(`invalid_recipient`). **그룹 안에서** 같은 사람에게는 1개만(`already_sent`). 두 사람이 다른 그룹에도 같이 있으면 그 그룹에서 또 보낼 수 있다.
 - 마니또 선물: 받는 사람을 받지 않는다. 그룹마다 1인 1개(`already_sent`).
 - 속에 편지·사진·음반 중 하나 이상(`empty_contents`). 편지 1~1000자, 사진 최대 5장, YouTube id 형식 검사.
