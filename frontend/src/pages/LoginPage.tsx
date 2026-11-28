@@ -1,0 +1,82 @@
+import { useState, type FormEvent } from 'react'
+import { Navigate, useSearchParams } from 'react-router'
+import { postLoginPath, signInWithKakao, useAuth } from '../auth/auth'
+import { detectInAppBrowser, kakaoExternalUrl } from '../lib/inApp'
+import { supabase } from '../lib/supabase'
+
+export function LoginPage() {
+  const { session, profile, loading } = useAuth()
+  const returnTo = useSearchParams()[0].get('returnTo')
+  const [pending, setPending] = useState(false)
+  if (loading) return null
+  if (session) return <Navigate to={postLoginPath(profile, returnTo)} replace />
+
+  async function startKakao() {
+    setPending(true)
+    try {
+      await signInWithKakao(returnTo ?? '/')
+    } catch (e) {
+      console.error(e)
+      setPending(false)
+    }
+  }
+
+  return (
+    <main className="flex flex-col gap-6 p-6">
+      {detectInAppBrowser(navigator.userAgent) === 'kakaotalk' && (
+        <p className="rounded-lg bg-yellow-100 p-3 text-sm">
+          카톡 안에서 열었어요 →{' '}
+          <a href={kakaoExternalUrl(location.href)} className="font-semibold underline">
+            외부 브라우저로 열기
+          </a>
+        </p>
+      )}
+      <div>
+        <h1 className="text-2xl font-bold">시작하기</h1>
+        <p className="mt-2">로그인하고 트리에 마음을 걸어요</p>
+      </div>
+      <button
+        type="button"
+        onClick={startKakao}
+        disabled={pending}
+        className="rounded-lg bg-[#FEE500] py-3 font-semibold text-black/85 disabled:opacity-50"
+      >
+        카카오로 시작하기
+      </button>
+      {import.meta.env.DEV && <DevEmailLogin />}
+      <p className="text-center text-xs text-gray-500">
+        시작하면 서비스 이용약관과 개인정보 처리방침에 동의하게 돼요
+      </p>
+    </main>
+  )
+}
+
+// Seed accounts (backend/supabase/seed.sql) can sign in locally without Kakao keys.
+function DevEmailLogin() {
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    setPending(true)
+    const { error } = await supabase.auth.signInWithPassword({
+      email: String(form.get('email')),
+      password: String(form.get('password')),
+    })
+    setPending(false)
+    setError(error?.message ?? null)
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2 rounded-lg border border-dashed p-3 text-sm">
+      <p className="font-semibold">개발용 이메일 로그인</p>
+      <input name="email" type="email" required placeholder="user@local.test" className="rounded border px-2 py-1" />
+      <input name="password" type="password" required placeholder="password123" className="rounded border px-2 py-1" />
+      <button type="submit" disabled={pending} className="rounded border py-1 disabled:opacity-50">
+        이메일로 로그인
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  )
+}
