@@ -1,0 +1,33 @@
+import { supabase } from './supabase'
+
+export type AppConfig = { deadlineAt: Date; openAt: Date; treeDeadlineAt: Date }
+
+let appConfig: Promise<AppConfig> | undefined
+
+export function fetchAppConfig(): Promise<AppConfig> {
+  appConfig ??= loadAppConfig().catch((e) => {
+    appConfig = undefined
+    throw e
+  })
+  return appConfig
+}
+
+async function loadAppConfig(): Promise<AppConfig> {
+  const { data, error } = await supabase
+    .from('app_config')
+    .select('deadline_at, open_at, tree_deadline_at')
+    .single()
+  if (error) throw error
+  return {
+    deadlineAt: new Date(data.deadline_at),
+    openAt: new Date(data.open_at),
+    treeDeadlineAt: new Date(data.tree_deadline_at),
+  }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000
+const kstDay = (d: Date) => Math.floor((d.getTime() + KST_OFFSET_MS) / DAY_MS)
+const CHRISTMAS = new Date('2026-12-25T00:00:00+09:00')
+
+export const dDayKst = (now: Date): number => kstDay(CHRISTMAS) - kstDay(now)
