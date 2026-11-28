@@ -1,0 +1,31 @@
+import type { Session } from '@supabase/supabase-js'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { supabase } from '../lib/supabase'
+import { saveKakaoToken } from './auth'
+
+vi.mock('../lib/supabase', () => ({ supabase: { functions: { invoke: vi.fn() } } }))
+const invoke = vi.mocked(supabase.functions.invoke)
+
+const session = (provider: string, provider_refresh_token?: string) =>
+  ({ provider_refresh_token, user: { app_metadata: { provider } } }) as Session
+
+beforeEach(() => {
+  invoke.mockReset()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+
+test('kakao login sends the refresh token and reports talk_message consent', async () => {
+  invoke.mockResolvedValue({ data: { ok: true, talk_message: false }, error: null } as never)
+  await expect(saveKakaoToken(session('kakao', 'rt-1'))).resolves.toBe(false)
+  expect(invoke).toHaveBeenCalledWith('save-kakao-token', { body: { refresh_token: 'rt-1' } })
+})
+
+test('a failed save leaves consent unknown without throwing', async () => {
+  invoke.mockResolvedValue({ data: null, error: new Error('502 kakao_refresh_failed') } as never)
+  await expect(saveKakaoToken(session('kakao', 'rt-1'))).resolves.toBeNull()
+})
+
+test('email login does not call the function', async () => {
+  await expect(saveKakaoToken(session('email', 'rt-1'))).resolves.toBeNull()
+  expect(invoke).not.toHaveBeenCalled()
+})

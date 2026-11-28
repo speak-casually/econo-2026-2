@@ -1,0 +1,67 @@
+import type { Session } from '@supabase/supabase-js'
+import { createContext, useContext } from 'react'
+import { safeReturnTo } from '../lib/returnTo'
+import { supabase } from '../lib/supabase'
+
+export type Profile = { id: string; nickname: string; avatarPath: string | null }
+
+export type AuthState = {
+  session: Session | null
+  profile: Profile | null
+  loading: boolean
+  kakaoMessageConsent: boolean | null
+  refreshProfile(): Promise<void>
+}
+
+export const AuthContext = createContext<AuthState | null>(null)
+
+export function useAuth(): AuthState {
+  const auth = useContext(AuthContext)
+  if (!auth) throw new Error('useAuth outside <AuthProvider>')
+  return auth
+}
+
+export async function fetchProfile(userId: string): Promise<Profile | null> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, nickname, avatar_path')
+    .eq('id', userId)
+    .maybeSingle()
+  if (error) throw error
+  return data && { id: data.id, nickname: data.nickname, avatarPath: data.avatar_path }
+}
+
+// Returns talk_message consent, or null when the session is not a fresh Kakao login or the save failed.
+export async function saveKakaoToken(session: Session): Promise<boolean | null> {
+  const refresh_token = session.provider_refresh_token
+  if (!refresh_token || session.user.app_metadata.provider !== 'kakao') return null
+  const { data, error } = await supabase.functions.invoke<{ talk_message: boolean }>(
+    'save-kakao-token',
+    { body: { refresh_token } },
+  )
+  if (error || typeof data?.talk_message !== 'boolean') {
+    console.warn('save-kakao-token failed', error)
+    return null
+  }
+  return data.talk_message
+}
+
+export async function signInWithKakao(returnTo: string): Promise<void> {
+  sessionStorage.setItem('returnTo', safeReturnTo(returnTo))
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'kakao',
+    options: { redirectTo: location.origin + '/auth/callback', scopes: 'talk_message' },
+  })
+  if (error) throw error
+}
+
+export async function signOut(): Promise<void> {
+  const { error } = await supabase.auth.signOut()
+  if (error) throw error
+}
+
+export const postLoginPath = (profile: Profile | null, returnTo: string | null): string => {
+  const target = safeReturnTo(returnTo)
+  if (profile) return target
+  return target === '/' ? '/profile/setup' : `/profile/setup?returnTo=${encodeURIComponent(target)}`
+}
