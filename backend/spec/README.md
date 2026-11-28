@@ -85,18 +85,18 @@ RPC를 거치지 않고 `supabase.from(...)`이나 `supabase.storage`로 바로 
 
 | 대상 | 누가 읽나 | 시각 조건 | 클라이언트 직접 쓰기 | 근거 |
 |---|---|---|---|---|
-| `app_config` | 누구나(비로그인 포함) | - | 없음 | [BE-01](BE-01-foundation.md) |
-| `profiles` | 누구나(비로그인 포함) | - | 본인 행 수정. 생성은 `complete_profile` | [BE-01](BE-01-foundation.md) |
+| `app_config` | 누구나(비로그인 포함) | - | 없음. 공개(`service_open_at`) 전이면 쓰기 버튼 대신 "12/21에 열려요" | [BE-01](BE-01-foundation.md) |
+| `profiles` | 누구나(비로그인 포함) | 닉네임 수정은 `deadline_at` 전, 사진은 언제든 | 본인 행 수정. 생성은 `complete_profile`(공개 전에는 관리자만) | [BE-01](BE-01-foundation.md) |
 | `user_settings` | 본인만 | - | `kakao_notify`만 수정. `first_home_visit_at`은 `mark_home_visit` | [BE-01](BE-01-foundation.md) |
-| `tree_cards` | 숨김 아닌 카드: 누구나. 숨긴 카드: 작성자·관리자 | 걸기·수정은 `tree_deadline_at` 전, 삭제는 언제든 | 본인 카드 추가·수정(`template, drawing_path, stickers, letter`)·삭제 | [BE-03](BE-03-public-tree.md) |
-| `card_likes` | 카드 작성자, 그리고 누른 본인 | 마감 후에도 누르고 취소 가능 | 본인 좋아요 추가·삭제. 개수는 `tree_cards.like_count` | [BE-03](BE-03-public-tree.md) |
-| `reports` | 관리자만(일반 사용자는 0행) | - | 로그인 사용자 추가 | [BE-03](BE-03-public-tree.md) |
+| `tree_cards` | 숨김 아닌 카드: 누구나. 숨긴 카드: 작성자·관리자 | 걸기·수정은 공개 후 `tree_deadline_at` 전, 삭제는 언제든 | 본인 카드 추가·수정(`template, drawing_path, stickers, letter`)·삭제 | [BE-03](BE-03-public-tree.md) |
+| `card_likes` | 카드 작성자, 그리고 누른 본인 | 누르기·취소는 공개 후 `react_deadline_at`(12/31 23:59) 전 | 본인 좋아요 추가·삭제. 개수는 `tree_cards.like_count` | [BE-03](BE-03-public-tree.md) |
+| `reports` | 관리자만(일반 사용자는 0행) | 공개 후 | 로그인 사용자가 `target_type`, `target_id`, `reason`으로 추가. 하루 20회 | [BE-03](BE-03-public-tree.md) |
 | `groups` | 같은 그룹 멤버. 비멤버는 `get_invite` | - | 없음(`create_group`) | [BE-02](BE-02-gift-lock-rls.md), [BE-06](BE-06-groups-invite.md) |
 | `group_members` | 같은 그룹 멤버 | - | 없음(`create_group`, `join_group`) | [BE-02](BE-02-gift-lock-rls.md), [BE-06](BE-06-groups-invite.md) |
 | `gift_boxes` (겉) | 같은 그룹 멤버. **보낸 사람 열 없음** | - | 없음(`place_gift` 등) | [BE-02](BE-02-gift-lock-rls.md) |
 | `gift_box_contents` (속) | 보낸 사람: 항상. 받는 사람: 개봉 후. 그 밖: 끝까지 0행 | 받는 사람은 `now() >= open_at` | 없음(`place_gift` 등) | [BE-02](BE-02-gift-lock-rls.md), [BE-07](BE-07-gift-write.md) |
 | `draws` | 같은 그룹 멤버 | 추첨 전에는 행 없음 | 없음 | [BE-10](BE-10-manito-draw.md) |
-| `gift_replies` (P2) | 받은 사람, 보낸 사람 | 쓰기는 개봉 후 | 받은 사람이 상자당 1번 추가 | [BE-11](BE-11-open-reply.md) |
+| `gift_replies` (P2) | 받은 사람, 보낸 사람 | 쓰기는 개봉 후 `react_deadline_at` 전 | 받은 사람이 상자당 1번 추가 | [BE-11](BE-11-open-reply.md) |
 | Storage `avatars` (공개) | 누구나 | - | 본인 폴더(`{user_id}/`)에 올리기·지우기 | [BE-01](BE-01-foundation.md) |
 | Storage `card-images` (공개, P1) | 누구나 | 올리기는 걸기 마감 전 | 본인 폴더에 올리기. 지우기는 언제든 | [BE-15](BE-15-card-images.md) |
 | Storage `gift-photos` (비공개) | 올린 본인, 개봉 후 받는 사람 | 올리기·지우기는 마감 전 | 본인 폴더에 올리기·지우기 | [BE-07](BE-07-gift-write.md) |
@@ -110,8 +110,9 @@ RPC를 거치지 않고 `supabase.from(...)`이나 `supabase.storage`로 바로 
 supabase.from('app_config').select('deadline_at, open_at, tree_deadline_at').single()
 
 // 공개 트리: 무작위, 인기순. 작성자 정보는 profiles를 붙인다
-supabase.rpc('random_tree_cards', { p_limit: 50 }).select('*, profiles(nickname, avatar_path)')
-supabase.from('tree_cards').select('*, profiles(nickname, avatar_path)').order('like_count', { ascending: false })
+// card_likes 때문에 tree_cards → profiles 경로가 둘이라 외래 키를 지정한다 (없으면 PGRST201)
+supabase.rpc('random_tree_cards', { p_limit: 50 }).select('*, profiles!tree_cards_user_id_fkey(nickname, avatar_path)')
+supabase.from('tree_cards').select('*, profiles!tree_cards_user_id_fkey(nickname, avatar_path)').order('like_count', { ascending: false })
 // 내 카드 (없으면 null)
 supabase.from('tree_cards').select('*').eq('user_id', myId).maybeSingle()
 // 내가 이 카드에 좋아요를 눌렀나 (없으면 null)
