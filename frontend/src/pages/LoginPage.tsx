@@ -27,14 +27,6 @@ export function LoginPage() {
 
   return (
     <main className="flex flex-col gap-6 p-6">
-      {detectInAppBrowser(navigator.userAgent) === 'kakaotalk' && (
-        <p className="rounded-lg bg-yellow-100 p-3 text-sm">
-          카톡 안에서 열었어요 →{' '}
-          <a href={kakaoExternalUrl(location.href)} className="font-semibold underline">
-            외부 브라우저로 열기
-          </a>
-        </p>
-      )}
       <div>
         <h1 className="text-2xl font-bold">시작하기</h1>
         <p className="mt-2">로그인하고 트리에 마음을 걸어요</p>
@@ -52,10 +44,12 @@ export function LoginPage() {
           카카오 로그인을 마치지 못했어요. 다시 눌러 주세요
         </p>
       )}
+      {detectInAppBrowser(navigator.userAgent) === 'kakaotalk' && (
+        <a href={kakaoExternalUrl(location.href)} className="text-center text-xs text-gray-500 underline">
+          다른 브라우저로 열기
+        </a>
+      )}
       {import.meta.env.DEV && <DevEmailLogin />}
-      <p className="text-center text-xs text-gray-500">
-        시작하면 서비스 이용약관과 개인정보 처리방침에 동의하게 돼요
-      </p>
     </main>
   )
 }
