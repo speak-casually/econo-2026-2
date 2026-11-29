@@ -11,7 +11,7 @@ import {
 } from '../features/group/group'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { countChars } from '../lib/text'
-import { fetchAppConfig } from '../lib/time'
+import { fetchAppConfig, phaseAt } from '../lib/time'
 
 type Load = 'loading' | 'error' | 'closed' | 'open'
 
@@ -28,7 +28,7 @@ export function GroupCreatePage() {
   useEffect(() => {
     let stale = false
     fetchAppConfig().then(
-      (config) => !stale && setLoad(new Date() >= config.deadlineAt ? 'closed' : 'open'),
+      (config) => !stale && setLoad(phaseAt(config, new Date()) === 'gifting' ? 'open' : 'closed'),
       (e) => {
         console.error('app config load failed', e)
         if (!stale) setLoad('error')

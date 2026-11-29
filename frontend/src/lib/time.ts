@@ -31,3 +31,15 @@ const kstDay = (d: Date) => Math.floor((d.getTime() + KST_OFFSET_MS) / DAY_MS)
 const CHRISTMAS = new Date('2026-12-25T00:00:00+09:00')
 
 export const dDayKst = (now: Date): number => kstDay(CHRISTMAS) - kstDay(now)
+
+// D-n before Christmas, D-DAY on it, null after.
+export function dDayLabel(now: Date): string | null {
+  const d = dDayKst(now)
+  return d > 0 ? `D-${d}` : d === 0 ? 'D-DAY' : null
+}
+
+// gifting: groups and gifts can change. waiting: past the deadline, boxes still locked. opened: open_at has passed.
+export type Phase = 'gifting' | 'waiting' | 'opened'
+
+export const phaseAt = ({ deadlineAt, openAt }: AppConfig, now: Date): Phase =>
+  now >= openAt ? 'opened' : now >= deadlineAt ? 'waiting' : 'gifting'

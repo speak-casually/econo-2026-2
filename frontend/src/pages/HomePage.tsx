@@ -5,7 +5,7 @@ import { Avatar } from '../features/tree/Avatar'
 import { countVisibleCards, fetchMyCard, fetchRandomCards, type TreeCard } from '../features/tree/api'
 import { sparkleLevel, TREE, TREE_CARD_LIMIT, type SparkleLevel } from '../features/tree/tree'
 import { supabase } from '../lib/supabase'
-import { dDayKst } from '../lib/time'
+import { dDayLabel } from '../lib/time'
 
 // count is null when only the count query failed; the tree still shows without the chip.
 type TreeLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; cards: TreeCard[]; count: number | null }
@@ -67,10 +67,9 @@ export function HomePage() {
 }
 
 function Chip({ count }: { count: number }) {
-  const [d] = useState(() => dDayKst(new Date()))
-  const dLabel = d > 0 ? `D-${d}` : d === 0 ? 'D-DAY' : null
+  const [dLabel] = useState(() => dDayLabel(new Date()))
   return (
-    <p className="rounded-full bg-accent px-4 py-1.5 text-sm text-accent-foreground">
+    <p className="chip">
       지금까지 걸린 마음 {count}개{dLabel && ` · ${dLabel}`}
     </p>
   )

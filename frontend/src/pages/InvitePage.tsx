@@ -9,7 +9,7 @@ import {
   type Invite,
   type JoinFailure,
 } from '../features/group/group'
-import { fetchAppConfig } from '../lib/time'
+import { fetchAppConfig, phaseAt } from '../lib/time'
 
 type Landing =
   | { status: 'loading' }
@@ -24,7 +24,7 @@ async function loadLanding(code: string): Promise<Landing> {
   const [config, invite] = await Promise.all([fetchAppConfig(), fetchInvite(code)])
   if (!invite) return { status: 'not_found' }
   if (invite.groupId) return { status: 'member', groupId: invite.groupId }
-  return { status: 'ready', invite, closed: new Date() >= config.deadlineAt }
+  return { status: 'ready', invite, closed: phaseAt(config, new Date()) !== 'gifting' }
 }
 
 const LOADING = <p className="px-4 py-16 text-center text-muted">초대장을 불러오는 중이에요</p>
