@@ -9,6 +9,7 @@ import { GroupCreatePage } from '../pages/GroupCreatePage'
 import { GroupHomePage, HousePage } from '../pages/GroupHomePage'
 import { HomePage } from '../pages/HomePage'
 import { InvitePage } from '../pages/InvitePage'
+import { KakaoConsentCallbackPage } from '../pages/KakaoConsentCallbackPage'
 import { LoginPage } from '../pages/LoginPage'
 import { ProfileSetupPage } from '../pages/ProfileSetupPage'
 import { Layout } from './Layout'
@@ -28,6 +29,7 @@ const screens: { path: string; access: Access; element: ReactNode }[] = [
   { path: '/', access: 'public', element: <HomePage /> },
   { path: '/login', access: 'public', element: <LoginPage /> },
   { path: '/auth/callback', access: 'public', element: <AuthCallbackPage /> },
+  { path: '/auth/kakao-consent', access: 'auth', element: <KakaoConsentCallbackPage /> },
   { path: '/profile/setup', access: 'auth', element: <ProfileSetupPage /> },
   { path: '/cards', access: 'public', element: <CardListPage /> },
   { path: '/cards/new', access: 'profile', element: <CardEditorPage /> },
