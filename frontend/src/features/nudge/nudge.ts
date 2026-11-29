@@ -1,26 +1,35 @@
 import { fetchAppConfig, kstDay, phaseAt, type Phase } from '../../lib/time'
-import { fetchMyGroups, type GroupSummary } from '../group/home'
+import { fetchMyGroups, type MyGroup } from '../group/home'
 import { hasSentGift } from '../notify/notify'
 import { fetchMyCard } from '../tree/api'
 
 export type Nudge = 'card' | 'gift' | 'open'
 
-// groups in join order: the gift and open banners use the first. sentGift counts a box in any group.
-export type NudgeState = { hasCard: boolean; groups: GroupSummary[]; sentGift: boolean; phase: Phase; treeClosed: boolean }
+// groups in join order. sentGift counts a box in any group.
+export type NudgeState = { hasCard: boolean; groups: MyGroup[]; sentGift: boolean; phase: Phase; treeClosed: boolean }
 
-export function pickNudge({ hasCard, groups, sentGift, phase, treeClosed }: NudgeState): Nudge | null {
-  if (groups.length > 0 && phase === 'opened') return 'open'
-  if (groups.length > 0 && phase === 'gifting' && !sentGift) return 'gift'
-  if (!hasCard && !treeClosed) return 'card'
-  return null
+// A group where I am alone has no one to give to or receive from, so the gift and open banners skip it.
+const firstShared = (groups: MyGroup[]) => groups.find((g) => g.memberCount > 1)
+
+// Highest first. A banner closed today is skipped so the next one can still show.
+export function pickNudge(
+  { hasCard, groups, sentGift, phase, treeClosed }: NudgeState,
+  closed: (nudge: Nudge) => boolean = () => false,
+): Nudge | null {
+  const shared = firstShared(groups) !== undefined
+  const due: Nudge[] = []
+  if (shared && phase === 'opened') due.push('open')
+  if (shared && phase === 'gifting' && !sentGift) due.push('gift')
+  if (!hasCard && !treeClosed) due.push('card')
+  return due.find((n) => !closed(n)) ?? null
 }
 
 // The banner reads `${text} · ${action}` when there is an action.
 export type NudgeBanner = { nudge: Nudge; text: string; action: string | null; to: string }
 
-export function nudgeBanner(state: NudgeState): NudgeBanner | null {
-  const nudge = pickNudge(state)
-  const [first] = state.groups
+export function nudgeBanner(state: NudgeState, closed?: (nudge: Nudge) => boolean): NudgeBanner | null {
+  const nudge = pickNudge(state, closed)
+  const first = firstShared(state.groups)!
   switch (nudge) {
     case 'card':
       return { nudge, text: '아직 카드를 걸지 않았어요', action: '카드 걸기', to: '/cards/new' }

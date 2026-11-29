@@ -78,8 +78,9 @@ function Nudge() {
     let stale = false
     fetchNudgeState(userId).then(
       (state) => {
-        const banner = nudgeBanner(state)
-        if (!stale && banner && !isNudgeClosed(banner.nudge, new Date())) setShown({ userId, banner })
+        const now = new Date()
+        const banner = nudgeBanner(state, (n) => isNudgeClosed(n, now))
+        if (!stale && banner) setShown({ userId, banner })
       },
       (e) => console.error('nudge load failed', e),
     )

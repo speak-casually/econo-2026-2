@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest'
 import { nudgeBanner, pickNudge, type NudgeState } from './nudge'
 
-const group = { id: 'g1', name: '우리 동아리' }
+const group = { id: 'g1', name: '우리 동아리', memberCount: 3 }
 const state = (over: Partial<NudgeState>): NudgeState => ({
   hasCard: true,
-  groups: [group, { id: 'g2', name: '가족' }],
+  groups: [group, { id: 'g2', name: '가족', memberCount: 2 }],
   sentGift: true,
   phase: 'gifting',
   treeClosed: false,
@@ -44,4 +44,17 @@ test('the banners carry the spec copy and point at the first group', () => {
     to: '/groups/g1/open',
   })
   expect(nudgeBanner(state({}))).toBeNull()
+})
+
+test('a group where I am alone is skipped for the gift and open banners', () => {
+  const solo = { id: 'g0', name: '혼자', memberCount: 1 }
+  expect(nudgeBanner(state({ sentGift: false, groups: [solo, group] }))).toMatchObject({ to: '/groups/g1' })
+  expect(pickNudge(state({ sentGift: false, groups: [solo] }))).toBeNull()
+  expect(pickNudge(state({ phase: 'opened', hasCard: false, groups: [solo] }))).toBe('card')
+})
+
+test('a banner closed today gives way to the next one', () => {
+  const closed = (n: string) => n === 'gift'
+  expect(pickNudge(state({ hasCard: false, sentGift: false }), closed)).toBe('card')
+  expect(pickNudge(state({ sentGift: false }), closed)).toBeNull()
 })

@@ -5,6 +5,11 @@ const DURATION_MS = 30 * 60 * 1000
 
 export const ICS_FILE_NAME = 'christmas-gift-for-you.ics'
 
+// The open time FE-16 fixes for the event. The build ships a static /christmas-gift-for-you.ics for it (vite.config.ts),
+// because in-app browsers such as KakaoTalk's and iOS ignore data: downloads. When app_config moves open_at away from
+// this, the button falls back to a data: file with the new time.
+export const ICS_OPEN_AT = new Date('2026-12-25T12:25:00+09:00')
+
 // One UID for every download, so importing the file again updates the event instead of adding a second one.
 const UID = 'gift-open-2026@christmas-gift-for-you'
 
