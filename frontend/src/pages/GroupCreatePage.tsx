@@ -174,6 +174,7 @@ function GroupForm() {
 
       {submit.status === 'created' && (
         <InviteSheet
+          title="🎉 그룹이 만들어졌어요!"
           code={submit.group.inviteCode}
           groupName={submit.name}
           onClose={() => navigate(`/groups/${submit.group.groupId}`, { replace: true })}

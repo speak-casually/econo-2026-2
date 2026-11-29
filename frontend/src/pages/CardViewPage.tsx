@@ -348,7 +348,7 @@ function AuthorSheet({ ref, card, mine }: { ref: Ref<HTMLDialogElement>; card: T
       aria-label={`${card.author.nickname}의 프로필`}
       // A click on the backdrop lands on the dialog element itself.
       onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-      className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-black/40"
+      className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-backdrop"
     >
       <div className="flex flex-col items-center gap-3 px-4 pt-6 pb-8">
         <span className="size-28 overflow-hidden rounded-full bg-avatar text-4xl">

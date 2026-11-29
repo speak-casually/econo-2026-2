@@ -32,6 +32,8 @@
   --color-like: var(--color-red-600);
   --color-danger: var(--color-red-600);
   --color-notice: var(--color-yellow-50);
+  /* Dims the page behind a bottom sheet. */
+  --color-backdrop: rgb(0 0 0 / 40%);
   /* Secondary text, lightest to darkest. */
   --color-faint: var(--color-gray-400);
   --color-muted: var(--color-gray-500);
