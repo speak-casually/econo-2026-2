@@ -45,6 +45,14 @@
   --color-sparkle-3: var(--color-yellow-400);
   --shadow-sparkle-2: 0 0 12px #fde047;
   --shadow-sparkle-3: 0 0 20px #facc15;
+  /* Gift box and ribbon colors, one per id in GIFT_LOOK (features/gift/gift.ts). The designer's palette goes here. */
+  --color-gift-red: var(--color-red-600);
+  --color-gift-green: var(--color-green-700);
+  --color-gift-navy: var(--color-blue-900);
+  --color-gift-pink: var(--color-pink-300);
+  --color-gift-gold: var(--color-amber-400);
+  --color-gift-silver: var(--color-gray-300);
+  --color-gift-white: var(--color-white);
   /* Kakao's brand yellow, fixed by Kakao's design guide. */
   --color-kakao: #fee500;
 }

@@ -1,5 +1,5 @@
 import type { PostgrestSingleResponse, SupabaseClient } from '@supabase/supabase-js'
-import type { GiftBoxInput } from '../features/gift/gift'
+import type { GiftBoxInput, GiftKind } from '../features/gift/gift'
 import type { Database } from './database.types'
 import { supabase } from './supabase'
 
@@ -20,6 +20,19 @@ export type PendingRpcs = {
   join_group: {
     args: { p_code: string; p_manito_box?: GiftBoxInput }
     returns: string
+  }
+  // BE-07
+  place_gift: {
+    args: { p_group_id: string; p_kind: GiftKind; p_recipient_id: string | null; p_box: GiftBoxInput }
+    returns: string
+  }
+  update_gift: {
+    args: { p_box_id: string; p_box: GiftBoxInput }
+    returns: null
+  }
+  delete_gift: {
+    args: { p_box_id: string }
+    returns: null
   }
   // BE-01 change
   set_notify_channel: {

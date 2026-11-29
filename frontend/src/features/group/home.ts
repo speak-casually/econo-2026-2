@@ -1,4 +1,4 @@
-import { errorCode } from '../../lib/errors'
+import { errorCode, isInvalidUuid } from '../../lib/errors'
 import { PENDING_TABLE_MISSING, pendingFrom } from '../../lib/pending'
 import { supabase } from '../../lib/supabase'
 import type { Phase } from '../../lib/time'
@@ -71,9 +71,6 @@ export function myGroupsTarget(myGroups: GroupSummary[] | null): string {
   return '/me'
 }
 
-// Postgres rejects a malformed uuid in the URL with 22P02; that group cannot exist.
-const INVALID_UUID = '22P02'
-
 // null when the group does not exist or I am not a member: RLS returns no row in both cases.
 export async function fetchGroup(groupId: string): Promise<Group | null> {
   const { data, error } = await supabase
@@ -82,7 +79,7 @@ export async function fetchGroup(groupId: string): Promise<Group | null> {
     .eq('id', groupId)
     .order('joined_at', { referencedTable: 'group_members' })
     .maybeSingle()
-  if (errorCode(error) === INVALID_UUID) return null
+  if (isInvalidUuid(error)) return null
   if (error) throw error
   if (!data) return null
   return {
