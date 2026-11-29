@@ -40,7 +40,7 @@ test('with a friend the map shows each house, mine as 내 집', () => {
 })
 
 test('a house draws each box in its own colors, with no count', () => {
-  const look = (id: string, boxColor: string, ribbonColor: string) => ({ id, boxColor, ribbonColor, stickers: [] })
+  const look = (id: string, boxColor: string, ribbonColor: string) => ({ id, boxColor, ribbonColor, stickers: [], openedAt: null })
   const house = {
     group: home({ members: [me, friend] }).group,
     owner: friend,

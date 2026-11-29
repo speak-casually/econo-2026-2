@@ -28,6 +28,10 @@ export const findMySentBox = (sent: SentBox[], groupId: string, recipientId: str
 export const findMyManitoBox = (sent: SentBox[], groupId: string): string | null =>
   sent.find((b) => b.groupId === groupId && b.kind === 'manito')?.id ?? null
 
+// Members of this group I sent a box to, my drawn manito included.
+export const sentToMembers = (sent: SentBox[], group: Group): Member[] =>
+  group.members.filter((m) => sent.some((b) => b.groupId === group.id && b.recipientId === m.userId))
+
 // draw is null until the backend runs the draw for this group.
 export const isUndelivered = (draw: Draw | null, myManitoBoxId: string | null): boolean =>
   !!draw && !!myManitoBoxId && draw.undeliveredBoxIds.includes(myManitoBoxId)
@@ -121,13 +125,13 @@ export async function fetchSentBoxes(userId: string): Promise<SentBox[]> {
   }))
 }
 
-// The outside only: the sender and the contents stay locked (BE-02).
-export type BoxLook = { id: string; boxColor: string; ribbonColor: string; stickers: GiftSticker[] }
+// The outside only: the sender and the contents stay locked (BE-02). openedAt is set once its recipient opens it.
+export type BoxLook = { id: string; boxColor: string; ribbonColor: string; stickers: GiftSticker[]; openedAt: string | null }
 
 export async function fetchReceivedBoxes(groupId: string, recipientId: string): Promise<BoxLook[]> {
   const { data, error } = await supabase
     .from('gift_boxes')
-    .select('id, box_color, ribbon_color, stickers')
+    .select('id, box_color, ribbon_color, stickers, opened_at')
     .eq('group_id', groupId)
     .eq('recipient_id', recipientId)
     .order('created_at')
@@ -137,6 +141,7 @@ export async function fetchReceivedBoxes(groupId: string, recipientId: string): 
     boxColor: b.box_color,
     ribbonColor: b.ribbon_color,
     stickers: parseStickers(b.stickers),
+    openedAt: b.opened_at,
   }))
 }
 
