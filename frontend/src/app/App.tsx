@@ -12,6 +12,7 @@ import { HomePage } from '../pages/HomePage'
 import { InvitePage } from '../pages/InvitePage'
 import { KakaoConsentCallbackPage } from '../pages/KakaoConsentCallbackPage'
 import { LoginPage } from '../pages/LoginPage'
+import { OpenPage } from '../pages/OpenPage'
 import { ProfileSetupPage } from '../pages/ProfileSetupPage'
 import { Layout } from './Layout'
 import { NotFound, Placeholder } from './pages'
@@ -42,7 +43,7 @@ const screens: { path: string; access: Access; element: ReactNode }[] = [
   { path: '/groups/:groupId/members/:userId', access: 'profile', element: <HousePage /> },
   { path: '/groups/:groupId/gifts/new', access: 'profile', element: <GiftEditorPage /> },
   { path: '/groups/:groupId/gifts/:boxId/edit', access: 'profile', element: <GiftEditorPage /> },
-  { path: '/groups/:groupId/open', access: 'profile', element: <Placeholder name="개봉" /> },
+  { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage /> },
   { path: '/me', access: 'profile', element: <Placeholder name="마이페이지" /> },
   { path: '/admin', access: 'profile', element: <Placeholder name="관리 화면" /> },
 ]
