@@ -5,6 +5,7 @@ import {
   AVATAR_MAX_EDGE,
   completeProfile,
   NICKNAME_MAX,
+  PHOTO_FAILED_MESSAGE,
   uploadAvatar,
   validateNickname,
 } from '../features/profile/profile'
@@ -17,8 +18,6 @@ import { safeReturnTo } from '../lib/returnTo'
 type Photo = { blob: Blob; url: string; path: string | null }
 
 type Submit = { status: 'idle' } | { status: 'saving' } | { status: 'photo_failed' } | { status: 'failed' }
-
-const PHOTO_FAILED = '사진을 올리지 못했어요. 다시 시도하거나 건너뛰어 주세요'
 
 export function ProfileSetupPage() {
   const { session, profile, refreshProfile } = useAuth()
@@ -88,7 +87,7 @@ export function ProfileSetupPage() {
   }
 
   const message =
-    submit.status === 'photo_failed' ? PHOTO_FAILED : submit.status === 'failed' ? SAVE_FAILURE_MESSAGE.failed : null
+    submit.status === 'photo_failed' ? PHOTO_FAILED_MESSAGE : submit.status === 'failed' ? SAVE_FAILURE_MESSAGE.failed : null
 
   return (
     <main className="flex flex-col gap-6 px-4 pb-8">
