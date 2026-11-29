@@ -21,6 +21,8 @@ import {
 } from '../features/group/home'
 import { GiftBoxArt } from '../features/gift/GiftBoxArt'
 import { InviteSheet } from '../features/group/InviteSheet'
+import { CalendarButton } from '../features/notify/CalendarButton'
+import { fetchNotifyFallback, type NotifyFallback } from '../features/notify/notify'
 import { Avatar } from '../features/tree/Avatar'
 import { TREE } from '../features/tree/tree'
 import { dDayLabel, fetchAppConfig, phaseAt, type Phase } from '../lib/time'
@@ -31,6 +33,8 @@ export type GroupHome = {
   myManitoBoxId: string | null
   draw: Draw | null
   phase: Phase
+  openAt: Date
+  notifyFallback: NotifyFallback
 }
 
 export type House = {
@@ -44,15 +48,28 @@ export type House = {
 
 // Both loaders return null when I am not a member of the group.
 async function loadGroupHome(groupId: string, me: string): Promise<GroupHome | null> {
-  const [config, group, myGroups, sent, draw] = await Promise.all([
+  const [config, group, myGroups, sent, draw, notifyFallback] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
     fetchMyGroups(me),
     fetchSentBoxes(me),
     fetchDraw(groupId),
+    // The banner is a hint, so failing to read the channel leaves the calendar button and still loads the group.
+    fetchNotifyFallback(me).catch((e): NotifyFallback => {
+      console.error('notify fallback load failed', e)
+      return 'calendar'
+    }),
   ])
   if (!group) return null
-  return { group, myGroups, myManitoBoxId: findMyManitoBox(sent, groupId), draw, phase: phaseAt(config, new Date()) }
+  return {
+    group,
+    myGroups,
+    myManitoBoxId: findMyManitoBox(sent, groupId),
+    draw,
+    phase: phaseAt(config, new Date()),
+    openAt: config.openAt,
+    notifyFallback,
+  }
 }
 
 async function loadHouse(groupId: string, userId: string, me: string): Promise<House | null> {
@@ -155,6 +172,8 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const actions = homeActions(phase, group.id, home.myManitoBoxId)
   const canInvite = actions.some((a) => a.kind === 'invite')
   const solo = group.members.length <= 1
+  // A calendar event is no help once the boxes are open.
+  const fallback = phase === 'opened' ? null : home.notifyFallback
 
   return (
     <main className="flex flex-col gap-4 px-4">
@@ -162,6 +181,14 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
         <GroupSwitcher current={group.id} groups={home.myGroups} />
         <p className="chip">{[dLabel, '12/25 12:25 개봉'].filter(Boolean).join(' · ')}</p>
       </div>
+
+      {fallback === 'banner' && (
+        <div role="status" className="flex flex-col gap-2 rounded-lg bg-notice p-3 text-center text-sm">
+          <p className="break-keep">12/25 알림을 받을 곳이 없어요. 캘린더에 추가해 두세요</p>
+          <CalendarButton openAt={home.openAt} />
+        </div>
+      )}
+      {fallback === 'calendar' && <CalendarButton openAt={home.openAt} />}
 
       {isUndelivered(home.draw, home.myManitoBoxId) && (
         <p role="status" className="rounded-lg bg-notice p-3 text-center text-sm">

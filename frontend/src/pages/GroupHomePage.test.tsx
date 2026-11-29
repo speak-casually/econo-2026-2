@@ -13,6 +13,8 @@ const home = (over: Partial<GroupHome['group']> = {}, phase: Phase = 'gifting'):
   myManitoBoxId: null,
   draw: null,
   phase,
+  openAt: new Date('2026-12-25T12:25:00+09:00'),
+  notifyFallback: null,
 })
 
 const text = (ui: React.ReactNode) =>

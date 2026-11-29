@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { kakaoConsentUrl, notifyPromptTiming, notifyRow, validateEmail } from './notify'
+import { kakaoConsentUrl, notifyFallback, notifyPromptTiming, notifyRow, validateEmail } from './notify'
 
 test('with no channel before open time, a first save asks after saving and a later save asks before', () => {
   expect(notifyPromptTiming({ channel: null, beforeOpen: true, hasSaved: false })).toBe('after_save')
@@ -56,4 +56,15 @@ test('the channel can change until open time and not after', () => {
 
 test('the my page hides the notify row while the backend has nowhere to save a channel', () => {
   expect(notifyRow(null, 'gifting')).toBeNull()
+})
+
+test('no channel, or Kakao without message consent, shows the banner with the calendar button', () => {
+  expect(notifyFallback({ channel: null, email: null }, false)).toBe('banner')
+  expect(notifyFallback({ channel: 'kakao', email: null }, false)).toBe('banner')
+})
+
+test('a ready channel shows nothing, and missing BE-01 columns show the calendar button alone', () => {
+  expect(notifyFallback({ channel: 'kakao', email: null }, true)).toBeNull()
+  expect(notifyFallback({ channel: 'email', email: 'a@b.co' }, false)).toBeNull()
+  expect(notifyFallback(null, false)).toBe('calendar')
 })
