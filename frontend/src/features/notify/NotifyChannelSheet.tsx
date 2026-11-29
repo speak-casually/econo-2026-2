@@ -49,7 +49,7 @@ export function NotifyChannelSheet({
   const loaded = useEffectEvent((settings: NotifySettings, kakaoReady: boolean) => {
     if (settings.email) setEmail(settings.email)
     setChoice(consent === 'connected' && kakaoReady ? 'kakao' : settings.channel)
-    setLoad({ status: 'ready', kakaoReady, required: !settings.channel })
+    setLoad({ status: 'ready', kakaoReady, required: !change && !settings.channel })
   })
 
   useEffect(() => {

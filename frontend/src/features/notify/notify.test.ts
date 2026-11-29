@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { kakaoConsentUrl, notifyPromptTiming, notifyRow, validateEmail } from './notify'
+import { expect, test, vi } from 'vitest'
+import { finishKakaoConsent, kakaoConsentUrl, notifyPromptTiming, notifyRow, validateEmail } from './notify'
 
 test('with no channel before open time, a first save asks after saving and a later save asks before', () => {
   expect(notifyPromptTiming({ channel: null, beforeOpen: true, hasSaved: false })).toBe('after_save')
@@ -56,4 +56,24 @@ test('the channel can change until open time and not after', () => {
 
 test('the my page hides the notify row while the backend has nowhere to save a channel', () => {
   expect(notifyRow(null, 'gifting')).toBeNull()
+})
+
+test('a stored trip without reopen, or with a null one, still reopens the sheet with its returnState', async () => {
+  const store = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => store.set(k, v),
+    removeItem: (k: string) => store.delete(k),
+  })
+  try {
+    store.set('kakaoConsent', JSON.stringify({ state: 's', returnTo: '/me', returnState: { draft: 1 } }))
+    expect(await finishKakaoConsent('?state=s', 'https://x')).toEqual({
+      to: '/me',
+      reopen: { returnState: { draft: 1 }, consent: 'retry' },
+    })
+    store.set('kakaoConsent', JSON.stringify({ state: 's', returnTo: '/me', reopen: null }))
+    expect((await finishKakaoConsent('?state=s', 'https://x')).reopen).toEqual({ returnState: undefined, consent: 'retry' })
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
