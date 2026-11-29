@@ -48,5 +48,5 @@ export const SAVE_FAILURE_MESSAGE: Record<SaveFailure, string> = {
   banned: '쓸 수 없는 단어가 있어요',
   closed: '카드 걸기가 마감됐어요',
   invalid: '편지를 확인해 주세요',
-  failed: '저장하지 못했어요. 잠시 후 다시 시도해 주세요',
+  failed: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요',
 }
