@@ -1,0 +1,148 @@
+import { errorCode } from '../../lib/errors'
+import { PENDING_TABLE_MISSING, pendingFrom } from '../../lib/pending'
+import { supabase } from '../../lib/supabase'
+import type { Phase } from '../../lib/time'
+
+export type Member = { userId: string; nickname: string; avatarPath: string | null }
+
+export type Group = { id: string; name: string; inviteCode: string; allManito: boolean; members: Member[] }
+
+export type GroupSummary = { id: string; name: string }
+
+// A box I sent, from gift_box_contents (which its sender can always read) joined to its outside.
+export type SentBox = { id: string; groupId: string; kind: 'designated' | 'manito'; recipientId: string | null }
+
+export type Draw = { undeliveredBoxIds: string[] }
+
+// The group home map's look in one place. The designer's Santa or fairy version replaces these classes,
+// or replaces the grid in GroupHomePage when the map stops being a grid.
+export const GROUP_MAP = {
+  grid: 'grid grid-cols-3 gap-x-2 gap-y-6 py-4',
+  house: 'text-5xl',
+}
+
+export const findMySentBox = (sent: SentBox[], groupId: string, recipientId: string): string | null =>
+  sent.find((b) => b.groupId === groupId && b.kind === 'designated' && b.recipientId === recipientId)?.id ?? null
+
+export const findMyManitoBox = (sent: SentBox[], groupId: string): string | null =>
+  sent.find((b) => b.groupId === groupId && b.kind === 'manito')?.id ?? null
+
+// draw is null until the backend runs the draw for this group.
+export const isUndelivered = (draw: Draw | null, myManitoBoxId: string | null): boolean =>
+  !!draw && !!myManitoBoxId && draw.undeliveredBoxIds.includes(myManitoBoxId)
+
+export type HomeAction = { kind: 'link'; label: string; to: string } | { kind: 'invite' }
+
+export function homeActions(phase: Phase, groupId: string, myManitoBoxId: string | null): HomeAction[] {
+  switch (phase) {
+    case 'gifting':
+      return [
+        myManitoBoxId
+          ? { kind: 'link', label: '🎁 마니또 선물 수정하기', to: `/groups/${groupId}/gifts/${myManitoBoxId}/edit` }
+          : { kind: 'link', label: '🎁 마니또 선물 보내기', to: `/groups/${groupId}/gifts/new` },
+        { kind: 'invite' },
+      ]
+    case 'waiting':
+      return []
+    case 'opened':
+      return [{ kind: 'link', label: '선물 열기', to: `/groups/${groupId}/open` }]
+  }
+}
+
+// null in my own house and once gifts can no longer change.
+export function houseAction(
+  phase: Phase,
+  groupId: string,
+  ownerId: string,
+  me: string,
+  sentBoxId: string | null,
+): { label: string; to: string } | null {
+  if (ownerId === me || phase !== 'gifting') return null
+  return sentBoxId
+    ? { label: '이미 선물을 놓았어요 · 수정하기', to: `/groups/${groupId}/gifts/${sentBoxId}/edit` }
+    : { label: '선물 상자 만들기', to: `/groups/${groupId}/gifts/new?to=${ownerId}` }
+}
+
+// myGroups is null when signed out.
+export function myGroupsTarget(myGroups: GroupSummary[] | null): string {
+  if (!myGroups) return '/login'
+  if (myGroups.length === 0) return '/groups/new'
+  if (myGroups.length === 1) return `/groups/${myGroups[0].id}`
+  return '/me'
+}
+
+// Postgres rejects a malformed uuid in the URL with 22P02; that group cannot exist.
+const INVALID_UUID = '22P02'
+
+// null when the group does not exist or I am not a member: RLS returns no row in both cases.
+export async function fetchGroup(groupId: string): Promise<Group | null> {
+  const { data, error } = await supabase
+    .from('groups')
+    .select('id, name, invite_code, all_manito, group_members(user_id, joined_at, profiles(nickname, avatar_path))')
+    .eq('id', groupId)
+    .order('joined_at', { referencedTable: 'group_members' })
+    .maybeSingle()
+  if (errorCode(error) === INVALID_UUID) return null
+  if (error) throw error
+  if (!data) return null
+  return {
+    id: data.id,
+    name: data.name,
+    inviteCode: data.invite_code,
+    allManito: data.all_manito,
+    members: data.group_members.map((m) => ({
+      userId: m.user_id,
+      nickname: m.profiles.nickname,
+      avatarPath: m.profiles.avatar_path,
+    })),
+  }
+}
+
+export async function fetchMyGroups(userId: string): Promise<GroupSummary[]> {
+  const { data, error } = await supabase
+    .from('group_members')
+    .select('group_id, groups(name)')
+    .eq('user_id', userId)
+    .order('joined_at')
+  if (error) throw error
+  return data.map((m) => ({ id: m.group_id, name: m.groups.name }))
+}
+
+export async function fetchSentBoxes(userId: string): Promise<SentBox[]> {
+  const { data, error } = await supabase
+    .from('gift_box_contents')
+    .select('box_id, gift_boxes(group_id, kind, recipient_id)')
+    .eq('sender_id', userId)
+  if (error) throw error
+  return data.map((c) => ({
+    id: c.box_id,
+    groupId: c.gift_boxes.group_id,
+    // The table's check constraint allows only these two kinds.
+    kind: c.gift_boxes.kind === 'manito' ? 'manito' : 'designated',
+    recipientId: c.gift_boxes.recipient_id,
+  }))
+}
+
+// Ids only: every box draws the same picture until FE-10 brings the designer's box and ribbon colors.
+export async function fetchReceivedBoxIds(groupId: string, recipientId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('gift_boxes')
+    .select('id')
+    .eq('group_id', groupId)
+    .eq('recipient_id', recipientId)
+    .order('created_at')
+  if (error) throw error
+  return data.map((b) => b.id)
+}
+
+export async function fetchDraw(groupId: string): Promise<Draw | null> {
+  const { data, error } = await pendingFrom('draws')
+    .select('undelivered_box_ids')
+    .eq('group_id', groupId)
+    .maybeSingle()
+  // ponytail: until BE-10 creates draws, PostgREST answers 404 PGRST205. Read that as "no draw yet" so group
+  // home still loads; delete this line with the PendingTables entry.
+  if (errorCode(error) === PENDING_TABLE_MISSING) return null
+  if (error) throw error
+  return data && { undeliveredBoxIds: data.undelivered_box_ids }
+}
