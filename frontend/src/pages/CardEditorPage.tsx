@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { createCard, deleteCard, fetchCard, fetchMyCard, updateCard, type CardInput, type TreeCard } from '../features/tree/api'
@@ -46,19 +46,29 @@ const promptFor = (settings: NotifySettings | null, config: AppConfig, hasSaved:
   settings &&
   notifyPromptTiming({ channel: settings.channel, beforeOpen: phaseAt(config, new Date()) !== 'opened', hasSaved })
 
+// The notify prompt is extra: when what it needs fails to load, the editor opens without it.
+const noPrompt = (e: unknown) => {
+  console.error('notify prompt load failed', e)
+  return null
+}
+
 async function loadEditor(id: string | undefined, userId: string): Promise<EditorLoad> {
   if (!id) {
     const [config, myCardId, settings, sentGift] = await Promise.all([
       fetchAppConfig(),
       fetchMyCard(userId),
-      fetchNotifySettings(userId),
-      hasSentGift(userId),
+      fetchNotifySettings(userId).catch(noPrompt),
+      hasSentGift(userId).catch(noPrompt),
     ])
     if (myCardId) return { status: 'redirect', to: `/cards/${myCardId}/edit` }
     if (new Date() >= config.treeDeadlineAt) return { status: 'closed' }
-    return { status: 'ready', card: null, prompt: promptFor(settings, config, sentGift) }
+    return { status: 'ready', card: null, prompt: sentGift === null ? null : promptFor(settings, config, sentGift) }
   }
-  const [config, card, settings] = await Promise.all([fetchAppConfig(), fetchCard(id), fetchNotifySettings(userId)])
+  const [config, card, settings] = await Promise.all([
+    fetchAppConfig(),
+    fetchCard(id),
+    fetchNotifySettings(userId).catch(noPrompt),
+  ])
   if (card?.userId !== userId) return { status: 'redirect', to: `/cards/${id}` }
   if (new Date() >= config.treeDeadlineAt) return { status: 'closed' }
   return { status: 'ready', card, prompt: promptFor(settings, config, true) }
@@ -144,7 +154,8 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
   const navigate = useNavigate()
   const location = useLocation()
   const openNotifySheet = useNotifySheet()
-  const [draft, setDraft] = useState<CardInput>(() => carriedDraft(location.state) ?? draftFrom(card))
+  const [carried] = useState(() => carriedDraft(location.state))
+  const [draft, setDraft] = useState<CardInput>(() => carried ?? draftFrom(card))
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
   const [tab, setTab] = useState<Side>('front')
   const [flipped, setFlipped] = useState(false)
@@ -188,6 +199,19 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
       setSubmit({ status: 'failed', reason })
     }
   }
+
+  // A carried draft means a save stopped for Kakao consent. It goes on: save waits on the sheet the consent
+  // callback reopened, then saves. The state is cleared so a reload or a revisit does not bring the draft back.
+  const resumeSave = useEffectEvent(() => {
+    navigate(location.pathname + location.search, { replace: true, state: null })
+    void save()
+  })
+  const resumed = useRef(false)
+  useEffect(() => {
+    if (!carried || resumed.current) return
+    resumed.current = true
+    resumeSave()
+  }, [carried])
 
   async function goToMyCard() {
     const myCardId = await fetchMyCard(userId).catch((e) => {
