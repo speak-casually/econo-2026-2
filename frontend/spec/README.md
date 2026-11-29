@@ -27,14 +27,15 @@
 | [FE-07](FE-07-group-create.md) | 그룹 만들기·초대 링크 공유 | ⑤ | 2 (11/30) | P0 (공유 P1) | FE-02, BE-06, BE-08 |
 | [FE-08](FE-08-invite-join.md) | 초대 랜딩·참여 | ⑥ | 2 (11/30) | P0 | FE-02, BE-06, BE-08 |
 | [FE-09](FE-09-group-home.md) | 그룹 홈·집 내부 | ⑦, ⑦-E | 2 (12/1) | P0 (요정 연출 P1) | FE-07, BE-06, BE-07, BE-10 |
-| [FE-10](FE-10-gift-editor.md) | 선물상자 꾸미기 | ⑧ | 2 (12/2~3) | P0 (사진·음반 P1) | FE-09, BE-07, BE-08, BE-09 |
+| [FE-10](FE-10-gift-editor.md) | 선물상자 꾸미기 | ⑧ | 2 (12/2~3) | P0 (사진·음반 P1) | FE-09, FE-18, BE-07, BE-08, BE-09 |
 | [FE-11](FE-11-open.md) | 개봉 | ⑨ | 3 (12/7) | P0 (답장 P2) | FE-10, BE-11 |
-| [FE-12](FE-12-my-page.md) | 마이페이지 | ⑩ | 3 (12/8) | P0 | FE-03, FE-09, BE-01 |
+| [FE-12](FE-12-my-page.md) | 마이페이지 | ⑩ | 3 (12/8) | P0 | FE-03, FE-09, FE-18, BE-01 |
 | [FE-13](FE-13-card-list.md) | 카드 목록 | ④ | 3 | P1 | FE-06 |
 | [FE-14](FE-14-carol.md) | 배경 캐롤 | 모든 화면 | 2 (12/6) | P1 | FE-01 |
 | [FE-15](FE-15-card-stickers-drawing.md) | 카드 스티커·직접 그리기 | ② | 3 이후 | P1 | FE-05, BE-15 |
-| [FE-16](FE-16-nudge-fallback.md) | 알림 대체·넛지 배너·링크 미리보기 | ⓪, ⑦ | 3 (12/9) | P0 | FE-04, FE-09 |
+| [FE-16](FE-16-nudge-fallback.md) | 알림 대체·넛지 배너·링크 미리보기 | ⓪, ⑦ | 3 (12/9) | P0 | FE-04, FE-09, FE-18 |
 | [FE-17](FE-17-admin.md) | 관리 화면 | - | 3 | P1 | BE-13 |
+| [FE-18](FE-18-notify-channel.md) | 알림 받을 곳 | 시트 | 2 (12/1) | P0 | FE-02, FE-05, BE-01, BE-16 |
 
 1주차 작업(FE-01~06)의 단계별 실행 순서는 [1주차 계획](../../docs/superpowers/plans/2026-11-25-week1-foundation-public-tree.md)에 있다(F1~F6와 같은 작업).
 
@@ -47,7 +48,7 @@ P2(트리 점등, 보낸 상자 화면)는 동작이 정해지지 않아 명세�
 - 시각은 `fetchAppConfig()`로 받은 값으로만 판단한다. 날짜를 코드에 직접 쓰지 않는다(예외: D-n 계산 기준일 12/25).
 - 로그인이 필요한 동작을 비로그인이 누르면 `/login?returnTo=<현재 경로>`로 보낸다. `returnTo`는 항상 `safeReturnTo`를 거친다.
 - 제출 버튼은 요청 중 비활성화한다(두 번 누르기 방지).
-- `service_role` 키를 프론트에 넣지 않는다. 환경 변수는 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_KAKAO_JS_KEY`뿐이다.
+- `service_role` 키를 프론트에 넣지 않는다. 환경 변수는 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_KAKAO_JS_KEY`, `VITE_KAKAO_REST_API_KEY`뿐이다. `VITE_KAKAO_REST_API_KEY`는 메시지 동의 authorize 주소(FE-18)에 들어가는 공개 값이다. 카카오 Client Secret은 넣지 않는다.
 - 받은 선물 개수를 **숫자로** 보여주는 곳이 없어야 한다(그룹 홈, 집, 마이페이지).
 - 디자인 시안이 없는 화면은 프로토타입 v1과 Lo-fi 와이어프레임을 따른다. 그룹 홈은 요정/산타 중 디자이너가 정한 버전으로 만든다.
 
@@ -58,6 +59,7 @@ P2(트리 점등, 보낸 상자 화면)는 동작이 정해지지 않아 명세�
 | `/` | ⓪ 홈 | FE-04 | 아니오 |
 | `/login` | ① 로그인 | FE-02 | 아니오 |
 | `/auth/callback` | 로그인 콜백 | FE-02 | - |
+| `/auth/kakao-consent` | 카카오 메시지 동의 콜백 | FE-18 | 예 |
 | `/profile/setup` | ①-a 프로필 설정 | FE-03 | 예 |
 | `/cards` | ④ 카드 목록 | FE-13 | 아니오 |
 | `/cards/new`, `/cards/:id/edit` | ② 카드 꾸미기 | FE-05 | 예 |

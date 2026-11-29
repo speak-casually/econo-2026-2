@@ -2,7 +2,7 @@
 
 - 주차: 1주차 (11/26) · 우선순위: P0 · 계획: B4
 - 근거: 요구사항 4.2·10절, 기술 4.4절
-- 선행: BE-01, BE-00 · 이 작업을 쓰는 작업: FE-02, FE-03, BE-12
+- 선행: BE-01, BE-00 · 이 작업을 쓰는 작업: FE-02, BE-12, BE-16
 
 ## 목적
 
@@ -15,7 +15,9 @@
 - 저장 전에 토큰이 진짜인지 확인한다: 토큰을 한 번 갱신하고, 카카오 회원번호가 로그인한 사용자의 카카오 identity와 같은지 본다. 다르면 저장하지 않는다.
 - 갱신 응답에 새 refresh token이 오면(만료 1개월 미만일 때) 그것을 저장한다.
 - 사용자가 다시 로그인하면 기존 행을 덮어쓴다(사용자당 1행).
-- `talk_message` 동의 여부를 함께 돌려준다. 프론트는 이것으로 재동의를 안내한다.
+- `talk_message` 동의 여부를 함께 돌려준다.
+- **동의가 없는 토큰은 저장하지 않는다.** 기존 행이 있으면 지우고, 그 사용자의 `user_settings.notify_channel`이 `'kakao'`였으면 `null`로 되돌려 다시 묻게 한다(FE-18). 불변식: "`kakao_tokens` 행이 있다" = "카톡을 보낼 수 있다"([설계](../../docs/superpowers/specs/2026-11-29-notify-channel-design.md)). 로그인은 `talk_message`를 요청하지 않으므로(FE-02) 동의는 BE-16 흐름으로 받는다.
+- 저장·삭제는 `_shared/kakao-tokens.ts`의 `storeKakaoToken`으로 한다. BE-16도 같은 함수를 쓴다.
 - 테스트 발송은 관리자만, 호출한 본인에게만 보낸다.
 
 ## 인터페이스
@@ -44,8 +46,9 @@ public.kakao_tokens(user_id uuid pk → auth.users on delete cascade, kakao_user
 
 - [ ] `deno test backend/supabase/functions/_shared/` 통과: 암호화 왕복, 매번 다른 IV, 틀린 키로 복호화 실패, 메모 템플릿 형식, 250자 본문이 200자로 잘림.
 - [ ] 로컬에서 anon 키로 `save-kakao-token`을 부르면 `401`.
-- [ ] 스테이징에서 카카오 로그인 후 `kakao_tokens`에 1행이 생기고, 관리자 계정으로 `send-kakao-test`를 부르면 메시지가 도착한다(통합 확인에서).
+- [ ] 스테이징에서 메시지 동의를 마친(BE-16) 계정으로 카카오 로그인 후 `kakao_tokens`에 1행이 있고, 관리자 계정으로 `send-kakao-test`를 부르면 메시지가 도착한다(통합 확인에서).
 - [ ] 같은 계정으로 다시 로그인해도 행은 1개다.
+- [ ] 메시지 동의가 없는 계정으로 로그인하면 `200 { ok: true, talk_message: false }`이고 행이 생기지 않는다. 그 계정에 행이 있었으면 지워지고, `notify_channel = 'kakao'`는 `null`이 된다.
 
 ## 범위 밖
 

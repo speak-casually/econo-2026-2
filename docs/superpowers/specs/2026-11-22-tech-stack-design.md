@@ -89,7 +89,7 @@ create table app_config (
 | 대상 | 읽기 | 쓰기 |
 |---|---|---|
 | `profiles` (닉네임, 프로필 사진만) | 모두 | 생성은 `complete_profile` RPC로만(`user_settings`와 한 트랜잭션). 수정은 본인만. 닉네임 1~12자 |
-| `user_settings` (필수 동의 시각 2개, `kakao_notify`, `first_home_visit_at`) | 본인만 | 생성은 `complete_profile`. 본인이 직접 고칠 수 있는 열은 `kakao_notify`뿐이고, `first_home_visit_at`은 `mark_home_visit`. 공개 열과 섞지 않으려고 `profiles`와 분리한다(RLS가 행 단위라서) |
+| `user_settings` (필수 동의 시각 2개, `notify_channel`, `notify_email`, `first_home_visit_at`) | 본인만 | 생성은 `complete_profile`. 본인이 직접 고칠 수 있는 열은 없다. 알림 받을 곳은 `set_notify_channel`, `first_home_visit_at`은 `mark_home_visit`. 공개 열과 섞지 않으려고 `profiles`와 분리한다(RLS가 행 단위라서) |
 | `tree_cards` | 숨김이 아닌 카드는 비로그인 포함 모두. 숨긴 카드는 작성자 본인과 관리자만 | 추가·수정: 본인, `now() < tree_deadline_at`. 삭제: 본인, 언제든. 1인 1장(`unique(user_id)`), 편지 1~300자, 스티커 20개, 금칙어 트리거 통과. `like_count`·`hidden`은 열 권한(`grant insert/update (열 목록)`)으로 클라이언트가 못 바꾼다 |
 | `card_likes` | **카드 작성자와 좋아요 누른 본인만** (누른 사람 목록은 작성자만 본다) | 본인 것만 추가·삭제, `unique(card_id, user_id)`. 개수는 `tree_cards.like_count`(트리거로 갱신)로 공개 |
 | `reports` | 관리자만 | 로그인 사용자가 추가. 대상은 카드 또는 프로필 |
@@ -125,15 +125,14 @@ create table app_config (
 - 테스트: 자료의 예시 그룹 5명을 재현한다(받은 수 최소 규칙이 강제하는 배정 확인, 동률은 시드에 따름). 일반 그룹: 자기 배정 없음, 지정 선물을 보낸 상대에게는 배정되지 않음, 후보 없음이면 미전달, 같은 시드면 같은 결과, 이미 배정된 상자는 다시 실행해도 그대로. 모두 마니또: 1명·2명·3명·30명에서 모두 정확히 1개씩 주고받음, 자기 배정 없음. 마감 전 실행은 거부.
 
 ### 4.4 12/25 카톡 알림: "나에게 보내기"
-1. 카카오 로그인 시 `scopes: 'talk_message'`를 요청한다(선택 동의).
+1. 카카오 로그인은 `talk_message`를 요청하지 않는다. 메시지 동의는 `scope=talk_message` authorize와 Edge Function `connect-kakao-message`로 따로 받는다(BE-16, [알림 받을 곳 설계](2026-11-29-notify-channel-design.md)).
 2. 로그인 직후 세션의 `provider_refresh_token`을 Edge Function `save-kakao-token`에 보낸다. **Supabase는 이 토큰을 보관해 주지 않고, 로그인 직후에만 받을 수 있다.**
 3. 함수는 JWT로 사용자를 확인하고, 토큰을 AES-GCM으로 암호화해 `kakao_tokens` 테이블에 저장한다. 이 테이블은 RLS를 켜고 정책을 하나도 두지 않아서 `service_role`(Edge Function)만 접근한다. 별도 스키마에 두면 Edge Function의 supabase-js도 접근하지 못하므로 쓰지 않는다. 암호화 키는 함수 secrets에 둔다.
 4. 12/25 12:25 KST에 Cron이 pg_net으로 Edge Function `send-open-notifications`를 호출한다. 함수는 동의자마다 토큰을 갱신(`POST kauth.kakao.com/oauth/token`)하고 `POST kapi.kakao.com/v2/api/talk/memo/default/send`로 발송한 뒤 결과를 `notification_logs`에 기록한다.
 5. 실패한 사람만 다시 보내는 "알림 재발송"은 같은 함수에 `retry_failed` 옵션으로 둔다(운영 매뉴얼).
-- 프로필 설정(①-a)과 마이페이지(⑩)의 알림 토글은 `user_settings.kakao_notify`에 저장한다. 발송 대상은 토글이 켜져 있고 토큰이 있는 사람이다.
-- 동의 시점: 카카오 로그인 동의 화면에서 `talk_message`를 받는다. 거기서 거부했는데 나중에 토글을 켜면, 카카오 로그인을 다시 실행해(`scopes: 'talk_message'`) 동의 화면을 띄운다. 토큰은 그때 새로 저장된다.
+- 알림 받을 곳은 `user_settings.notify_channel`(`'kakao'` / `'email'`)에 `set_notify_channel`로 저장한다. 메시지 동의가 없는 토큰은 저장하지 않으므로 `kakao_tokens` 행이 있으면 카톡을 보낼 수 있다. 이메일을 고른 사람은 같은 함수가 메일 발송 서비스로 보낸다.
 - refresh token 유효기간은 약 2개월이라 12/21 이후 가입자는 문제없다.
-- 구글 로그인 사용자와 미동의자는 카톡을 받지 못한다. 계획의 대체안(캘린더 추가, 홈 안내 배너)으로 보완한다.
+- 받을 곳을 고르지 않은 사람은 계획의 대체안(캘린더 추가, 홈 안내 배너)으로 보완한다.
 
 ### 4.5 사진·음반
 - 사진은 브라우저에서 긴 변 1600px JPEG로 줄인 뒤 업로드한다(무료 저장 용량 절약).
