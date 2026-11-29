@@ -7,13 +7,8 @@ export function Layout() {
         <Link to="/" className="font-semibold">
           🎄 Christmas Gift For You
         </Link>
-        <div className="flex items-center gap-2">
-          <button type="button" className="rounded-lg border px-3 py-1 text-sm">
-            내 그룹
-          </button>
-          {/* FE-14 fills this slot */}
-          <span className="size-8" />
-        </div>
+        {/* FE-14 fills this slot */}
+        <span className="size-8" />
       </header>
       <Outlet />
     </div>
