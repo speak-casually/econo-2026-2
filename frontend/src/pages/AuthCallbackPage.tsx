@@ -1,8 +1,9 @@
 import { Navigate, useLocation } from 'react-router'
 import { authErrorFrom, postLoginPath, useAuth } from '../auth/auth'
+import { AuthPending } from '../auth/AuthPending'
 
 export function AuthCallbackPage() {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, loading, error } = useAuth()
   const location = useLocation()
   const returnTo = sessionStorage.getItem('returnTo')
   if (authErrorFrom(location)) {
@@ -10,7 +11,7 @@ export function AuthCallbackPage() {
     if (returnTo) params.set('returnTo', returnTo)
     return <Navigate to={`/login?${params}`} replace />
   }
-  if (loading) return null
+  if (loading || error) return <AuthPending />
   if (!session) return <Navigate to="/login" replace />
   return <Navigate to={postLoginPath(profile, returnTo)} replace />
 }

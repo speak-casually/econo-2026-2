@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { postLoginPath, signInWithKakao, useAuth } from '../auth/auth'
+import { AuthPending } from '../auth/AuthPending'
 import { detectInAppBrowser, kakaoExternalUrl } from '../lib/inApp'
 import { supabase } from '../lib/supabase'
 
 export function LoginPage() {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, loading, error } = useAuth()
   const [params] = useSearchParams()
   const returnTo = params.get('returnTo')
   const [pending, setPending] = useState(false)
   const [kakaoFailed, setKakaoFailed] = useState(params.has('error'))
-  if (loading) return null
+  if (loading || error) return <AuthPending />
   if (session) return <Navigate to={postLoginPath(profile, returnTo)} replace />
 
   async function startKakao() {

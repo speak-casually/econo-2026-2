@@ -9,6 +9,8 @@ export type AuthState = {
   session: Session | null
   profile: Profile | null
   loading: boolean
+  // Signed in but the profile could not be loaded; refreshProfile() retries.
+  error: boolean
   kakaoMessageConsent: boolean | null
   refreshProfile(): Promise<void>
 }
@@ -21,14 +23,33 @@ export function useAuth(): AuthState {
   return auth
 }
 
-export async function fetchProfile(userId: string): Promise<Profile | null> {
+// No entry for the current user means its profile is still loading.
+export type ProfileLoad = { userId: string } & ({ status: 'error' } | { status: 'ready'; profile: Profile | null })
+
+export async function loadProfile(userId: string): Promise<ProfileLoad> {
   const { data, error } = await supabase
     .from('profiles')
     .select('id, nickname, avatar_path')
     .eq('id', userId)
     .maybeSingle()
-  if (error) throw error
-  return data && { id: data.id, nickname: data.nickname, avatarPath: data.avatar_path }
+  if (error) {
+    console.error('profile load failed', error)
+    return { userId, status: 'error' }
+  }
+  const profile = data && { id: data.id, nickname: data.nickname, avatarPath: data.avatar_path }
+  return { userId, status: 'ready', profile }
+}
+
+// session is undefined until the first auth event says whether anyone is signed in.
+export function authView(session: Session | null | undefined, load: ProfileLoad | null) {
+  const userId = session?.user.id
+  const current = userId && load?.userId === userId ? load : null
+  return {
+    session: session ?? null,
+    profile: current?.status === 'ready' ? current.profile : null,
+    loading: session === undefined || (!!userId && !current),
+    error: current?.status === 'error',
+  }
 }
 
 // Returns talk_message consent, or null when the session is not a fresh Kakao login or the save failed.
