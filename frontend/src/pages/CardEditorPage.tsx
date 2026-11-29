@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/auth'
-import { createCard, deleteCard, fetchCard, fetchMyCard, updateCard, type TreeCard } from '../features/tree/api'
+import { createCard, deleteCard, fetchCard, fetchMyCard, updateCard, type CardInput, type TreeCard } from '../features/tree/api'
 import {
   CARD_TEMPLATES,
-  cardTemplate,
+  draftFrom,
   LETTER_MAX,
   LETTER_PROBLEM_MESSAGE,
   SAVE_FAILURE_MESSAGE,
@@ -12,7 +12,6 @@ import {
   validateLetter,
   type LetterProblem,
   type SaveFailure,
-  type TemplateId,
 } from '../features/tree/card'
 import { CardPreview } from '../features/tree/CardPreview'
 import { countChars } from '../lib/text'
@@ -24,8 +23,6 @@ type EditorLoad =
   | { status: 'closed' }
   | { status: 'redirect'; to: string }
   | { status: 'ready'; card: TreeCard | null }
-
-type Draft = { template: TemplateId; letter: string }
 
 type Submit =
   | { status: 'idle' }
@@ -116,10 +113,7 @@ const submitMessage = (submit: Submit): string | null =>
 
 function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
   const navigate = useNavigate()
-  const [draft, setDraft] = useState<Draft>(() => ({
-    template: cardTemplate(card?.template ?? '').id,
-    letter: card?.letter ?? '',
-  }))
+  const [draft, setDraft] = useState<CardInput>(() => draftFrom(card))
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
   const [tab, setTab] = useState<Side>('front')
   const [flipped, setFlipped] = useState(false)
@@ -131,7 +125,7 @@ function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
   const duplicate = submit.status === 'failed' && submit.reason === 'duplicate'
   const locked = busy || kept
 
-  function edit(next: Partial<Draft>) {
+  function edit(next: Partial<CardInput>) {
     setDraft((d) => ({ ...d, ...next }))
     setSubmit({ status: 'idle' })
   }
