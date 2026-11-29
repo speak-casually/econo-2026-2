@@ -1,4 +1,5 @@
 import type { Json, Tables } from '../../lib/database.types'
+import { isUniqueViolation } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import type { TemplateId } from './card'
 
@@ -89,3 +90,52 @@ export async function deleteCard(id: string): Promise<void> {
 
 export const avatarUrl = (path: string): string =>
   supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl
+
+export type Liker = { nickname: string; avatarPath: string | null }
+
+export async function fetchMyLike(cardId: string, userId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('card_likes')
+    .select('card_id')
+    .eq('card_id', cardId)
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) throw error
+  return data !== null
+}
+
+export async function likeCard(cardId: string): Promise<void> {
+  const { error } = await supabase.from('card_likes').insert({ card_id: cardId })
+  if (error) throw error
+}
+
+export async function unlikeCard(cardId: string, userId: string): Promise<void> {
+  const { error } = await supabase.from('card_likes').delete().eq('card_id', cardId).eq('user_id', userId)
+  if (error) throw error
+}
+
+// RLS returns every liker only to the card's author; anyone else gets at most their own like.
+export async function fetchLikers(cardId: string): Promise<Liker[]> {
+  const { data, error } = await supabase
+    .from('card_likes')
+    .select('profiles!card_likes_user_id_fkey(nickname, avatar_path)')
+    .eq('card_id', cardId)
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data.map(({ profiles }) => ({ nickname: profiles.nickname, avatarPath: profiles.avatar_path }))
+}
+
+export type ReportTarget = 'card' | 'profile'
+
+export async function report(targetType: ReportTarget, targetId: string): Promise<'ok' | 'already'> {
+  const { error } = await supabase.from('reports').insert({ target_type: targetType, target_id: targetId })
+  if (isUniqueViolation(error)) return 'already'
+  if (error) throw error
+  return 'ok'
+}
+
+export async function fetchRandomCardIds(limit: number): Promise<string[]> {
+  const { data, error } = await supabase.rpc('random_tree_cards', { p_limit: limit }).select('id')
+  if (error) throw error
+  return data.map((c) => c.id)
+}

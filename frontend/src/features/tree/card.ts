@@ -50,3 +50,29 @@ export const SAVE_FAILURE_MESSAGE: Record<SaveFailure, string> = {
   invalid: '편지를 확인해 주세요',
   failed: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요',
 }
+
+// ‹ › walk a fixed shuffled order that starts at the card first opened, so ‹ returns to the card ‹ came from.
+// ponytail: one batch of random ids, so past that many cards the walk loops; fetch more at the end if the tree grows large.
+export type Deck = { ids: string[]; index: number }
+
+export const deckFrom = (randomIds: string[], currentId: string): Deck => ({
+  ids: [currentId, ...randomIds.filter((id) => id !== currentId)],
+  index: 0,
+})
+
+// Wraps at both ends.
+export const stepDeck = ({ ids, index }: Deck, dir: 1 | -1): Deck => ({
+  ids,
+  index: (index + dir + ids.length) % ids.length,
+})
+
+export const isDeck = (value: unknown): value is Deck => {
+  const deck = value as Deck | null
+  return (
+    Array.isArray(deck?.ids) &&
+    deck.ids.every((id) => typeof id === 'string') &&
+    Number.isInteger(deck.index) &&
+    deck.index >= 0 &&
+    deck.index < deck.ids.length
+  )
+}
