@@ -14,16 +14,10 @@ import {
   type SaveFailure,
 } from '../features/tree/card'
 import { CardPreview } from '../features/tree/CardPreview'
-import {
-  fetchNotifySettings,
-  hasSentGift,
-  notifyPromptTiming,
-  useNotifySheet,
-  type NotifyPrompt,
-  type NotifySettings,
-} from '../features/notify/notify'
+import { CopyLetter } from '../features/tree/CopyLetter'
+import { fetchNotifySettings, hasSentGift, notifyPrompt, useNotifySheet, type NotifyPrompt } from '../features/notify/notify'
 import { countChars } from '../lib/text'
-import { fetchAppConfig, phaseAt, type AppConfig } from '../lib/time'
+import { fetchAppConfig } from '../lib/time'
 
 type EditorLoad =
   | { status: 'loading' }
@@ -40,12 +34,6 @@ type Submit =
 
 type Side = 'front' | 'back'
 
-type CopyNote = 'copied' | 'copy_failed' | null
-
-const promptFor = (settings: NotifySettings | null, config: AppConfig, hasSaved: boolean): NotifyPrompt =>
-  settings &&
-  notifyPromptTiming({ channel: settings.channel, beforeOpen: phaseAt(config, new Date()) !== 'opened', hasSaved })
-
 async function loadEditor(id: string | undefined, userId: string): Promise<EditorLoad> {
   if (!id) {
     const [config, myCardId, settings, sentGift] = await Promise.all([
@@ -56,12 +44,12 @@ async function loadEditor(id: string | undefined, userId: string): Promise<Edito
     ])
     if (myCardId) return { status: 'redirect', to: `/cards/${myCardId}/edit` }
     if (new Date() >= config.treeDeadlineAt) return { status: 'closed' }
-    return { status: 'ready', card: null, prompt: promptFor(settings, config, sentGift) }
+    return { status: 'ready', card: null, prompt: notifyPrompt(settings, config, sentGift) }
   }
   const [config, card, settings] = await Promise.all([fetchAppConfig(), fetchCard(id), fetchNotifySettings(userId)])
   if (card?.userId !== userId) return { status: 'redirect', to: `/cards/${id}` }
   if (new Date() >= config.treeDeadlineAt) return { status: 'closed' }
-  return { status: 'ready', card, prompt: promptFor(settings, config, true) }
+  return { status: 'ready', card, prompt: notifyPrompt(settings, config, true) }
 }
 
 // The draft the editor passed along when 권한 허용 left for Kakao mid-save; the consent callback returns it here.
@@ -148,7 +136,6 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
   const [tab, setTab] = useState<Side>('front')
   const [flipped, setFlipped] = useState(false)
-  const [copyNote, setCopyNote] = useState<CopyNote>(null)
 
   const busy = submit.status === 'saving'
   // When the deadline or an existing card rejects a save, the letter stays readable for copying but nothing can be sent.
@@ -207,15 +194,6 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
       console.error('card delete failed', e)
       setSubmit({ status: 'failed', reason: saveFailure(e) })
     }
-  }
-
-  function copyLetter() {
-    Promise.resolve()
-      .then(() => navigator.clipboard.writeText(draft.letter))
-      .then(
-        () => setCopyNote('copied'),
-        () => setCopyNote('copy_failed'),
-      )
   }
 
   const message = submitMessage(submit)
@@ -289,23 +267,13 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
       )}
 
       {kept && (
-        <div className="flex flex-col items-center gap-1">
-          <div className="flex gap-2">
-            <button type="button" onClick={copyLetter} className="rounded-lg border px-4 py-2">
-              편지 복사
+        <CopyLetter letter={draft.letter}>
+          {duplicate && (
+            <button type="button" onClick={goToMyCard} className="rounded-lg border px-4 py-2">
+              내 카드 보기
             </button>
-            {duplicate && (
-              <button type="button" onClick={goToMyCard} className="rounded-lg border px-4 py-2">
-                내 카드 보기
-              </button>
-            )}
-          </div>
-          {copyNote && (
-            <p role="status" className="text-sm text-subtle">
-              {copyNote === 'copied' ? '편지를 복사했어요' : '복사하지 못했어요. 편지를 길게 눌러 직접 복사해 주세요'}
-            </p>
           )}
-        </div>
+        </CopyLetter>
       )}
 
       <div className="flex gap-2">
