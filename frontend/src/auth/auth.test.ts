@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { supabase } from '../lib/supabase'
-import { saveKakaoToken } from './auth'
+import { authErrorFrom, saveKakaoToken } from './auth'
 
 vi.mock('../lib/supabase', () => ({ supabase: { functions: { invoke: vi.fn() } } }))
 const invoke = vi.mocked(supabase.functions.invoke)
@@ -28,4 +28,17 @@ test('a failed save leaves consent unknown without throwing', async () => {
 test('email login does not call the function', async () => {
   await expect(saveKakaoToken(session('email', 'rt-1'))).resolves.toBeNull()
   expect(invoke).not.toHaveBeenCalled()
+})
+
+test('a callback error in the query string is a failed login', () => {
+  expect(authErrorFrom({ search: '?error=access_denied&error_description=User%20denied', hash: '' })).toBe(true)
+})
+
+test('a callback error in the hash is a failed login', () => {
+  expect(authErrorFrom({ search: '', hash: '#error=server_error&error_description=x' })).toBe(true)
+})
+
+test('a normal callback is not an error', () => {
+  expect(authErrorFrom({ search: '?code=abc', hash: '' })).toBe(false)
+  expect(authErrorFrom({ search: '', hash: '#access_token=t&refresh_token=r' })).toBe(false)
 })

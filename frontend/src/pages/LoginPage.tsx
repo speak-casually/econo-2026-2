@@ -6,8 +6,10 @@ import { supabase } from '../lib/supabase'
 
 export function LoginPage() {
   const { session, profile, loading } = useAuth()
-  const returnTo = useSearchParams()[0].get('returnTo')
+  const [params] = useSearchParams()
+  const returnTo = params.get('returnTo')
   const [pending, setPending] = useState(false)
+  const [kakaoFailed, setKakaoFailed] = useState(params.has('error'))
   if (loading) return null
   if (session) return <Navigate to={postLoginPath(profile, returnTo)} replace />
 
@@ -17,6 +19,7 @@ export function LoginPage() {
       await signInWithKakao(returnTo ?? '/')
     } catch (e) {
       console.error(e)
+      setKakaoFailed(true)
       setPending(false)
     }
   }
@@ -43,6 +46,11 @@ export function LoginPage() {
       >
         카카오로 시작하기
       </button>
+      {kakaoFailed && (
+        <p role="alert" className="text-center text-sm text-red-600">
+          카카오 로그인을 마치지 못했어요. 다시 눌러 주세요
+        </p>
+      )}
       {import.meta.env.DEV && <DevEmailLogin />}
       <p className="text-center text-xs text-gray-500">
         시작하면 서비스 이용약관과 개인정보 처리방침에 동의하게 돼요

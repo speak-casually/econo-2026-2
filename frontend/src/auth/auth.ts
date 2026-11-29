@@ -65,3 +65,7 @@ export const postLoginPath = (profile: Profile | null, returnTo: string | null):
   if (profile) return target
   return target === '/' ? '/profile/setup' : `/profile/setup?returnTo=${encodeURIComponent(target)}`
 }
+
+// Supabase reports a cancelled or failed OAuth login on the callback URL, in the query (PKCE) or the hash (implicit).
+export const authErrorFrom = ({ search, hash }: { search: string; hash: string }): boolean =>
+  new URLSearchParams(search).has('error') || new URLSearchParams(hash.slice(1)).has('error')
