@@ -13,4 +13,4 @@ export const isUniqueViolation = (e: unknown): boolean => errorCode(e) === '2350
 export const isPermissionDenied = (e: unknown): boolean => errorCode(e) === '42501'
 
 // The banned-word trigger raises a bare exception, so only its message tells it apart from other P0001s.
-export const isBannedWord = (e: unknown): boolean => errorMessage(e) === 'banned_word'
+export const isBannedWord = (e: unknown): boolean => errorCode(e) === 'P0001' && errorMessage(e) === 'banned_word'

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   CAROL_TRACKS,
   CarolContext,
@@ -11,12 +11,21 @@ import {
   type CarolState,
 } from './carol'
 
+// NotAllowedError means autoplay is blocked and a gesture will retry; AbortError is a pause or
+// track change cutting play() short. Anything else is a real failure worth seeing.
+function logPlayError(e: unknown) {
+  const name = e instanceof DOMException ? e.name : ''
+  if (name !== 'NotAllowedError' && name !== 'AbortError') console.error('carol play failed', e)
+}
+
 // Mounted above the router so the <audio> outlives every route change.
 export function CarolProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<CarolState>(() => ({ on: loadCarolOn(), pausedBy: new Set() }))
   const [track, setTrack] = useState(0)
   const [playing, setPlaying] = useState(false)
   const audioRef = useRef<HTMLAudioElement>(null)
+  // Tracks that failed to load in a row; once every track has failed, stop skipping ahead.
+  const failures = useRef(0)
   const play = shouldPlay(state)
 
   useEffect(() => saveCarolOn(state.on), [state.on])
@@ -34,20 +43,37 @@ export function CarolProvider({ children }: { children: ReactNode }) {
     function stop() {
       for (const g of gestures) removeEventListener(g, start, true)
     }
-    function start() {
-      audio!.play().then(stop, () => {})
+    function start(e?: Event) {
+      // The bell's own click starts playback itself (see toggle); retrying here first would let
+      // that click see the carol playing and switch it off.
+      if (e?.target instanceof Element && e.target.closest('[data-carol]')) return
+      audio!.play().then(stop, (err: unknown) => {
+        if (err instanceof DOMException && err.name === 'NotAllowedError') return
+        stop()
+        logPlayError(err)
+      })
     }
     for (const g of gestures) addEventListener(g, start, true)
     start()
     return stop
   }, [play, track])
 
-  const toggle = useCallback(() => setState(toggleCarol), [])
+  // On but silent (autoplay blocked, or paused by OS media controls): the tap means "start".
+  const toggle = useCallback(() => {
+    const audio = audioRef.current
+    if (play && audio?.paused) audio.play().catch(logPlayError)
+    else setState(toggleCarol)
+  }, [play])
   const pauseFor = useCallback((reason: string) => setState((s) => pauseCarol(s, reason)), [])
   const resume = useCallback((reason: string) => setState((s) => resumeCarol(s, reason)), [])
 
+  const value = useMemo(
+    () => ({ on: state.on, playing, toggle, pauseFor, resume }),
+    [state.on, playing, toggle, pauseFor, resume],
+  )
+
   return (
-    <CarolContext value={{ on: state.on, playing, toggle, pauseFor, resume }}>
+    <CarolContext value={value}>
       {children}
       {CAROL_TRACKS.length > 0 && (
         <audio
@@ -56,8 +82,12 @@ export function CarolProvider({ children }: { children: ReactNode }) {
           preload="none"
           loop={CAROL_TRACKS.length === 1}
           onPlay={() => setPlaying(true)}
+          onPlaying={() => (failures.current = 0)}
           onPause={() => setPlaying(false)}
           onEnded={() => setTrack((t) => (t + 1) % CAROL_TRACKS.length)}
+          onError={() => {
+            if (++failures.current < CAROL_TRACKS.length) setTrack((t) => (t + 1) % CAROL_TRACKS.length)
+          }}
         />
       )}
     </CarolContext>
