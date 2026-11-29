@@ -62,7 +62,7 @@ function CardView({ id }: { id: string }) {
 
   switch (load.status) {
     case 'loading':
-      return <p className="px-4 py-16 text-center text-gray-500">카드를 불러오는 중이에요</p>
+      return <p className="px-4 py-16 text-center text-muted">카드를 불러오는 중이에요</p>
     case 'error':
       return (
         <main className="flex flex-col items-center gap-3 px-4 py-16">
@@ -239,7 +239,7 @@ function CardDetail({ card }: { card: TreeCard }) {
           ›
         </button>
       </div>
-      <p className="text-center text-sm text-gray-500">탭하면 뒤집혀 편지가 보여요</p>
+      <p className="text-center text-sm text-muted">탭하면 뒤집혀 편지가 보여요</p>
 
       <div className="flex items-center gap-2">
         <button
@@ -247,7 +247,7 @@ function CardDetail({ card }: { card: TreeCard }) {
           onClick={() => sheet.current?.showModal()}
           className="flex min-w-0 flex-1 items-center gap-2 text-left"
         >
-          <span className="size-8 shrink-0 overflow-hidden rounded-full bg-red-100 text-sm">
+          <span className="size-8 shrink-0 overflow-hidden rounded-full bg-avatar text-sm">
             <Avatar author={card.author} />
           </span>
           <span className="truncate font-semibold">{card.author.nickname}</span>
@@ -258,7 +258,7 @@ function CardDetail({ card }: { card: TreeCard }) {
           aria-pressed={liked ?? false}
           aria-label={`좋아요 ${likeCount}개`}
           disabled={authLoading || likeBusy || (!!userId && liked === null)}
-          className={`rounded-full border px-3 py-1.5 text-sm disabled:opacity-50 ${liked ? 'border-red-600 text-red-600' : ''}`}
+          className={`rounded-full border px-3 py-1.5 text-sm disabled:opacity-50 ${liked ? 'border-like text-like' : ''}`}
         >
           {liked ? '♥' : '♡'} {likeCount}
         </button>
@@ -267,7 +267,7 @@ function CardDetail({ card }: { card: TreeCard }) {
             type="button"
             onClick={() => cardReport.send('card', card.id)}
             disabled={cardReport.busy}
-            className="px-2 py-1.5 text-sm text-gray-500 disabled:opacity-50"
+            className="px-2 py-1.5 text-sm text-muted disabled:opacity-50"
           >
             신고
           </button>
@@ -275,7 +275,7 @@ function CardDetail({ card }: { card: TreeCard }) {
       </div>
 
       {shownNotice && (
-        <p role="status" className="text-center text-sm text-gray-700">
+        <p role="status" className="text-center text-sm text-strong">
           {shownNotice}
         </p>
       )}
@@ -283,7 +283,7 @@ function CardDetail({ card }: { card: TreeCard }) {
       {mine && (
         <>
           <div className="flex gap-2">
-            <Link to={`/cards/${card.id}/edit`} className="flex-1 rounded-lg bg-red-600 py-3 text-center font-semibold text-white">
+            <Link to={`/cards/${card.id}/edit`} className="flex-1 btn-primary">
               수정하기
             </Link>
             <button type="button" onClick={remove} disabled={busy} className="rounded-lg border px-4 py-3 disabled:opacity-50">
@@ -321,14 +321,14 @@ function Likers({ cardId, version }: { cardId: string; version: number }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="font-semibold">좋아요를 누른 사람</h2>
-      {load.status === 'loading' && <p className="text-sm text-gray-500">불러오는 중이에요</p>}
-      {load.status === 'error' && <p className="text-sm text-gray-500">목록을 불러오지 못했어요</p>}
-      {load.status === 'ready' && load.likers.length === 0 && <p className="text-sm text-gray-500">아직 없어요</p>}
+      {load.status === 'loading' && <p className="text-sm text-muted">불러오는 중이에요</p>}
+      {load.status === 'error' && <p className="text-sm text-muted">목록을 불러오지 못했어요</p>}
+      {load.status === 'ready' && load.likers.length === 0 && <p className="text-sm text-muted">아직 없어요</p>}
       {load.status === 'ready' && load.likers.length > 0 && (
         <ul className="flex flex-col gap-2">
           {load.likers.map((liker, i) => (
             <li key={i} className="flex items-center gap-2">
-              <span className="size-8 shrink-0 overflow-hidden rounded-full bg-red-100 text-sm">
+              <span className="size-8 shrink-0 overflow-hidden rounded-full bg-avatar text-sm">
                 <Avatar author={liker} />
               </span>
               <span className="truncate">{liker.nickname}</span>
@@ -351,13 +351,13 @@ function AuthorSheet({ ref, card, mine }: { ref: Ref<HTMLDialogElement>; card: T
       className="mx-auto mt-auto mb-0 w-full max-w-[480px] rounded-t-2xl p-0 backdrop:bg-black/40"
     >
       <div className="flex flex-col items-center gap-3 px-4 pt-6 pb-8">
-        <span className="size-28 overflow-hidden rounded-full bg-red-100 text-4xl">
+        <span className="size-28 overflow-hidden rounded-full bg-avatar text-4xl">
           <Avatar author={card.author} />
         </span>
         <p className="text-lg font-semibold">{card.author.nickname}</p>
-        <p className="text-sm text-gray-600">공개 트리에 카드 1장을 걸었어요</p>
+        <p className="text-sm text-subtle">공개 트리에 카드 1장을 걸었어요</p>
         {profileReport.notice && (
-          <p role="status" className="text-sm text-gray-700">
+          <p role="status" className="text-sm text-strong">
             {profileReport.notice}
           </p>
         )}

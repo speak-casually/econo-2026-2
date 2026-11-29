@@ -12,4 +12,38 @@
       transform: rotate(12deg);
     }
   }
+
+  /* Colors by role. Components use only these names, so the design's palette goes here. */
+  --color-primary: var(--color-red-600);
+  --color-primary-foreground: var(--color-white);
+  --color-primary-soft: var(--color-red-50);
+  --color-primary-line: var(--color-red-200);
+  --color-accent: var(--color-green-800);
+  --color-accent-foreground: var(--color-white);
+  --color-tree: var(--color-green-700);
+  --color-surface: var(--color-white);
+  --color-field: var(--color-gray-50);
+  --color-line: var(--color-gray-300);
+  --color-avatar: var(--color-red-100);
+  --color-avatar-foreground: var(--color-red-700);
+  --color-like: var(--color-red-600);
+  --color-danger: var(--color-red-600);
+  --color-notice: var(--color-yellow-50);
+  /* Secondary text, lightest to darkest. */
+  --color-faint: var(--color-gray-400);
+  --color-muted: var(--color-gray-500);
+  --color-subtle: var(--color-gray-600);
+  --color-strong: var(--color-gray-700);
+  /* Glow on cards with many likes, one per sparkleLevel. */
+  --color-sparkle-1: var(--color-yellow-200);
+  --color-sparkle-2: var(--color-yellow-300);
+  --color-sparkle-3: var(--color-yellow-400);
+  --shadow-sparkle-2: 0 0 12px #fde047;
+  --shadow-sparkle-3: 0 0 20px #facc15;
+  /* Kakao's brand yellow, fixed by Kakao's design guide. */
+  --color-kakao: #fee500;
+}
+
+@utility btn-primary {
+  @apply rounded-lg bg-primary py-3 text-center font-semibold text-primary-foreground disabled:opacity-50;
 }

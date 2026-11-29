@@ -15,7 +15,7 @@ export function Avatar({ author }: { author: TreeCard['author'] }) {
       />
     )
   return (
-    <span className="flex size-full items-center justify-center font-semibold text-red-700">
+    <span className="flex size-full items-center justify-center font-semibold text-avatar-foreground">
       {author.nickname.slice(0, 1) || '🎁'}
     </span>
   )

@@ -12,9 +12,9 @@ type TreeLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready';
 
 const SPARKLE_CLASS: Record<SparkleLevel, string> = {
   0: '',
-  1: 'ring-2 ring-yellow-200 brightness-110',
-  2: 'ring-2 ring-yellow-300 brightness-125 shadow-[0_0_12px_#fde047]',
-  3: 'ring-4 ring-yellow-400 brightness-150 shadow-[0_0_20px_#facc15] motion-safe:animate-pulse',
+  1: 'ring-2 ring-sparkle-1 brightness-110',
+  2: 'ring-2 ring-sparkle-2 brightness-125 shadow-sparkle-2',
+  3: 'ring-4 ring-sparkle-3 brightness-150 shadow-sparkle-3 motion-safe:animate-pulse',
 }
 
 export function HomePage() {
@@ -47,7 +47,7 @@ export function HomePage() {
     <main className="flex flex-col items-center gap-4 px-4 pb-8">
       {tree.status === 'ready' && tree.count !== null && <Chip count={tree.count} />}
       {tree.status === 'loading' && (
-        <p className="flex aspect-[3/4] w-full items-center justify-center text-gray-500">트리를 불러오는 중이에요</p>
+        <p className="flex aspect-[3/4] w-full items-center justify-center text-muted">트리를 불러오는 중이에요</p>
       )}
       {tree.status === 'error' && (
         <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-3">
@@ -70,7 +70,7 @@ function Chip({ count }: { count: number }) {
   const [d] = useState(() => dDayKst(new Date()))
   const dLabel = d > 0 ? `D-${d}` : d === 0 ? 'D-DAY' : null
   return (
-    <p className="rounded-full bg-green-800 px-4 py-1.5 text-sm text-white">
+    <p className="rounded-full bg-accent px-4 py-1.5 text-sm text-accent-foreground">
       지금까지 걸린 마음 {count}개{dLabel && ` · ${dLabel}`}
     </p>
   )
@@ -78,10 +78,10 @@ function Chip({ count }: { count: number }) {
 
 function Tree({ cards }: { cards: TreeCard[] }) {
   if (cards.length === 0)
-    return <p className="flex aspect-[3/4] w-full items-center justify-center text-center text-gray-600">아직 걸린 카드가 없어요. 첫 카드를 걸어 보세요</p>
+    return <p className="flex aspect-[3/4] w-full items-center justify-center text-center text-subtle">아직 걸린 카드가 없어요. 첫 카드를 걸어 보세요</p>
   return (
     <div className="relative aspect-[3/4] w-full">
-      <div className="absolute inset-x-0 top-[4%] bottom-[6%] bg-green-700 [clip-path:polygon(50%_0,100%_100%,0_100%)]" />
+      <div className="absolute inset-x-0 top-[4%] bottom-[6%] bg-tree [clip-path:polygon(50%_0,100%_100%,0_100%)]" />
       {cards.slice(0, TREE_SLOTS.length).map((card, i) => (
         <Link
           key={card.id}
@@ -89,7 +89,7 @@ function Tree({ cards }: { cards: TreeCard[] }) {
           aria-label={`${card.author.nickname}의 카드`}
           data-sparkle={sparkleLevel(card.likeCount)}
           style={{ left: `${TREE_SLOTS[i].x}%`, top: `${TREE_SLOTS[i].y}%` }}
-          className={`absolute size-8 -translate-x-1/2 text-sm -translate-y-1/2 overflow-hidden rounded-full bg-red-100 ${SPARKLE_CLASS[sparkleLevel(card.likeCount)]}`}
+          className={`absolute size-8 -translate-x-1/2 text-sm -translate-y-1/2 overflow-hidden rounded-full bg-avatar ${SPARKLE_CLASS[sparkleLevel(card.likeCount)]}`}
         >
           <Avatar author={card.author} />
         </Link>
@@ -126,7 +126,7 @@ function HangCardButton() {
     }
   }, [userId, attempt])
 
-  const className = 'w-full rounded-lg bg-red-600 py-3 text-center font-semibold text-white'
+  const className = 'w-full btn-primary'
   const known = myCard?.userId === userId ? myCard : null
 
   // Sending a user with an unknown card to /cards/new would let them write a letter the unique user_id then rejects.
@@ -152,7 +152,7 @@ function HangCardButton() {
     : '/cards/new'
   if (!target)
     return (
-      <button type="button" disabled className={`${className} opacity-50`}>
+      <button type="button" disabled className={className}>
         확인 중…
       </button>
     )
