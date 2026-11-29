@@ -1,4 +1,5 @@
 import { Link, Outlet } from 'react-router'
+import { CarolButton } from '../features/carol/CarolButton'
 
 export function Layout() {
   return (
@@ -7,8 +8,7 @@ export function Layout() {
         <Link to="/" className="font-semibold">
           🎄 Christmas Gift For You
         </Link>
-        {/* FE-14 fills this slot */}
-        <span className="size-8" />
+        <CarolButton />
       </header>
       <Outlet />
     </div>
