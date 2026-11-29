@@ -1,6 +1,7 @@
 import { Link, Outlet } from 'react-router'
 import { CarolButton } from '../features/carol/CarolButton'
 import { MyGroupsButton } from '../features/group/MyGroupsButton'
+import { NotifySheetProvider } from '../features/notify/NotifySheetProvider'
 
 export function Layout() {
   return (
@@ -14,7 +15,9 @@ export function Layout() {
           <CarolButton />
         </div>
       </header>
-      <Outlet />
+      <NotifySheetProvider>
+        <Outlet />
+      </NotifySheetProvider>
     </div>
   )
 }
