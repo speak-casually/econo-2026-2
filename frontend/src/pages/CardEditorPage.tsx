@@ -220,9 +220,13 @@ function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
                 draft.template === t.id ? 'border-primary bg-primary-soft' : ''
               }`}
             >
-              <span className="text-2xl" aria-hidden>
-                {t.emoji}
-              </span>
+              {t.image ? (
+                <img src={t.image} alt="" className="size-8 object-contain" />
+              ) : (
+                <span className="text-2xl" aria-hidden>
+                  {t.emoji}
+                </span>
+              )}
               {t.label}
             </button>
           ))}

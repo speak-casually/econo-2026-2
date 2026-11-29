@@ -1,18 +1,21 @@
 import { errorCode, isBannedWord, isPermissionDenied, isUniqueViolation } from '../../lib/errors'
 import { countChars } from '../../lib/text'
 
+// image is the front art's URL (an import from src/assets or a /public path); the emoji shows until it is set.
+export type CardTemplate = { id: string; emoji: string; label: string; image?: string }
+
 // Placeholder set until the designer finalizes the cards.
 // Each id is stored in tree_cards.template, so never rename or remove one; swap only its art.
-export const CARD_TEMPLATES = [
+export const CARD_TEMPLATES: readonly CardTemplate[] = [
   { id: 'snowflake', emoji: '❄️', label: '눈 송이' },
   { id: 'sled', emoji: '🛷', label: '산타 썰매' },
   { id: 'house', emoji: '🏠', label: '따뜻한 집' },
   { id: 'snowman', emoji: '⛄', label: '눈사람' },
   { id: 'tree', emoji: '🎄', label: '크리스마스 트리' },
   { id: 'cookie', emoji: '🍪', label: '쿠키' },
-] as const
+]
 
-export type CardTemplate = (typeof CARD_TEMPLATES)[number]
+export const CARD_ASPECT = 'aspect-[4/3]'
 
 // The column is free text, so a card saved with a retired template still renders.
 export const cardTemplate = (id: string): CardTemplate =>
