@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/auth'
 import { FEATURES } from '../../config'
 import { resizeImage } from '../../lib/image'
@@ -75,13 +75,17 @@ export function GiftForm({
   initial,
   initialKind,
   readOnly,
+  resume = false,
 }: {
   mode: EditorMode
   initial: GiftDraft
   initialKind: GiftKind
   readOnly: boolean
+  // The box came back from the Kakao consent trip mid-save, so the save goes on.
+  resume?: boolean
 }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const openNotifySheet = useNotifySheet()
   const userId = useAuth().session?.user.id ?? ''
   const [draft, setDraft] = useState(initial)
@@ -98,6 +102,19 @@ export function GiftForm({
     photos.current = draft.photos
   })
   useEffect(() => () => photos.current.forEach(revokePreview), [])
+
+  // save waits on the sheet the consent callback reopened, then saves. The state is cleared so a reload or a
+  // revisit does not bring the box back.
+  const resumeSave = useEffectEvent(() => {
+    navigate(location.pathname + location.search, { replace: true, state: null })
+    void save()
+  })
+  const resumed = useRef(false)
+  useEffect(() => {
+    if (!resume || resumed.current) return
+    resumed.current = true
+    resumeSave()
+  }, [resume])
 
   const busy = submit.status === 'saving'
   // A rejection that a retry cannot fix keeps the letter readable for copying but sends nothing more.
