@@ -125,9 +125,10 @@ function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
   const [copyNote, setCopyNote] = useState<CopyNote>(null)
 
   const busy = submit.status === 'saving'
-  // After the deadline rejects a save, the letter stays readable for copying but nothing can be sent.
-  const closed = submit.status === 'failed' && submit.reason === 'closed'
-  const locked = busy || closed
+  // When the deadline or an existing card rejects a save, the letter stays readable for copying but nothing can be sent.
+  const kept = submit.status === 'failed' && (submit.reason === 'closed' || submit.reason === 'duplicate')
+  const duplicate = submit.status === 'failed' && submit.reason === 'duplicate'
+  const locked = busy || kept
 
   function edit(next: Partial<Draft>) {
     setDraft((d) => ({ ...d, ...next }))
@@ -154,22 +155,18 @@ function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
       navigate(`/cards/${savedId}`, { replace: true })
     } catch (e) {
       const reason = saveFailure(e)
-      if (reason === 'duplicate') return goToMyCard()
       console.error('card save failed', e)
-      if (reason === 'closed') showSide('back')
+      if (reason === 'closed' || reason === 'duplicate') showSide('back')
       setSubmit({ status: 'failed', reason })
     }
   }
 
   async function goToMyCard() {
-    try {
-      const myCardId = await fetchMyCard(userId)
-      window.alert(SAVE_FAILURE_MESSAGE.duplicate)
-      navigate(myCardId ? `/cards/${myCardId}` : '/', { replace: true })
-    } catch (e) {
+    const myCardId = await fetchMyCard(userId).catch((e) => {
       console.error('my card lookup failed', e)
-      setSubmit({ status: 'failed', reason: 'duplicate' })
-    }
+      return null
+    })
+    navigate(myCardId ? `/cards/${myCardId}` : '/')
   }
 
   async function remove() {
@@ -259,11 +256,18 @@ function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
         </p>
       )}
 
-      {closed && (
+      {kept && (
         <div className="flex flex-col items-center gap-1">
-          <button type="button" onClick={copyLetter} className="rounded-lg border px-4 py-2">
-            편지 복사
-          </button>
+          <div className="flex gap-2">
+            <button type="button" onClick={copyLetter} className="rounded-lg border px-4 py-2">
+              편지 복사
+            </button>
+            {duplicate && (
+              <button type="button" onClick={goToMyCard} className="rounded-lg border px-4 py-2">
+                내 카드 보기
+              </button>
+            )}
+          </div>
           {copyNote && (
             <p role="status" className="text-sm text-gray-600">
               {copyNote === 'copied' ? '편지를 복사했어요' : '복사하지 못했어요. 편지를 길게 눌러 직접 복사해 주세요'}
