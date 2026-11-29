@@ -6,6 +6,7 @@ import { CardEditorPage } from '../pages/CardEditorPage'
 import { CardViewPage } from '../pages/CardViewPage'
 import { HomePage } from '../pages/HomePage'
 import { LoginPage } from '../pages/LoginPage'
+import { ProfileSetupPage } from '../pages/ProfileSetupPage'
 import { Layout } from './Layout'
 import { NotFound, Placeholder } from './pages'
 
@@ -23,7 +24,7 @@ const screens: { path: string; access: Access; element: ReactNode }[] = [
   { path: '/', access: 'public', element: <HomePage /> },
   { path: '/login', access: 'public', element: <LoginPage /> },
   { path: '/auth/callback', access: 'public', element: <AuthCallbackPage /> },
-  { path: '/profile/setup', access: 'auth', element: <Placeholder name="프로필 설정" /> },
+  { path: '/profile/setup', access: 'auth', element: <ProfileSetupPage /> },
   { path: '/cards', access: 'public', element: <Placeholder name="카드 목록" /> },
   { path: '/cards/new', access: 'profile', element: <CardEditorPage /> },
   { path: '/cards/:id', access: 'public', element: <CardViewPage /> },
