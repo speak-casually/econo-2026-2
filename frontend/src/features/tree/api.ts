@@ -1,12 +1,12 @@
 import type { Json, Tables } from '../../lib/database.types'
 import { isUniqueViolation } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
-import { pageRange } from './card'
+import { pageRange, type StoredTemplate } from './card'
 
 export type TreeCard = {
   id: string
   userId: string
-  template: string
+  template: StoredTemplate
   drawingPath: string | null
   stickers: Json
   letter: string
@@ -16,7 +16,7 @@ export type TreeCard = {
   author: { nickname: string; avatarPath: string | null }
 }
 
-export type CardInput = { template: string; letter: string }
+export type CardInput = { template: StoredTemplate; letter: string }
 
 const CARD_SELECT = '*, profiles!tree_cards_user_id_fkey(nickname, avatar_path)'
 

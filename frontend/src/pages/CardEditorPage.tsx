@@ -4,6 +4,7 @@ import { useAuth } from '../auth/auth'
 import { createCard, deleteCard, fetchCard, fetchMyCard, updateCard, type CardInput, type TreeCard } from '../features/tree/api'
 import {
   CARD_TEMPLATES,
+  cardTemplate,
   draftFrom,
   LETTER_MAX,
   LETTER_PROBLEM_MESSAGE,
@@ -124,6 +125,8 @@ function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
   const kept = submit.status === 'failed' && (submit.reason === 'closed' || submit.reason === 'duplicate')
   const duplicate = submit.status === 'failed' && submit.reason === 'duplicate'
   const locked = busy || kept
+  // An unknown stored id previews as the fallback, so mark that tile; the stored id is saved until another is picked.
+  const shownTemplate = cardTemplate(draft.template).id
 
   function edit(next: Partial<CardInput>) {
     setDraft((d) => ({ ...d, ...next }))
@@ -213,11 +216,11 @@ function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
             <button
               key={t.id}
               type="button"
-              aria-pressed={draft.template === t.id}
+              aria-pressed={shownTemplate === t.id}
               disabled={locked}
               onClick={() => edit({ template: t.id })}
               className={`flex flex-col items-center gap-1 rounded-lg border py-3 text-sm disabled:opacity-50 ${
-                draft.template === t.id ? 'border-primary bg-primary-soft' : ''
+                shownTemplate === t.id ? 'border-primary bg-primary-soft' : ''
               }`}
             >
               {t.image ? (

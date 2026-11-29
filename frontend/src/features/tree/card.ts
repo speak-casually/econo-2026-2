@@ -2,7 +2,10 @@ import { errorCode, isBannedWord, isPermissionDenied, isUniqueViolation } from '
 import { countChars } from '../../lib/text'
 
 // image is the front art's URL (an import from src/assets or a /public path); the emoji shows until it is set.
-export type CardTemplate = { id: string; emoji: string; label: string; image?: string }
+export type TemplateId = 'snowflake' | 'sled' | 'house' | 'snowman' | 'tree' | 'cookie'
+export type CardTemplate = { id: TemplateId; emoji: string; label: string; image?: string }
+// A stored value may be an id this build no longer offers.
+export type StoredTemplate = TemplateId | (string & {})
 
 // Placeholder set until the designer finalizes the cards.
 // Each id is stored in tree_cards.template, so never rename or remove one; swap only its art.
@@ -18,11 +21,11 @@ export const CARD_TEMPLATES: readonly CardTemplate[] = [
 export const CARD_ASPECT = 'aspect-[4/3]'
 
 // The column is free text, so a card saved with a retired template still renders.
-export const cardTemplate = (id: string): CardTemplate =>
+export const cardTemplate = (id: StoredTemplate): CardTemplate =>
   CARD_TEMPLATES.find((t) => t.id === id) ?? CARD_TEMPLATES[0]
 
 // Keeps a stored id this build doesn't know, so saving only the letter doesn't overwrite it with the fallback.
-export const draftFrom = (card: { template: string; letter: string } | null) => ({
+export const draftFrom = (card: { template: StoredTemplate; letter: string } | null) => ({
   template: card?.template ?? CARD_TEMPLATES[0].id,
   letter: card?.letter ?? '',
 })
