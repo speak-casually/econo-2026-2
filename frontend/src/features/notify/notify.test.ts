@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { kakaoConsentUrl, notifyPromptTiming, validateEmail } from './notify'
+import { kakaoConsentUrl, notifyPromptTiming, notifyRow, validateEmail } from './notify'
 
 test('with no channel before open time, a first save asks after saving and a later save asks before', () => {
   expect(notifyPromptTiming({ channel: null, beforeOpen: true, hasSaved: false })).toBe('after_save')
@@ -40,4 +40,20 @@ test('the consent URL asks Kakao for talk_message only and comes back to the con
   expect(url.searchParams.get('state')).toBe('s 1')
   expect(url.searchParams.get('redirect_uri')).toBe('https://gift.example/auth/kakao-consent')
   expect(url.search).toContain('redirect_uri=https%3A%2F%2Fgift.example%2Fauth%2Fkakao-consent')
+})
+
+test('the my page shows the saved channel, or that none is picked yet', () => {
+  expect(notifyRow({ channel: 'kakao', email: null }, 'gifting')?.value).toBe('카카오톡')
+  expect(notifyRow({ channel: 'email', email: 'a@b.co' }, 'gifting')?.value).toBe('이메일 · a@b.co')
+  expect(notifyRow({ channel: null, email: null }, 'gifting')?.value).toBe('아직 고르지 않았어요')
+})
+
+test('the channel can change until open time and not after', () => {
+  expect(notifyRow({ channel: 'email', email: 'a@b.co' }, 'gifting')?.canChange).toBe(true)
+  expect(notifyRow({ channel: null, email: null }, 'waiting')?.canChange).toBe(true)
+  expect(notifyRow({ channel: 'kakao', email: null }, 'opened')).toEqual({ value: '카카오톡', canChange: false })
+})
+
+test('the my page hides the notify row while the backend has nowhere to save a channel', () => {
+  expect(notifyRow(null, 'gifting')).toBeNull()
 })

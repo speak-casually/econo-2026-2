@@ -13,9 +13,9 @@ export function KakaoConsentCallbackPage() {
   useEffect(() => {
     if (started.current) return
     started.current = true
-    finishKakaoConsent(location.search, location.origin).then(({ to, returnState, outcome }) => {
-      navigate(to, { replace: true, state: returnState })
-      openNotifySheet({ consent: outcome, returnState })
+    finishKakaoConsent(location.search, location.origin).then(({ to, reopen }) => {
+      navigate(to, { replace: true, state: reopen.returnState })
+      openNotifySheet(reopen)
     })
   }, [navigate, openNotifySheet])
 

@@ -15,25 +15,26 @@ import {
   type NotifySettings,
 } from './notify'
 
-type SheetLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; kakaoReady: boolean }
+// required: nothing closes the sheet until a channel is saved.
+type SheetLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; kakaoReady: boolean; required: boolean }
 
-// Without onClose this is the required sheet: nothing closes it until a channel is saved, and it calls onDone
-// at once when a channel is already saved or the backend has nowhere to save one. With onClose (FE-12) it shows
-// the saved channel and closes like any sheet.
+// The sheet asks for a channel and stays until one is saved. It calls onDone at once when the backend has nowhere
+// to save one, or, unless change is set, when a channel is already saved. With change (FE-12) it opens on the
+// saved channel and then closes like any sheet; closing calls onDone(false).
 export function NotifyChannelSheet({
   userId,
   accountEmail,
   consent,
   returnState,
+  change,
   onDone,
-  onClose,
 }: {
   userId: string
   accountEmail: string
   consent?: ConsentOutcome
   returnState?: unknown
+  change: boolean
   onDone(goOn: boolean): void
-  onClose?(): void
 }) {
   const navigate = useNavigate()
   const [load, setLoad] = useState<SheetLoad>({ status: 'loading' })
@@ -43,13 +44,12 @@ export function NotifyChannelSheet({
   const [saving, setSaving] = useState(false)
   const [note, setNote] = useState<string | null>(consent && consent !== 'connected' ? CONSENT_MESSAGE[consent] : null)
   const leaving = useRef(false)
-  const required = !onClose
 
   const skip = useEffectEvent(() => onDone(true))
   const loaded = useEffectEvent((settings: NotifySettings, kakaoReady: boolean) => {
     if (settings.email) setEmail(settings.email)
     setChoice(consent === 'connected' && kakaoReady ? 'kakao' : settings.channel)
-    setLoad({ status: 'ready', kakaoReady })
+    setLoad({ status: 'ready', kakaoReady, required: !settings.channel })
   })
 
   useEffect(() => {
@@ -57,7 +57,7 @@ export function NotifyChannelSheet({
     async function run() {
       const settings = await fetchNotifySettings(userId)
       if (stale) return
-      if (!settings || (required && settings.channel)) return skip()
+      if (!settings || (!change && settings.channel)) return skip()
       const kakaoReady = await fetchKakaoReady()
       if (!stale) loaded(settings, kakaoReady)
     }
@@ -68,9 +68,10 @@ export function NotifyChannelSheet({
     return () => {
       stale = true
     }
-  }, [userId, required, attempt])
+  }, [userId, change, attempt])
 
   const shown = load.status !== 'loading'
+  const required = load.status === 'ready' ? load.required : !change
   // The back button is an in-app navigation the router can refuse; the sheet stays and so does the page under it.
   const blocker = useBlocker(() => shown && required && !leaving.current)
   useEffect(() => {
@@ -84,7 +85,7 @@ export function NotifyChannelSheet({
   const canSave = !saving && (choice === 'kakao' ? kakaoReady : choice === 'email' && !emailProblem)
 
   function allowKakao() {
-    const failed = startKakaoConsent(returnState)
+    const failed = startKakaoConsent({ returnState, change })
     if (failed) setNote(CONSENT_MESSAGE[failed])
   }
 
@@ -126,7 +127,7 @@ export function NotifyChannelSheet({
       aria-labelledby="notify-sheet-title"
       onCancel={(e) => required && e.preventDefault()}
       // Chromium may skip cancel on a repeated Escape and close anyway; the required sheet opens itself again.
-      onClose={(e) => (required ? e.currentTarget.showModal() : onClose?.())}
+      onClose={(e) => (required ? e.currentTarget.showModal() : onDone(false))}
       // A click on the backdrop lands on the dialog element itself.
       onClick={(e) => !required && e.target === e.currentTarget && e.currentTarget.close()}
       className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-backdrop"
@@ -214,7 +215,7 @@ export function NotifyChannelSheet({
           </>
         )}
 
-        {onClose && (
+        {!required && (
           <form method="dialog">
             <button type="submit" className="w-full py-2 text-sm text-muted underline">
               닫기
