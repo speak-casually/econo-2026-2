@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { Avatar } from '../features/tree/Avatar'
 import { countVisibleCards, fetchMyCard, fetchRandomCards, type TreeCard } from '../features/tree/api'
-import { sparkleLevel, TREE_SLOTS, type SparkleLevel } from '../features/tree/tree'
+import { sparkleLevel, TREE, TREE_CARD_LIMIT, type SparkleLevel } from '../features/tree/tree'
 import { supabase } from '../lib/supabase'
 import { dDayKst } from '../lib/time'
 
@@ -23,7 +23,7 @@ export function HomePage() {
 
   useEffect(() => {
     let stale = false
-    Promise.allSettled([fetchRandomCards(50), countVisibleCards()]).then(([cards, count]) => {
+    Promise.allSettled([fetchRandomCards(TREE_CARD_LIMIT), countVisibleCards()]).then(([cards, count]) => {
       if (count.status === 'rejected') console.error('card count failed', count.reason)
       if (cards.status === 'rejected') console.error('tree load failed', cards.reason)
       if (stale) return
@@ -47,10 +47,10 @@ export function HomePage() {
     <main className="flex flex-col items-center gap-4 px-4 pb-8">
       {tree.status === 'ready' && tree.count !== null && <Chip count={tree.count} />}
       {tree.status === 'loading' && (
-        <p className="flex aspect-[3/4] w-full items-center justify-center text-muted">트리를 불러오는 중이에요</p>
+        <p className={`flex ${TREE.aspect} w-full items-center justify-center text-muted`}>트리를 불러오는 중이에요</p>
       )}
       {tree.status === 'error' && (
-        <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-3">
+        <div className={`flex ${TREE.aspect} w-full flex-col items-center justify-center gap-3`}>
           <p>트리를 불러오지 못했어요</p>
           <button type="button" onClick={retry} className="rounded-lg border px-4 py-2">
             다시 시도
@@ -78,17 +78,17 @@ function Chip({ count }: { count: number }) {
 
 function Tree({ cards }: { cards: TreeCard[] }) {
   if (cards.length === 0)
-    return <p className="flex aspect-[3/4] w-full items-center justify-center text-center text-subtle">아직 걸린 카드가 없어요. 첫 카드를 걸어 보세요</p>
+    return <p className={`flex ${TREE.aspect} w-full items-center justify-center text-center text-subtle`}>아직 걸린 카드가 없어요. 첫 카드를 걸어 보세요</p>
   return (
-    <div className="relative aspect-[3/4] w-full">
-      <div className="absolute inset-x-0 top-[4%] bottom-[6%] bg-tree [clip-path:polygon(50%_0,100%_100%,0_100%)]" />
-      {cards.slice(0, TREE_SLOTS.length).map((card, i) => (
+    <div className={`relative ${TREE.aspect} w-full`}>
+      <div className={TREE.art} />
+      {cards.slice(0, TREE.slots.length).map((card, i) => (
         <Link
           key={card.id}
           to={`/cards/${card.id}`}
           aria-label={`${card.author.nickname}의 카드`}
           data-sparkle={sparkleLevel(card.likeCount)}
-          style={{ left: `${TREE_SLOTS[i].x}%`, top: `${TREE_SLOTS[i].y}%` }}
+          style={{ left: `${TREE.slots[i].x}%`, top: `${TREE.slots[i].y}%` }}
           className={`absolute size-8 -translate-x-1/2 text-sm -translate-y-1/2 overflow-hidden rounded-full bg-avatar ${SPARKLE_CLASS[sparkleLevel(card.likeCount)]}`}
         >
           <Avatar author={card.author} />
