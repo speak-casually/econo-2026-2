@@ -4,6 +4,7 @@ import {
   CREATE_FAILURE_MESSAGE,
   createFailure,
   createGroup,
+  GROUP_MEMBER_MAX,
   GROUP_NAME_MAX,
   validateGroupName,
   type CreatedGroup,
@@ -11,9 +12,11 @@ import {
 } from '../features/group/group'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { countChars } from '../lib/text'
-import { fetchAppConfig, phaseAt } from '../lib/time'
+import { errorMessage } from '../lib/errors'
+import { supabase } from '../lib/supabase'
+import { fetchAppConfig, formatKst, phaseAt } from '../lib/time'
 
-type Load = 'loading' | 'error' | 'closed' | 'open'
+type Load = { status: 'loading' | 'error' | 'closed' } | { status: 'open'; openAt: Date }
 
 type Submit =
   | { status: 'idle' }
@@ -22,16 +25,18 @@ type Submit =
   | { status: 'created'; group: CreatedGroup; name: string }
 
 export function GroupCreatePage() {
-  const [load, setLoad] = useState<Load>('loading')
+  const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let stale = false
     fetchAppConfig().then(
-      (config) => !stale && setLoad(phaseAt(config, new Date()) === 'gifting' ? 'open' : 'closed'),
+      (config) =>
+        !stale &&
+        setLoad(phaseAt(config, new Date()) === 'gifting' ? { status: 'open', openAt: config.openAt } : { status: 'closed' }),
       (e) => {
         console.error('app config load failed', e)
-        if (!stale) setLoad('error')
+        if (!stale) setLoad({ status: 'error' })
       },
     )
     return () => {
@@ -39,7 +44,7 @@ export function GroupCreatePage() {
     }
   }, [attempt])
 
-  switch (load) {
+  switch (load.status) {
     case 'loading':
       return <p className="px-4 py-16 text-center text-muted">불러오는 중이에요</p>
     case 'error':
@@ -49,7 +54,7 @@ export function GroupCreatePage() {
           <button
             type="button"
             onClick={() => {
-              setLoad('loading')
+              setLoad({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
             className="rounded-lg border px-4 py-2"
@@ -68,11 +73,11 @@ export function GroupCreatePage() {
         </main>
       )
     case 'open':
-      return <GroupForm />
+      return <GroupForm openAt={load.openAt} onClosed={() => setLoad({ status: 'closed' })} />
   }
 }
 
-function GroupForm() {
+function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
   const navigate = useNavigate()
   const [name, setName] = useState('')
   const [allManito, setAllManito] = useState(false)
@@ -94,7 +99,12 @@ function GroupForm() {
       setSubmit({ status: 'created', group, name: name.trim() })
     } catch (err) {
       console.error('group create failed', err)
-      setSubmit({ status: 'failed', reason: createFailure(err) })
+      // RequireProfile sends the dropped session to /login and back here.
+      if (errorMessage(err) === 'not_authenticated') return void supabase.auth.signOut({ scope: 'local' })
+      const reason = createFailure(err)
+      // The deadline will not move on a retry, so show the closed screen instead of a live 만들기.
+      if (reason === 'closed') return onClosed()
+      setSubmit({ status: 'failed', reason })
     }
   }
 
@@ -143,8 +153,8 @@ function GroupForm() {
         </div>
 
         <ul className="flex flex-col gap-1 rounded-lg bg-primary-soft p-3 text-sm">
-          <li>12/25 12:25에 모든 선물이 함께 열려요</li>
-          <li>최대 30명 · 만든 사람도 일반 멤버예요</li>
+          <li>{formatKst(openAt)}에 모든 선물이 함께 열려요</li>
+          <li>최대 {GROUP_MEMBER_MAX}명 · 만든 사람도 일반 멤버예요</li>
         </ul>
 
         {problem === 'too_long' && (

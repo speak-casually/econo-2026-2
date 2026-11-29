@@ -13,6 +13,7 @@ const home = (over: Partial<GroupHome['group']> = {}, phase: Phase = 'gifting'):
   myManitoBoxId: null,
   draw: null,
   phase,
+  openAt: new Date('2026-12-25T12:25:00+09:00'),
 })
 
 const text = (ui: React.ReactNode) =>
@@ -32,6 +33,13 @@ test('an all-manito group alone shows its own empty copy', () =>
     '친구를 초대해야 내 마니또 선물이 전달돼요',
   ))
 
+test('alone after the deadline, the copy drops the invite and the chip shows open_at in KST', () => {
+  const shown = text(<GroupHomeView home={home({}, 'waiting')} me="me" />)
+  expect(shown).toContain('아무도 참여하지 않아 주고받은 선물이 없어요')
+  expect(shown).not.toContain('초대')
+  expect(shown).toContain('12/25 12:25 개봉')
+})
+
 test('with a friend the map shows each house, mine as 내 집', () => {
   const shown = text(<GroupHomeView home={home({ members: [me, friend] })} me="me" />)
   expect(shown).toContain('내 집')
@@ -46,6 +54,7 @@ test('a house shows its boxes with no count', () => {
     boxIds: ['a', 'b', 'c', 'd'],
     sentBoxId: null,
     phase: 'gifting' as const,
+    openAt: new Date('2026-12-25T12:25:00+09:00'),
   }
   const shown = text(<HouseView house={house} me="me" />)
   expect(shown).toContain('산타님의 집')

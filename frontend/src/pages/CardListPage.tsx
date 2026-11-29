@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Avatar } from '../features/tree/Avatar'
 import { CardPreview } from '../features/tree/CardPreview'
-import { countVisibleCards, fetchCardsPage, fetchRandomCards, type TreeCard } from '../features/tree/api'
+import { countVisibleCards, fetchCardsPage, fetchRandomCards, type CardsPage, type TreeCard } from '../features/tree/api'
 import { TREE_CARD_LIMIT } from '../features/tree/tree'
 
 type CardSort = 'random' | 'likes' | 'latest'
@@ -10,10 +10,10 @@ type CardSort = 'random' | 'likes' | 'latest'
 const PAGE_SIZE = 20
 
 // pageSize null: one random batch with no further pages, reshuffled on demand instead.
-const SORTS: Record<CardSort, { label: string; fetch: (page: number) => Promise<TreeCard[]>; pageSize: number | null }> = {
-  random: { label: '무작위', fetch: () => fetchRandomCards(TREE_CARD_LIMIT), pageSize: null },
-  likes: { label: '좋아요순', fetch: (page) => fetchCardsPage('likes', page, PAGE_SIZE), pageSize: PAGE_SIZE },
-  latest: { label: '최신순', fetch: (page) => fetchCardsPage('latest', page, PAGE_SIZE), pageSize: PAGE_SIZE },
+const SORTS: Record<CardSort, { label: string; fetch: (after: string | null) => Promise<CardsPage>; pageSize: number | null }> = {
+  random: { label: '무작위', fetch: async () => ({ cards: await fetchRandomCards(TREE_CARD_LIMIT), after: '' }), pageSize: null },
+  likes: { label: '좋아요순', fetch: (after) => fetchCardsPage('likes', after, PAGE_SIZE), pageSize: PAGE_SIZE },
+  latest: { label: '최신순', fetch: (after) => fetchCardsPage('latest', after, PAGE_SIZE), pageSize: PAGE_SIZE },
 }
 
 const isSort = (value: string | null): value is CardSort => value !== null && Object.hasOwn(SORTS, value)
@@ -23,7 +23,7 @@ type More = 'idle' | 'loading' | 'error' | 'done'
 type ListLoad =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'ready'; cards: TreeCard[]; page: number; more: More }
+  | { status: 'ready'; cards: TreeCard[]; after: string; more: More }
 
 const moreAfter = (fetched: TreeCard[], pageSize: number | null): More =>
   pageSize !== null && fetched.length === pageSize ? 'idle' : 'done'
@@ -58,7 +58,17 @@ export function CardListPage() {
             type="button"
             role="tab"
             aria-selected={sort === s}
-            onClick={() => setParams(s === 'random' ? {} : { sort: s }, { replace: true })}
+            onClick={() =>
+              setParams(
+                (p) => {
+                  const next = new URLSearchParams(p)
+                  if (s === 'random') next.delete('sort')
+                  else next.set('sort', s)
+                  return next
+                },
+                { replace: true },
+              )
+            }
             className={`rounded-md py-2 text-sm ${sort === s ? 'bg-accent text-accent-foreground' : ''}`}
           >
             {SORTS[s].label}
@@ -79,8 +89,8 @@ function CardList({ sort }: { sort: CardSort }) {
 
   useEffect(() => {
     let stale = false
-    fetch(0).then(
-      (cards) => !stale && setList({ status: 'ready', cards, page: 0, more: moreAfter(cards, pageSize) }),
+    fetch(null).then(
+      ({ cards, after }) => !stale && setList({ status: 'ready', cards, after, more: moreAfter(cards, pageSize) }),
       (e) => {
         console.error('card list load failed', e)
         if (!stale) setList({ status: 'error' })
@@ -91,20 +101,20 @@ function CardList({ sort }: { sort: CardSort }) {
     }
   }, [fetch, pageSize, attempt])
 
-  const nextPage = list.status === 'ready' && list.more === 'loading' ? list.page + 1 : null
+  const nextAfter = list.status === 'ready' && list.more === 'loading' ? list.after : null
 
   useEffect(() => {
-    if (nextPage === null) return
+    if (nextAfter === null) return
     let stale = false
-    fetch(nextPage).then(
-      (fetched) => {
+    fetch(nextAfter).then(
+      ({ cards: fetched, after }) => {
         if (stale) return
         setList((l) => {
           if (l.status !== 'ready') return l
-          // Likes can change between page loads and shift a card onto the next page; React keys must stay unique.
+          // A card liked past the cursor can come back on a later page; React keys must stay unique.
           const seen = new Set(l.cards.map((c) => c.id))
           const cards = [...l.cards, ...fetched.filter((c) => !seen.has(c.id))]
-          return { status: 'ready', cards, page: nextPage, more: moreAfter(fetched, pageSize) }
+          return { status: 'ready', cards, after, more: moreAfter(fetched, pageSize) }
         })
       },
       (e) => {
@@ -115,7 +125,7 @@ function CardList({ sort }: { sort: CardSort }) {
     return () => {
       stale = true
     }
-  }, [fetch, pageSize, nextPage])
+  }, [fetch, pageSize, nextAfter])
 
   const idle = list.status === 'ready' && list.more === 'idle'
 
@@ -136,6 +146,8 @@ function CardList({ sort }: { sort: CardSort }) {
     setList({ status: 'loading' })
     setAttempt((n) => n + 1)
   }
+
+  const deckIds = list.status === 'ready' ? list.cards.map((c) => c.id) : []
 
   const loadMore = () => setList((l) => (l.status === 'ready' ? { ...l, more: 'loading' } : l))
 
@@ -165,7 +177,7 @@ function CardList({ sort }: { sort: CardSort }) {
               <li key={card.id}>
                 <Link
                   to={`/cards/${card.id}`}
-                  state={{ deck: { ids: list.cards.map((c) => c.id), index: i } }}
+                  state={{ deck: { ids: deckIds, index: i } }}
                   className="flex flex-col gap-1.5"
                 >
                   <CardPreview template={card.template} letter={card.letter} flipped={false} />
