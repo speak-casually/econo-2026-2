@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { supabase } from '../lib/supabase'
-import { authErrorFrom, saveKakaoToken } from './auth'
+import { authErrorFrom, postLoginPath, saveKakaoToken } from './auth'
 
 vi.mock('../lib/supabase', () => ({ supabase: { functions: { invoke: vi.fn() } } }))
 const invoke = vi.mocked(supabase.functions.invoke)
@@ -41,4 +41,9 @@ test('a callback error in the hash is a failed login', () => {
 test('a normal callback is not an error', () => {
   expect(authErrorFrom({ search: '?code=abc', hash: '' })).toBe(false)
   expect(authErrorFrom({ search: '', hash: '#access_token=t&refresh_token=r' })).toBe(false)
+})
+
+test('a user without a profile keeps the destination through profile setup', () => {
+  expect(postLoginPath(null, '/g/abc?join=1')).toBe('/profile/setup?returnTo=%2Fg%2Fabc%3Fjoin%3D1')
+  expect(postLoginPath(null, '/')).toBe('/profile/setup')
 })
