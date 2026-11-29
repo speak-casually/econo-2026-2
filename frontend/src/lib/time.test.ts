@@ -27,4 +27,4 @@ test.each([
   ['2026-12-25T03:25:00Z', 'opened'],
 ])('phaseAt(%s) = %s', (iso, phase) => expect(phaseAt(config, new Date(iso))).toBe(phase))
 
-test('formatKst shows KST month/day hour:minute', () => expect(formatKst(new Date('2026-12-25T03:25:00Z'))).toBe('12/25 12:25'))
+test('formatKst', () => expect(formatKst(new Date('2026-12-25T03:25:00Z'))).toBe('12/25 12:25'))

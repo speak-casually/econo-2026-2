@@ -8,16 +8,18 @@ export function MyGroupsButton() {
   const { session, loading } = useAuth()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   async function go() {
     if (!session) return navigate(myGroupsTarget(null))
     setBusy(true)
+    setFailed(false)
     try {
       navigate(myGroupsTarget(await fetchMyGroups(session.user.id)))
     } catch (e) {
       console.error('my groups load failed', e)
-      // The my page lists every group and shows its own load error.
-      navigate('/me')
+      // Stay on this screen; the label turns into a retry.
+      setFailed(true)
     } finally {
       setBusy(false)
     }
@@ -30,7 +32,12 @@ export function MyGroupsButton() {
       disabled={loading || busy}
       className="h-8 shrink-0 rounded-full border px-3 text-sm disabled:opacity-50"
     >
-      내 그룹
+      {failed ? '다시 시도' : '내 그룹'}
+      {failed && (
+        <span role="alert" className="sr-only">
+          내 그룹을 불러오지 못했어요
+        </span>
+      )}
     </button>
   )
 }
