@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import {
@@ -8,10 +8,10 @@ import {
   uploadAvatar,
   validateNickname,
 } from '../features/profile/profile'
+import { AvatarField, NicknameField } from '../features/profile/ProfileFields'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
 import { resizeImage } from '../lib/image'
 import { safeReturnTo } from '../lib/returnTo'
-import { countChars, initial } from '../lib/text'
 
 // path is set once uploaded, so a retry after a failed save does not upload the same photo twice.
 type Photo = { blob: Blob; url: string; path: string | null }
@@ -43,10 +43,7 @@ export function ProfileSetupPage() {
   const busy = submit.status === 'saving' || photoBusy
   const ready = !problem && privacy && age14 && !busy
 
-  async function pickPhoto(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = '' // Picking the same file again still fires change.
-    if (!file) return
+  async function pickPhoto(file: File) {
     setPhotoBusy(true)
     try {
       const blob = await resizeImage(file, AVATAR_MAX_EDGE)
@@ -90,7 +87,6 @@ export function ProfileSetupPage() {
     }
   }
 
-  const length = countChars(nickname.trim())
   const message =
     submit.status === 'photo_failed' ? PHOTO_FAILED : submit.status === 'failed' ? SAVE_FAILURE_MESSAGE.failed : null
 
@@ -101,50 +97,23 @@ export function ProfileSetupPage() {
         <p className="text-sm text-subtle">트리와 그룹에서 이렇게 보여요</p>
       </div>
 
-      <section className="flex flex-col items-center gap-3">
-        <span className="flex size-24 items-center justify-center overflow-hidden rounded-full bg-avatar text-3xl font-semibold text-avatar-foreground">
-          {photo ? <img src={photo.url} alt="고른 프로필 사진" className="size-full object-cover" /> : (initial(nickname) || '🎁')}
-        </span>
-        <div className="flex gap-2">
-          <label
-            className={`rounded-lg border px-4 py-2 text-sm ${busy ? 'opacity-50' : 'cursor-pointer'}`}
-          >
-            {photoBusy ? '사진 준비 중…' : '사진 올리기'}
-            <input type="file" accept="image/*" onChange={pickPhoto} disabled={busy} className="sr-only" />
-          </label>
-          <button
-            type="button"
-            onClick={skipPhoto}
-            disabled={busy}
-            aria-pressed={!photo}
-            className={`rounded-lg border px-4 py-2 text-sm disabled:opacity-50 ${photo ? '' : 'border-primary bg-primary-soft'}`}
-          >
-            건너뛰기(기본 이미지)
-          </button>
-        </div>
-        <p className="text-xs text-muted">닉네임과 프로필 사진은 모든 사람에게 보여요</p>
-      </section>
+      <AvatarField
+        src={photo?.url ?? null}
+        nickname={nickname}
+        isDefault={!photo}
+        defaultLabel="건너뛰기(기본 이미지)"
+        picking={photoBusy}
+        disabled={busy}
+        onFile={pickPhoto}
+        onDefault={skipPhoto}
+      />
 
-      <section className="flex flex-col gap-1">
-        <label htmlFor="nickname" className="font-semibold">
-          닉네임
-        </label>
-        {/* No maxLength: it counts UTF-16 units and would cut emoji short; validateNickname counts code points. */}
-        <input
-          id="nickname"
-          value={nickname}
-          onChange={(e) => setNickname(e.target.value)}
-          readOnly={submit.status === 'saving'}
-          autoComplete="nickname"
-          className="rounded-lg border px-3 py-2"
-        />
-        <div className="flex justify-between text-xs">
-          <span className="text-muted">최대 {NICKNAME_MAX}자 · 나중에 마이페이지에서 바꿀 수 있어요</span>
-          <span className={problem === 'too_long' ? 'text-danger' : 'text-muted'}>
-            {length}/{NICKNAME_MAX}
-          </span>
-        </div>
-      </section>
+      <NicknameField
+        value={nickname}
+        hint={`최대 ${NICKNAME_MAX}자 · 나중에 마이페이지에서 바꿀 수 있어요`}
+        readOnly={submit.status === 'saving'}
+        onChange={setNickname}
+      />
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
