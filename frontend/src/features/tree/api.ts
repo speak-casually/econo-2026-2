@@ -83,8 +83,9 @@ export async function updateCard(id: string, { template, letter }: CardInput): P
   if (error) throw error
 }
 
+// Same as updateCard: 0 rows deleted (RLS, already gone) becomes an error instead of a silent success.
 export async function deleteCard(id: string): Promise<void> {
-  const { error } = await supabase.from('tree_cards').delete().eq('id', id)
+  const { error } = await supabase.from('tree_cards').delete().eq('id', id).select('id').single()
   if (error) throw error
 }
 
