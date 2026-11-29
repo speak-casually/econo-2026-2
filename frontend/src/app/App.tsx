@@ -15,7 +15,7 @@ import { LoginPage } from '../pages/LoginPage'
 import { OpenPage } from '../pages/OpenPage'
 import { ProfileSetupPage } from '../pages/ProfileSetupPage'
 import { Layout } from './Layout'
-import { NotFound, Placeholder } from './pages'
+import { CarolCreditsPage, NotFound, Placeholder } from './pages'
 
 // public: anyone. auth: signed in. profile: signed in with a profile.
 type Access = 'public' | 'auth' | 'profile'
@@ -45,6 +45,7 @@ const screens: { path: string; access: Access; element: ReactNode }[] = [
   { path: '/groups/:groupId/gifts/:boxId/edit', access: 'profile', element: <GiftEditorPage /> },
   { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage /> },
   { path: '/me', access: 'profile', element: <Placeholder name="마이페이지" /> },
+  { path: '/credits', access: 'public', element: <CarolCreditsPage /> },
   { path: '/admin', access: 'profile', element: <Placeholder name="관리 화면" /> },
 ]
 

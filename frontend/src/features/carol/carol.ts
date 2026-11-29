@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 
-// Played in order, then from the top. Each file also needs a row in public/carols/CREDITS.md.
+// Played in order, then from the top. Put each file in public/carols/ and give it a row in
+// public/carols/CREDITS.md, which the 캐롤 출처 page (/credits) shows as is.
 export const CAROL_TRACKS: string[] = []
 
 // pausedBy holds every caller that asked for silence; playback waits until all of them resume.
