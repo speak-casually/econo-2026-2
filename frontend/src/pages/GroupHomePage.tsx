@@ -92,8 +92,9 @@ export function HousePage() {
 
 type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'not_member' } | { status: 'ready'; data: T }
 
-// Callers key it by the URL params, so a new group or house starts from loading.
-function GroupLoader<T>({ load, children }: { load(): Promise<T | null>; children(data: T): ReactNode }) {
+// Callers key it by the URL params, so a new group or house starts from loading. load returns null when I am
+// not a member of the group.
+export function GroupLoader<T>({ load, children }: { load(): Promise<T | null>; children(data: T): ReactNode }) {
   const [state, setState] = useState<Load<T>>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const loadNow = useEffectEvent(load)
