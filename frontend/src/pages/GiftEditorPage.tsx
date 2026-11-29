@@ -158,6 +158,7 @@ function GiftEditorView({ load }: { load: GiftLoad }) {
           initial={box ? draftFrom(box, load.previews, load.musicMeta) : emptyDraft()}
           initialKind={kind}
           readOnly={load.readOnly}
+          resume={!!carried}
         />
       )
     }
