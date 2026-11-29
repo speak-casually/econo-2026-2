@@ -14,7 +14,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(s)
       if (event === 'SIGNED_OUT') setKakaoMessageConsent(null)
       // Deferred: awaiting another supabase call inside this callback deadlocks the auth lock.
-      if (event === 'SIGNED_IN' && s) setTimeout(() => saveKakaoToken(s).then(setKakaoMessageConsent))
+      if (event === 'SIGNED_IN' && s) setTimeout(() => saveKakaoToken(s).then((c) => c !== null && setKakaoMessageConsent(c)))
     })
     return () => data.subscription.unsubscribe()
   }, [])
@@ -32,7 +32,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!userId) return
     // Only an error goes back to loading; refreshing a loaded profile keeps the screen up.
     setLoad((l) => (l?.status === 'error' ? null : l))
-    setLoad(await loadProfile(userId))
+    const next = await loadProfile(userId)
+    setLoad((l) => (next.status === 'error' && l?.status === 'ready' && l.userId === userId ? l : next))
   }, [userId])
 
   return <AuthContext value={{ ...authView(session, load), kakaoMessageConsent, refreshProfile }}>{children}</AuthContext>

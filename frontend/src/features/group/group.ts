@@ -6,6 +6,9 @@ import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 
 export const GROUP_NAME_MAX = 20
 
+// BE-06's member limit, the creator included.
+export const GROUP_MEMBER_MAX = 30
+
 export type GroupNameProblem = 'empty' | 'too_long'
 
 export function validateGroupName(raw: string): GroupNameProblem | null {

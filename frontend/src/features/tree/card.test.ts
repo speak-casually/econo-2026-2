@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cardTemplate, CARD_TEMPLATES, deckFrom, draftFrom, isDeck, pageRange, saveFailure, stepDeck, validateLetter } from './card'
+import { cardTemplate, CARD_TEMPLATES, deckFrom, draftFrom, isDeck, keysetAfter, saveFailure, stepDeck, validateLetter } from './card'
 
 test.each([
   ['', 'empty'],
@@ -61,7 +61,9 @@ test.each([
   ['deck', false],
 ])('isDeck(%j) = %s', (value, ok) => expect(isDeck(value)).toBe(ok))
 
-test.each([
-  [0, 20, [0, 19]],
-  [2, 20, [40, 59]],
-])('pageRange(%i, %i) = %j', (page, size, range) => expect(pageRange(page, size)).toEqual(range))
+test('keysetAfter', () => {
+  expect(keysetAfter('like_count', 3, 'abc')).toBe('like_count.lt."3",and(like_count.eq."3",id.gt.abc)')
+  expect(keysetAfter('created_at', '2026-12-01T00:00:00.123456+00:00', 'abc')).toBe(
+    'created_at.lt."2026-12-01T00:00:00.123456+00:00",and(created_at.eq."2026-12-01T00:00:00.123456+00:00",id.gt.abc)',
+  )
+})
