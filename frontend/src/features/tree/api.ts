@@ -1,7 +1,7 @@
 import type { Json, Tables } from '../../lib/database.types'
 import { isUniqueViolation } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
-import { pageRange, type TemplateId } from './card'
+import { keysetAfter, type TemplateId } from './card'
 
 export type TreeCard = {
   id: string
@@ -41,18 +41,19 @@ export async function fetchRandomCards(limit: number): Promise<TreeCard[]> {
   return data.map(toTreeCard)
 }
 
+export type CardsPage = { cards: TreeCard[]; after: string }
+
 // RLS lets authors and admins read hidden cards, so the list filters them out itself.
-// The id tie-break keeps offset pages from skipping or repeating cards with equal sort keys.
-export async function fetchCardsPage(sort: 'likes' | 'latest', page: number, size = 20): Promise<TreeCard[]> {
-  const { data, error } = await supabase
-    .from('tree_cards')
-    .select(CARD_SELECT)
-    .eq('hidden', false)
-    .order(sort === 'likes' ? 'like_count' : 'created_at', { ascending: false })
-    .order('id')
-    .range(...pageRange(page, size))
+// Keyset paging: `after` filters past the last row (raw key, no Date rounding), so likes or deletes
+// between loads don't skip cards the way offsets do. The id tie-break makes the key unique.
+export async function fetchCardsPage(sort: 'likes' | 'latest', after: string | null, size = 20): Promise<CardsPage> {
+  const key = sort === 'likes' ? 'like_count' : 'created_at'
+  let query = supabase.from('tree_cards').select(CARD_SELECT).eq('hidden', false)
+  if (after) query = query.or(after)
+  const { data, error } = await query.order(key, { ascending: false }).order('id').limit(size)
   if (error) throw error
-  return data.map(toTreeCard)
+  const last = data.at(-1)
+  return { cards: data.map(toTreeCard), after: last ? keysetAfter(key, last[key], last.id) : '' }
 }
 
 export async function fetchCard(id: string): Promise<TreeCard | null> {
@@ -97,15 +98,16 @@ export async function updateCard(id: string, { template, letter }: CardInput): P
   if (error) throw error
 }
 
+// Same as updateCard: 0 rows deleted (RLS, already gone) becomes an error instead of a silent success.
 export async function deleteCard(id: string): Promise<void> {
-  const { error } = await supabase.from('tree_cards').delete().eq('id', id)
+  const { error } = await supabase.from('tree_cards').delete().eq('id', id).select('id').single()
   if (error) throw error
 }
 
 export const avatarUrl = (path: string): string =>
   supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl
 
-export type Liker = { nickname: string; avatarPath: string | null }
+export type Liker = { userId: string; nickname: string; avatarPath: string | null }
 
 export async function fetchMyLike(cardId: string, userId: string): Promise<boolean> {
   const { data, error } = await supabase
@@ -120,7 +122,8 @@ export async function fetchMyLike(cardId: string, userId: string): Promise<boole
 
 export async function likeCard(cardId: string): Promise<void> {
   const { error } = await supabase.from('card_likes').insert({ card_id: cardId })
-  if (error) throw error
+  // Already liked (e.g. in another tab) is the state we wanted.
+  if (error && !isUniqueViolation(error)) throw error
 }
 
 export async function unlikeCard(cardId: string, userId: string): Promise<void> {
@@ -132,11 +135,11 @@ export async function unlikeCard(cardId: string, userId: string): Promise<void> 
 export async function fetchLikers(cardId: string): Promise<Liker[]> {
   const { data, error } = await supabase
     .from('card_likes')
-    .select('profiles!card_likes_user_id_fkey(nickname, avatar_path)')
+    .select('user_id, profiles!card_likes_user_id_fkey(nickname, avatar_path)')
     .eq('card_id', cardId)
     .order('created_at', { ascending: false })
   if (error) throw error
-  return data.map(({ profiles }) => ({ nickname: profiles.nickname, avatarPath: profiles.avatar_path }))
+  return data.map(({ user_id, profiles }) => ({ userId: user_id, nickname: profiles.nickname, avatarPath: profiles.avatar_path }))
 }
 
 export type ReportTarget = 'card' | 'profile'

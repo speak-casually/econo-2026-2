@@ -77,5 +77,6 @@ export const isDeck = (value: unknown): value is Deck => {
   )
 }
 
-// Inclusive [from, to] rows of a zero-based page, the shape Supabase's range() takes.
-export const pageRange = (page: number, size: number): [number, number] => [page * size, page * size + size - 1]
+// PostgREST or() filter for rows after (column desc, id asc) = (value, id). Quoted so timestamps parse.
+export const keysetAfter = (column: string, value: string | number, id: string): string =>
+  `${column}.lt."${value}",and(${column}.eq."${value}",id.gt.${id})`
