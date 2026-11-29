@@ -143,6 +143,7 @@ export async function fetchDraw(groupId: string): Promise<Draw | null> {
   // ponytail: until BE-10 creates draws, PostgREST answers 404 PGRST205. Read that as "no draw yet" so group
   // home still loads; delete this line with the PendingTables entry.
   if (errorCode(error) === PENDING_TABLE_MISSING) return null
+  if (errorCode(error) === INVALID_UUID) return null
   if (error) throw error
   return data && { undeliveredBoxIds: data.undelivered_box_ids }
 }
