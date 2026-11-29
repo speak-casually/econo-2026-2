@@ -61,6 +61,16 @@ public.random_tree_cards(p_limit int default 50) returns setof public.tree_cards
 - [ ] 숨긴 카드는 비로그인에게 0행, 작성자에게 1행. 숨긴 카드 id로 좋아요하면 `42501`.
 - [ ] 걸기 마감 후 새 카드·수정은 거부, 삭제는 성공.
 
+`backend/supabase/tests/database/public_tree_guards.test.sql` (PR #2 기획 리뷰, 11/27):
+- [ ] 공개 전 일반 사용자의 카드 걸기·좋아요·신고는 `42501`, 관리자는 카드를 고칠 수 있다.
+- [ ] 사유 없는 신고는 `23502`, 목록에 없는 사유는 `23514`.
+- [ ] 신고 하루 20회까지 되고 21번째는 `rate_limited`. 카드 걸기·수정 분당 10회까지 되고 11번째는 `rate_limited`, 1분 뒤에는 다시 된다. 클라이언트는 `write_events`를 읽지 못한다.
+- [ ] 반응 마감 후 좋아요는 `42501`, 취소는 0행(지워지지 않음).
+
+직접 확인 (REST, `user@local.test`):
+- [ ] 사유 없이 신고하면 `400`(`23502`), 사유와 함께면 `201`.
+- [ ] 카드를 1분 안에 11번 고치면 마지막은 `400 {"code":"P0001","message":"rate_limited"}`.
+
 ## 범위 밖
 
 - 관리자가 숨기는 기능의 화면과 RPC(BE-13, FE-17). 1주차에는 대시보드 SQL로 숨긴다.

@@ -1,4 +1,42 @@
 -- BE-03 공개 트리: 카드·좋아요·신고·금칙어
+-- PR #2 기획 리뷰(11/27): 공개 전 잠금, 좋아요 반응 마감, 신고 사유, 쓰기 횟수 제한
+
+-- 쓰기 횟수 제한 (기술 문서 4.9) ---------------------------------------------------------
+-- 카드·신고는 클라이언트가 테이블에 바로 쓰므로 프론트에서 막으면 우회된다. DB 트리거에서 센다.
+create table public.write_events (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  kind       text not null check (kind in ('save', 'report')),
+  created_at timestamptz not null default now()
+);
+create index write_events_user_kind_time_idx on public.write_events (user_id, kind, created_at);
+
+alter table public.write_events enable row level security;
+revoke all on public.write_events from anon, authenticated;
+-- 정책 없음: 클라이언트는 읽지도 쓰지도 못한다. 아래 security definer 함수만 쓴다.
+
+-- ponytail: 동시에 들어온 요청 두 개가 같은 순간에 세면 한도를 1~2회 넘길 수 있다.
+-- 악용 방지 목적이라 정확한 한도가 필요 없다. 정확해야 하면 사용자별 advisory lock을 건다.
+create function public.check_rate_limit(p_kind text, p_max int, p_window interval) returns void
+  language plpgsql
+  security definer
+  set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  -- 관리자 작업(postgres)이나 seed처럼 사용자가 없는 쓰기는 세지 않는다
+  if v_uid is null then
+    return;
+  end if;
+  if (select count(*) from public.write_events
+       where user_id = v_uid and kind = p_kind and created_at > now() - p_window) >= p_max then
+    raise exception 'rate_limited';
+  end if;
+  insert into public.write_events (user_id, kind) values (v_uid, p_kind);
+end;
+$$;
+revoke execute on function public.check_rate_limit(text, int, interval) from public, anon, authenticated;
 
 -- 금칙어 (클라이언트 접근 없음) --------------------------------------------------------
 create table public.banned_words (
@@ -41,12 +79,14 @@ create policy "tree_cards: visible unless hidden" on public.tree_cards
 
 create policy "tree_cards: owner hangs before tree deadline" on public.tree_cards
   for insert to authenticated
-  with check (user_id = auth.uid() and now() < (select tree_deadline_at from public.app_config));
+  with check (user_id = auth.uid() and public.is_service_open()
+              and now() < (select tree_deadline_at from public.app_config));
 
 create policy "tree_cards: owner edits before tree deadline" on public.tree_cards
   for update to authenticated
   using (user_id = auth.uid())
-  with check (user_id = auth.uid() and now() < (select tree_deadline_at from public.app_config));
+  with check (user_id = auth.uid() and public.is_service_open()
+              and now() < (select tree_deadline_at from public.app_config));
 
 -- 삭제는 마감과 상관없이 언제든
 create policy "tree_cards: owner deletes anytime" on public.tree_cards
@@ -86,6 +126,23 @@ begin
 end;
 $$;
 
+-- 카드 걸기·수정은 1인 분당 10회
+-- check_rate_limit은 클라이언트가 직접 부를 수 없게 막아 두었으므로, 트리거는 definer 권한으로 부른다
+create function public.limit_card_saves() returns trigger
+  language plpgsql
+  security definer
+  set search_path = ''
+as $$
+begin
+  perform public.check_rate_limit('save', 10, interval '1 minute');
+  return new;
+end;
+$$;
+
+create trigger tree_cards_limit_saves
+  before insert or update on public.tree_cards
+  for each row execute function public.limit_card_saves();
+
 create trigger tree_cards_touch_updated_at
   before update on public.tree_cards
   for each row execute function public.touch_updated_at();
@@ -114,17 +171,20 @@ create policy "card_likes: owner of card or liker reads" on public.card_likes
   );
 
 -- 안쪽 조회에도 tree_cards의 RLS가 걸린다. 그래서 숨긴 카드는 id를 알아도 누를 수 없다.
--- 걸기 마감 후에도 누를 수 있다(시각 조건 없음).
+-- 걸기 마감 후에도 누를 수 있고, 반응 마감(12/31 23:59)까지 누르고 취소할 수 있다.
 create policy "card_likes: like visible cards" on public.card_likes
   for insert to authenticated
   with check (
     user_id = auth.uid()
+    and public.is_service_open()
+    and now() < (select react_deadline_at from public.app_config)
     and exists (select 1 from public.tree_cards t where t.id = card_id)
   );
 
+-- 마감 후 취소는 에러가 아니라 0행 삭제로 끝난다(RLS using이 거짓)
 create policy "card_likes: liker cancels" on public.card_likes
   for delete to authenticated
-  using (user_id = auth.uid());
+  using (user_id = auth.uid() and now() < (select react_deadline_at from public.app_config));
 
 -- like_count는 좋아요 행이 생기고 지워질 때 트리거가 ±1 한다.
 -- 클라이언트는 like_count update 권한이 없으므로 security definer로 바꾼다.
@@ -153,6 +213,8 @@ create table public.reports (
   reporter_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   target_type text not null check (target_type in ('card', 'profile')),
   target_id   uuid not null,
+  -- 사유는 필수. 목록은 디자이너·PM 확인 후 바꿀 수 있다(요구사항 5.5)
+  reason      text not null check (reason in ('abuse', 'sexual', 'spam', 'privacy', 'other')),
   created_at  timestamptz not null default now(),
   unique (reporter_id, target_type, target_id)
 );
@@ -160,14 +222,31 @@ create table public.reports (
 alter table public.reports enable row level security;
 revoke all on public.reports from anon, authenticated;
 grant select on public.reports to anon, authenticated;
-grant insert (target_type, target_id) on public.reports to authenticated;
+grant insert (target_type, target_id, reason) on public.reports to authenticated;
 
 create policy "reports: admin reads" on public.reports
   for select using (public.is_admin());
 
 create policy "reports: logged-in user reports" on public.reports
   for insert to authenticated
-  with check (reporter_id = auth.uid());
+  with check (reporter_id = auth.uid() and public.is_service_open());
+
+-- 신고는 1인 하루 20회
+-- check_rate_limit은 클라이언트가 직접 부를 수 없게 막아 두었으므로, 트리거는 definer 권한으로 부른다
+create function public.limit_reports() returns trigger
+  language plpgsql
+  security definer
+  set search_path = ''
+as $$
+begin
+  perform public.check_rate_limit('report', 20, interval '1 day');
+  return new;
+end;
+$$;
+
+create trigger reports_limit
+  before insert on public.reports
+  for each row execute function public.limit_reports();
 
 -- 무작위 조회 (비로그인 허용) -------------------------------------------------------
 -- security invoker(기본값)라 호출한 사람의 RLS가 그대로 걸린다. 숨김은 명시적으로도 뺀다.
