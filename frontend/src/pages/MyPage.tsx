@@ -99,7 +99,11 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
     // Leave the profile-only route first, so its guard does not send the signed-out user to the login screen.
     // flushSync renders home before the session goes; a transition would still show /me when it does.
     await navigate('/', { replace: true, flushSync: true })
-    await signOut()
+    try {
+      await signOut()
+    } catch (e) {
+      console.error('sign out failed', e)
+    }
   }
 
   return (

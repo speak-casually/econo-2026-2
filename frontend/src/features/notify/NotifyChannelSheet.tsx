@@ -49,7 +49,7 @@ export function NotifyChannelSheet({
   const loaded = useEffectEvent((settings: NotifySettings, kakaoReady: boolean) => {
     if (settings.email) setEmail(settings.email)
     setChoice(consent === 'connected' && kakaoReady ? 'kakao' : settings.channel)
-    setLoad({ status: 'ready', kakaoReady, required: !settings.channel })
+    setLoad({ status: 'ready', kakaoReady, required: !change && !settings.channel })
   })
 
   useEffect(() => {
@@ -73,7 +73,11 @@ export function NotifyChannelSheet({
   const shown = load.status !== 'loading'
   const required = load.status === 'ready' ? load.required : !change
   // The back button is an in-app navigation the router can refuse; the sheet stays and so does the page under it.
-  const blocker = useBlocker(() => shown && required && !leaving.current)
+  // Not while loading failed: then the sheet can be skipped, and so can the back button.
+  const blocker = useBlocker(
+    ({ historyAction }) =>
+      historyAction === 'POP' && shown && required && load.status !== 'error' && !leaving.current,
+  )
   useEffect(() => {
     if (blocker.state === 'blocked') blocker.reset()
   }, [blocker])
@@ -150,6 +154,11 @@ export function NotifyChannelSheet({
             >
               다시 시도
             </button>
+            {required && (
+              <button type="button" onClick={() => onDone(true)} className="text-sm text-muted underline">
+                건너뛰기
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -166,7 +175,12 @@ export function NotifyChannelSheet({
                   />
                   카카오톡
                 </label>
-                <button type="button" onClick={allowKakao} className="shrink-0 rounded-lg bg-kakao px-3 py-1.5 text-sm">
+                <button
+                  type="button"
+                  onClick={allowKakao}
+                  disabled={saving}
+                  className="shrink-0 rounded-lg bg-kakao px-3 py-1.5 text-sm disabled:opacity-50"
+                >
                   권한 허용
                 </button>
               </div>

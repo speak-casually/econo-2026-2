@@ -29,13 +29,22 @@ let youtubeApi: Promise<YTApi> | undefined
 // Loaded once, on the first song, and shared by every player after it.
 function loadYoutubeApi(): Promise<YTApi> {
   youtubeApi ??= new Promise((resolve, reject) => {
-    window.onYouTubeIframeAPIReady = () => resolve(window.YT!)
     const script = document.createElement('script')
-    script.src = 'https://www.youtube.com/iframe_api'
-    script.onerror = () => {
+    const fail = () => {
       youtubeApi = undefined
       script.remove()
       reject(new Error('YouTube IFrame API did not load'))
+    }
+    // iframe_api can load while the widget script it pulls in is blocked, and then ready never fires.
+    const timer = setTimeout(fail, 15_000)
+    window.onYouTubeIframeAPIReady = () => {
+      clearTimeout(timer)
+      resolve(window.YT!)
+    }
+    script.src = 'https://www.youtube.com/iframe_api'
+    script.onerror = () => {
+      clearTimeout(timer)
+      fail()
     }
     document.head.append(script)
   })

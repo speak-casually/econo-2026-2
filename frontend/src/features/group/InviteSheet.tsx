@@ -38,8 +38,11 @@ export function InviteSheet({
   function shareMore() {
     if (!navigator.share) return copy()
     // Closing the system share sheet rejects with AbortError, which needs no fallback.
+    // NotAllowedError means the tap's activation is gone, so a clipboard write now would fail too.
     navigator.share({ title: groupName, url }).catch((e: unknown) => {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) copy()
+      const name = e instanceof DOMException ? e.name : ''
+      if (name === 'NotAllowedError') setNote('copy_failed')
+      else if (name !== 'AbortError') copy()
     })
   }
 

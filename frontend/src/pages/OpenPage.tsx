@@ -3,10 +3,9 @@ import { Link, useParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { fetchReply, lookupYoutube, openGift, sendReply, signGiftPhotos } from '../features/gift/api'
 import { GiftBoxArt } from '../features/gift/GiftBoxArt'
-import { GIFT_LOOK } from '../features/gift/gift'
 import {
-  OPEN_FAILURE_MESSAGE,
   openFailure,
+  openFailureMessage,
   openTitle,
   REPLY_MAX,
   replyFailureMessage,
@@ -30,7 +29,7 @@ import {
 import { Avatar } from '../features/tree/Avatar'
 import { formatCountdown, useCountdown, type Countdown } from '../lib/countdown'
 import { countChars } from '../lib/text'
-import { fetchAppConfig } from '../lib/time'
+import { fetchAppConfig, formatKst } from '../lib/time'
 import { GroupLoader } from './GroupHomePage'
 
 export type OpenData = {
@@ -63,16 +62,23 @@ async function loadOpen(groupId: string, me: string): Promise<OpenData | null> {
 export function OpenPage() {
   const { groupId = '' } = useParams()
   const me = useAuth().profile?.id
+  // Bumped when the countdown ends, so gifts sent while the page sat locked show up.
+  const [round, setRound] = useState(0)
   if (!me) return null
   return (
-    <GroupLoader key={groupId} load={() => loadOpen(groupId, me)}>
-      {(data) => <OpenView data={data} />}
+    <GroupLoader key={`${groupId}:${round}`} load={() => loadOpen(groupId, me)}>
+      {(data) => <OpenView data={data} onUnlock={() => setRound((n) => n + 1)} />}
     </GroupLoader>
   )
 }
 
-export function OpenView({ data }: { data: OpenData }) {
+export function OpenView({ data, onUnlock }: { data: OpenData; onUnlock?(): void }) {
   const left = useCountdown(data.openAt)
+  const [lockedAtLoad] = useState(!left.done)
+  const unlocked = lockedAtLoad && left.done
+  useEffect(() => {
+    if (unlocked) onUnlock?.()
+  }, [unlocked, onUnlock])
   const { group } = data
   return (
     <main className="flex flex-col gap-4 px-4 pb-8">
@@ -86,30 +92,35 @@ export function OpenView({ data }: { data: OpenData }) {
         </p>
       )}
       {!left.done ? (
-        <Locked left={left} look={data.boxes[0]} />
+        <Locked left={left} openAt={data.openAt} look={data.boxes[0]} />
       ) : data.boxes.length === 0 ? (
         <NothingReceived groupId={group.id} sentTo={data.sentTo} />
       ) : (
-        <ReceivedBoxes initial={data.boxes} />
+        <ReceivedBoxes initial={data.boxes} openAt={data.openAt} />
       )}
     </main>
   )
 }
 
-function Locked({ left, look }: { left: Countdown; look: BoxLook | undefined }) {
+function Locked({ left, openAt, look }: { left: Countdown; openAt: Date; look: BoxLook | undefined }) {
   return (
     <section className="flex flex-col items-center gap-3 py-8 text-center">
-      <div className="relative w-32">
-        <GiftBoxArt
-          boxColor={look?.boxColor ?? GIFT_LOOK.box[0].id}
-          ribbonColor={look?.ribbonColor ?? GIFT_LOOK.ribbon[0].id}
-          stickers={look?.stickers ?? []}
-        />
-        <span aria-hidden className="absolute inset-0 flex items-center justify-center text-4xl">
-          🔒
-        </span>
-      </div>
-      <p>12/25 12:25에 열 수 있어요</p>
+      {look ? (
+        <div className="relative w-32">
+          <GiftBoxArt boxColor={look.boxColor} ribbonColor={look.ribbonColor} stickers={look.stickers} />
+          <span aria-hidden className="absolute inset-0 flex items-center justify-center text-4xl">
+            🔒
+          </span>
+        </div>
+      ) : (
+        <>
+          <span aria-hidden className="text-5xl">
+            🔒
+          </span>
+          <p>아직 도착한 선물이 없어요</p>
+        </>
+      )}
+      <p>{formatKst(openAt)}에 열 수 있어요</p>
       <p role="timer" aria-label="남은 시간" className="text-3xl font-bold tabular-nums">
         {formatCountdown(left)}
       </p>
@@ -152,7 +163,7 @@ type Opening =
   | { status: 'failed'; boxId: string; failure: OpenFailure }
   | { status: 'opened'; gift: OpenedGift }
 
-function ReceivedBoxes({ initial }: { initial: BoxLook[] }) {
+function ReceivedBoxes({ initial, openAt }: { initial: BoxLook[]; openAt: Date }) {
   const [boxes, setBoxes] = useState(initial)
   const [opening, setOpening] = useState<Opening>({ status: 'idle' })
   const selected = opening.status === 'idle' ? null : opening.status === 'opened' ? opening.gift.boxId : opening.boxId
@@ -194,7 +205,7 @@ function ReceivedBoxes({ initial }: { initial: BoxLook[] }) {
       {opening.status === 'opening' && <p className="text-center text-muted">상자를 여는 중이에요</p>}
       {opening.status === 'failed' && (
         <p role="alert" className="text-center text-danger">
-          {OPEN_FAILURE_MESSAGE[opening.failure]}
+          {openFailureMessage(opening.failure, openAt)}
         </p>
       )}
       {opening.status === 'opened' && <GiftContents key={opening.gift.boxId} gift={opening.gift} />}
@@ -279,6 +290,7 @@ function PhotoZoom({ url, onClose }: { url: string; onClose(): void }) {
 
 type ReplyState =
   | { status: 'loading' }
+  | { status: 'error' }
   | { status: 'writing'; sending: boolean; error: string | null }
   | { status: 'sent'; message: string }
 
@@ -286,6 +298,7 @@ type ReplyState =
 function Reply({ boxId }: { boxId: string }) {
   const [state, setState] = useState<ReplyState>({ status: 'loading' })
   const [draft, setDraft] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let stale = false
@@ -294,15 +307,34 @@ function Reply({ boxId }: { boxId: string }) {
       (message) => !stale && setState(message === null ? writing : { status: 'sent', message }),
       (e: unknown) => {
         console.error('reply load failed', e)
-        if (!stale) setState(writing)
+        if (!stale) setState({ status: 'error' })
       },
     )
     return () => {
       stale = true
     }
-  }, [boxId])
+  }, [boxId, attempt])
 
   if (state.status === 'loading') return null
+  // Not a blank form: sending would then fail as "already replied" when a reply exists.
+  if (state.status === 'error')
+    return (
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <p role="alert" className="text-danger">
+          답장을 불러오지 못했어요
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setState({ status: 'loading' })
+            setAttempt((n) => n + 1)
+          }}
+          className="shrink-0 rounded-lg border px-3 py-1"
+        >
+          다시 시도
+        </button>
+      </div>
+    )
   if (state.status === 'sent')
     return (
       <p className="rounded-lg bg-primary-soft p-3 text-sm">

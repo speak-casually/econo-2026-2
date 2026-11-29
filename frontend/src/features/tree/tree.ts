@@ -18,8 +18,8 @@ const ROWS: Slot[] = Array.from({ length: 10 }, (_, row) =>
 // Stepping by 23 (coprime with 55) visits every slot once and spreads a few cards over the whole tree.
 const SLOTS: Slot[] = ROWS.map((_, i) => ROWS[(i * 23) % ROWS.length])
 
-// The tree's look in one place. For an illustration, set art to something like
-// 'absolute inset-0 bg-[url(/tree.png)] bg-contain bg-no-repeat', set aspect to the image's ratio,
+// The tree's look in one place. For an illustration, set art to absolute inset-0 classes with an arbitrary
+// background-image url for the file plus bg-contain bg-no-repeat, set aspect to the image's ratio,
 // and retune the slots, which are percent positions of the ornaments inside the aspect box.
 export const TREE = {
   aspect: 'aspect-[3/4]',

@@ -6,7 +6,6 @@ import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 import {
   AVATAR_MAX_EDGE,
   NICKNAME_MAX,
-  PHOTO_FAILED_MESSAGE,
   updateProfile,
   uploadAvatar,
   validateNickname,
@@ -18,7 +17,10 @@ type PhotoEdit = { kind: 'keep' } | { kind: 'default' } | { kind: 'new'; blob: B
 
 type Submit = 'idle' | 'saving' | 'photo_failed' | 'failed'
 
+const PHOTO_FAILED_MESSAGE = '사진을 올리지 못했어요. 다시 시도하거나 기본 이미지로 바꿔 주세요'
+
 // Opens as a modal as soon as it mounts; 닫기, Esc, the backdrop and a successful save all call onClose.
+// While saving nothing closes it, so the save's own onClose cannot close a sheet opened again.
 export function ProfileEditSheet({ profile, onClose }: { profile: Profile; onClose(): void }) {
   const { refreshProfile } = useAuth()
   const [nickname, setNickname] = useState(profile.nickname)
@@ -81,9 +83,10 @@ export function ProfileEditSheet({ profile, onClose }: { profile: Profile; onClo
         if (dialog && !dialog.open) dialog.showModal()
       }}
       aria-labelledby="profile-edit-title"
+      onCancel={(e) => submit === 'saving' && e.preventDefault()}
       onClose={onClose}
       // A click on the backdrop lands on the dialog element itself.
-      onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+      onClick={(e) => submit !== 'saving' && e.target === e.currentTarget && e.currentTarget.close()}
       className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-backdrop"
     >
       <div className="flex flex-col gap-5 px-4 pt-6 pb-8">
@@ -123,7 +126,7 @@ export function ProfileEditSheet({ profile, onClose }: { profile: Profile; onClo
         </button>
 
         <form method="dialog">
-          <button type="submit" className="w-full py-2 text-sm text-muted underline">
+          <button type="submit" disabled={submit === 'saving'} className="w-full py-2 text-sm text-muted underline">
             닫기
           </button>
         </form>

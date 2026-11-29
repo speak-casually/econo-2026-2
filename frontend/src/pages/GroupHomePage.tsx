@@ -25,7 +25,7 @@ import { CalendarButton } from '../features/notify/CalendarButton'
 import { fetchNotifyFallback, type NotifyFallback } from '../features/notify/notify'
 import { Avatar } from '../features/tree/Avatar'
 import { TREE } from '../features/tree/tree'
-import { dDayLabel, fetchAppConfig, phaseAt, type Phase } from '../lib/time'
+import { dDayLabel, fetchAppConfig, formatKst, phaseAt, type Phase } from '../lib/time'
 
 export type GroupHome = {
   group: Group
@@ -44,6 +44,7 @@ export type House = {
   boxes: BoxLook[]
   sentBoxId: string | null
   phase: Phase
+  openAt: Date
 }
 
 // Both loaders return null when I am not a member of the group.
@@ -82,6 +83,7 @@ async function loadHouse(groupId: string, userId: string, me: string): Promise<H
     boxes: owner ? await fetchReceivedBoxes(groupId, userId) : [],
     sentBoxId: findMySentBox(sent, groupId, userId),
     phase: phaseAt(config, new Date()),
+    openAt: config.openAt,
   }
 }
 
@@ -179,7 +181,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
     <main className="flex flex-col gap-4 px-4">
       <div className="flex flex-col items-center gap-2">
         <GroupSwitcher current={group.id} groups={home.myGroups} />
-        <p className="chip">{[dLabel, '12/25 12:25 개봉'].filter(Boolean).join(' · ')}</p>
+        <p className="chip">{[dLabel, `${formatKst(home.openAt)} 개봉`].filter(Boolean).join(' · ')}</p>
       </div>
 
       {fallback === 'banner' && (
@@ -202,9 +204,11 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
             🏠
           </span>
           <p>
-            {group.allManito
-              ? '친구를 초대해야 내 마니또 선물이 전달돼요'
-              : '아직 아무도 없어요. 친구를 초대해야 선물을 주고받을 수 있어요'}
+            {!canInvite
+              ? '아무도 참여하지 않아 주고받은 선물이 없어요'
+              : group.allManito
+                ? '친구를 초대해야 내 마니또 선물이 전달돼요'
+                : '아직 아무도 없어요. 친구를 초대해야 선물을 주고받을 수 있어요'}
           </p>
           {canInvite && (
             <button type="button" onClick={() => setSheet('invite')} className="w-full btn-primary">
@@ -369,7 +373,7 @@ export function HouseView({ house, me }: { house: House; me: string }) {
       ) : (
         <p className="text-subtle">아직 놓인 선물이 없어요</p>
       )}
-      {phase !== 'opened' && <p className="text-sm text-subtle">보낸 사람·속은 12/25 12:25까지 잠겨 있어요</p>}
+      {phase !== 'opened' && <p className="text-sm text-subtle">보낸 사람·속은 {formatKst(house.openAt)}까지 잠겨 있어요</p>}
       {action && (
         <Link to={action.to} className="w-full btn-primary">
           {action.label}

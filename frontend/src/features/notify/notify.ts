@@ -104,10 +104,13 @@ function takeConsentTrip(): ConsentTrip | null {
     const raw = sessionStorage.getItem(CONSENT_TRIP_KEY)
     sessionStorage.removeItem(CONSENT_TRIP_KEY)
     const trip: unknown = raw && JSON.parse(raw)
-    return typeof trip === 'object' && trip !== null && 'state' in trip && typeof trip.state === 'string' &&
-      'returnTo' in trip && typeof trip.returnTo === 'string' && 'reopen' in trip && typeof trip.reopen === 'object'
-      ? (trip as ConsentTrip)
-      : null
+    if (!(typeof trip === 'object' && trip !== null && 'state' in trip && typeof trip.state === 'string' &&
+      'returnTo' in trip && typeof trip.returnTo === 'string')) return null
+    // A trip stored before reopen existed kept only returnState.
+    const reopen =
+      'reopen' in trip && typeof trip.reopen === 'object' && trip.reopen !== null ? (trip.reopen as NotifySheetRequest)
+      : { returnState: 'returnState' in trip ? trip.returnState : undefined }
+    return { state: trip.state, returnTo: trip.returnTo, reopen }
   } catch {
     return null
   }
