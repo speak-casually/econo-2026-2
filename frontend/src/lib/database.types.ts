@@ -37,6 +37,152 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"banned_words": {
+                  Row: {
+                    "word": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "word": string
+                  }
+                  Update: {
+                    "word"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"card_likes": {
+                  Row: {
+                    "card_id": string,"created_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "card_id": string,"created_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "card_id"?: string,"created_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "card_likes_card_id_fkey"
+      columns: ["card_id"]
+isOneToOne: false
+      referencedRelation: "tree_cards"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "card_likes_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"gift_box_contents": {
+                  Row: {
+                    "box_id": string,"letter": string | null,"photo_paths": (string)[],"sender_id": string,"updated_at": string,"youtube_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "box_id": string,"letter"?: string | null,"photo_paths"?: (string)[],"sender_id": string,"updated_at"?: string,"youtube_id"?: string | null
+                  }
+                  Update: {
+                    "box_id"?: string,"letter"?: string | null,"photo_paths"?: (string)[],"sender_id"?: string,"updated_at"?: string,"youtube_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gift_box_contents_box_id_fkey"
+      columns: ["box_id"]
+isOneToOne: true
+      referencedRelation: "gift_boxes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gift_box_contents_sender_id_fkey"
+      columns: ["sender_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"gift_boxes": {
+                  Row: {
+                    "box_color": string,"created_at": string,"group_id": string,"id": string,"kind": string,"opened_at": string | null,"recipient_id": string | null,"ribbon_color": string,"stickers": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "box_color": string,"created_at"?: string,"group_id": string,"id"?: string,"kind": string,"opened_at"?: string | null,"recipient_id"?: string | null,"ribbon_color": string,"stickers"?: NonNullable<Json>
+                  }
+                  Update: {
+                    "box_color"?: string,"created_at"?: string,"group_id"?: string,"id"?: string,"kind"?: string,"opened_at"?: string | null,"recipient_id"?: string | null,"ribbon_color"?: string,"stickers"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gift_boxes_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gift_boxes_recipient_id_fkey"
+      columns: ["recipient_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"group_members": {
+                  Row: {
+                    "group_id": string,"joined_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "group_id": string,"joined_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "group_id"?: string,"joined_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "group_members_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "group_members_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"groups": {
+                  Row: {
+                    "all_manito": boolean,"created_at": string,"created_by": string,"id": string,"invite_code": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "all_manito"?: boolean,"created_at"?: string,"created_by": string,"id"?: string,"invite_code"?: string,"name": string
+                  }
+                  Update: {
+                    "all_manito"?: boolean,"created_at"?: string,"created_by"?: string,"id"?: string,"invite_code"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"kakao_tokens": {
+                  Row: {
+                    "enc_refresh_token": string,"iv": string,"kakao_user_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "enc_refresh_token": string,"iv": string,"kakao_user_id": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "enc_refresh_token"?: string,"iv"?: string,"kakao_user_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"profiles": {
                   Row: {
                     "avatar_path": string | null,"created_at": string,"id": string,"nickname": string
@@ -50,6 +196,46 @@ export type Database = {
                   }
                   Relationships: [
                     
+                  ]
+                },"reports": {
+                  Row: {
+                    "created_at": string,"id": string,"reporter_id": string,"target_id": string,"target_type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"reporter_id"?: string,"target_id": string,"target_type": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"reporter_id"?: string,"target_id"?: string,"target_type"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reports_reporter_id_fkey"
+      columns: ["reporter_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tree_cards": {
+                  Row: {
+                    "created_at": string,"drawing_path": string | null,"hidden": boolean,"id": string,"letter": string,"like_count": number,"stickers": NonNullable<Json>,"template": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"drawing_path"?: string | null,"hidden"?: boolean,"id"?: string,"letter": string,"like_count"?: number,"stickers"?: NonNullable<Json>,"template": string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"drawing_path"?: string | null,"hidden"?: boolean,"id"?: string,"letter"?: string,"like_count"?: number,"stickers"?: NonNullable<Json>,"template"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tree_cards_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"user_settings": {
                   Row: {
@@ -77,9 +263,31 @@ export type Database = {
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_group_member":
+{ Args: { "p_group_id": string }; Returns: boolean
+                           },
 "mark_home_visit":
 { Args: Record<PropertyKey, never>; Returns: undefined
-                           }
+                           },
+"random_tree_cards":
+{ Args: { "p_limit"?: number }; Returns: {
+              "created_at": string,
+"drawing_path": string | null,
+"hidden": boolean,
+"id": string,
+"letter": string,
+"like_count": number,
+"stickers": NonNullable<Json>,
+"template": string,
+"updated_at": string,
+"user_id": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "tree_cards"
+        isOneToOne: false
+        isSetofReturn: true
+      } }
           }
           Enums: {
             [_ in never]: never
