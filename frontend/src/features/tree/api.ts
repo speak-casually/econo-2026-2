@@ -70,6 +70,13 @@ export async function countVisibleCards(): Promise<number> {
   return count ?? 0
 }
 
+// tree_cards.user_id is unique: one card per person.
+export async function fetchCardBy(userId: string): Promise<TreeCard | null> {
+  const { data, error } = await supabase.from('tree_cards').select(CARD_SELECT).eq('user_id', userId).maybeSingle()
+  if (error) throw error
+  return data && toTreeCard(data)
+}
+
 export async function fetchMyCard(userId: string): Promise<string | null> {
   const { data, error } = await supabase.from('tree_cards').select('id').eq('user_id', userId).maybeSingle()
   if (error) throw error
