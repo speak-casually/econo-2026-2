@@ -32,7 +32,9 @@ export function ProfileSetupPage() {
   const [age14, setAge14] = useState(false)
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
 
-  useEffect(() => (photo ? () => URL.revokeObjectURL(photo.url) : undefined), [photo])
+  // Keyed on the url: saving the uploaded path makes a new photo object that still shows the same blob.
+  const photoUrl = photo?.url
+  useEffect(() => (photoUrl ? () => URL.revokeObjectURL(photoUrl) : undefined), [photoUrl])
 
   // RequireAuth guarantees a session; a finished profile has nothing to set up.
   if (!session) return null

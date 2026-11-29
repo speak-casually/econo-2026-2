@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { useAuth } from '../auth/auth'
+import { postLoginPath, useAuth } from '../auth/auth'
 import { Avatar } from '../features/tree/Avatar'
 import {
   deleteCard,
@@ -24,6 +24,15 @@ type ViewLoad = { status: 'loading' } | { status: 'error' } | { status: 'missing
 const FAILED = SAVE_FAILURE_MESSAGE.failed
 const DECK_SIZE = 50
 
+// The order ‹ › walk rides in history state; a fresh visit or a stale state builds a new one on the first press.
+function useCarriedDeck(cardId: string): Deck | null {
+  const state: unknown = useLocation().state
+  const deck = (state as { deck?: unknown } | null)?.deck
+  return isDeck(deck) && deck.ids[deck.index] === cardId ? deck : null
+}
+
+const ARROW = 'shrink-0 rounded-full border px-3 py-2 text-xl disabled:opacity-50'
+
 async function loadCard(id: string): Promise<ViewLoad> {
   try {
     const card = await fetchCard(id)
@@ -45,6 +54,13 @@ export function CardViewPage() {
 function CardView({ id }: { id: string }) {
   const [load, setLoad] = useState<ViewLoad>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const navigate = useNavigate()
+  const carried = useCarriedDeck(id)
+  const userId = useAuth().session?.user.id
+  const step = (deck: Deck, dir: 1 | -1) => {
+    const next = stepDeck(deck, dir)
+    navigate(`/cards/${next.ids[next.index]}`, { state: { deck: next } })
+  }
 
   useEffect(() => {
     let stale = false
@@ -83,31 +99,52 @@ function CardView({ id }: { id: string }) {
       return (
         <main className="flex flex-col items-center gap-4 px-4 py-16">
           <p>카드를 찾을 수 없어요</p>
-          <Link to="/" className="rounded-lg border px-4 py-2">
-            홈으로
-          </Link>
+          <div className="flex items-center gap-2">
+            {/* A card hidden or deleted mid-walk must not end the ‹ › walk. */}
+            {carried && (
+              <button type="button" onClick={() => step(carried, -1)} aria-label="이전 카드" className={ARROW}>
+                ‹
+              </button>
+            )}
+            <Link to="/" className="rounded-lg border px-4 py-2">
+              홈으로
+            </Link>
+            {carried && (
+              <button type="button" onClick={() => step(carried, 1)} aria-label="다음 카드" className={ARROW}>
+                ›
+              </button>
+            )}
+          </div>
         </main>
       )
     case 'ready':
-      return <CardDetail card={load.card} />
+      // Remount per user so signing out elsewhere drops the old user's like.
+      return <CardDetail key={userId} card={load.card} />
   }
 }
 
-// Sends a signed-out user to log in and come back to this card.
+// Sends a signed-out user to log in, and one without a profile to set it up, then back to this card.
 function useLoginGate(cardId: string) {
   const navigate = useNavigate()
-  const { session } = useAuth()
+  const { session, profile, loading } = useAuth()
   return (): string | null => {
-    if (session) return session.user.id
-    navigate(`/login?returnTo=${encodeURIComponent(`/cards/${cardId}`)}`)
+    // Unknown yet: a signed-in user must not be sent to /login.
+    if (loading) return null
+    const back = `/cards/${cardId}`
+    if (!session) navigate(`/login?returnTo=${encodeURIComponent(back)}`)
+    // likes and reports reference profiles, so they fail without one.
+    else if (!profile) navigate(postLoginPath(null, back))
+    else return session.user.id
     return null
   }
 }
 
-function useReport(cardId: string) {
+// notify lets the caller show report results in its own notice line.
+function useReport(cardId: string, notify?: (notice: string) => void) {
   const requireLogin = useLoginGate(cardId)
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setOwnNotice] = useState<string | null>(null)
+  const setNotice = notify ?? setOwnNotice
 
   async function send(targetType: ReportTarget, targetId: string) {
     if (!requireLogin()) return
@@ -131,7 +168,6 @@ function CardDetail({ card }: { card: TreeCard }) {
   const userId = session?.user.id
   const mine = userId === card.userId
   const requireLogin = useLoginGate(card.id)
-  const cardReport = useReport(card.id)
 
   const [flipped, setFlipped] = useState(false)
   // null until we know whether this user already liked the card.
@@ -141,18 +177,21 @@ function CardDetail({ card }: { card: TreeCard }) {
   const [likersVersion, setLikersVersion] = useState(0)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  // One notice line: the latest like, report, move or delete result wins.
+  const cardReport = useReport(card.id, setNotice)
   const sheet = useRef<HTMLDialogElement>(null)
-  // The order ‹ › walk rides in history state; a fresh visit or a stale state builds a new one on the first press.
-  const state: unknown = useLocation().state
-  const stateDeck = (state as { deck?: unknown } | null)?.deck
-  const carried: Deck | null = isDeck(stateDeck) && stateDeck.ids[stateDeck.index] === card.id ? stateDeck : null
+  const carried = useCarriedDeck(card.id)
 
   useEffect(() => {
     if (!userId) return
     let stale = false
     fetchMyLike(card.id, userId).then(
       (value) => !stale && setLiked(value),
-      (e) => console.error('my like load failed', e),
+      (e) => {
+        console.error('my like load failed', e)
+        // Keep the button usable; liking an already-liked card is a no-op.
+        if (!stale) setLiked(false)
+      },
     )
     return () => {
       stale = true
@@ -212,9 +251,6 @@ function CardDetail({ card }: { card: TreeCard }) {
     }
   }
 
-  const arrow = 'shrink-0 rounded-full border px-3 py-2 text-xl disabled:opacity-50'
-  const shownNotice = cardReport.notice ?? notice
-
   return (
     <main className="flex flex-col gap-4 px-4 pb-8">
       <div className="flex justify-end">
@@ -224,7 +260,7 @@ function CardDetail({ card }: { card: TreeCard }) {
       </div>
 
       <div className="flex items-center gap-2">
-        <button type="button" onClick={() => move(-1)} disabled={busy} aria-label="이전 카드" className={arrow}>
+        <button type="button" onClick={() => move(-1)} disabled={busy} aria-label="이전 카드" className={ARROW}>
           ‹
         </button>
         <button
@@ -235,7 +271,7 @@ function CardDetail({ card }: { card: TreeCard }) {
         >
           <CardPreview template={card.template} letter={card.letter} flipped={flipped} />
         </button>
-        <button type="button" onClick={() => move(1)} disabled={busy} aria-label="다음 카드" className={arrow}>
+        <button type="button" onClick={() => move(1)} disabled={busy} aria-label="다음 카드" className={ARROW}>
           ›
         </button>
       </div>
@@ -274,9 +310,9 @@ function CardDetail({ card }: { card: TreeCard }) {
         )}
       </div>
 
-      {shownNotice && (
+      {notice && (
         <p role="status" className="text-center text-sm text-gray-700">
-          {shownNotice}
+          {notice}
         </p>
       )}
 
@@ -326,8 +362,8 @@ function Likers({ cardId, version }: { cardId: string; version: number }) {
       {load.status === 'ready' && load.likers.length === 0 && <p className="text-sm text-gray-500">아직 없어요</p>}
       {load.status === 'ready' && load.likers.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {load.likers.map((liker, i) => (
-            <li key={i} className="flex items-center gap-2">
+          {load.likers.map((liker) => (
+            <li key={liker.userId} className="flex items-center gap-2">
               <span className="size-8 shrink-0 overflow-hidden rounded-full bg-red-100 text-sm">
                 <Avatar author={liker} />
               </span>
