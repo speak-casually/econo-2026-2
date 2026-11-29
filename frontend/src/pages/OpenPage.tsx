@@ -1,10 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../auth/auth'
-import { lookupYoutube, openGift, signGiftPhotos } from '../features/gift/api'
+import { fetchReply, lookupYoutube, openGift, sendReply, signGiftPhotos } from '../features/gift/api'
 import { GiftBoxArt } from '../features/gift/GiftBoxArt'
 import { GIFT_LOOK } from '../features/gift/gift'
-import { OPEN_FAILURE_MESSAGE, openFailure, openTitle, type OpenedGift, type OpenFailure } from '../features/gift/open'
+import {
+  OPEN_FAILURE_MESSAGE,
+  openFailure,
+  openTitle,
+  REPLY_MAX,
+  replyFailureMessage,
+  validateReply,
+  type OpenedGift,
+  type OpenFailure,
+} from '../features/gift/open'
 import { YoutubePlayer } from '../features/gift/YoutubePlayer'
 import {
   fetchDraw,
@@ -20,6 +29,7 @@ import {
 } from '../features/group/home'
 import { Avatar } from '../features/tree/Avatar'
 import { formatCountdown, useCountdown, type Countdown } from '../lib/countdown'
+import { countChars } from '../lib/text'
 import { fetchAppConfig } from '../lib/time'
 import { GroupLoader } from './GroupHomePage'
 
@@ -245,6 +255,7 @@ function GiftContents({ gift }: { gift: OpenedGift }) {
         </ul>
       )}
       {gift.youtubeId && <YoutubePlayer videoId={gift.youtubeId} title={songTitle} />}
+      <Reply boxId={gift.boxId} />
       {zoomed && <PhotoZoom url={zoomed} onClose={() => setZoomed(null)} />}
     </article>
   )
@@ -263,5 +274,81 @@ function PhotoZoom({ url, onClose }: { url: string; onClose(): void }) {
     >
       <img src={url} alt="선물 사진" className="max-h-screen w-full object-contain" />
     </dialog>
+  )
+}
+
+type ReplyState =
+  | { status: 'loading' }
+  | { status: 'writing'; sending: boolean; error: string | null }
+  | { status: 'sent'; message: string }
+
+// One thank-you line per box (BE-11, P2). It cannot be changed once sent, so the form goes away.
+function Reply({ boxId }: { boxId: string }) {
+  const [state, setState] = useState<ReplyState>({ status: 'loading' })
+  const [draft, setDraft] = useState('')
+
+  useEffect(() => {
+    let stale = false
+    const writing: ReplyState = { status: 'writing', sending: false, error: null }
+    fetchReply(boxId).then(
+      (message) => !stale && setState(message === null ? writing : { status: 'sent', message }),
+      (e: unknown) => {
+        console.error('reply load failed', e)
+        if (!stale) setState(writing)
+      },
+    )
+    return () => {
+      stale = true
+    }
+  }, [boxId])
+
+  if (state.status === 'loading') return null
+  if (state.status === 'sent')
+    return (
+      <p className="rounded-lg bg-primary-soft p-3 text-sm">
+        <span className="block text-xs text-subtle">내 답장</span>
+        {state.message}
+      </p>
+    )
+
+  const problem = validateReply(draft)
+  async function send(e: FormEvent) {
+    e.preventDefault()
+    if (problem) return
+    setState({ status: 'writing', sending: true, error: null })
+    try {
+      await sendReply(boxId, draft)
+      setState({ status: 'sent', message: draft.trim() })
+    } catch (err) {
+      console.error('reply failed', err)
+      setState({ status: 'writing', sending: false, error: replyFailureMessage(err) })
+    }
+  }
+
+  return (
+    <form onSubmit={send} className="flex flex-col gap-2">
+      <label htmlFor="reply" className="text-sm font-semibold">
+        고마워요 한 줄 ({REPLY_MAX}자)
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="reply"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          className="min-w-0 flex-1 rounded-lg border bg-field px-3 py-2"
+        />
+        <button type="submit" disabled={!!problem || state.sending} className="shrink-0 btn-primary px-4">
+          보내기
+        </button>
+      </div>
+      <p className={`text-right text-xs ${problem === 'too_long' ? 'text-danger' : 'text-muted'}`}>
+        {countChars(draft.trim())}/{REPLY_MAX}
+      </p>
+      {state.error && (
+        <p role="alert" className="text-sm text-danger">
+          {state.error}
+        </p>
+      )}
+    </form>
   )
 }
