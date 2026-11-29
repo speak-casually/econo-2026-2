@@ -42,7 +42,7 @@ export function InviteSheet({ code, groupName, onClose }: { code: string; groupN
       onClose={onClose}
       // A click on the backdrop lands on the dialog element itself.
       onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-      className="mx-auto mt-auto mb-0 w-full max-w-[480px] rounded-t-2xl p-0 backdrop:bg-black/40"
+      className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-black/40"
     >
       <div className="flex flex-col gap-4 px-4 pt-6 pb-8">
         <div className="text-center">

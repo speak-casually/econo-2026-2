@@ -13,6 +13,9 @@
     }
   }
 
+  /* App frame width, shared by the layout and the bottom sheets. */
+  --container-app: 480px;
+
   /* Colors by role. Components use only these names, so the design's palette goes here. */
   --color-primary: var(--color-red-600);
   --color-primary-foreground: var(--color-white);
