@@ -81,18 +81,21 @@ function Tree({ cards }: { cards: TreeCard[] }) {
   return (
     <div className={`relative ${TREE.aspect} w-full`}>
       <div className={TREE.art} />
-      {cards.slice(0, TREE.slots.length).map((card, i) => (
+      {cards.slice(0, TREE.slots.length).map((card, i) => {
+        const sparkle = sparkleLevel(card.likeCount)
+        return (
         <Link
           key={card.id}
           to={`/cards/${card.id}`}
           aria-label={`${card.author.nickname}의 카드`}
-          data-sparkle={sparkleLevel(card.likeCount)}
+          data-sparkle={sparkle}
           style={{ left: `${TREE.slots[i].x}%`, top: `${TREE.slots[i].y}%` }}
-          className={`absolute size-8 -translate-x-1/2 text-sm -translate-y-1/2 overflow-hidden rounded-full bg-avatar ${SPARKLE_CLASS[sparkleLevel(card.likeCount)]}`}
+          className={`absolute size-8 -translate-x-1/2 text-sm -translate-y-1/2 overflow-hidden rounded-full bg-avatar ${SPARKLE_CLASS[sparkle]}`}
         >
           <Avatar author={card.author} />
         </Link>
-      ))}
+        )
+      })}
     </div>
   )
 }

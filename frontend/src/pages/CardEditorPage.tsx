@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { createCard, deleteCard, fetchCard, fetchMyCard, updateCard, type CardInput, type TreeCard } from '../features/tree/api'
 import {
   CARD_TEMPLATES,
+  cardTemplate,
   draftFrom,
   LETTER_MAX,
   LETTER_PROBLEM_MESSAGE,
@@ -22,7 +23,7 @@ import { fetchAppConfig } from '../lib/time'
 type EditorLoad =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'closed' }
+  | { status: 'closed'; cardId?: string }
   | { status: 'redirect'; to: string }
   | { status: 'ready'; card: TreeCard | null; prompt: NotifyPrompt }
 
@@ -34,21 +35,32 @@ type Submit =
 
 type Side = 'front' | 'back'
 
+// The notify prompt is extra: when what it needs fails to load, the editor opens without it.
+const noPrompt = (e: unknown) => {
+  console.error('notify prompt load failed', e)
+  return null
+}
+
 async function loadEditor(id: string | undefined, userId: string): Promise<EditorLoad> {
   if (!id) {
     const [config, myCardId, settings, sentGift] = await Promise.all([
       fetchAppConfig(),
       fetchMyCard(userId),
-      fetchNotifySettings(userId),
-      hasSentGift(userId),
+      fetchNotifySettings(userId).catch(noPrompt),
+      hasSentGift(userId).catch(noPrompt),
     ])
     if (myCardId) return { status: 'redirect', to: `/cards/${myCardId}/edit` }
     if (new Date() >= config.treeDeadlineAt) return { status: 'closed' }
-    return { status: 'ready', card: null, prompt: notifyPrompt(settings, config, sentGift) }
+    return { status: 'ready', card: null, prompt: sentGift === null ? null : notifyPrompt(settings, config, sentGift) }
   }
-  const [config, card, settings] = await Promise.all([fetchAppConfig(), fetchCard(id), fetchNotifySettings(userId)])
+  const [config, card, settings] = await Promise.all([
+    fetchAppConfig(),
+    fetchCard(id),
+    fetchNotifySettings(userId).catch(noPrompt),
+  ])
   if (card?.userId !== userId) return { status: 'redirect', to: `/cards/${id}` }
-  if (new Date() >= config.treeDeadlineAt) return { status: 'closed' }
+  // Past the deadline the card can't be edited, but the owner may still delete it.
+  if (new Date() >= config.treeDeadlineAt) return { status: 'closed', cardId: card.id }
   return { status: 'ready', card, prompt: notifyPrompt(settings, config, true) }
 }
 
@@ -114,6 +126,7 @@ function CardEditor({ id, userId }: { id: string | undefined; userId: string }) 
           <Link to="/" className="rounded-lg border px-4 py-2">
             홈으로
           </Link>
+          {load.cardId && <ClosedDelete cardId={load.cardId} />}
         </main>
       )
     case 'redirect':
@@ -132,7 +145,8 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
   const navigate = useNavigate()
   const location = useLocation()
   const openNotifySheet = useNotifySheet()
-  const [draft, setDraft] = useState<CardInput>(() => carriedDraft(location.state) ?? draftFrom(card))
+  const [carried] = useState(() => carriedDraft(location.state))
+  const [draft, setDraft] = useState<CardInput>(() => carried ?? draftFrom(card))
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
   const [tab, setTab] = useState<Side>('front')
   const [flipped, setFlipped] = useState(false)
@@ -142,6 +156,8 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
   const kept = submit.status === 'failed' && (submit.reason === 'closed' || submit.reason === 'duplicate')
   const duplicate = submit.status === 'failed' && submit.reason === 'duplicate'
   const locked = busy || kept
+  // An unknown stored id previews as the fallback, so mark that tile; the stored id is saved until another is picked.
+  const shownTemplate = cardTemplate(draft.template).id
 
   function edit(next: Partial<CardInput>) {
     setDraft((d) => ({ ...d, ...next }))
@@ -171,10 +187,24 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
     } catch (e) {
       const reason = saveFailure(e)
       console.error('card save failed', e)
-      if (reason === 'closed' || reason === 'duplicate') showSide('back')
+      // Every known rejection concerns the letter or keeps it for copying, so show it.
+      if (reason !== 'failed') showSide('back')
       setSubmit({ status: 'failed', reason })
     }
   }
+
+  // A carried draft means a save stopped for Kakao consent. It goes on: save waits on the sheet the consent
+  // callback reopened, then saves. The state is cleared so a reload or a revisit does not bring the draft back.
+  const resumeSave = useEffectEvent(() => {
+    navigate(location.pathname + location.search, { replace: true, state: null })
+    void save()
+  })
+  const resumed = useRef(false)
+  useEffect(() => {
+    if (!carried || resumed.current) return
+    resumed.current = true
+    resumeSave()
+  }, [carried])
 
   async function goToMyCard() {
     const myCardId = await fetchMyCard(userId).catch((e) => {
@@ -224,11 +254,11 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
             <button
               key={t.id}
               type="button"
-              aria-pressed={draft.template === t.id}
+              aria-pressed={shownTemplate === t.id}
               disabled={locked}
               onClick={() => edit({ template: t.id })}
               className={`flex flex-col items-center gap-1 rounded-lg border py-3 text-sm disabled:opacity-50 ${
-                draft.template === t.id ? 'border-primary bg-primary-soft' : ''
+                shownTemplate === t.id ? 'border-primary bg-primary-soft' : ''
               }`}
             >
               {t.image ? (
@@ -298,3 +328,34 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
     </main>
   )
 }
+
+function ClosedDelete({ cardId }: { cardId: string }) {
+  const navigate = useNavigate()
+  const [state, setState] = useState<'idle' | 'deleting' | 'failed'>('idle')
+
+  async function remove() {
+    if (!window.confirm('삭제하면 좋아요도 사라져요')) return
+    setState('deleting')
+    try {
+      await deleteCard(cardId)
+      navigate('/', { replace: true })
+    } catch (e) {
+      console.error('card delete failed', e)
+      setState('failed')
+    }
+  }
+
+  return (
+    <>
+      <button type="button" onClick={remove} disabled={state === 'deleting'} className="py-2 text-sm text-muted underline disabled:opacity-50">
+        카드 삭제
+      </button>
+      {state === 'failed' && (
+        <p role="alert" className="text-sm text-danger">
+          {SAVE_FAILURE_MESSAGE.failed}
+        </p>
+      )}
+    </>
+  )
+}
+
