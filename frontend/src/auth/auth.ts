@@ -52,10 +52,15 @@ export function authView(session: Session | null | undefined, load: ProfileLoad 
   }
 }
 
+const KAKAO_TOKEN_SENT = 'kakaoTokenSent'
+
 // Returns talk_message consent, or null when the session is not a fresh Kakao login or the save failed.
 export async function saveKakaoToken(session: Session): Promise<boolean | null> {
   const refresh_token = session.provider_refresh_token
   if (!refresh_token || session.user.app_metadata.provider !== 'kakao') return null
+  // SIGNED_IN also fires on session restore and tab refocus with the same token; a stale resend could
+  // overwrite a newer token saved from another device.
+  if (localStorage.getItem(KAKAO_TOKEN_SENT) === refresh_token) return null
   const { data, error } = await supabase.functions.invoke<{ talk_message: boolean }>(
     'save-kakao-token',
     { body: { refresh_token } },
@@ -64,6 +69,7 @@ export async function saveKakaoToken(session: Session): Promise<boolean | null> 
     console.warn('save-kakao-token failed', error)
     return null
   }
+  localStorage.setItem(KAKAO_TOKEN_SENT, refresh_token)
   return data.talk_message
 }
 
@@ -86,7 +92,3 @@ export const postLoginPath = (profile: Profile | null, returnTo: string | null):
   if (profile) return target
   return target === '/' ? '/profile/setup' : `/profile/setup?returnTo=${encodeURIComponent(target)}`
 }
-
-// Supabase reports a cancelled or failed OAuth login on the callback URL, in the query (PKCE) or the hash (implicit).
-export const authErrorFrom = ({ search, hash }: { search: string; hash: string }): boolean =>
-  new URLSearchParams(search).has('error') || new URLSearchParams(hash.slice(1)).has('error')
