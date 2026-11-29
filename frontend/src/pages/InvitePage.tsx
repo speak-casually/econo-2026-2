@@ -1,8 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
+import { emptyDraft } from '../features/gift/gift'
+import { GiftForm } from '../features/gift/GiftForm'
 import {
   fetchInvite,
+  GROUP_MEMBER_MAX,
   JOIN_FAILURE_MESSAGE,
   joinFailure,
   joinGroup,
@@ -95,19 +98,24 @@ function InviteCard({ code, invite, closed }: { code: string; invite: Invite; cl
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [join, setJoin] = useState<Join>({ status: 'idle' })
+  // An all-manito group takes the joiner's manito box with the join, made first in the editor's entry mode.
+  const [boxStep, setBoxStep] = useState(false)
   const autoJoined = useRef(false)
 
-  // ponytail: an all-manito group takes the joiner's manito box, made in the gift editor's entry mode (P4, FE-10).
-  // Until then 참여하기 stays disabled here; P4 passes the box to joinGroup, which already takes it.
-  const needsBox = invite.allManito
   // A full group, the deadline or a vanished code will not change on a retry.
   const settled = join.status === 'failed' && join.reason !== 'failed'
-  const canJoin = !closed && !needsBox && !settled && join.status !== 'joining'
+  const canJoin = !closed && !settled && join.status !== 'joining'
 
   async function start() {
     if (!profile) {
       // Login sends a user without a profile through profile setup before coming back here.
       navigate(`/login?returnTo=${encodeURIComponent(`/g/${code}?join=1`)}`)
+      return
+    }
+    if (invite.allManito) {
+      // join_group checks again; this only spares decorating a box for a group that is already full.
+      if (invite.memberCount >= GROUP_MEMBER_MAX) setJoin({ status: 'failed', reason: 'group_full' })
+      else setBoxStep(true)
       return
     }
     setJoin({ status: 'joining' })
@@ -130,6 +138,24 @@ function InviteCard({ code, invite, closed }: { code: string; invite: Invite; cl
     autoJoined.current = true
     joinOnArrival()
   }, [])
+
+  if (boxStep)
+    return (
+      <GiftForm
+        mode={{
+          kind: 'entry',
+          cancel: () => setBoxStep(false),
+          // Throws to keep the user on the box screen with the backend's message.
+          submit: async (box) => {
+            const groupId = await joinGroup(code, box)
+            navigate(`/groups/${groupId}`, { replace: true })
+          },
+        }}
+        initial={emptyDraft()}
+        initialKind="manito"
+        readOnly={false}
+      />
+    )
 
   return (
     <main className="flex flex-col gap-6 px-4 pb-8">
@@ -156,9 +182,6 @@ function InviteCard({ code, invite, closed }: { code: string; invite: Invite; cl
             <p role="alert" className="text-center text-sm text-danger">
               {JOIN_FAILURE_MESSAGE[join.reason]}
             </p>
-          )}
-          {needsBox && (
-            <p className="text-center text-sm text-subtle">선물상자 꾸미기 화면이 열리면 참여할 수 있어요</p>
           )}
           <p className="text-center text-xs text-faint">
             {invite.allManito

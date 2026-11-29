@@ -9,6 +9,8 @@ import {
   type CreatedGroup,
   type CreateFailure,
 } from '../features/group/group'
+import { emptyDraft } from '../features/gift/gift'
+import { GiftForm } from '../features/gift/GiftForm'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { countChars } from '../lib/text'
 import { fetchAppConfig, phaseAt } from '../lib/time'
@@ -77,17 +79,21 @@ function GroupForm() {
   const [name, setName] = useState('')
   const [allManito, setAllManito] = useState(false)
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
+  // An all-manito group is created together with the creator's manito box, made first in the editor's entry mode.
+  const [boxStep, setBoxStep] = useState(false)
 
   const problem = validateGroupName(name)
   const busy = submit.status === 'saving' || submit.status === 'created'
-  // ponytail: an all-manito group needs the creator's manito box, made in the gift editor's entry mode (P4, FE-10).
-  // Until then the toggle only blocks 만들기; P4 passes the box to createGroup, which already takes it.
-  const ready = !problem && !allManito && !busy
+  const ready = !problem && !busy
   const length = countChars(name.trim())
 
   async function create(e: FormEvent) {
     e.preventDefault()
     if (!ready) return
+    if (allManito) {
+      setBoxStep(true)
+      return
+    }
     setSubmit({ status: 'saving' })
     try {
       const group = await createGroup(name, allManito)
@@ -97,6 +103,25 @@ function GroupForm() {
       setSubmit({ status: 'failed', reason: createFailure(err) })
     }
   }
+
+  if (boxStep)
+    return (
+      <GiftForm
+        mode={{
+          kind: 'entry',
+          cancel: () => setBoxStep(false),
+          // Throws to keep the user on the box screen with the backend's message.
+          submit: async (box) => {
+            const group = await createGroup(name, true, box)
+            setBoxStep(false)
+            setSubmit({ status: 'created', group, name: name.trim() })
+          },
+        }}
+        initial={emptyDraft()}
+        initialKind="manito"
+        readOnly={false}
+      />
+    )
 
   return (
     <main className="flex flex-col gap-6 px-4 pb-8">
@@ -155,11 +180,6 @@ function GroupForm() {
         {submit.status === 'failed' && (
           <p role="alert" className="text-center text-sm text-danger">
             {CREATE_FAILURE_MESSAGE[submit.reason]}
-          </p>
-        )}
-        {allManito && (
-          <p className="text-center text-sm text-subtle">
-            모두 마니또 그룹은 선물상자 꾸미기 화면이 열리면 만들 수 있어요
           </p>
         )}
 
