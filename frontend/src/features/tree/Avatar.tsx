@@ -1,3 +1,4 @@
+import { initial } from '../../lib/text'
 import { avatarUrl, type TreeCard } from './api'
 
 // Fills its parent; the parent sets the size and the initial's font size.
@@ -16,7 +17,7 @@ export function Avatar({ author }: { author: TreeCard['author'] }) {
     )
   return (
     <span className="flex size-full items-center justify-center font-semibold text-avatar-foreground">
-      {author.nickname.slice(0, 1) || '🎁'}
+      {initial(author.nickname) || '🎁'}
     </span>
   )
 }

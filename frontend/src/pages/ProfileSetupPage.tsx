@@ -11,7 +11,7 @@ import {
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
 import { resizeImage } from '../lib/image'
 import { safeReturnTo } from '../lib/returnTo'
-import { countChars } from '../lib/text'
+import { countChars, initial } from '../lib/text'
 
 // path is set once uploaded, so a retry after a failed save does not upload the same photo twice.
 type Photo = { blob: Blob; url: string; path: string | null }
@@ -103,7 +103,7 @@ export function ProfileSetupPage() {
 
       <section className="flex flex-col items-center gap-3">
         <span className="flex size-24 items-center justify-center overflow-hidden rounded-full bg-avatar text-3xl font-semibold text-avatar-foreground">
-          {photo ? <img src={photo.url} alt="고른 프로필 사진" className="size-full object-cover" /> : (nickname.trim()[0] ?? '🎁')}
+          {photo ? <img src={photo.url} alt="고른 프로필 사진" className="size-full object-cover" /> : (initial(nickname) || '🎁')}
         </span>
         <div className="flex gap-2">
           <label
