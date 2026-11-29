@@ -1,7 +1,7 @@
 import type { Json, Tables } from '../../lib/database.types'
 import { isUniqueViolation } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
-import type { TemplateId } from './card'
+import { pageRange, type TemplateId } from './card'
 
 export type TreeCard = {
   id: string
@@ -37,6 +37,20 @@ const toTreeCard = (row: CardRow): TreeCard => ({
 
 export async function fetchRandomCards(limit: number): Promise<TreeCard[]> {
   const { data, error } = await supabase.rpc('random_tree_cards', { p_limit: limit }).select(CARD_SELECT)
+  if (error) throw error
+  return data.map(toTreeCard)
+}
+
+// RLS lets authors and admins read hidden cards, so the list filters them out itself.
+// The id tie-break keeps offset pages from skipping or repeating cards with equal sort keys.
+export async function fetchCardsPage(sort: 'likes' | 'latest', page: number, size = 20): Promise<TreeCard[]> {
+  const { data, error } = await supabase
+    .from('tree_cards')
+    .select(CARD_SELECT)
+    .eq('hidden', false)
+    .order(sort === 'likes' ? 'like_count' : 'created_at', { ascending: false })
+    .order('id')
+    .range(...pageRange(page, size))
   if (error) throw error
   return data.map(toTreeCard)
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cardTemplate, CARD_TEMPLATES, deckFrom, isDeck, saveFailure, stepDeck, validateLetter } from './card'
+import { cardTemplate, CARD_TEMPLATES, deckFrom, isDeck, pageRange, saveFailure, stepDeck, validateLetter } from './card'
 
 test.each([
   ['', 'empty'],
@@ -54,3 +54,8 @@ test.each([
   [null, false],
   ['deck', false],
 ])('isDeck(%j) = %s', (value, ok) => expect(isDeck(value)).toBe(ok))
+
+test.each([
+  [0, 20, [0, 19]],
+  [2, 20, [40, 59]],
+])('pageRange(%i, %i) = %j', (page, size, range) => expect(pageRange(page, size)).toEqual(range))

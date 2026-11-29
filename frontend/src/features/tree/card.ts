@@ -76,3 +76,6 @@ export const isDeck = (value: unknown): value is Deck => {
     deck.index < deck.ids.length
   )
 }
+
+// Inclusive [from, to] rows of a zero-based page, the shape Supabase's range() takes.
+export const pageRange = (page: number, size: number): [number, number] => [page * size, page * size + size - 1]
