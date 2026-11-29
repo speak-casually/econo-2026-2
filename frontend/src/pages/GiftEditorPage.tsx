@@ -21,14 +21,33 @@ type GiftLoad =
       readOnly: boolean
     }
 
-// Both loaders return null when I am not a member of the group.
-async function loadNewGift(groupId: string, to: string | null, me: string): Promise<GiftLoad | null> {
-  const [config, group, sent, settings, myCardId] = await Promise.all([
+// Without previews the photos still show as tiles and still save; a missing bucket must not block editing.
+const signPreviews = (paths: string[]) =>
+  signGiftPhotos([...new Set(paths)]).catch((e: unknown) => {
+    console.error('gift photo signing failed', e)
+    return new Map<string, string>()
+  })
+
+// The title is a nicety; a slow or failing lookup must not hold the editor.
+const lookupMeta = (videoId: string): Promise<GiftMusic['meta']> =>
+  Promise.race([
+    lookupYoutube(`https://youtu.be/${videoId}`).then(
+      (r) => ('music' in r ? r.music.meta : null),
+      () => null,
+    ),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+  ])
+
+// Both loaders return null when I am not a member of the group. carriedPaths are the photos of a box carried back
+// from Kakao's consent screen, signed too so the ones uploaded before the trip do not come back blank.
+async function loadNewGift(groupId: string, to: string | null, me: string, carriedPaths: string[]): Promise<GiftLoad | null> {
+  const [config, group, sent, settings, myCardId, previews] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
     fetchSentBoxes(me),
     fetchNotifySettings(me),
     fetchMyCard(me),
+    signPreviews(carriedPaths),
   ])
   if (!group) return null
   const home = `/groups/${groupId}`
@@ -49,13 +68,13 @@ async function loadNewGift(groupId: string, to: string | null, me: string): Prom
       prompt: notifyPrompt(settings, config, !!myCardId || sent.length > 0),
     },
     stored: null,
-    previews: new Map(),
+    previews,
     musicMeta: null,
     readOnly: false,
   }
 }
 
-async function loadEditGift(groupId: string, boxId: string, me: string): Promise<GiftLoad | null> {
+async function loadEditGift(groupId: string, boxId: string, me: string, carriedPaths: string[]): Promise<GiftLoad | null> {
   const [config, group, gift, settings] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
@@ -67,14 +86,7 @@ async function loadEditGift(groupId: string, boxId: string, me: string): Promise
     return { status: 'unavailable', message: '내가 보낸 선물만 고칠 수 있어요', back: `/groups/${groupId}` }
   }
   const { photo_paths: paths, youtube_id: videoId } = gift.box
-  const [previews, musicMeta] = await Promise.all([
-    // Without previews the photos still show as tiles and still save; a missing bucket must not block editing.
-    signGiftPhotos(paths).catch((e: unknown) => {
-      console.error('gift photo signing failed', e)
-      return new Map<string, string>()
-    }),
-    videoId ? lookupYoutube(`https://youtu.be/${videoId}`).then((r) => ('music' in r ? r.music.meta : null)) : null,
-  ])
+  const [previews, musicMeta] = await Promise.all([signPreviews([...paths, ...carriedPaths]), videoId ? lookupMeta(videoId) : null])
   return {
     status: 'ready',
     mode: {
@@ -108,11 +120,12 @@ export function GiftEditorPage() {
   const [params] = useSearchParams()
   const to = params.get('to')
   const me = useAuth().profile?.id
+  const carriedPaths = carriedGift(useLocation().state)?.box.photo_paths ?? []
   if (!me) return null
   return (
     <GroupLoader
       key={`${groupId}:${boxId ?? `new:${to ?? ''}`}`}
-      load={() => (boxId ? loadEditGift(groupId, boxId, me) : loadNewGift(groupId, to, me))}
+      load={() => (boxId ? loadEditGift(groupId, boxId, me, carriedPaths) : loadNewGift(groupId, to, me, carriedPaths))}
     >
       {(load) => <GiftEditorView load={load} />}
     </GroupLoader>

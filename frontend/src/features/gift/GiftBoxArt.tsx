@@ -37,7 +37,7 @@ export function GiftBoxArt({
         const place = 'absolute -translate-x-1/2 -translate-y-1/2 leading-none'
         return onRemoveSticker ? (
           <button
-            key={`${s.x},${s.y}`}
+            key={`${i}:${s.id}`}
             type="button"
             aria-label={`${emoji} 스티커 떼기`}
             onClick={() => onRemoveSticker(i)}
@@ -47,7 +47,7 @@ export function GiftBoxArt({
             {emoji}
           </button>
         ) : (
-          <span key={`${s.x},${s.y}`} style={style} className={place}>
+          <span key={`${i}:${s.id}`} style={style} className={place}>
             {emoji}
           </span>
         )

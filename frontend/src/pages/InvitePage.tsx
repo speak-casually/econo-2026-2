@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
+import { AuthPending } from '../auth/AuthPending'
 import { emptyDraft } from '../features/gift/gift'
 import { GiftForm } from '../features/gift/GiftForm'
 import {
@@ -12,14 +13,16 @@ import {
   type Invite,
   type JoinFailure,
 } from '../features/group/group'
-import { fetchAppConfig, phaseAt } from '../lib/time'
+import { errorMessage } from '../lib/errors'
+import { supabase } from '../lib/supabase'
+import { fetchAppConfig, formatKst, phaseAt } from '../lib/time'
 
 type Landing =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'not_found' }
   | { status: 'member'; groupId: string }
-  | { status: 'ready'; invite: Invite; closed: boolean }
+  | { status: 'ready'; invite: Invite; closed: boolean; openAt: Date }
 
 type Join = { status: 'idle' } | { status: 'joining' } | { status: 'failed'; reason: JoinFailure }
 
@@ -27,15 +30,17 @@ async function loadLanding(code: string): Promise<Landing> {
   const [config, invite] = await Promise.all([fetchAppConfig(), fetchInvite(code)])
   if (!invite) return { status: 'not_found' }
   if (invite.groupId) return { status: 'member', groupId: invite.groupId }
-  return { status: 'ready', invite, closed: phaseAt(config, new Date()) !== 'gifting' }
+  return { status: 'ready', invite, closed: phaseAt(config, new Date()) !== 'gifting', openAt: config.openAt }
 }
 
 const LOADING = <p className="px-4 py-16 text-center text-muted">초대장을 불러오는 중이에요</p>
 
 export function InvitePage() {
   const { code = '' } = useParams()
-  const { session, loading } = useAuth()
+  const { session, loading, error } = useAuth()
   if (loading) return LOADING
+  // A profile that failed to load is not a signed-out user; sending them to /login would leave them stuck there.
+  if (error) return <AuthPending />
   // Membership depends on who asks, so a sign-in or sign-out reloads the invite.
   return <InviteLanding key={`${session?.user.id ?? 'anon'}:${code}`} code={code} />
 }
@@ -89,14 +94,17 @@ function InviteLanding({ code }: { code: string }) {
     case 'member':
       return <Navigate to={`/groups/${landing.groupId}`} replace />
     case 'ready':
-      return <InviteCard code={code} invite={landing.invite} closed={landing.closed} />
+      return <InviteCard code={code} invite={landing.invite} closed={landing.closed} openAt={landing.openAt} />
   }
 }
 
-function InviteCard({ code, invite, closed }: { code: string; invite: Invite; closed: boolean }) {
+// Set when this tab leaves for login from 참여하기, so only that trip joins on return, not a shared ?join=1 link.
+const JOIN_TRIP_KEY = 'joinAfterLogin'
+
+function InviteCard({ code, invite, closed, openAt }: { code: string; invite: Invite; closed: boolean; openAt: Date }) {
   const { profile } = useAuth()
   const navigate = useNavigate()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [join, setJoin] = useState<Join>({ status: 'idle' })
   // An all-manito group takes the joiner's manito box with the join, made first in the editor's entry mode.
   const [boxStep, setBoxStep] = useState(false)
@@ -104,18 +112,20 @@ function InviteCard({ code, invite, closed }: { code: string; invite: Invite; cl
 
   // A full group, the deadline or a vanished code will not change on a retry.
   const settled = join.status === 'failed' && join.reason !== 'failed'
-  const canJoin = !closed && !settled && join.status !== 'joining'
+  const full = invite.memberCount >= GROUP_MEMBER_MAX
+  const canJoin = !closed && !full && !settled && join.status !== 'joining'
+
+  function toLogin() {
+    sessionStorage.setItem(JOIN_TRIP_KEY, code)
+    // Login sends a user without a profile through profile setup before coming back here.
+    navigate(`/login?returnTo=${encodeURIComponent(`/g/${code}?join=1`)}`)
+  }
 
   async function start() {
-    if (!profile) {
-      // Login sends a user without a profile through profile setup before coming back here.
-      navigate(`/login?returnTo=${encodeURIComponent(`/g/${code}?join=1`)}`)
-      return
-    }
+    if (!profile) return toLogin()
     if (invite.allManito) {
-      // join_group checks again; this only spares decorating a box for a group that is already full.
-      if (invite.memberCount >= GROUP_MEMBER_MAX) setJoin({ status: 'failed', reason: 'group_full' })
-      else setBoxStep(true)
+      // A full group never gets here (canJoin); join_group still checks with the box.
+      setBoxStep(true)
       return
     }
     setJoin({ status: 'joining' })
@@ -124,13 +134,28 @@ function InviteCard({ code, invite, closed }: { code: string; invite: Invite; cl
       navigate(`/groups/${groupId}`, { replace: true })
     } catch (e) {
       console.error('group join failed', e)
+      if (errorMessage(e) === 'not_authenticated') {
+        // The session is dead; dropping it keeps /login from sending the user straight back here.
+        await supabase.auth.signOut({ scope: 'local' })
+        return toLogin()
+      }
       setJoin({ status: 'failed', reason: joinFailure(e) })
     }
   }
 
   // Back from login with ?join=1 the user already chose to join, so it runs without a second tap.
   const joinOnArrival = useEffectEvent(() => {
-    if (params.get('join') === '1' && profile && canJoin) start()
+    if (params.get('join') !== '1') return
+    setParams(
+      (p) => {
+        p.delete('join')
+        return p
+      },
+      { replace: true },
+    )
+    const trip = sessionStorage.getItem(JOIN_TRIP_KEY) === code
+    sessionStorage.removeItem(JOIN_TRIP_KEY)
+    if (trip && profile && canJoin) start()
   })
   // The ref keeps StrictMode's second effect run from joining twice.
   useEffect(() => {
@@ -165,7 +190,7 @@ function InviteCard({ code, invite, closed }: { code: string; invite: Invite; cl
         </span>
         <h1 className="text-xl font-bold">[{invite.name}]에 초대받았어요</h1>
         <p>멤버 {invite.memberCount}명</p>
-        <p className="text-sm text-subtle">12/25 12:25에 선물이 열려요</p>
+        <p className="text-sm text-subtle">{formatKst(openAt)}에 선물이 열려요</p>
       </section>
 
       {invite.allManito && (
@@ -178,6 +203,7 @@ function InviteCard({ code, invite, closed }: { code: string; invite: Invite; cl
         <p className="text-center font-semibold">참여가 마감됐어요</p>
       ) : (
         <div className="flex flex-col gap-2">
+          {full && <p className="text-center text-sm text-subtle">{JOIN_FAILURE_MESSAGE.group_full}</p>}
           {join.status === 'failed' && (
             <p role="alert" className="text-center text-sm text-danger">
               {JOIN_FAILURE_MESSAGE[join.reason]}

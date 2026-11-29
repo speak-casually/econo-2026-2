@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/auth'
 import { FEATURES } from '../../config'
@@ -63,6 +63,11 @@ const TAB_LABEL: Record<Tab, string> = { letter: '편지', photo: '사진', musi
 
 type PhotoNote = 'over_limit' | 'unreadable' | null
 
+// Picked photos preview from blob URLs; stored ones from signed URLs, which need no revoking.
+const revokePreview = (p: GiftPhoto) => {
+  if (p.preview?.startsWith('blob:')) URL.revokeObjectURL(p.preview)
+}
+
 const MANITO_LABEL = '🎁 마니또로 보내기 — 마감 후 그룹 안 한 명에게 가요'
 
 export function GiftForm({
@@ -86,6 +91,13 @@ export function GiftForm({
   const [photoNote, setPhotoNote] = useState<PhotoNote>(null)
   const [youtubeUrl, setYoutubeUrl] = useState('')
   const [lookup, setLookup] = useState<Lookup>({ status: 'idle' })
+  // Slots held by picks still resizing, so a second pick cannot read a stale count and go past the limit.
+  const resizing = useRef(0)
+  const photos = useRef(draft.photos)
+  useEffect(() => {
+    photos.current = draft.photos
+  })
+  useEffect(() => () => photos.current.forEach(revokePreview), [])
 
   const busy = submit.status === 'saving'
   // A rejection that a retry cannot fix keeps the letter readable for copying but sends nothing more.
@@ -128,11 +140,13 @@ export function GiftForm({
   async function pickPhotos(e: ChangeEvent<HTMLInputElement>) {
     const files = [...(e.target.files ?? [])]
     e.target.value = ''
-    const room = GIFT_PHOTO_MAX - draft.photos.length
+    const room = Math.max(0, GIFT_PHOTO_MAX - draft.photos.length - resizing.current)
     setPhotoNote(files.length > room ? 'over_limit' : null)
     setSubmit({ status: 'idle' })
+    const taken = files.slice(0, room)
+    resizing.current += taken.length
     await Promise.all(
-      files.slice(0, Math.max(0, room)).map(async (file) => {
+      taken.map(async (file) => {
         let jpeg: Blob
         try {
           jpeg = await resizeImage(file, GIFT_PHOTO_EDGE)
@@ -140,6 +154,8 @@ export function GiftForm({
           console.error('gift photo resize failed', err)
           setPhotoNote('unreadable')
           return
+        } finally {
+          resizing.current -= 1
         }
         const key = crypto.randomUUID()
         setDraft((d) => ({ ...d, photos: [...d.photos, { key, status: 'uploading', preview: URL.createObjectURL(jpeg) }] }))
@@ -266,7 +282,7 @@ export function GiftForm({
         </p>
       )}
 
-      <div className="mx-auto w-1/2">
+      <div className="mx-auto w-1/2" role={locked ? 'img' : undefined} aria-label={locked ? '꾸민 선물 상자' : undefined}>
         <GiftBoxArt
           boxColor={draft.boxColor}
           ribbonColor={draft.ribbonColor}
@@ -310,20 +326,22 @@ export function GiftForm({
         {!locked && draft.stickers.length > 0 && <p className="text-xs text-muted">상자 위 스티커를 누르면 떼어져요</p>}
       </fieldset>
 
-      <div role="tablist" className={`grid rounded-lg border p-1 ${tabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-        {tabs.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`rounded-md py-2 text-sm ${tab === t ? 'bg-accent text-accent-foreground' : ''}`}
-          >
-            {TAB_LABEL[t]}
-          </button>
-        ))}
-      </div>
+      {tabs.length > 1 && (
+        <div role="tablist" className={`grid rounded-lg border p-1 ${tabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          {tabs.map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={`rounded-md py-2 text-sm ${tab === t ? 'bg-accent text-accent-foreground' : ''}`}
+            >
+              {TAB_LABEL[t]}
+            </button>
+          ))}
+        </div>
+      )}
 
       {tab === 'letter' && (
         <div role="tabpanel" aria-label="편지" className="flex flex-col gap-1">
@@ -352,7 +370,10 @@ export function GiftForm({
                 photo={p}
                 locked={locked}
                 onRetry={retryPhoto}
-                onRemove={() => edit({ photos: draft.photos.filter((q) => q.key !== p.key) })}
+                onRemove={() => {
+                  revokePreview(p)
+                  edit({ photos: draft.photos.filter((q) => q.key !== p.key) })
+                }}
               />
             ))}
             {!locked && draft.photos.length < GIFT_PHOTO_MAX && (
@@ -406,7 +427,7 @@ export function GiftForm({
               className="flex gap-2"
             >
               <input
-                type="url"
+                type="text"
                 inputMode="url"
                 value={youtubeUrl}
                 onChange={(e) => {
@@ -459,7 +480,7 @@ export function GiftForm({
             </button>
           </div>
           {mode.kind === 'edit' && mode.deletable && (
-            <button type="button" onClick={remove} disabled={busy} className="py-2 text-sm text-muted underline disabled:opacity-50">
+            <button type="button" onClick={remove} disabled={busy || kept} className="py-2 text-sm text-muted underline disabled:opacity-50">
               삭제
             </button>
           )}
