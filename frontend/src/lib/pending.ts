@@ -3,9 +3,9 @@ import type { GiftBoxInput } from '../features/gift/gift'
 import type { Database } from './database.types'
 import { supabase } from './supabase'
 
-// RPCs and tables the backend specs define but the DB does not have yet, typed from each spec's interface
-// section. When one ships: regenerate database.types.ts, delete its entry here, and move the callers
-// typecheck flags to supabase.rpc or supabase.from. Delete this file once both maps are empty.
+// RPCs, tables and columns the backend specs define but the DB does not have yet, typed from each spec's
+// interface section. When one ships: regenerate database.types.ts, delete its entry here, and move the callers
+// typecheck flags to supabase.rpc or supabase.from. Delete this file once all three maps are empty.
 export type PendingRpcs = {
   // BE-06, BE-08
   create_group: {
@@ -20,6 +20,15 @@ export type PendingRpcs = {
   join_group: {
     args: { p_code: string; p_manito_box?: GiftBoxInput }
     returns: string
+  }
+  // BE-01 change
+  set_notify_channel: {
+    args: { p_channel: 'kakao' | 'email'; p_email: string | null }
+    returns: null
+  }
+  kakao_message_ready: {
+    args: Record<string, never>
+    returns: boolean
   }
 }
 
@@ -36,6 +45,12 @@ export type PendingTables = {
   }
 }
 
+// Columns the specs add to tables that already exist; the client only reads these.
+export type PendingColumns = {
+  // BE-01 change
+  user_settings: { notify_channel: 'kakao' | 'email' | null; notify_email: string | null }
+}
+
 type Public = Database['public']
 type WithPendingTables = Omit<Database, 'public'> & {
   public: Omit<Public, 'Tables'> & {
@@ -46,6 +61,8 @@ type WithPendingTables = Omit<Database, 'public'> & {
         Update: Record<string, never>
         Relationships: []
       }
+    } & {
+      [T in keyof PendingColumns]: { Row: PendingColumns[T] }
     }
   }
 }
@@ -61,7 +78,11 @@ export async function pendingRpc<N extends keyof PendingRpcs>(
 
 const withPendingTables = supabase as unknown as SupabaseClient<WithPendingTables>
 
-export const pendingFrom = <T extends keyof PendingTables>(table: T) => withPendingTables.from(table)
+export const pendingFrom = <T extends keyof PendingTables | keyof PendingColumns>(table: T) =>
+  withPendingTables.from(table)
 
 // PostgREST's code for a table missing from its schema cache, which a pending table is until it ships.
 export const PENDING_TABLE_MISSING = 'PGRST205'
+
+// Postgres's undefined_column, which PostgREST returns as 400 when a select names a pending column.
+export const PENDING_COLUMN_MISSING = '42703'
