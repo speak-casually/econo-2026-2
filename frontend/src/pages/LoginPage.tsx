@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { postLoginPath, signInWithKakao, useAuth } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
@@ -11,6 +11,14 @@ export function LoginPage() {
   const returnTo = params.get('returnTo')
   const [pending, setPending] = useState(false)
   const [kakaoFailed, setKakaoFailed] = useState(params.has('error'))
+
+  // Back from the Kakao page restores this page from bfcache with the button still pending.
+  useEffect(() => {
+    const reset = (e: PageTransitionEvent) => e.persisted && setPending(false)
+    addEventListener('pageshow', reset)
+    return () => removeEventListener('pageshow', reset)
+  }, [])
+
   if (loading || error) return <AuthPending />
   if (session) return <Navigate to={postLoginPath(profile, returnTo)} replace />
 

@@ -6,12 +6,12 @@ export function AuthCallbackPage() {
   const { session, profile, loading, error } = useAuth()
   const location = useLocation()
   const returnTo = sessionStorage.getItem('returnTo')
-  if (authErrorFrom(location)) {
+  const failed = authErrorFrom(location)
+  if (!failed && (loading || error)) return <AuthPending />
+  if (failed || !session) {
     const params = new URLSearchParams({ error: '1' })
     if (returnTo) params.set('returnTo', returnTo)
     return <Navigate to={`/login?${params}`} replace />
   }
-  if (loading || error) return <AuthPending />
-  if (!session) return <Navigate to="/login" replace />
   return <Navigate to={postLoginPath(profile, returnTo)} replace />
 }
