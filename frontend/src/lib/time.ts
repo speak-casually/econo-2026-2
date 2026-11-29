@@ -27,7 +27,8 @@ async function loadAppConfig(): Promise<AppConfig> {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000
-const kstDay = (d: Date) => Math.floor((d.getTime() + KST_OFFSET_MS) / DAY_MS)
+// Days since the epoch in KST, so two times on the same Korean calendar day give the same number.
+export const kstDay = (d: Date) => Math.floor((d.getTime() + KST_OFFSET_MS) / DAY_MS)
 const CHRISTMAS = new Date('2026-12-25T00:00:00+09:00')
 
 export const dDayKst = (now: Date): number => kstDay(CHRISTMAS) - kstDay(now)

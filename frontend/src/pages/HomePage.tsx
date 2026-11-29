@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth'
+import { closeNudge, fetchNudgeState, isNudgeClosed, nudgeBanner, type NudgeBanner } from '../features/nudge/nudge'
 import { Avatar } from '../features/tree/Avatar'
 import { countVisibleCards, fetchMyCard, fetchRandomCards, type TreeCard } from '../features/tree/api'
 import { sparkleLevel, TREE, TREE_CARD_LIMIT, type SparkleLevel } from '../features/tree/tree'
@@ -45,6 +46,7 @@ export function HomePage() {
 
   return (
     <main className="flex flex-col items-center gap-4 px-4 pb-8">
+      <Nudge />
       {tree.status === 'ready' && tree.count !== null && <Chip count={tree.count} />}
       {tree.status === 'loading' && (
         <p className={`flex ${TREE.aspect} w-full items-center justify-center text-muted`}>트리를 불러오는 중이에요</p>
@@ -63,6 +65,54 @@ export function HomePage() {
         전체 보기
       </Link>
     </main>
+  )
+}
+
+// Hidden while loading or when the load fails: it is a reminder, and the home works without it.
+function Nudge() {
+  const userId = useAuth().profile?.id
+  const [shown, setShown] = useState<{ userId: string; banner: NudgeBanner } | null>(null)
+
+  useEffect(() => {
+    if (!userId) return
+    let stale = false
+    fetchNudgeState(userId).then(
+      (state) => {
+        const banner = nudgeBanner(state)
+        if (!stale && banner && !isNudgeClosed(banner.nudge, new Date())) setShown({ userId, banner })
+      },
+      (e) => console.error('nudge load failed', e),
+    )
+    return () => {
+      stale = true
+    }
+  }, [userId])
+
+  const banner = shown && shown.userId === userId ? shown.banner : null
+  if (!banner) return null
+  return (
+    <div role="status" className="flex w-full items-center gap-1 rounded-lg bg-notice pl-3 text-sm">
+      <Link to={banner.to} className="min-w-0 flex-1 py-3">
+        {banner.text}
+        {banner.action && (
+          <>
+            {' · '}
+            <span className="font-semibold text-primary">{banner.action}</span>
+          </>
+        )}
+      </Link>
+      <button
+        type="button"
+        aria-label="오늘은 그만 보기"
+        onClick={() => {
+          closeNudge(banner.nudge, new Date())
+          setShown(null)
+        }}
+        className="size-11 shrink-0 text-muted"
+      >
+        ✕
+      </button>
+    </div>
   )
 }
 
