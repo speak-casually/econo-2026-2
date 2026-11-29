@@ -20,7 +20,7 @@ import { fetchAppConfig } from '../lib/time'
 type EditorLoad =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'closed' }
+  | { status: 'closed'; cardId?: string }
   | { status: 'redirect'; to: string }
   | { status: 'ready'; card: TreeCard | null }
 
@@ -44,7 +44,8 @@ async function loadEditor(id: string | undefined, userId: string): Promise<Edito
   }
   const [config, card] = await Promise.all([fetchAppConfig(), fetchCard(id)])
   if (card?.userId !== userId) return { status: 'redirect', to: `/cards/${id}` }
-  return new Date() >= config.treeDeadlineAt ? { status: 'closed' } : { status: 'ready', card }
+  // Past the deadline the card can't be edited, but the owner may still delete it.
+  return new Date() >= config.treeDeadlineAt ? { status: 'closed', cardId: card.id } : { status: 'ready', card }
 }
 
 export function CardEditorPage() {
@@ -99,6 +100,7 @@ function CardEditor({ id, userId }: { id: string | undefined; userId: string }) 
           <Link to="/" className="rounded-lg border px-4 py-2">
             홈으로
           </Link>
+          {load.cardId && <ClosedDelete cardId={load.cardId} />}
         </main>
       )
     case 'redirect':
@@ -156,7 +158,8 @@ function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
     } catch (e) {
       const reason = saveFailure(e)
       console.error('card save failed', e)
-      if (reason === 'closed' || reason === 'duplicate') showSide('back')
+      // Every known rejection concerns the letter or keeps it for copying, so show it.
+      if (reason !== 'failed') showSide('back')
       setSubmit({ status: 'failed', reason })
     }
   }
@@ -296,6 +299,36 @@ function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
         </button>
       )}
     </main>
+  )
+}
+
+function ClosedDelete({ cardId }: { cardId: string }) {
+  const navigate = useNavigate()
+  const [state, setState] = useState<'idle' | 'deleting' | 'failed'>('idle')
+
+  async function remove() {
+    if (!window.confirm('삭제하면 좋아요도 사라져요')) return
+    setState('deleting')
+    try {
+      await deleteCard(cardId)
+      navigate('/', { replace: true })
+    } catch (e) {
+      console.error('card delete failed', e)
+      setState('failed')
+    }
+  }
+
+  return (
+    <>
+      <button type="button" onClick={remove} disabled={state === 'deleting'} className="py-2 text-sm text-gray-500 underline disabled:opacity-50">
+        카드 삭제
+      </button>
+      {state === 'failed' && (
+        <p role="alert" className="text-sm text-red-600">
+          {SAVE_FAILURE_MESSAGE.failed}
+        </p>
+      )}
+    </>
   )
 }
 
