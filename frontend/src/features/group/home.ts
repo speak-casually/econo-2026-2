@@ -2,6 +2,7 @@ import { errorCode, isInvalidUuid } from '../../lib/errors'
 import { PENDING_TABLE_MISSING, pendingFrom } from '../../lib/pending'
 import { supabase } from '../../lib/supabase'
 import type { Phase } from '../../lib/time'
+import { parseStickers, type GiftSticker } from '../gift/gift'
 
 export type Member = { userId: string; nickname: string; avatarPath: string | null }
 
@@ -120,16 +121,23 @@ export async function fetchSentBoxes(userId: string): Promise<SentBox[]> {
   }))
 }
 
-// Ids only: every box draws the same picture until FE-10 brings the designer's box and ribbon colors.
-export async function fetchReceivedBoxIds(groupId: string, recipientId: string): Promise<string[]> {
+// The outside only: the sender and the contents stay locked (BE-02).
+export type BoxLook = { id: string; boxColor: string; ribbonColor: string; stickers: GiftSticker[] }
+
+export async function fetchReceivedBoxes(groupId: string, recipientId: string): Promise<BoxLook[]> {
   const { data, error } = await supabase
     .from('gift_boxes')
-    .select('id')
+    .select('id, box_color, ribbon_color, stickers')
     .eq('group_id', groupId)
     .eq('recipient_id', recipientId)
     .order('created_at')
   if (error) throw error
-  return data.map((b) => b.id)
+  return data.map((b) => ({
+    id: b.id,
+    boxColor: b.box_color,
+    ribbonColor: b.ribbon_color,
+    stickers: parseStickers(b.stickers),
+  }))
 }
 
 export async function fetchDraw(groupId: string): Promise<Draw | null> {
