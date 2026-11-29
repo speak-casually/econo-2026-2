@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { createCard, deleteCard, fetchCard, fetchMyCard, updateCard, type CardInput, type TreeCard } from '../features/tree/api'
 import {
@@ -14,15 +14,23 @@ import {
   type SaveFailure,
 } from '../features/tree/card'
 import { CardPreview } from '../features/tree/CardPreview'
+import {
+  fetchNotifySettings,
+  hasSentGift,
+  notifyPromptTiming,
+  useNotifySheet,
+  type NotifyPrompt,
+  type NotifySettings,
+} from '../features/notify/notify'
 import { countChars } from '../lib/text'
-import { fetchAppConfig } from '../lib/time'
+import { fetchAppConfig, phaseAt, type AppConfig } from '../lib/time'
 
 type EditorLoad =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'closed' }
   | { status: 'redirect'; to: string }
-  | { status: 'ready'; card: TreeCard | null }
+  | { status: 'ready'; card: TreeCard | null; prompt: NotifyPrompt }
 
 type Submit =
   | { status: 'idle' }
@@ -34,15 +42,36 @@ type Side = 'front' | 'back'
 
 type CopyNote = 'copied' | 'copy_failed' | null
 
+const promptFor = (settings: NotifySettings | null, config: AppConfig, hasSaved: boolean): NotifyPrompt =>
+  settings &&
+  notifyPromptTiming({ channel: settings.channel, beforeOpen: phaseAt(config, new Date()) !== 'opened', hasSaved })
+
 async function loadEditor(id: string | undefined, userId: string): Promise<EditorLoad> {
   if (!id) {
-    const [config, myCardId] = await Promise.all([fetchAppConfig(), fetchMyCard(userId)])
+    const [config, myCardId, settings, sentGift] = await Promise.all([
+      fetchAppConfig(),
+      fetchMyCard(userId),
+      fetchNotifySettings(userId),
+      hasSentGift(userId),
+    ])
     if (myCardId) return { status: 'redirect', to: `/cards/${myCardId}/edit` }
-    return new Date() >= config.treeDeadlineAt ? { status: 'closed' } : { status: 'ready', card: null }
+    if (new Date() >= config.treeDeadlineAt) return { status: 'closed' }
+    return { status: 'ready', card: null, prompt: promptFor(settings, config, sentGift) }
   }
-  const [config, card] = await Promise.all([fetchAppConfig(), fetchCard(id)])
+  const [config, card, settings] = await Promise.all([fetchAppConfig(), fetchCard(id), fetchNotifySettings(userId)])
   if (card?.userId !== userId) return { status: 'redirect', to: `/cards/${id}` }
-  return new Date() >= config.treeDeadlineAt ? { status: 'closed' } : { status: 'ready', card }
+  if (new Date() >= config.treeDeadlineAt) return { status: 'closed' }
+  return { status: 'ready', card, prompt: promptFor(settings, config, true) }
+}
+
+// The draft the editor passed along when 권한 허용 left for Kakao mid-save; the consent callback returns it here.
+function carriedDraft(state: unknown): CardInput | null {
+  const draft: unknown = typeof state === 'object' && state !== null && 'draft' in state ? state.draft : null
+  return typeof draft === 'object' && draft !== null &&
+    'template' in draft && typeof draft.template === 'string' &&
+    'letter' in draft && typeof draft.letter === 'string'
+    ? { template: draft.template, letter: draft.letter }
+    : null
 }
 
 export function CardEditorPage() {
@@ -102,7 +131,7 @@ function CardEditor({ id, userId }: { id: string | undefined; userId: string }) 
     case 'redirect':
       return <Navigate to={load.to} replace />
     case 'ready':
-      return <CardForm card={load.card} userId={userId} />
+      return <CardForm card={load.card} userId={userId} prompt={load.prompt} />
   }
 }
 
@@ -111,9 +140,11 @@ const submitMessage = (submit: Submit): string | null =>
   : submit.status === 'failed' ? SAVE_FAILURE_MESSAGE[submit.reason]
   : null
 
-function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
+function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: string; prompt: NotifyPrompt }) {
   const navigate = useNavigate()
-  const [draft, setDraft] = useState<CardInput>(() => draftFrom(card))
+  const location = useLocation()
+  const openNotifySheet = useNotifySheet()
+  const [draft, setDraft] = useState<CardInput>(() => carriedDraft(location.state) ?? draftFrom(card))
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
   const [tab, setTab] = useState<Side>('front')
   const [flipped, setFlipped] = useState(false)
@@ -142,12 +173,14 @@ function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
       showSide('back')
       return
     }
+    if (prompt === 'before_save' && !(await openNotifySheet({ returnState: { draft } }))) return
     setSubmit({ status: 'saving' })
     try {
       let savedId = card?.id
       if (savedId) await updateCard(savedId, draft)
       else savedId = await createCard(draft)
       navigate(`/cards/${savedId}`, { replace: true })
+      if (prompt === 'after_save') void openNotifySheet()
     } catch (e) {
       const reason = saveFailure(e)
       console.error('card save failed', e)

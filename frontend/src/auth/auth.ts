@@ -11,6 +11,7 @@ export type AuthState = {
   loading: boolean
   // Signed in but the profile could not be loaded; refreshProfile() retries.
   error: boolean
+  // ponytail: delete with the login scope below once BE-16 ships; until then login is the only talk_message consent.
   kakaoMessageConsent: boolean | null
   refreshProfile(): Promise<void>
 }
@@ -71,6 +72,7 @@ export async function signInWithKakao(returnTo: string): Promise<void> {
   sessionStorage.setItem('returnTo', safeReturnTo(returnTo))
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'kakao',
+    // ponytail: drop scopes on BE-16 wiring day; FE-18's 권한 허용 (/auth/kakao-consent) then asks for talk_message.
     options: { redirectTo: location.origin + '/auth/callback', scopes: 'talk_message' },
   })
   if (error) throw error
