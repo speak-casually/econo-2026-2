@@ -15,7 +15,7 @@
   - `https://youtu.be/ID` (쿼리 포함)
   - `https://www.youtube.com/shorts/ID`
 - ID는 `^[A-Za-z0-9_-]{11}$`.
-- `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=ID&format=json`을 부른다. 200이면 정보를 돌려주고, 401·403·404면 `not_playable`(없는 영상, 퍼가기 금지, 비공개). 그 밖은 `upstream_failed`.
+- `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=ID&format=json`을 부른다. 200이면 정보를 돌려주고, 400·401·403·404면 `not_playable`(없는 영상, 퍼가기 금지, 비공개). 그 밖은 `upstream_failed`. 없는 영상에 oEmbed는 404가 아니라 400을 준다(2026-12-01 실제 호출로 확인).
 - 로그인한 사용자만 부를 수 있다.
 - DB에는 ID만 저장한다(BE-07). 썸네일은 `https://i.ytimg.com/vi/{ID}/hqdefault.jpg`.
 
@@ -32,6 +32,7 @@
 
 - [ ] `deno test`로 `parseYoutubeId` 검사: 위 형식 6가지(watch, m., music., youtu.be, youtu.be?si=, shorts)는 ID를 돌려주고, `https://vimeo.com/123`, `https://www.youtube.com/watch?v=short`, `javascript:alert(1)`, 빈 문자열은 `null`.
 - [ ] 스테이징에서 공개 영상 링크는 200과 제목을, 퍼가기 금지 영상은 422를 돌려준다.
+- [ ] 로컬 함수 서버(실제 oEmbed): 공개 영상 200과 제목, 없는 영상 422, vimeo 링크 400, anon 키 401.
 
 ## 범위 밖
 

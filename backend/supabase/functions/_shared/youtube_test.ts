@@ -53,8 +53,9 @@ Deno.test("fetchYoutubeMeta 200 returns meta with our own thumbnail", async () =
   );
 });
 
-Deno.test("fetchYoutubeMeta maps 401/403/404 to not_playable", async () => {
-  for (const status of [401, 403, 404]) {
+// 실제 oEmbed는 없는 영상에 404가 아니라 400 Bad Request를 준다(2026-12-01 측정). 요청 주소는 우리가 만드므로 400은 영상 거부다.
+Deno.test("fetchYoutubeMeta maps 400/401/403/404 to not_playable", async () => {
+  for (const status of [400, 401, 403, 404]) {
     assertEquals(await fetchYoutubeMeta(ID, fakeFetch(() => new Response("", { status }))), { ok: false, error: "not_playable" }, String(status));
   }
 });

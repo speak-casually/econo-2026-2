@@ -29,10 +29,17 @@ export async function fetchYoutubeMeta(videoId: string, fetchFn: typeof fetch = 
   const watch = encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`);
   try {
     const res = await fetchFn(`https://www.youtube.com/oembed?url=${watch}&format=json`);
-    if ([401, 403, 404].includes(res.status)) return { ok: false, error: "not_playable" };
-    if (res.status !== 200) return { ok: false, error: "upstream_failed" };
+    // 없는 영상은 400, 비공개·퍼가기 금지는 401·403, 삭제는 404. 요청 주소는 우리가 만들므로 모두 영상을 쓸 수 없다는 뜻이다
+    if ([400, 401, 403, 404].includes(res.status)) return { ok: false, error: "not_playable" };
+    if (res.status !== 200) {
+      console.error(`youtube oembed ${res.status}`);
+      return { ok: false, error: "upstream_failed" };
+    }
     const body = await res.json();
-    if (typeof body?.title !== "string") return { ok: false, error: "upstream_failed" };
+    if (typeof body?.title !== "string") {
+      console.error("youtube oembed: no title");
+      return { ok: false, error: "upstream_failed" };
+    }
     return {
       ok: true,
       meta: {
