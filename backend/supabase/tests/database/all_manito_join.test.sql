@@ -1,6 +1,6 @@
 -- BE-08 모두 마니또 참여: 멤버 행과 마니또 상자는 한 트랜잭션
 begin;
-select plan(17);
+select plan(19);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local'),
@@ -34,6 +34,10 @@ select is((select count(*)::int from public.gift_boxes where group_id = current_
 
 select throws_ok($$ select public.delete_gift((select id from public.gift_boxes where group_id = current_setting('test.gid')::uuid)) $$,
                  'P0001', 'manito_box_locked', 'entry box cannot be deleted');
+select lives_ok($$ select public.update_gift((select id from public.gift_boxes where group_id = current_setting('test.gid')::uuid),
+                     '{"box_color":"blue","ribbon_color":"gold","letter":"고친 입장 선물"}') $$, 'entry box can be updated');
+select is((select c.letter from public.gift_box_contents c join public.gift_boxes b on b.id = c.box_id
+            where b.group_id = current_setting('test.gid')::uuid), '고친 입장 선물', 'entry box letter updated');
 
 -- 참여 (b) ---------------------------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
