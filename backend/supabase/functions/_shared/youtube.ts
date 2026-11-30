@@ -1,5 +1,3 @@
-// YouTube 링크에서 영상 ID를 뽑고, oEmbed로 재생 가능 여부와 미리보기 정보를 가져온다.
-
 const ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"]);
 
@@ -46,7 +44,6 @@ export async function fetchYoutubeMeta(videoId: string, fetchFn: typeof fetch = 
         video_id: videoId,
         title: body.title,
         author_name: typeof body.author_name === "string" ? body.author_name : "",
-        // oEmbed가 주는 썸네일은 믿지 않고 고정 주소를 쓴다
         thumbnail_url: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
       },
     };
