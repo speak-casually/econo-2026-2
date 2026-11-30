@@ -31,7 +31,6 @@ update public.app_config set service_open_at = now() - interval '1 day';
 select public._insert_gift_box('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a', 'manito', null,
   '{"box_color":"red","ribbon_color":"gold","stickers":[],"letter":"입장 상자","photo_paths":[],"youtube_id":null}');
 
--- 클라이언트는 내부 함수를 부를 수 없다
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select throws_ok($$ select public._insert_gift_box('20000000-0000-0000-0000-000000000001', auth.uid(), 'manito', null,

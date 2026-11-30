@@ -1,7 +1,6 @@
 -- BE-07 선물상자 놓기·수정·삭제, 사진 저장소
 -- 겉(gift_boxes)에는 보낸 사람이 없어서 RLS로 "보낸 사람만 수정"을 표현할 수 없다. 쓰기는 모두 아래 RPC로 한다.
 
--- 속 내용 검사: 편지·사진·음반 중 하나 이상, 사진은 보낸 사람 폴더만 ---------------------------
 create function public._check_gift_contents(p_sender_id uuid, p_box jsonb) returns void
   language plpgsql
   immutable
@@ -24,7 +23,7 @@ begin
 end;
 $$;
 
--- 겉과 속 두 행을 한 번에 만든다. 내부용(BE-08 모두 마니또 입장도 쓴다). 클라이언트는 부를 수 없다.
+-- 인증·마감·횟수 검사가 없는 내부용. BE-08 모두 마니또 입장도 이 함수로 상자를 만든다.
 -- 길이·형식(편지 1~1000자, 사진 5장, YouTube id, 스티커 20개)은 테이블 제약이 검사한다(23514).
 create function public._insert_gift_box(p_group_id uuid, p_sender_id uuid, p_kind text, p_recipient_id uuid, p_box jsonb)
   returns uuid
@@ -82,7 +81,6 @@ $$;
 revoke execute on function public._insert_gift_box(uuid, uuid, text, uuid, jsonb) from public, anon, authenticated;
 revoke execute on function public._check_gift_contents(uuid, jsonb) from public, anon, authenticated;
 
--- 놓기 -------------------------------------------------------------------------------
 create function public.place_gift(p_group_id uuid, p_kind text, p_recipient_id uuid, p_box jsonb) returns uuid
   language plpgsql
   security definer
@@ -109,7 +107,6 @@ begin
 end;
 $$;
 
--- 보낸 사람 확인: 상자가 없거나 내가 보낸 것이 아니면 not_sender ---------------------------------
 create function public._my_gift_box(p_box_id uuid) returns public.gift_boxes
   language plpgsql
   security definer
@@ -129,7 +126,6 @@ end;
 $$;
 revoke execute on function public._my_gift_box(uuid) from public, anon, authenticated;
 
--- 수정: 겉(색·리본·스티커)과 속(편지·사진·음반). 받는 사람과 종류는 바꾸지 않는다 ---------------------
 create function public.update_gift(p_box_id uuid, p_box jsonb) returns void
   language plpgsql
   security definer
@@ -163,7 +159,7 @@ begin
 end;
 $$;
 
--- 삭제: 모두 마니또 그룹의 마니또 상자는 참여 조건이라 지울 수 없다 ---------------------------------
+-- 모두 마니또 그룹의 마니또 상자는 참여 조건이라 지울 수 없다.
 create function public.delete_gift(p_box_id uuid) returns void
   language plpgsql
   security definer
@@ -187,7 +183,6 @@ begin
 end;
 $$;
 
--- 사진 저장소 (비공개, 5MB, JPEG·PNG·WebP) ------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('gift-photos', 'gift-photos', false, 5242880, array['image/jpeg', 'image/png', 'image/webp']);
 
@@ -199,7 +194,6 @@ create policy "gift-photos: uploader or opened recipient reads" on storage.objec
          and ((storage.foldername(name))[1] = auth.uid()::text
               or exists (select 1 from public.gift_box_contents c where name = any (c.photo_paths))));
 
--- 올리기·바꾸기·지우기: 본인 폴더, 공개 후 마감 전
 create policy "gift-photos: owner uploads before deadline" on storage.objects
   for insert to authenticated
   with check (bucket_id = 'gift-photos' and (storage.foldername(name))[1] = auth.uid()::text
