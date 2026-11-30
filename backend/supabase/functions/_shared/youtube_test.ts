@@ -14,6 +14,15 @@ Deno.test("parseYoutubeId accepts the six link forms", () => {
   ]) assertEquals(parseYoutubeId(url), ID, url);
 });
 
+Deno.test("parseYoutubeId accepts live links and one trailing slash", () => {
+  for (const url of [
+    `https://www.youtube.com/live/${ID}`,
+    `https://www.youtube.com/live/${ID}?si=abc`,
+    `https://www.youtube.com/shorts/${ID}/`,
+    `https://youtu.be/${ID}/`,
+  ]) assertEquals(parseYoutubeId(url), ID, url);
+});
+
 Deno.test("parseYoutubeId accepts youtube.com without www", () => {
   assertEquals(parseYoutubeId(`https://youtube.com/watch?v=${ID}`), ID);
 });
@@ -28,6 +37,8 @@ Deno.test("parseYoutubeId rejects other sites, bad ids, bad schemes", () => {
     `https://evil.com/watch?v=${ID}`,
     `https://www.youtube.com.evil.com/watch?v=${ID}`,
     `https://www.youtube.com/watch?v=${ID}x`,
+    `https://youtube.com@evil.com/watch?v=${ID}`,
+    `https://www.youtube.com/shorts/${ID}/extra`,
   ]) assertEquals(parseYoutubeId(url), null, url);
 });
 
@@ -64,4 +75,12 @@ Deno.test("fetchYoutubeMeta maps 500, throw, and title-less 200 to upstream_fail
   assertEquals(await fetchYoutubeMeta(ID, fakeFetch(() => new Response("", { status: 500 }))), failed);
   assertEquals(await fetchYoutubeMeta(ID, fakeFetch(() => { throw new Error("net"); })), failed);
   assertEquals(await fetchYoutubeMeta(ID, fakeFetch(() => Response.json({ author_name: "A" }))), failed);
+});
+
+Deno.test("fetchYoutubeMeta gives upstream_failed when oEmbed hangs past the timeout", async () => {
+  const hang = ((_input: string | URL | Request, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+    })) as typeof fetch;
+  assertEquals(await fetchYoutubeMeta(ID, hang, 20), { ok: false, error: "upstream_failed" });
 });
