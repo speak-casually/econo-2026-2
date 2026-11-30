@@ -11,7 +11,7 @@
 ## 동작 규칙
 
 **놓기** (`place_gift`)
-- 로그인, 공개 후(`service_not_open`), 그 그룹 멤버(`not_member`), 마감 전(`deadline_passed`). 놓기·수정과 사진 업로드는 1인 분당 10회(`rate_limited`, 기획 11/27).
+- 로그인, 공개 후(`service_not_open`), 그 그룹 멤버(`not_member`), 마감 전(`deadline_passed`). 놓기·수정과 사진 업로드는 1인 분당 10회(`rate_limited`, 기획 11/27). 업로드 횟수는 `storage.objects` 트리거가 `gift-photos`·`avatars`·`card-images` 세 버킷을 함께 센다.
 - 지정 선물: 받는 사람이 같은 그룹의 자기 외 멤버여야 한다(`invalid_recipient`). **그룹 안에서** 같은 사람에게는 1개만(`already_sent`). 두 사람이 다른 그룹에도 같이 있으면 그 그룹에서 또 보낼 수 있다.
 - 마니또 선물: 받는 사람을 받지 않는다. 그룹마다 1인 1개(`already_sent`).
 - 속에 편지·사진·음반 중 하나 이상(`empty_contents`). 편지 1~1000자, 사진 최대 5장, YouTube id 형식 검사.
@@ -56,6 +56,13 @@ storage bucket 'gift-photos' (private)
 - [ ] 다른 사람이 수정·삭제하면 `not_sender`. 수정해도 받는 사람이 바뀌지 않는다.
 - [ ] 일반 그룹의 마니또 선물 삭제는 성공, 모두 마니또 그룹의 마니또 선물 삭제는 `manito_box_locked`.
 - [ ] Storage: 남의 폴더에 올리기 거부, 마감 후 올리기 거부. 개봉 전 받는 사람은 사진을 못 읽고, 개봉 후에는 읽는다. 같은 그룹의 다른 멤버는 끝까지 못 읽는다.
+- [ ] 클라이언트가 `_insert_gift_box`를 직접 부르면 `42501`. 받는 사람 없는 지정 선물은 `invalid_recipient`. 잘못된 YouTube id는 `23514`.
+- [ ] 수정으로 속을 비우면 `empty_contents`. 삭제하면 속도 함께 지워진다.
+
+직접 확인 (REST·Storage API):
+- [ ] 같은 사람이 같은 받는 사람에게 지정 선물을 5번 동시에 놓으면 1번만 성공하고 나머지는 `already_sent`. (`pg_advisory_xact_lock`을 빼면 2개가 생긴다)
+- [ ] 보낸 사람이 사진을 올리고 상자에 넣으면, 받는 사람의 서명 URL은 개봉 전 404, 개봉 후 200. 받는 사람은 그 사진을 지울 수 없다.
+- [ ] 마감 후 사진 올리기·지우기는 403.
 
 ## 범위 밖
 
