@@ -1,5 +1,5 @@
 -- BE-08 모두 마니또 참여
--- 멤버 행을 만드는 곳은 이 함수 하나다. 모두 마니또 그룹이면 상자도 같이 만들고, 하나라도 실패하면 함께 롤백된다.
+-- 멤버 행을 만드는 곳은 이 함수 하나다.
 create function public._add_member(p_group_id uuid, p_user_id uuid, p_manito_box jsonb) returns void
   language plpgsql
   security definer
@@ -52,7 +52,7 @@ begin
     end;
   end loop;
 
-  -- 만든 사람은 바로 멤버가 된다(모두 마니또면 상자와 함께). 방장 권한은 없다.
+  -- 만든 사람은 바로 멤버가 된다. 방장 권한은 없다.
   perform public._add_member(v_group.id, v_uid, p_manito_box);
 
   return query select v_group.id, v_group.invite_code;
@@ -78,7 +78,7 @@ begin
     raise exception 'invite_not_found';
   end if;
 
-  -- 이미 멤버면 에러 없이 그룹 id를 돌려준다. 정원·마감 검사보다 먼저 본다(상자는 건드리지 않는다).
+  -- 이미 멤버면 에러 없이 그룹 id를 돌려준다. 정원·마감 검사보다 먼저 본다(초대 링크를 다시 눌러도 그룹 홈으로 간다). 넘긴 상자는 쓰지 않는다.
   if exists (select 1 from public.group_members where group_id = v_group.id and user_id = v_uid) then
     return v_group.id;
   end if;

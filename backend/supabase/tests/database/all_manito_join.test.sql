@@ -18,8 +18,12 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 
 select throws_ok($$ select * from public.create_group('빈 상자', true, '{"box_color":"red","ribbon_color":"gold","letter":null,"photo_paths":[],"youtube_id":null}') $$,
                  'P0001', 'empty_contents', 'create with empty box rejected');
+-- 멤버가 없는 그룹은 RLS 때문에 a에게 안 보이므로, 남았는지는 RLS를 건너뛰는 역할로 센다
+reset role;
 select is((select count(*)::int from public.groups where name = '빈 상자')
-          + (select count(*)::int from public.group_members), 0, 'failed create leaves no group or member');
+          + (select count(*)::int from public.group_members where user_id = '00000000-0000-0000-0000-00000000000a'),
+          0, 'failed create leaves no group or member');
+set local role authenticated;
 
 select set_config('test.code', (select invite_code from public.create_group('모두 마니또', true,
   '{"box_color":"red","ribbon_color":"gold","stickers":[],"letter":"입장 상자"}')), true);
@@ -47,23 +51,19 @@ select lives_ok(format($$ select public.join_group(%L, '{"box_color":"blue","rib
                 'join with valid box');
 reset role;
 select is((select count(*)::int from public.group_members where group_id = current_setting('test.gid')::uuid), 2, 'member added');
-set local role authenticated;
-reset role;
 select is((select count(*)::int from public.gift_boxes b join public.gift_box_contents c on c.box_id = b.id
             where b.group_id = current_setting('test.gid')::uuid and b.kind = 'manito' and c.sender_id = auth.uid()), 1, 'joiner manito box created');
 set local role authenticated;
 
--- 다시 참여해도 상자가 새로 생기지 않는다
 select lives_ok(format($$ select public.join_group(%L, '{"box_color":"blue","ribbon_color":"gold","letter":"또"}') $$, current_setting('test.code')), 'rejoin returns without error');
 reset role;
 select is((select count(*)::int from public.gift_boxes where group_id = current_setting('test.gid')::uuid), 2, 'rejoin creates no new box');
 set local role authenticated;
 
--- 지정 선물도 추가로 보낼 수 있다
 select lives_ok(format($$ select public.place_gift(%L, 'designated', '00000000-0000-0000-0000-00000000000a', '{"box_color":"red","ribbon_color":"gold","letter":"추가"}') $$,
                        current_setting('test.gid')), 'member can also send designated gift');
 
--- 일반 그룹: 상자는 무시된다 ---------------------------------------------------------------
+-- 일반 그룹 ---------------------------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select set_config('test.code2', (select invite_code from public.create_group('일반', false)), true);
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
