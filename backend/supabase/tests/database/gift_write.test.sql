@@ -1,6 +1,6 @@
 -- BE-07 선물상자 놓기·수정·삭제, 사진 저장소
 begin;
-select plan(37);
+select plan(45);
 
 -- 준비 (postgres) ---------------------------------------------------------------------
 -- a 보내는 사람, b 받는 사람, c 같은 그룹, d 그룹 밖
@@ -60,6 +60,19 @@ select throws_ok($$ select public.place_gift('20000000-0000-0000-0000-0000000000
 select throws_ok($$ select public.place_gift('20000000-0000-0000-0000-000000000001', 'designated', '00000000-0000-0000-0000-00000000000b',
                      '{"box_color":"red","ribbon_color":"gold","youtube_id":"bad id!"}') $$,
                  '23514', null, 'bad youtube id rejected');
+select throws_ok($$ select public.place_gift('20000000-0000-0000-0000-000000000001', 'designated', '00000000-0000-0000-0000-00000000000b',
+                     '{"box_color":"red","ribbon_color":"gold","letter":"   "}') $$, 'P0001', 'empty_contents', 'whitespace-only letter counts as empty');
+select throws_ok($$ select public.place_gift('20000000-0000-0000-0000-000000000001', 'designated', '00000000-0000-0000-0000-00000000000b',
+                     '{"box_color":"red","ribbon_color":"gold","photo_paths":"00000000-0000-0000-0000-00000000000a/x.jpg"}') $$,
+                 'P0001', 'invalid_photo_path', 'non-array photo_paths rejected');
+select throws_ok($$ select public.place_gift('20000000-0000-0000-0000-000000000001', 'designated', '00000000-0000-0000-0000-00000000000b',
+                     '{"box_color":"red","ribbon_color":"gold","photo_paths":["00000000-0000-0000-0000-00000000000a/../00000000-0000-0000-0000-00000000000c/x.jpg"]}') $$,
+                 'P0001', 'invalid_photo_path', 'dot-dot photo path rejected');
+select throws_ok($$ select public.place_gift('20000000-0000-0000-0000-000000000001', 'designated', '00000000-0000-0000-0000-00000000000b',
+                     '{"box_color":"red","ribbon_color":"gold","photo_paths":["00000000-0000-0000-0000-00000000000a/sub/x.jpg"]}') $$,
+                 'P0001', 'invalid_photo_path', 'nested photo path rejected');
+select lives_ok($$ select public.place_gift('20000000-0000-0000-0000-000000000002', 'manito', null,
+                     '{"box_color":"red","ribbon_color":"gold","letter":"사진 없음","photo_paths":null}') $$, 'null photo_paths treated as empty list');
 
 select set_config('test.box', public.place_gift('20000000-0000-0000-0000-000000000001', 'designated', '00000000-0000-0000-0000-00000000000b',
   '{"box_color":"red","ribbon_color":"gold","stickers":[{"id":"star","x":0.4,"y":0.2}],"letter":"메리 크리스마스",
@@ -82,8 +95,8 @@ select lives_ok(format($$ select public.update_gift(%L, '{"box_color":"blue","ri
                        current_setting('test.box')), 'sender updates gift');
 select is((select letter from public.gift_box_contents where box_id = current_setting('test.box')::uuid), '고친 편지', 'letter updated');
 select is((select box_color from public.gift_boxes where id = current_setting('test.box')::uuid), 'blue', 'box color updated');
-select is((select recipient_id::text from public.gift_boxes where id = current_setting('test.box')::uuid),
-          '00000000-0000-0000-0000-00000000000b', 'recipient unchanged after update');
+select throws_ok(format($$ select public.update_gift(%L, '{"box_color":"blue","ribbon_color":"silver","photo_paths":["00000000-0000-0000-0000-00000000000c/x.jpg"]}') $$,
+                        current_setting('test.box')), 'P0001', 'invalid_photo_path', 'update with other user photo path rejected');
 select throws_ok(format($$ select public.update_gift(%L, '{"box_color":"blue","ribbon_color":"silver","letter":null,"photo_paths":[]}') $$,
                         current_setting('test.box')), 'P0001', 'empty_contents', 'update to empty contents rejected');
 
@@ -133,6 +146,19 @@ select throws_ok(format($$ select public.delete_gift(%L) $$, current_setting('te
 select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id)
                     values ('gift-photos', '00000000-0000-0000-0000-00000000000a/late.jpg', '00000000-0000-0000-0000-00000000000a') $$,
   '42501', null, 'upload rejected after deadline');
+
+-- 업로드 횟수: Storage는 행을 service_role로 쓰고 올린 사람은 owner_id에만 남는다. 그 상태를 그대로 흉내 낸다.
+reset role;
+set local role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+select lives_ok($$ insert into storage.objects (bucket_id, name, owner_id)
+                   select 'gift-photos', '00000000-0000-0000-0000-00000000000c/u' || i || '.jpg', '00000000-0000-0000-0000-00000000000c'
+                     from generate_series(1, 10) i $$, '10 uploads in a minute allowed');
+select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id)
+                    values ('gift-photos', '00000000-0000-0000-0000-00000000000c/u11.jpg', '00000000-0000-0000-0000-00000000000c') $$,
+                 'P0001', 'rate_limited', '11th upload in a minute rejected');
+select lives_ok($$ insert into storage.objects (bucket_id, name)
+                   values ('gift-photos', 'server/upload.jpg') $$, 'upload without owner is not counted');
 
 select * from finish();
 rollback;

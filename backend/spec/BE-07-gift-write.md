@@ -11,11 +11,12 @@
 ## 동작 규칙
 
 **놓기** (`place_gift`)
-- 로그인, 공개 후(`service_not_open`), 그 그룹 멤버(`not_member`), 마감 전(`deadline_passed`). 놓기·수정과 사진 업로드는 1인 분당 10회(`rate_limited`, 기획 11/27). 업로드 횟수는 `storage.objects` 트리거가 `gift-photos`·`avatars`·`card-images` 세 버킷을 함께 센다.
+- 로그인, 공개 후(`service_not_open`), 그 그룹 멤버(`not_member`), 마감 전(`deadline_passed`). 놓기·수정과 사진 업로드는 1인 분당 10회(`rate_limited`, 기획 11/27). 업로드 횟수는 `storage.objects` 트리거가 `gift-photos`·`avatars`·`card-images` 세 버킷을 함께 센다. Storage는 행을 `service_role`로 쓰므로 트리거 안에서 `auth.uid()`가 비어 있다. 그래서 올린 사람은 `owner_id`로 센다. 한도를 넘은 업로드는 Storage가 `500 {"error":"DatabaseError","message":"database error, code: P0001"}`로 돌려준다(우리 메시지가 가려진다).
 - 지정 선물: 받는 사람이 같은 그룹의 자기 외 멤버여야 한다(`invalid_recipient`). **그룹 안에서** 같은 사람에게는 1개만(`already_sent`). 두 사람이 다른 그룹에도 같이 있으면 그 그룹에서 또 보낼 수 있다.
 - 마니또 선물: 받는 사람을 받지 않는다. 그룹마다 1인 1개(`already_sent`).
 - 속에 편지·사진·음반 중 하나 이상(`empty_contents`). 편지 1~1000자, 사진 최대 5장, YouTube id 형식 검사.
-- 사진 경로는 모두 `<내 user id>/`로 시작해야 한다(`invalid_photo_path`).
+- 사진 경로는 모두 `<내 user id>/<파일명>` 한 단계여야 한다. 하위 폴더, `..`, 배열이 아닌 값은 `invalid_photo_path`. `photo_paths: null`은 `[]`로 본다.
+- 공백만 있는 편지는 없는 것으로 본다. 그래서 공백 편지만 있으면 `empty_contents`.
 - 같은 보낸 사람의 동시 요청은 `pg_advisory_xact_lock(hashtext(그룹 id || 보낸 사람 id))`로 줄 세운다. 중복 검사가 두 테이블에 걸쳐 있어 unique 제약을 쓸 수 없기 때문이다.
 - 겉과 속 두 행을 한 트랜잭션으로 만든다.
 
@@ -57,12 +58,15 @@ storage bucket 'gift-photos' (private)
 - [ ] 일반 그룹의 마니또 선물 삭제는 성공, 모두 마니또 그룹의 마니또 선물 삭제는 `manito_box_locked`.
 - [ ] Storage: 남의 폴더에 올리기 거부, 마감 후 올리기 거부. 개봉 전 받는 사람은 사진을 못 읽고, 개봉 후에는 읽는다. 같은 그룹의 다른 멤버는 끝까지 못 읽는다.
 - [ ] 클라이언트가 `_insert_gift_box`를 직접 부르면 `42501`. 받는 사람 없는 지정 선물은 `invalid_recipient`. 잘못된 YouTube id는 `23514`.
-- [ ] 수정으로 속을 비우면 `empty_contents`. 삭제하면 속도 함께 지워진다.
+- [ ] 수정으로 속을 비우면 `empty_contents`, 수정에 남의 사진 경로를 넣으면 `invalid_photo_path`. 삭제하면 속도 함께 지워진다.
+- [ ] 공백만 있는 편지는 `empty_contents`, 배열이 아닌 `photo_paths`·`..`·하위 폴더 경로는 `invalid_photo_path`, `photo_paths: null`은 통과.
+- [ ] Storage처럼 `service_role` + `owner_id`로 넣으면 1분에 10개까지 되고 11번째는 `rate_limited`. `owner_id`가 없는 서버 업로드는 세지 않는다.
 
 직접 확인 (REST·Storage API):
 - [ ] 같은 사람이 같은 받는 사람에게 지정 선물을 5번 동시에 놓으면 1번만 성공하고 나머지는 `already_sent`. (`pg_advisory_xact_lock`을 빼면 2개가 생긴다)
 - [ ] 보낸 사람이 사진을 올리고 상자에 넣으면, 받는 사람의 서명 URL은 개봉 전 404, 개봉 후 200. 받는 사람은 그 사진을 지울 수 없다.
 - [ ] 마감 후 사진 올리기·지우기는 403.
+- [ ] 같은 사용자가 1분 안에 사진 11장을 올리면 10장은 200, 11번째는 500(`code: P0001`).
 
 ## 범위 밖
 

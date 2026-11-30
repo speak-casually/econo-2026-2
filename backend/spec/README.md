@@ -56,7 +56,7 @@ RPC는 규칙 위반 시 `raise exception '<코드>'`(errcode `P0001`)를 낸다
 |---|---|---|
 | `not_authenticated` | 로그인 없이 호출 | (로그인 화면으로 이동) |
 | `service_not_open` | 공개(12/21 00:00) 전에 일반 사용자가 가입·쓰기 RPC 호출 | "12/21에 열려요" |
-| `rate_limited` | 카드·선물 저장 분당 10회, 신고 하루 20회 초과 | "잠시 후 다시 시도해 주세요" |
+| `rate_limited` | 카드·선물 저장 분당 10회, 신고 하루 20회 초과. 사진 업로드는 Storage가 메시지를 가려 `500`, `message: "database error, code: P0001"`로 온다 | "잠시 후 다시 시도해 주세요" |
 | `profile_exists` | 프로필을 두 번 만듦 | (무시하고 진행) |
 | `deadline_passed` | 마감 후 그룹 생성·참여, 선물 쓰기 | "마감됐어요" |
 | `invite_not_found` | 없는 초대 코드 | "초대 링크를 찾을 수 없어요" |
