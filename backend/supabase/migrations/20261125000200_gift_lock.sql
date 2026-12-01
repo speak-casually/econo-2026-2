@@ -61,7 +61,7 @@ create index gift_boxes_recipient_id_idx on public.gift_boxes (recipient_id);
 create table public.gift_box_contents (
   box_id      uuid primary key references public.gift_boxes (id) on delete cascade,
   sender_id   uuid not null references public.profiles (id) on delete cascade,
-  letter      text check (letter is null or (char_length(letter) between 1 and 1000 and btrim(letter) <> '')),
+  letter      text check (letter is null or (char_length(letter) between 1 and 1000 and letter ~ '[^[:space:]　]')),
   photo_paths text[] not null default '{}'
               check (cardinality(photo_paths) <= 5
                      and array_position(photo_paths, null) is null
