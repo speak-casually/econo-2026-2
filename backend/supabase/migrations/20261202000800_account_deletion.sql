@@ -17,6 +17,7 @@ $$;
 create trigger gift_box_contents_delete_box
   after delete on public.gift_box_contents
   for each row execute function public.delete_box_with_contents();
+revoke execute on function public.delete_box_with_contents() from public, anon, authenticated;
 
 -- 2) groups.created_by가 on delete cascade라서, 그룹을 만든 사람이 지워지면 그룹과 다른 멤버의 선물까지 모두 사라졌다.
 --    만든 사람은 일반 멤버이고 방장 권한이 없으므로(요구사항 6.1) 기록만 비운다.
@@ -24,3 +25,23 @@ alter table public.groups alter column created_by drop not null;
 alter table public.groups drop constraint groups_created_by_fkey;
 alter table public.groups add constraint groups_created_by_fkey
   foreign key (created_by) references auth.users (id) on delete set null;
+
+-- 3) 멤버가 0명이 된 그룹은 지운다. 남겨 두면 초대 코드로 아무나 들어올 수 있고, 파기(BE-14 purge) 뒤에도 그룹 이름이 남는다.
+--    그룹을 통째로 지울 때(cascade)는 그룹이 이미 없으므로 아무 일도 하지 않는다.
+create function public.delete_empty_group() returns trigger
+  language plpgsql
+  security definer
+  set search_path = ''
+as $$
+begin
+  delete from public.groups g
+   where g.id = old.group_id
+     and not exists (select 1 from public.group_members m where m.group_id = old.group_id);
+  return null;
+end;
+$$;
+
+create trigger group_members_delete_empty_group
+  after delete on public.group_members
+  for each row execute function public.delete_empty_group();
+revoke execute on function public.delete_empty_group() from public, anon, authenticated;
