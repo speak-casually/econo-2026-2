@@ -13,7 +13,8 @@
 - `create_group(..., p_all_manito = true, p_manito_box)`: 그룹, 만든 사람의 멤버 행, 만든 사람의 마니또 상자를 한 번에 만든다.
 - `join_group(code, p_manito_box)`: 모두 마니또 그룹이면 멤버 행과 마니또 상자를 한 번에 만든다.
 - 상자 검사는 BE-07의 `_insert_gift_box` 규칙을 그대로 쓴다(내용 1개 이상, 사진 경로, 편지 길이 등). 하나라도 실패하면 그룹·멤버 행도 남지 않는다.
-- 상자가 없으면 `manito_box_required`.
+- 상자가 없으면 `manito_box_required`. 상자가 객체가 아니거나(JSON `null` 포함) 색·리본·스티커 형식이 틀리면 BE-07의 `invalid_gift_box`.
+- `join_group`은 그룹 행을 `for no key update`로 잠근 뒤 인원을 센다(BE-06과 같다).
 - 모두 마니또가 꺼진 그룹에서는 `p_manito_box`를 무시한다.
 - 초대 랜딩의 멤버 수는 확정된 멤버만 센다. 멤버 행이 상자와 함께만 생기므로 따로 처리할 것이 없다.
 - 참여 후 취소할 수 없다(나가기 기능 없음). 입장 때 만든 마니또 상자는 수정할 수 있지만 삭제할 수 없다(BE-07의 `manito_box_locked`).
@@ -27,7 +28,8 @@ BE-06의 `create_group`, `join_group`를 확장한다. 시그니처는 그대로
 
 `backend/supabase/tests/database/all_manito_join.test.sql`:
 - [ ] 상자와 함께 모두 마니또 그룹을 만들면 그룹 1개, 멤버 1명, 마니또 상자 1개가 생긴다.
-- [ ] 상자 없이 참여하면 `manito_box_required`이고 멤버 수는 그대로다.
+- [ ] 상자 없이 만들거나 참여하면 `manito_box_required`이고 멤버 수는 그대로다.
+- [ ] 객체가 아닌 상자(문자열, 배열, JSON `null`)로 참여하면 `invalid_gift_box`이고 멤버 행이 남지 않는다.
 - [ ] 내용이 빈 상자로 참여하면 `empty_contents`이고 멤버 행이 남지 않는다.
 - [ ] 올바른 상자로 참여하면 멤버와 마니또 상자가 함께 생긴다.
 - [ ] 이미 멤버인 사람이 다시 참여하면 상자가 새로 생기지 않는다.
