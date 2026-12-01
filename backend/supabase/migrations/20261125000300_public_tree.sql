@@ -127,6 +127,7 @@ end;
 $$;
 
 -- 카드 걸기·수정은 1인 분당 10회
+-- 열을 지정해야 좋아요(sync_like_count의 like_count update)가 누른 사람의 저장 횟수로 세어지지 않는다
 -- check_rate_limit은 클라이언트가 직접 부를 수 없게 막아 두었으므로, 트리거는 definer 권한으로 부른다
 create function public.limit_card_saves() returns trigger
   language plpgsql
@@ -140,11 +141,11 @@ end;
 $$;
 
 create trigger tree_cards_limit_saves
-  before insert or update on public.tree_cards
+  before insert or update of template, drawing_path, stickers, letter on public.tree_cards
   for each row execute function public.limit_card_saves();
 
 create trigger tree_cards_touch_updated_at
-  before update on public.tree_cards
+  before update of template, drawing_path, stickers, letter on public.tree_cards
   for each row execute function public.touch_updated_at();
 
 -- 좋아요 ------------------------------------------------------------------------
