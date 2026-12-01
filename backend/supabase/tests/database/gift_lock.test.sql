@@ -1,6 +1,6 @@
 -- BE-02 개봉 전 잠금: 그룹·선물 테이블과 읽기 권한
 begin;
-select plan(25);
+select plan(26);
 
 -- 준비 (기본 역할 postgres): a 보낸 사람, b 받는 사람, c 같은 그룹, d 그룹 밖
 insert into auth.users (id, email) values
@@ -48,6 +48,10 @@ select throws_ok(
   $$ insert into public.gift_box_contents (box_id, sender_id, letter, photo_paths) values
      ('30000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a', '편지', '{NULL}') $$,
   '23514', null, 'null photo path rejected');
+select throws_ok(
+  $$ insert into public.gift_box_contents (box_id, sender_id, letter) values
+     ('30000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a', E'\n\t　') $$,
+  '23514', null, 'whitespace-only letter rejected');
 
 delete from public.gift_boxes where id = '30000000-0000-0000-0000-000000000002';
 
