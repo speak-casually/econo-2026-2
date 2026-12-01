@@ -33,7 +33,7 @@ public.kakao_tokens(user_id uuid pk → auth.users on delete cascade, kakao_user
 
 **`POST /functions/v1/send-kakao-test`**
 - 관리자만. 본인에게 지금 1통.
-- `200 { "ok": true }`, `401 { "error": "unauthorized" }`, `403 { "error": "forbidden" }`, `404 { "error": "no_token" }`, `502 { "error": "kakao_send_failed" }`(갱신된 refresh token 저장 실패 포함)
+- `200 { "ok": true }`, `401 { "error": "unauthorized" }`, `403 { "error": "forbidden" }`, `404 { "error": "no_token" }`, `500 { "error": "read_failed" }`(토큰 조회 DB 오류), `502 { "error": "kakao_send_failed" }`(갱신된 refresh token 저장 실패 포함)
 
 두 함수 공통: `500 { "error": "server_misconfigured" }`(secret 없음·깨짐), `502 { "error": "auth_unavailable" }`(인증 서버 장애. 잘못된 토큰은 `401`). 모든 응답은 JSON이고 CORS 헤더가 붙는다.
 

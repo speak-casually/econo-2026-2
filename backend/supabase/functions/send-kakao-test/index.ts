@@ -27,7 +27,11 @@ Deno.serve(async (req) => {
   // app_metadata는 사용자가 바꿀 수 없다 (DB의 public.is_admin()과 같은 기준)
   if (user.app_metadata?.role !== "admin") return json(403, { error: "forbidden" });
 
-  const { data: row } = await admin.from("kakao_tokens").select("enc_refresh_token, iv").eq("user_id", user.id).maybeSingle();
+  const { data: row, error: readError } = await admin.from("kakao_tokens").select("enc_refresh_token, iv").eq("user_id", user.id).maybeSingle();
+  if (readError) {
+    console.error(readError);
+    return json(500, { error: "read_failed" });
+  }
   if (!row) return json(404, { error: "no_token" });
 
   try {
