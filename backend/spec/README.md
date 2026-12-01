@@ -42,7 +42,7 @@
 - 모든 시각은 KST로 정하고 `timestamptz`로 저장한다. 마감·개봉·걸기 마감 시각은 `public.app_config` 한 행에서만 읽는다. 코드에 날짜를 직접 쓰지 않는다.
 - 모든 public 테이블은 RLS를 켠다. 클라이언트가 직접 쓰면 안 되는 테이블은 쓰기 정책을 만들지 않고, `security definer` RPC로만 쓴다.
 - `security definer` 함수는 `set search_path = ''`를 두고 이름을 스키마까지 적는다. 첫 줄에서 `auth.uid()`가 null이면 `not_authenticated`를 낸다(anon 허용 함수 제외).
-- 글자 수는 `char_length`(코드 포인트). 공백만 있는 문자열은 `btrim(x) <> ''`로 막는다.
+- 글자 수는 `char_length`(코드 포인트). 공백만 있는 문자열은 `x ~ '[^[:space:]　]'`로 막는다(`btrim`은 탭·전각 공백을 못 지운다).
 - **공개 전 잠금**: 쓰기를 허용하는 정책과 RPC는 `public.is_service_open()`(공개 시각이 지났거나 관리자)을 함께 확인한다(기술 4.1). 관리자는 12/19~20에 시험·첫 카드 준비를 한다.
 - **쓰기 횟수 제한**: 카드·선물 저장과 신고는 `public.check_rate_limit()`을 거친다(기술 4.9).
 - 테스트는 pgTAP(`backend/supabase/tests/database/*.test.sql`)과 Deno(`backend/supabase/functions/**/*_test.ts`). 사용자 흉내 방법은 1주차 계획의 "pgTAP 테스트 규칙"을 따른다.

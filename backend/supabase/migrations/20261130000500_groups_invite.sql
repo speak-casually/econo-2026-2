@@ -1,11 +1,6 @@
 -- BE-06 그룹 만들기·초대·참여
 -- groups·group_members는 클라이언트가 직접 쓸 수 없다(BE-02). 아래 security definer 함수로만 만든다.
 
--- 그룹 이름: 보이는 글자가 하나는 있어야 한다. btrim은 일반 공백만 지우므로 탭·전각 공백만 있는 이름은 정규식으로 막는다(BE-01 닉네임과 같은 규칙).
-alter table public.groups drop constraint groups_name_check;
-alter table public.groups add constraint groups_name_check
-  check (char_length(name) between 1 and 20 and name ~ '[^[:space:]　]');
-
 create function public.create_group(p_name text, p_all_manito boolean, p_manito_box jsonb default null)
   returns table (group_id uuid, invite_code text)
   language plpgsql
@@ -27,9 +22,6 @@ begin
   end if;
 
   if coalesce(p_all_manito, false) then
-    if p_manito_box is null then
-      raise exception 'manito_box_required';
-    end if;
     -- ponytail: 상자와 함께 만드는 것은 BE-08에서 채운다(선물 쓰기 BE-07이 먼저 필요).
     raise exception 'manito_box_required';
   end if;
@@ -93,7 +85,8 @@ begin
   end if;
 
   -- 그룹 행을 잠근 뒤 인원을 센다. 동시에 여러 명이 참여해도 한 명씩 차례로 세므로 31명이 되지 않는다.
-  select * into v_group from public.groups where invite_code = p_code for update;
+  -- for no key update는 참여끼리만 막고, 같은 그룹을 가리키는 FK 검사(for key share)는 막지 않는다.
+  select * into v_group from public.groups where invite_code = p_code for no key update;
   if not found then
     raise exception 'invite_not_found';
   end if;
