@@ -34,9 +34,12 @@ create function public.delete_empty_group() returns trigger
   set search_path = ''
 as $$
 begin
-  delete from public.groups g
-   where g.id = old.group_id
-     and not exists (select 1 from public.group_members m where m.group_id = old.group_id);
+  -- 그룹 행을 먼저 잠근다. join_group도 같은 행을 잠그므로, 동시 참여가 커밋된 뒤에 멤버 수를 다시 센다.
+  -- 한 문장(delete ... where not exists)으로 쓰면 참여가 끝나기 전 스냅샷으로 세어 새 멤버째 그룹을 지운다.
+  perform 1 from public.groups where id = old.group_id for update;
+  if not exists (select 1 from public.group_members where group_id = old.group_id) then
+    delete from public.groups where id = old.group_id;
+  end if;
   return null;
 end;
 $$;
