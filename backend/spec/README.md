@@ -72,6 +72,7 @@ RPC는 규칙 위반 시 `raise exception '<코드>'`(errcode `P0001`)를 낸다
 | `not_recipient` | 내가 받지 않은 상자 열기 | "내 선물이 아니에요" |
 | `not_opened_yet` | 개봉 시각 전에 열기 | "12/25 12:25에 열 수 있어요" |
 | `banned_word` | 공개 카드 금칙어 | "쓸 수 없는 단어가 있어요" |
+| `target_not_found` | 없는 카드·프로필 신고 | "이미 사라진 대상이에요" |
 | `draw_before_deadline` | 마감 전 추첨 실행 | (관리자 전용) |
 | `forbidden` | 관리자 전용 기능을 일반 사용자가 호출 | (관리자 전용) |
 
