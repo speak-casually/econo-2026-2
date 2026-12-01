@@ -1,17 +1,16 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { fetchYoutubeMeta, parseYoutubeId } from "../_shared/youtube.ts";
-import { corsHeaders, json } from "../_shared/http.ts";
+import { corsHeaders, getCaller, json } from "../_shared/http.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
 
-  const jwt = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
   });
-  const { data: { user } } = await admin.auth.getUser(jwt);
-  if (!user) return json(401, { error: "unauthorized" });
+  const user = await getCaller(admin, req);
+  if (user instanceof Response) return user;
 
   const body = await req.json().catch(() => ({}));
   const videoId = typeof body?.url === "string" ? parseYoutubeId(body.url) : null;

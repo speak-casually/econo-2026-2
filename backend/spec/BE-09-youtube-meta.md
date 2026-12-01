@@ -28,7 +28,7 @@
 **`POST /functions/v1/youtube-meta`**
 - 본문 `{ "url": string }`
 - `200 { "video_id": string, "title": string, "author_name": string, "thumbnail_url": string }`
-- `400 { "error": "invalid_url" }`, `401 { "error": "unauthorized" }`, `422 { "error": "not_playable" }`, `502 { "error": "upstream_failed" }`
+- `400 { "error": "invalid_url" }`, `401 { "error": "unauthorized" }`, `422 { "error": "not_playable" }`, `502 { "error": "upstream_failed" }`, 인증 서버 장애면 `502 { "error": "auth_unavailable" }`
 
 공용 함수: `_shared/youtube.ts`의 `parseYoutubeId(url: string): string | null`.
 

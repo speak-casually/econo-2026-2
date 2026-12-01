@@ -146,7 +146,7 @@ create table app_config (
 - 경로: `gift-photos/{user_id}/{uuid}.jpg`(상자당 최대 5장). 상자를 만들기 전에 올린다(모두 마니또 입장 때는 상자와 멤버가 함께 생기므로). 읽을 때는 Storage 정책을 통과한 사용자에게만 서명 URL(`createSignedUrl`)을 준다. 상자에 쓰이지 않은 사진은 파기 때 함께 지운다.
 - 공개 버킷 2개: `avatars`(프로필 사진. 안 올리면 기본 이미지), `card-images`(직접 그리기 결과를 PNG로 저장. P1). 공개 카드는 누구나 보는 것이라 서명 URL이 필요 없다. 공개 카드에는 사진·음반을 넣지 않는다.
 - 음반은 YouTube 링크에서 영상 ID만 추출해 저장하고, DB `check` 제약으로 ID 형식(11자, `[A-Za-z0-9_-]`)을 검사한다.
-- 제목·채널은 Edge Function `youtube-meta`가 YouTube oEmbed(`https://www.youtube.com/oembed?url=...&format=json`)로 가져온다. 브라우저에서 바로 부르면 CORS에 막힐 수 있어서다. oEmbed가 404·401이면(없는 영상, 퍼가기 금지) "재생할 수 없는 링크예요"로 거부한다. 이것이 계획의 "음반 링크 검사"다. 썸네일은 `i.ytimg.com/vi/{id}/hqdefault.jpg`를 쓴다.
+- 제목·채널은 Edge Function `youtube-meta`가 YouTube oEmbed(`https://www.youtube.com/oembed?url=...&format=json`)로 가져온다. 브라우저에서 바로 부르면 CORS에 막힐 수 있어서다. oEmbed가 400·401·403·404면(없는 영상, 퍼가기 금지, 비공개) "재생할 수 없는 링크예요"로 거부한다. 이것이 계획의 "음반 링크 검사"다. 썸네일은 `i.ytimg.com/vi/{id}/hqdefault.jpg`를 쓴다.
 
 ### 4.6 공개 트리 운영
 - **홈 트리(⓪)**: 카드 50장을 무작위로 보여준다. `random_tree_cards(50)` RPC(`order by random() limit 50`)를 쓴다. 이 규모에서는 충분하다.
