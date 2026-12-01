@@ -6,7 +6,7 @@
 -- 그룹 -------------------------------------------------------------------------
 create table public.groups (
   id          uuid primary key default gen_random_uuid(),
-  name        text not null check (char_length(name) between 1 and 20 and btrim(name) <> ''),
+  name        text not null check (char_length(name) between 1 and 20 and name ~ '[^[:space:]　]'),
   invite_code text not null unique default substr(md5(gen_random_uuid()::text), 1, 8)
               check (char_length(invite_code) = 8),
   all_manito  boolean not null default false,
@@ -35,6 +35,9 @@ as $$
      where group_id = p_group_id and user_id = auth.uid()
   );
 $$;
+-- 정책이 authenticated에만 있으므로 비로그인이 부를 일은 없다.
+revoke execute on function public.is_group_member(uuid) from public, anon;
+grant execute on function public.is_group_member(uuid) to authenticated;
 
 -- 선물 겉 -----------------------------------------------------------------------
 create table public.gift_boxes (
@@ -58,8 +61,11 @@ create index gift_boxes_recipient_id_idx on public.gift_boxes (recipient_id);
 create table public.gift_box_contents (
   box_id      uuid primary key references public.gift_boxes (id) on delete cascade,
   sender_id   uuid not null references public.profiles (id) on delete cascade,
-  letter      text check (letter is null or (char_length(letter) between 1 and 1000 and btrim(letter) <> '')),
-  photo_paths text[] not null default '{}' check (cardinality(photo_paths) <= 5),
+  letter      text check (letter is null or (char_length(letter) between 1 and 1000 and letter ~ '[^[:space:]　]')),
+  photo_paths text[] not null default '{}'
+              check (cardinality(photo_paths) <= 5
+                     and array_position(photo_paths, null) is null
+                     and not ('' = any(photo_paths))),
   youtube_id  text check (youtube_id is null or youtube_id ~ '^[A-Za-z0-9_-]{11}$'),
   updated_at  timestamptz not null default now(),
   check (letter is not null or cardinality(photo_paths) > 0 or youtube_id is not null)
