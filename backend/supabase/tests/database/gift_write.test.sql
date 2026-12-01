@@ -143,11 +143,14 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select is((select count(*)::int from storage.objects where bucket_id = 'gift-photos'), 0, 'other member cannot see photo');
 
 -- 바꾸기(이름 바꾸기·옮기기)는 Storage에서 update다. 본인 폴더 안에서, 마감 전에만.
+-- 준비 파일은 owner_id 없이 넣어 a의 업로드 횟수에 세지 않는다. 정책은 경로의 첫 폴더만 본다.
+reset role;
+select lives_ok($$ insert into storage.objects (bucket_id, name) values
+                   ('gift-photos', '00000000-0000-0000-0000-00000000000a/m.jpg'),
+                   ('avatars', '00000000-0000-0000-0000-00000000000a/av.jpg') $$,
+  'photo and avatar for update tests');
+set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
-select lives_ok($$ insert into storage.objects (bucket_id, name, owner_id) values
-                   ('gift-photos', '00000000-0000-0000-0000-00000000000a/m.jpg', '00000000-0000-0000-0000-00000000000a'),
-                   ('avatars', '00000000-0000-0000-0000-00000000000a/av.jpg', '00000000-0000-0000-0000-00000000000a') $$,
-  'upload photo and avatar for update tests');
 select lives_ok($$ update storage.objects set name = '00000000-0000-0000-0000-00000000000a/m2.jpg'
                     where bucket_id = 'gift-photos' and name = '00000000-0000-0000-0000-00000000000a/m.jpg' $$, 'rename own photo before deadline');
 select throws_ok($$ update storage.objects set name = '00000000-0000-0000-0000-00000000000b/m2.jpg'
