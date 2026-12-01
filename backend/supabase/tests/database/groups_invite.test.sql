@@ -1,6 +1,6 @@
 -- BE-06 그룹 만들기·초대·참여
 begin;
-select plan(25);
+select plan(27);
 
 -- 준비: a 만든 사람, b 참여자, c 그룹 밖, e 관리자. 모두 프로필이 있다(멤버는 profiles를 가리킨다)
 insert into auth.users (id, email) values
@@ -28,7 +28,10 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select throws_ok($$ select * from public.create_group('일찍', false) $$, 'P0001', 'service_not_open', 'create rejected before open');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e","role":"authenticated","app_metadata":{"role":"admin"}}', true);
-select lives_ok($$ select * from public.create_group('관리자 시험', false) $$, 'admin can create before open');
+select set_config('test.early_code', (select invite_code from public.create_group('관리자 시험', false)), true);
+select isnt(current_setting('test.early_code'), '', 'admin can create before open');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
+select throws_ok(format($$ select public.join_group(%L) $$, current_setting('test.early_code')), 'P0001', 'service_not_open', 'join rejected before open');
 
 reset role;
 update public.app_config set service_open_at = now() - interval '1 day';
@@ -73,6 +76,14 @@ select is((select count(*)::int from public.group_members where group_id = curre
 select is((select group_id::text from public.get_invite(current_setting('test.group_code'))), current_setting('test.group_id'),
           'member gets group id from invite');
 select throws_ok($$ select public.join_group('zzzzzzzz') $$, 'P0001', 'invite_not_found', 'unknown code rejected');
+
+-- 모두 마니또 그룹은 상자 없이 코드만으로 들어갈 수 없다
+reset role;
+insert into public.groups (name, all_manito, created_by) values ('모두 마니또 그룹', true, '00000000-0000-0000-0000-00000000000a');
+select set_config('test.manito_code', (select invite_code from public.groups where name = '모두 마니또 그룹'), true);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
+select throws_ok(format($$ select public.join_group(%L) $$, current_setting('test.manito_code')), 'P0001', 'manito_box_required', 'all-manito join without box rejected');
 
 -- 정원 30명 -----------------------------------------------------------------------------
 -- 지금 2명(a, b). 28명을 더 넣어 30명을 만든다
