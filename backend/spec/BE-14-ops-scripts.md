@@ -25,14 +25,15 @@
 - `rehearsal_set_times.sql`: 스테이징 `app_config`를 마감 = 지금+10분, 개봉 = 지금+20분, 걸기 마감 = 지금+30분으로 바꾼다. `restore_times.sql`은 원래 세 시각으로 되돌린다.
 - `draw_undo.sql`: 그룹 하나의 추첨을 되돌린다(`draws.assigned_box_ids`의 `recipient_id`를 비우고 `draws` 행 삭제).
 - `reports.sql`: BE-13 함수 호출 예시(목록, 숨김, 프로필 초기화).
-- `purge.ts`(Deno, service_role 키를 환경 변수로): Storage 세 버킷의 모든 파일을 Storage API로 지우고, `auth.users`를 전부 지운다(외래 키 cascade로 나머지 데이터도 지워진다). `--yes` 없이 실행하면 지울 개수만 출력하고 멈춘다. 12/20 정리와 1/31 파기에 같이 쓴다. SQL로 `storage.objects`를 지우면 파일이 남거나 막힐 수 있어서 Storage API를 쓴다.
+- `purge.ts`(Deno, service_role 키를 환경 변수로): Storage 세 버킷의 모든 파일을 Storage API로 지우고, `auth.users`를 전부 지운다(외래 키 cascade로 나머지 데이터가 지워지고, 멤버가 0명이 된 그룹은 트리거로 지워진다). `--yes` 없이 실행하면 지울 개수만 출력하고 멈춘다. 12/20 정리와 1/31 파기에 같이 쓴다. SQL로 `storage.objects`를 지우면 파일이 남거나 막힐 수 있어서 Storage API를 쓴다.
+- 계정 삭제 요청(정책 §7, 수동 처리): Storage API로 세 버킷의 `<uid>/` 폴더를 지우고, 그 사용자의 `auth.users` 행을 지운다. 매뉴얼에 순서와 명령을 적는다.
 - 알림 재발송: `curl`로 `send-open-notifications`에 `{"mode":"retry_failed"}`.
 
 ## 완료 조건
 
 - [ ] 12/10 스테이징 리허설: `rehearsal_set_times.sql` → 선물 놓기 → 마감 → `backup.sh` → `run_draw()` → 개봉 → 알림 발송까지 하루 안에 끝나고, 소요 시간을 `docs/ops/week3-rehearsal.md`에 기록한다.
 - [ ] `draw_undo.sql`로 한 그룹을 되돌린 뒤 다시 추첨하면 같은 시드로 같은 결과가 나온다.
-- [ ] `purge.ts`를 `--yes` 없이 실행하면 아무것도 지우지 않는다. 스테이징에서 `--yes`로 실행하면 사용자 0명, 세 버킷 파일 0개.
+- [ ] `purge.ts`를 `--yes` 없이 실행하면 아무것도 지우지 않는다. 스테이징에서 `--yes`로 실행하면 사용자 0명, 그룹 0개, 세 버킷 파일 0개.
 - [ ] 12/16~17: 백업 파일을 로컬 Supabase에 복원해 카드·그룹·선물 수가 같은지 확인한다.
 
 ## 범위 밖

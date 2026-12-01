@@ -1,8 +1,8 @@
 -- BE-07 선물상자 놓기·수정·삭제, 사진 저장소
 -- 겉(gift_boxes)에는 보낸 사람이 없어서 RLS로 "보낸 사람만 수정"을 표현할 수 없다. 쓰기는 모두 아래 RPC로 한다.
 
--- GiftBoxInput의 속(편지·사진·음반)을 한 번에 검사하고 저장할 값으로 바꾼다. 놓기·수정이 같은 규칙을 쓴다.
--- 공백만 있는 편지는 없는 것으로, photo_paths가 null이면 []로 본다(JS 클라이언트는 null을 자주 보낸다).
+-- GiftBoxInput을 한 번에 검사하고 속(편지·사진·음반)을 저장할 값으로 바꾼다. 놓기·수정이 같은 규칙을 쓴다.
+-- 공백만 있는 편지는 없는 것으로, photo_paths·stickers가 null이면 []로 본다(JS 클라이언트는 null을 자주 보낸다).
 create function public._parse_gift_contents(p_sender_id uuid, p_box jsonb,
                                             out letter text, out photo_paths text[], out youtube_id text)
   language plpgsql
@@ -13,12 +13,22 @@ declare
   v_photos jsonb := p_box -> 'photo_paths';
   v_path text;
 begin
+  if jsonb_typeof(p_box) is distinct from 'object'
+     or jsonb_typeof(p_box -> 'box_color') is distinct from 'string'
+     or jsonb_typeof(p_box -> 'ribbon_color') is distinct from 'string'
+     or coalesce(jsonb_typeof(p_box -> 'stickers'), 'null') not in ('array', 'null') then
+    raise exception 'invalid_gift_box';
+  end if;
+
   letter := case when p_box ->> 'letter' ~ '[^[:space:]　]' then p_box ->> 'letter' end;
   youtube_id := nullif(p_box ->> 'youtube_id', '');
 
   if v_photos is null or jsonb_typeof(v_photos) = 'null' then
     v_photos := '[]'::jsonb;
   elsif jsonb_typeof(v_photos) <> 'array' then
+    raise exception 'invalid_photo_path';
+  end if;
+  if exists (select 1 from jsonb_array_elements(v_photos) e where jsonb_typeof(e) <> 'string') then
     raise exception 'invalid_photo_path';
   end if;
   photo_paths := array(select jsonb_array_elements_text(v_photos));
@@ -78,7 +88,7 @@ begin
           p_kind,
           p_box ->> 'box_color',
           p_box ->> 'ribbon_color',
-          coalesce(p_box -> 'stickers', '[]'::jsonb))
+          coalesce(nullif(p_box -> 'stickers', 'null'), '[]'))
   returning id into v_box_id;
 
   insert into public.gift_box_contents (box_id, sender_id, letter, photo_paths, youtube_id)
@@ -158,7 +168,7 @@ begin
   update public.gift_boxes
      set box_color = p_box ->> 'box_color',
          ribbon_color = p_box ->> 'ribbon_color',
-         stickers = coalesce(p_box -> 'stickers', '[]'::jsonb)
+         stickers = coalesce(nullif(p_box -> 'stickers', 'null'), '[]')
    where id = p_box_id;
 
   update public.gift_box_contents
@@ -213,7 +223,8 @@ create policy "gift-photos: owner replaces before deadline" on storage.objects
   for update to authenticated
   using (bucket_id = 'gift-photos' and (storage.foldername(name))[1] = auth.uid()::text
          and now() < (select deadline_at from public.app_config))
-  with check (bucket_id = 'gift-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+  with check (bucket_id = 'gift-photos' and (storage.foldername(name))[1] = auth.uid()::text
+              and now() < (select deadline_at from public.app_config));
 create policy "gift-photos: owner deletes before deadline" on storage.objects
   for delete to authenticated
   using (bucket_id = 'gift-photos' and (storage.foldername(name))[1] = auth.uid()::text

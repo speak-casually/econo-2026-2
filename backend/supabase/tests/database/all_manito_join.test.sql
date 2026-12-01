@@ -1,6 +1,6 @@
 -- BE-08 모두 마니또 참여: 멤버 행과 마니또 상자는 한 트랜잭션
 begin;
-select plan(19);
+select plan(24);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local'),
@@ -24,6 +24,9 @@ select is((select count(*)::int from public.groups where name = '빈 상자')
           + (select count(*)::int from public.group_members where user_id = '00000000-0000-0000-0000-00000000000a'),
           0, 'failed create leaves no group or member');
 set local role authenticated;
+
+select throws_ok($$ select * from public.create_group('상자 없음', true, null) $$,
+                 'P0001', 'manito_box_required', 'create without box rejected');
 
 select set_config('test.code', (select invite_code from public.create_group('모두 마니또', true,
   '{"box_color":"red","ribbon_color":"gold","stickers":[],"letter":"입장 상자"}')), true);
@@ -66,6 +69,15 @@ set local role authenticated;
 
 select lives_ok(format($$ select public.place_gift(%L, 'designated', '00000000-0000-0000-0000-00000000000a', '{"box_color":"red","ribbon_color":"gold","letter":"추가"}') $$,
                        current_setting('test.gid')), 'member can also send designated gift');
+
+-- 상자가 객체가 아니면 형식 에러이고 멤버 행이 남지 않는다 (d)
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated"}', true);
+select throws_ok(format($$ select public.join_group(%L, '"상자"') $$, current_setting('test.code')), 'P0001', 'invalid_gift_box', 'join with string box rejected');
+select throws_ok(format($$ select public.join_group(%L, '[]') $$, current_setting('test.code')), 'P0001', 'invalid_gift_box', 'join with array box rejected');
+select throws_ok(format($$ select public.join_group(%L, 'null') $$, current_setting('test.code')), 'P0001', 'invalid_gift_box', 'join with json null box rejected');
+reset role;
+select is((select count(*)::int from public.group_members where group_id = current_setting('test.gid')::uuid), 2, 'no member row left by malformed box');
+set local role authenticated;
 
 -- 일반 그룹 ---------------------------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);

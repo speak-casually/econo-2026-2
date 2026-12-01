@@ -12,13 +12,13 @@
 
 - 그룹, 멤버, 선물 겉은 **같은 그룹 멤버만** 본다. 비로그인과 그룹 밖 사람은 0행.
 - 선물은 **겉**(`gift_boxes`)과 **속**(`gift_box_contents`) 두 테이블이다. RLS가 행 단위라서 나눴다. 겉에는 보낸 사람 열이 없다.
-- **계정 삭제**(삭제 요청 수동 처리, 정책 §7): 보낸 사람이 지워지면 그 사람이 보낸 상자는 겉까지 사라진다(속이 지워지면 겉도 지우는 트리거). 그룹을 만든 사람이 지워져도 그룹과 다른 멤버는 남고 `created_by`만 비워진다. `backend/supabase/migrations/20261202000800_account_deletion.sql`, 테스트 `account_deletion.test.sql`.
+- **계정 삭제**(삭제 요청 수동 처리, 정책 §7): 보낸 사람이 지워지면 그 사람이 보낸 상자는 겉까지 사라진다(속이 지워지면 겉도 지우는 트리거). 그룹을 만든 사람이 지워져도 그룹과 다른 멤버는 남고 `created_by`만 비워진다. 멤버가 0명이 된 그룹은 지워진다(초대 코드·이름이 남지 않게). 받는 사람이 지워지면 그 사람에게 온 상자도 겉과 속이 함께 사라진다. `backend/supabase/migrations/20261202000800_account_deletion.sql`, 테스트 `account_deletion.test.sql`.
 - 속은 보낸 사람은 언제나 본다. 받는 사람은 `now() >= open_at`일 때만 본다. 그 밖의 사람은 끝까지 못 본다.
 - 네 테이블 모두 클라이언트가 직접 쓸 수 없다(쓰기 정책 없음). 쓰기는 BE-06·07·08·11의 RPC로만 한다.
 - 제약
-  - 그룹 이름 1~20자, 공백만 불가. 초대 코드 8자, 중복 없음.
+  - 그룹 이름 1~20자, 공백(탭·전각 공백 포함)만 불가. 초대 코드 8자, 중복 없음.
   - 겉: `kind`는 `designated` 또는 `manito`. 지정 선물은 받는 사람이 반드시 있다. 마니또는 추첨 전까지 받는 사람이 비어 있다. 스티커 최대 20개.
-  - 속: 편지는 없거나 1~1000자, 사진 경로 최대 5개, YouTube id는 없거나 `^[A-Za-z0-9_-]{11}$`. 편지·사진·음반 중 하나 이상 있어야 한다.
+  - 속: 편지는 없거나 1~1000자(공백·탭·전각 공백만은 불가), 사진 경로 최대 5개(null·빈 문자열 원소 불가), YouTube id는 없거나 `^[A-Za-z0-9_-]{11}$`. 편지·사진·음반 중 하나 이상 있어야 한다.
 
 ## 인터페이스
 
@@ -29,7 +29,7 @@ public.gift_boxes(id uuid pk, group_id uuid, recipient_id uuid null, kind text, 
                   ribbon_color text, stickers jsonb, opened_at timestamptz null, created_at)
 public.gift_box_contents(box_id uuid pk → gift_boxes on delete cascade, sender_id uuid, letter text null,
                          photo_paths text[], youtube_id text null, updated_at)
-public.is_group_member(p_group_id uuid) returns boolean  -- security definer, 정책 재귀 방지
+public.is_group_member(p_group_id uuid) returns boolean  -- security definer, 정책 재귀 방지. authenticated만 실행
 ```
 
 마이그레이션: `backend/supabase/migrations/20261125000200_gift_lock.sql`.

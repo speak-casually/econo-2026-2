@@ -40,7 +40,7 @@ revoke execute on function public.check_rate_limit(text, int, interval) from pub
 
 -- 금칙어 (클라이언트 접근 없음) --------------------------------------------------------
 create table public.banned_words (
-  word text primary key check (btrim(word) <> '')
+  word text primary key check (word ~ '[^[:space:]　]')
 );
 
 alter table public.banned_words enable row level security;
@@ -55,7 +55,7 @@ create table public.tree_cards (
   drawing_path text,
   stickers     jsonb not null default '[]'::jsonb
                check (jsonb_typeof(stickers) = 'array' and jsonb_array_length(stickers) <= 20),
-  letter       text not null check (char_length(letter) between 1 and 300 and btrim(letter) <> ''),
+  letter       text not null check (char_length(letter) between 1 and 300 and letter ~ '[^[:space:]　]'),
   like_count   int not null default 0 check (like_count >= 0),
   hidden       boolean not null default false,
   created_at   timestamptz not null default now(),
@@ -112,7 +112,8 @@ begin
 end;
 $$;
 
-create trigger tree_cards_check_banned_words
+-- 같은 시점 트리거는 이름순으로 돈다. 횟수 검사(1_)가 금칙어 검사(2_)보다 먼저다.
+create trigger tree_cards_2_check_banned_words
   before insert or update of letter on public.tree_cards
   for each row execute function public.check_banned_words();
 
@@ -127,6 +128,7 @@ end;
 $$;
 
 -- 카드 걸기·수정은 1인 분당 10회
+-- 열을 지정해야 좋아요(sync_like_count의 like_count update)가 누른 사람의 저장 횟수로 세어지지 않는다
 -- check_rate_limit은 클라이언트가 직접 부를 수 없게 막아 두었으므로, 트리거는 definer 권한으로 부른다
 create function public.limit_card_saves() returns trigger
   language plpgsql
@@ -139,12 +141,12 @@ begin
 end;
 $$;
 
-create trigger tree_cards_limit_saves
-  before insert or update on public.tree_cards
+create trigger tree_cards_1_limit_saves
+  before insert or update of template, drawing_path, stickers, letter on public.tree_cards
   for each row execute function public.limit_card_saves();
 
 create trigger tree_cards_touch_updated_at
-  before update on public.tree_cards
+  before update of template, drawing_path, stickers, letter on public.tree_cards
   for each row execute function public.touch_updated_at();
 
 -- 좋아요 ------------------------------------------------------------------------
@@ -248,15 +250,36 @@ create trigger reports_limit
   before insert on public.reports
   for each row execute function public.limit_reports();
 
+-- 없는 카드·프로필 신고는 거부한다. 숨긴 카드도 신고 대상이므로 definer로 RLS 없이 찾는다.
+create function public.check_report_target() returns trigger
+  language plpgsql
+  security definer
+  set search_path = ''
+as $$
+begin
+  if (new.target_type = 'card' and not exists (select 1 from public.tree_cards where id = new.target_id))
+     or (new.target_type = 'profile' and not exists (select 1 from public.profiles where id = new.target_id)) then
+    raise exception 'target_not_found';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger reports_check_target
+  before insert on public.reports
+  for each row execute function public.check_report_target();
+
 -- 무작위 조회 (비로그인 허용) -------------------------------------------------------
 -- security invoker(기본값)라 호출한 사람의 RLS가 그대로 걸린다. 숨김은 명시적으로도 뺀다.
+-- 개수는 1~50장. null은 50, 범위 밖은 가까운 끝으로 맞춘다.
 create function public.random_tree_cards(p_limit int default 50)
   returns setof public.tree_cards
   language sql
   volatile
   set search_path = ''
 as $$
-  select * from public.tree_cards where not hidden order by random() limit p_limit;
+  select * from public.tree_cards where not hidden order by random()
+   limit least(greatest(coalesce(p_limit, 50), 1), 50);
 $$;
 
 grant execute on function public.random_tree_cards(int) to anon, authenticated;
