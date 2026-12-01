@@ -15,9 +15,9 @@
 - 속은 보낸 사람은 언제나 본다. 받는 사람은 `now() >= open_at`일 때만 본다. 그 밖의 사람은 끝까지 못 본다.
 - 네 테이블 모두 클라이언트가 직접 쓸 수 없다(쓰기 정책 없음). 쓰기는 BE-06·07·08·11의 RPC로만 한다.
 - 제약
-  - 그룹 이름 1~20자, 공백만 불가. 초대 코드 8자, 중복 없음.
+  - 그룹 이름 1~20자, 공백(탭·전각 공백 포함)만 불가. 초대 코드 8자, 중복 없음.
   - 겉: `kind`는 `designated` 또는 `manito`. 지정 선물은 받는 사람이 반드시 있다. 마니또는 추첨 전까지 받는 사람이 비어 있다. 스티커 최대 20개.
-  - 속: 편지는 없거나 1~1000자, 사진 경로 최대 5개, YouTube id는 없거나 `^[A-Za-z0-9_-]{11}$`. 편지·사진·음반 중 하나 이상 있어야 한다.
+  - 속: 편지는 없거나 1~1000자, 사진 경로 최대 5개(null·빈 문자열 원소 불가), YouTube id는 없거나 `^[A-Za-z0-9_-]{11}$`. 편지·사진·음반 중 하나 이상 있어야 한다.
 
 ## 인터페이스
 
@@ -28,7 +28,7 @@ public.gift_boxes(id uuid pk, group_id uuid, recipient_id uuid null, kind text, 
                   ribbon_color text, stickers jsonb, opened_at timestamptz null, created_at)
 public.gift_box_contents(box_id uuid pk → gift_boxes on delete cascade, sender_id uuid, letter text null,
                          photo_paths text[], youtube_id text null, updated_at)
-public.is_group_member(p_group_id uuid) returns boolean  -- security definer, 정책 재귀 방지
+public.is_group_member(p_group_id uuid) returns boolean  -- security definer, 정책 재귀 방지. authenticated만 실행
 ```
 
 마이그레이션: `backend/supabase/migrations/20261125000200_gift_lock.sql`.
