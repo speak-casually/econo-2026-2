@@ -73,7 +73,8 @@ begin
   end if;
 
   -- 그룹 행을 잠근 뒤 인원을 센다. 동시에 여러 명이 참여해도 한 명씩 차례로 세므로 31명이 되지 않는다.
-  select * into v_group from public.groups where invite_code = p_code for update;
+  -- for no key update는 참여끼리만 막고, 같은 그룹을 가리키는 FK 검사(for key share)는 막지 않는다.
+  select * into v_group from public.groups where invite_code = p_code for no key update;
   if not found then
     raise exception 'invite_not_found';
   end if;
