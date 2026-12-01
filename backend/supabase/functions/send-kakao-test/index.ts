@@ -1,7 +1,7 @@
 // POST /functions/v1/send-kakao-test
 // 관리자가 자기 카톡으로 테스트 메시지 1통을 보낸다. 저장한 토큰으로 실제 발송이 되는지 확인하는 용도.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { decryptToken, encryptToken } from "../_shared/crypto.ts";
+import { decryptToken, encryptToken, importTokenKey } from "../_shared/crypto.ts";
 import { buildMemoTemplate, refreshKakaoToken, sendKakaoMemo } from "../_shared/kakao.ts";
 import { corsHeaders, json } from "../_shared/http.ts";
 
@@ -21,11 +21,11 @@ Deno.serve(async (req) => {
   const { data: row } = await admin.from("kakao_tokens").select("enc_refresh_token, iv").eq("user_id", user.id).maybeSingle();
   if (!row) return json(404, { error: "no_token" });
 
-  const key = Deno.env.get("TOKEN_ENC_KEY")!;
+  const key = await importTokenKey(Deno.env.get("TOKEN_ENC_KEY")!);
   try {
-    const refreshed = await refreshKakaoToken(await decryptToken(row.enc_refresh_token, row.iv, key));
+    const refreshed = await refreshKakaoToken(await decryptToken(row.enc_refresh_token, row.iv, key, user.id));
     if (refreshed.refreshToken) {
-      const { ciphertext, iv } = await encryptToken(refreshed.refreshToken, key);
+      const { ciphertext, iv } = await encryptToken(refreshed.refreshToken, key, user.id);
       await admin.from("kakao_tokens")
         .update({ enc_refresh_token: ciphertext, iv, updated_at: new Date().toISOString() })
         .eq("user_id", user.id);

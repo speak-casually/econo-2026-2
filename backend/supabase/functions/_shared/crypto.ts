@@ -9,20 +9,18 @@ function fromBase64(b64: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 }
 
-function importKey(keyB64: string): Promise<CryptoKey> {
+export function importTokenKey(keyB64: string): Promise<CryptoKey> {
   return crypto.subtle.importKey("raw", fromBase64(keyB64), "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
-export async function encryptToken(plain: string, keyB64: string): Promise<{ ciphertext: string; iv: string }> {
+export async function encryptToken(plain: string, key: CryptoKey, userId: string): Promise<{ ciphertext: string; iv: string }> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await importKey(keyB64);
   const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plain));
   return { ciphertext: toBase64(new Uint8Array(encrypted)), iv: toBase64(iv) };
 }
 
 // 키가 틀리거나 암호문이 바뀌었으면 GCM 인증 태그 검사에서 실패해 reject된다.
-export async function decryptToken(ciphertext: string, iv: string, keyB64: string): Promise<string> {
-  const key = await importKey(keyB64);
+export async function decryptToken(ciphertext: string, iv: string, key: CryptoKey, userId: string): Promise<string> {
   const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromBase64(iv) }, key, fromBase64(ciphertext));
   return new TextDecoder().decode(decrypted);
 }
