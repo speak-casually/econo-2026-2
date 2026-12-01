@@ -1,6 +1,6 @@
 -- BE-03 공개 트리: 카드·좋아요·신고·금칙어
 begin;
-select plan(24);
+select plan(25);
 
 -- 준비 (기본 역할 postgres): a·b·c와 각자 프로필, 금칙어 하나
 insert into auth.users (id, email) values
@@ -24,6 +24,7 @@ select throws_ok($$ insert into public.tree_cards (template, letter) values ('tr
 select throws_ok($$ update public.tree_cards set like_count = 999 where user_id = auth.uid() $$, '42501', null, 'client cannot set like_count');
 select throws_ok($$ update public.tree_cards set hidden = false where user_id = auth.uid() $$, '42501', null, 'client cannot set hidden');
 select throws_ok($$ update public.tree_cards set letter = '   ' where user_id = auth.uid() $$, '23514', null, 'whitespace-only letter rejected');
+select throws_ok($$ update public.tree_cards set letter = E'\n\t　' where user_id = auth.uid() $$, '23514', null, 'newline/tab/full-width-space letter rejected');
 select throws_ok($$ update public.tree_cards set letter = '나 쁜 말 이야' where user_id = auth.uid() $$, 'P0001', 'banned_word', 'banned word ignoring spaces');
 
 -- b: 이모지 편지, 좋아요, 신고 --------------------------------------------------------
