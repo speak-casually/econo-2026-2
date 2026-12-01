@@ -1,7 +1,7 @@
 -- BE-03 막혀야 하는 경로: PR #2 기획 리뷰(11/27) 반영분
 -- 공개 전 잠금, 좋아요 반응 마감, 신고 사유, 쓰기 횟수 제한
 begin;
-select plan(28);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local'),
