@@ -1,5 +1,22 @@
-import { expect, test, vi } from 'vitest'
-import { finishKakaoConsent, kakaoConsentUrl, notifyPromptTiming, notifyRow, validateEmail } from './notify'
+import { afterEach, expect, test, vi } from 'vitest'
+import {
+  channelSaveFailure,
+  finishKakaoConsent,
+  kakaoConsentUrl,
+  notifyPromptTiming,
+  notifyRow,
+  requiredSheetSkips,
+  validateEmail,
+} from './notify'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+const memoryStorage = (entries: Record<string, string>) => ({
+  getItem: (key: string) => entries[key] ?? null,
+  removeItem: (key: string) => void delete entries[key],
+})
 
 test('with no channel before open time, a first save asks after saving and a later save asks before', () => {
   expect(notifyPromptTiming({ channel: null, beforeOpen: true, hasSaved: false })).toBe('after_save')
@@ -60,6 +77,7 @@ test('the my page hides the notify row while the backend has nowhere to save a c
 
 test('a stored trip without reopen, or with a null one, still reopens the sheet with its returnState', async () => {
   const store = new Map<string, string>()
+  vi.stubGlobal('location', { origin: 'https://x' })
   vi.stubGlobal('sessionStorage', {
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => store.set(k, v),
@@ -70,10 +88,44 @@ test('a stored trip without reopen, or with a null one, still reopens the sheet 
     expect(await finishKakaoConsent('?state=s', 'https://x')).toEqual({
       to: '/me',
       reopen: { returnState: { draft: 1 }, consent: 'retry' },
+      fromSheet: true,
     })
     store.set('kakaoConsent', JSON.stringify({ state: 's', returnTo: '/me', reopen: null }))
     expect((await finishKakaoConsent('?state=s', 'https://x')).reopen).toEqual({ returnState: undefined, consent: 'retry' })
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+test('only a raised P0001 names a save failure; another error with the same message is a plain failure', () => {
+  expect(channelSaveFailure({ code: 'P0001', message: 'invalid_email' })).toBe('invalid_email')
+  expect(channelSaveFailure({ code: 'P0001', message: 'deadline_passed' })).toBe('deadline_passed')
+  expect(channelSaveFailure({ code: 'XX000', message: 'invalid_email' })).toBe('failed')
+  expect(channelSaveFailure(new Error('kakao_not_ready'))).toBe('failed')
+})
+
+test('a consent callback with no trip from the sheet does not reopen it', async () => {
+  vi.stubGlobal('sessionStorage', memoryStorage({}))
+  const result = await finishKakaoConsent('?code=c&state=s', 'https://gift.example')
+  expect(result.fromSheet).toBe(false)
+  expect(result.to).toBe('/')
+})
+
+test('a trip whose state does not match reopens the sheet with retry', async () => {
+  vi.stubGlobal('location', { origin: 'https://gift.example' })
+  vi.stubGlobal(
+    'sessionStorage',
+    memoryStorage({ kakaoConsent: JSON.stringify({ state: 's', returnTo: '/cards/new', returnState: null }) }),
+  )
+  const result = await finishKakaoConsent('?code=c&state=other', 'https://gift.example')
+  expect(result).toEqual({ fromSheet: true, reopen: { returnState: null, consent: 'retry' }, to: '/cards/new' })
+})
+
+test('the required sheet skips a saved channel and anything after open time', () => {
+  const config = { deadlineAt: new Date('2026-12-24T00:00:00Z'), openAt: new Date('2026-12-25T03:25:00Z') }
+  const before = new Date('2026-12-25T03:24:59Z')
+  const after = new Date('2026-12-25T03:25:00Z')
+  expect(requiredSheetSkips({ channel: null, email: null }, config, before)).toBe(false)
+  expect(requiredSheetSkips({ channel: 'email', email: 'a@b.co' }, config, before)).toBe(true)
+  expect(requiredSheetSkips({ channel: null, email: null }, config, after)).toBe(true)
 })

@@ -6,6 +6,7 @@ import {
   completeProfile,
   NICKNAME_MAX,
   PHOTO_FAILED_MESSAGE,
+  removeAvatar,
   uploadAvatar,
   validateNickname,
 } from '../features/profile/profile'
@@ -39,6 +40,7 @@ export function ProfileSetupPage() {
   if (!session) return null
   if (profile) return <Navigate to={returnTo} replace />
   const userId = session.user.id
+  const kakaoNotify = session.user.app_metadata.provider === 'kakao'
 
   const problem = validateNickname(nickname)
   const busy = submit.status === 'saving' || photoBusy
@@ -48,6 +50,7 @@ export function ProfileSetupPage() {
     setPhotoBusy(true)
     try {
       const blob = await resizeImage(file, AVATAR_MAX_EDGE)
+      if (photo?.path) void removeAvatar(photo.path)
       setPhoto({ blob, url: URL.createObjectURL(blob), path: null })
       setSubmit({ status: 'idle' })
     } catch (err) {
@@ -59,6 +62,7 @@ export function ProfileSetupPage() {
   }
 
   function skipPhoto() {
+    if (photo?.path) void removeAvatar(photo.path)
     setPhoto(null)
     setSubmit({ status: 'idle' })
   }
@@ -79,7 +83,7 @@ export function ProfileSetupPage() {
       }
     }
     try {
-      await completeProfile(nickname, avatarPath)
+      await completeProfile(nickname, avatarPath, kakaoNotify)
       await refreshProfile()
       navigate(returnTo, { replace: true })
     } catch (err) {

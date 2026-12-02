@@ -27,5 +27,5 @@ export const TREE = {
   slots: SLOTS,
 }
 
-// Cards on the tree; the list's random batch and the card view's deck use the same count.
+// Cards on the tree. The list and the deck use RANDOM_BATCH, so trimming this for the art leaves them alone.
 export const TREE_CARD_LIMIT = 50

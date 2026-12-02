@@ -21,6 +21,9 @@ export function resumeCarol(s: CarolState, reason: string): CarolState {
 
 export const shouldPlay = (s: CarolState): boolean => s.on && s.pausedBy.size === 0
 
+// On but silent while it should play (autoplay blocked): a tap starts it, so the bell is not pressed yet.
+export const carolPressed = (s: CarolState, playing: boolean): boolean => s.on && (playing || !shouldPlay(s))
+
 const STORAGE_KEY = 'carol'
 
 // Storage can throw (private mode, blocked site data); the carol then starts off and forgets.
@@ -41,6 +44,7 @@ export function saveCarolOn(on: boolean): void {
 }
 
 export type Carol = {
+  // What the bell shows and a tap switches off; see carolPressed.
   on: boolean
   playing: boolean
   toggle(): void
