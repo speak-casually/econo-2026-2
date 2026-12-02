@@ -23,7 +23,7 @@ import { GiftBoxArt } from '../features/gift/GiftBoxArt'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { Avatar } from '../features/tree/Avatar'
 import { TREE } from '../features/tree/tree'
-import { dDayLabel, fetchAppConfig, formatKst, nextPhaseChange, phaseAt, type Phase, type PhaseTimes } from '../lib/time'
+import { dDayLabel, fetchAppConfig, formatKst, msUntilNextKstDay, nextPhaseChange, phaseAt, type Phase, type PhaseTimes } from '../lib/time'
 
 export type GroupHome = {
   group: Group
@@ -168,7 +168,13 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const { group } = home
   const phase = usePhase(home)
   const [sheet, setSheet] = useState<Sheet>(null)
-  const [dLabel] = useState(() => dDayLabel(new Date()))
+  // Recomputed at KST midnight so D-n moves on while the page stays open, as the home chip does.
+  const [today, setToday] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setTimeout(() => setToday(new Date()), msUntilNextKstDay(today))
+    return () => clearTimeout(timer)
+  }, [today])
+  const dLabel = dDayLabel(today)
   const actions = homeActions(phase, group.id, home.myManitoBoxId)
   const canInvite = actions.some((a) => a.kind === 'invite')
   const solo = group.members.length <= 1
