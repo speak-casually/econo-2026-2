@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { useAuth } from '../auth/auth'
 import {
   CREATE_FAILURE_MESSAGE,
   createFailure,
@@ -81,6 +82,7 @@ export function GroupCreatePage() {
 }
 
 function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
+  const userId = useAuth().session?.user.id ?? ''
   const navigate = useNavigate()
   const openNotifySheet = useNotifySheet()
   const [name, setName] = useState('')
@@ -121,7 +123,7 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
       <GiftForm
         mode={{
           kind: 'entry',
-          draftKey: entryDraftKey(null),
+          draftKey: entryDraftKey(userId, null),
           deadlineMessage: '그룹 만들기가 마감됐어요',
           cancel: () => setBoxStep(false),
           // Throws to keep the user on the box screen with the backend's message.

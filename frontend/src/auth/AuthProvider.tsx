@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { forgetAllEntryDrafts } from '../features/gift/gift'
 import { supabase } from '../lib/supabase'
 import { AuthContext, authView, forgetKakaoToken, loadProfile, refreshedLoad, saveKakaoToken, type ProfileLoad } from './auth'
 
@@ -11,7 +12,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
-      if (event === 'SIGNED_OUT') forgetKakaoToken()
+      if (event === 'SIGNED_OUT') {
+        forgetKakaoToken()
+        forgetAllEntryDrafts()
+      }
       // Deferred: awaiting another supabase call inside this callback deadlocks the auth lock.
       if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && s) setTimeout(() => void saveKakaoToken(s))
     })
