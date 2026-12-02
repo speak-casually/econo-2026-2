@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { validateNickname } from './profile'
+import { profileSaveFailure, validateNickname } from './profile'
 
 test.each([
   ['', 'empty'],
@@ -11,3 +11,9 @@ test.each([
   ['🎄'.repeat(12), null],
   ['🎄'.repeat(13), 'too_long'],
 ])('validateNickname(%j) = %s', (raw, problem) => expect(validateNickname(raw)).toBe(problem))
+
+test('a nickname change the deadline trigger refused is told apart from other failures', () => {
+  expect(profileSaveFailure({ code: 'P0001', message: 'deadline_passed' })).toBe('deadline_passed')
+  expect(profileSaveFailure({ code: 'XX000', message: 'deadline_passed' })).toBe('failed')
+  expect(profileSaveFailure(new Error('boom'))).toBe('failed')
+})

@@ -1,5 +1,6 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { useBlocker, useNavigate } from 'react-router'
+import { fetchAppConfig } from '../../lib/time'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 import {
   channelSaveFailure,
@@ -7,6 +8,7 @@ import {
   EMAIL_INVALID_MESSAGE,
   fetchKakaoReady,
   fetchNotifySettings,
+  requiredSheetSkips,
   setNotifyChannel,
   startKakaoConsent,
   validateEmail,
@@ -43,7 +45,6 @@ export function NotifyChannelSheet({
   const [email, setEmail] = useState(accountEmail)
   const [saving, setSaving] = useState(false)
   const [note, setNote] = useState<string | null>(consent && consent !== 'connected' ? CONSENT_MESSAGE[consent] : null)
-  const leaving = useRef(false)
 
   const skip = useEffectEvent(() => onDone(true))
   const loaded = useEffectEvent((settings: NotifySettings, kakaoReady: boolean) => {
@@ -55,9 +56,9 @@ export function NotifyChannelSheet({
   useEffect(() => {
     let stale = false
     async function run() {
-      const settings = await fetchNotifySettings(userId)
+      const [settings, config] = await Promise.all([fetchNotifySettings(userId), fetchAppConfig()])
       if (stale) return
-      if (!settings || (!change && settings.channel)) return skip()
+      if (!settings || (!change && requiredSheetSkips(settings, config, new Date()))) return skip()
       const kakaoReady = await fetchKakaoReady()
       if (!stale) loaded(settings, kakaoReady)
     }
@@ -75,8 +76,7 @@ export function NotifyChannelSheet({
   // The back button is an in-app navigation the router can refuse; the sheet stays and so does the page under it.
   // Not while loading failed: then the sheet can be skipped, and so can the back button.
   const blocker = useBlocker(
-    ({ historyAction }) =>
-      historyAction === 'POP' && shown && required && load.status !== 'error' && !leaving.current,
+    ({ historyAction }) => historyAction === 'POP' && shown && required && load.status !== 'error',
   )
   useEffect(() => {
     if (blocker.state === 'blocked') blocker.reset()
@@ -107,7 +107,6 @@ export function NotifyChannelSheet({
         case 'deadline_passed':
           return onDone(true)
         case 'profile_required':
-          leaving.current = true
           onDone(false)
           return navigate('/profile/setup')
         case 'kakao_not_ready':

@@ -14,7 +14,8 @@
 - 처음 열 때만 `opened_at`을 채운다. 다시 열어도 바뀌지 않는다.
 - 결과에 보낸 사람의 닉네임·사진을 담는다. 지정이든 마니또든 똑같이 돌려준다. 지정 선물의 보낸 사람은 화면에서 처음부터 보이고, 마니또는 이때 처음 공개된다(화면 처리는 FE-11).
 - 사진은 이 결과의 경로로 프론트가 서명 URL을 만든다. 권한은 BE-07의 Storage 규칙이 이미 허용한다.
-- **고마워요 답장(P2)**: 받은 사람이 개봉 후 상자마다 1번, 1~50자(공백만 불가). 받은 사람과 보낸 사람이 읽는다. 두 번째 답장은 `23505`. 고치거나 지울 수 없다.
+- **고마워요 답장(P2)**: 받은 사람이 개봉 후 **반응 마감(`react_deadline_at`, 12/31 23:59) 전까지**(기획 11/27) 상자마다 1번, 1~50자(공백만 불가). 받은 사람과 보낸 사람이 읽는다. 두 번째 답장은 `23505`. 고치거나 지울 수 없다.
+- **선물 신고(P1, 기획 11/27)**: 개봉 후 받은 사람만 자기 상자를 `reports`에 `target_type = 'gift'`, `target_id = box_id`, 사유와 함께 신고한다. 관리자가 확인 후 숨긴다(숨김 방식은 BE-13에서 정한다).
 
 ## 인터페이스
 
@@ -24,7 +25,7 @@ public.open_gift(p_box_id uuid) returns jsonb
   --   "sender": { "id", "nickname", "avatar_path" },
   --   "letter", "photo_paths", "youtube_id" }
 public.gift_replies(box_id uuid pk → gift_boxes on delete cascade, message text, created_at)
-  -- insert: 받은 사람, now() >= open_at. select: 받은 사람 또는 보낸 사람
+  -- insert: 받은 사람, open_at <= now() < react_deadline_at. select: 받은 사람 또는 보낸 사람
 ```
 
 받은 상자 목록(겉)은 BE-02의 읽기 규칙으로 클라이언트가 직접 조회한다(`gift_boxes` where `recipient_id = 나`).

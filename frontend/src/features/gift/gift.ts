@@ -1,4 +1,4 @@
-import { errorMessage } from '../../lib/errors'
+import { raisedMessage } from '../../lib/errors'
 import { countChars } from '../../lib/text'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 
@@ -186,27 +186,73 @@ export type GiftFailure =
   | 'deadline_passed'
   | 'group_full'
   | 'invite_not_found'
+  | 'invalid_gift_box'
+  | 'rate_limited'
+  | 'service_not_open'
   | 'failed'
 
 // settled: sending the same box again cannot succeed, so the letter turns read-only with [편지 복사].
 export const GIFT_FAILURE: Record<GiftFailure, { message: string; settled: boolean }> = {
   already_sent: { message: '이미 선물을 놓았어요', settled: true },
   empty_contents: { message: '편지, 사진, 음반 중 하나는 넣어 주세요', settled: false },
-  invalid_recipient: { message: '받을 수 없는 사람이에요', settled: true },
+  // Not settled: the sender can still switch to manito.
+  invalid_recipient: { message: '받을 수 없는 사람이에요', settled: false },
   invalid_photo_path: { message: '사진을 다시 올려 주세요', settled: false },
   not_sender: { message: '내가 보낸 선물만 고칠 수 있어요', settled: true },
   manito_box_locked: { message: '모두 마니또 선물은 지울 수 없어요', settled: true },
   manito_box_required: { message: '마니또 선물을 먼저 만들어 주세요', settled: false },
   not_member: { message: '이 그룹의 멤버가 아니에요', settled: true },
   deadline_passed: { message: '마감됐어요', settled: true },
-  group_full: { message: '정원이 다 찼어요', settled: true },
+  group_full: { message: '가득 찼어요', settled: true },
   invite_not_found: { message: '초대 링크를 찾을 수 없어요', settled: true },
+  invalid_gift_box: { message: '상자를 다시 꾸며 주세요', settled: false },
+  rate_limited: { message: '잠시 후 다시 시도해 주세요', settled: false },
+  service_not_open: { message: '12/21에 열려요', settled: false },
   failed: { message: SAVE_FAILURE_MESSAGE.failed, settled: false },
 }
 
 export function giftFailure(e: unknown): GiftFailure {
-  const code = errorMessage(e)
+  const code = raisedMessage(e)
   return code && Object.hasOwn(GIFT_FAILURE, code) ? (code as GiftFailure) : 'failed'
+}
+
+// F8-10: the entry-mode box survives a reload or a closed tab, kept per invite code plus one key for group create.
+// It holds no photos: entry mode has no photo tab.
+export const entryDraftKey = (inviteCode: string | null): string =>
+  inviteCode ? `giftEntry:join:${inviteCode}` : 'giftEntry:create'
+
+type StoredEntry = { box: GiftBoxInput; musicMeta: GiftMusic['meta'] }
+
+const isMusicMeta = (value: unknown): value is GiftMusic['meta'] => {
+  const meta = value as GiftMusic['meta'] | undefined
+  return meta === null || (typeof meta?.title === 'string' && typeof meta.author === 'string')
+}
+
+// Storage that is full or blocked only costs the box its survival across a reload.
+export function storeEntryDraft(key: string, draft: GiftDraft): void {
+  const entry: StoredEntry = { box: toGiftBoxInput(draft), musicMeta: draft.music?.meta ?? null }
+  try {
+    localStorage.setItem(key, JSON.stringify(entry))
+  } catch (e) {
+    console.error('entry draft store failed', e)
+  }
+}
+
+export function loadEntryDraft(key: string): GiftDraft | null {
+  try {
+    const entry = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<StoredEntry> | null
+    return isGiftBoxInput(entry?.box) && isMusicMeta(entry.musicMeta) ? draftFrom(entry.box, new Map(), entry.musicMeta) : null
+  } catch {
+    return null
+  }
+}
+
+export function forgetEntryDraft(key: string): void {
+  try {
+    localStorage.removeItem(key)
+  } catch (e) {
+    console.error('entry draft removal failed', e)
+  }
 }
 
 export type YoutubeFailure = 'invalid_url' | 'not_playable' | 'failed'

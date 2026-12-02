@@ -1,4 +1,4 @@
-import { errorMessage } from '../../lib/errors'
+import { raisedMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import { countChars } from '../../lib/text'
 
@@ -22,6 +22,10 @@ export async function uploadAvatar(userId: string, jpeg: Blob): Promise<string> 
   return path
 }
 
+// After deadline_at a trigger refuses a nickname change (BE-01).
+export const profileSaveFailure = (e: unknown): 'deadline_passed' | 'failed' =>
+  raisedMessage(e) === 'deadline_passed' ? 'deadline_passed' : 'failed'
+
 // RLS hides rows I may not update, so single() turns an update that matched nothing into an error.
 export async function updateProfile(userId: string, nickname: string, avatarPath: string | null): Promise<void> {
   const { error } = await supabase
@@ -33,14 +37,20 @@ export async function updateProfile(userId: string, nickname: string, avatarPath
   if (error) throw error
 }
 
+// Best effort: a photo replaced or skipped after upload would otherwise stay in storage unused.
+export async function removeAvatar(path: string): Promise<void> {
+  const { error } = await supabase.storage.from('avatars').remove([path])
+  if (error) console.error('avatar remove failed', error)
+}
+
 // A profile that already exists (another tab finished first) counts as done.
-export async function completeProfile(nickname: string, avatarPath: string | null): Promise<void> {
+export async function completeProfile(nickname: string, avatarPath: string | null, kakaoNotify: boolean): Promise<void> {
   const { error } = await supabase.rpc('complete_profile', {
     p_nickname: nickname.trim(),
     // Generated types mark every RPC arg non-null; the function takes null for "default image".
     p_avatar_path: avatarPath as string,
-    // ponytail: placeholder until the BE-01 change in #12 drops this arg; remove it then.
-    p_kakao_notify: false,
+    // Until BE-16 drops this arg: Kakao users stay on the 12/25 KakaoTalk notice, as the DB default rule does.
+    p_kakao_notify: kakaoNotify,
   })
-  if (error && errorMessage(error) !== 'profile_exists') throw error
+  if (error && raisedMessage(error) !== 'profile_exists') throw error
 }

@@ -1,5 +1,5 @@
 import type { ChangeEvent } from 'react'
-import { countChars, initial } from '../../lib/text'
+import { countChars, firstChar } from '../../lib/text'
 import { NICKNAME_MAX, validateNickname } from './profile'
 
 // The photo inputs of profile setup (FE-03) and the my page's edit sheet (FE-12). The parent resizes the file.
@@ -31,7 +31,7 @@ export function AvatarField({
   return (
     <section className="flex flex-col items-center gap-3">
       <span className="flex size-24 items-center justify-center overflow-hidden rounded-full bg-avatar text-3xl font-semibold text-avatar-foreground">
-        {src ? <img src={src} alt="고른 프로필 사진" className="size-full object-cover" /> : (initial(nickname) || '🎁')}
+        {src ? <img src={src} alt="고른 프로필 사진" className="size-full object-cover" /> : (firstChar(nickname) ?? '🎁')}
       </span>
       <div className="flex gap-2">
         <label className={`rounded-lg border px-4 py-2 text-sm ${disabled ? 'opacity-50' : 'cursor-pointer'}`}>

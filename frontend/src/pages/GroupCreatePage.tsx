@@ -10,11 +10,12 @@ import {
   type CreatedGroup,
   type CreateFailure,
 } from '../features/group/group'
-import { emptyDraft } from '../features/gift/gift'
+import { emptyDraft, entryDraftKey } from '../features/gift/gift'
 import { GiftForm } from '../features/gift/GiftForm'
 import { InviteSheet } from '../features/group/InviteSheet'
+import { useNotifySheet } from '../features/notify/notify'
 import { countChars } from '../lib/text'
-import { errorMessage } from '../lib/errors'
+import { raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
 import { fetchAppConfig, formatKst, phaseAt } from '../lib/time'
 
@@ -23,8 +24,8 @@ type Load = { status: 'loading' | 'error' | 'closed' } | { status: 'open'; openA
 type Submit =
   | { status: 'idle' }
   | { status: 'saving' }
-  | { status: 'failed'; reason: CreateFailure }
-  | { status: 'created'; group: CreatedGroup; name: string }
+  | { status: 'failed'; reason: Exclude<CreateFailure, 'closed'> }
+  | { status: 'created'; group: CreatedGroup; name: string; withBox: boolean }
 
 export function GroupCreatePage() {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
@@ -81,6 +82,7 @@ export function GroupCreatePage() {
 
 function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
   const navigate = useNavigate()
+  const openNotifySheet = useNotifySheet()
   const [name, setName] = useState('')
   const [allManito, setAllManito] = useState(false)
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
@@ -102,11 +104,11 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
     setSubmit({ status: 'saving' })
     try {
       const group = await createGroup(name, allManito)
-      setSubmit({ status: 'created', group, name: name.trim() })
+      setSubmit({ status: 'created', group, name: name.trim(), withBox: false })
     } catch (err) {
       console.error('group create failed', err)
       // RequireProfile sends the dropped session to /login and back here.
-      if (errorMessage(err) === 'not_authenticated') return void supabase.auth.signOut({ scope: 'local' })
+      if (raisedMessage(err) === 'not_authenticated') return void supabase.auth.signOut({ scope: 'local' })
       const reason = createFailure(err)
       // The deadline will not move on a retry, so show the closed screen instead of a live 만들기.
       if (reason === 'closed') return onClosed()
@@ -119,12 +121,14 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
       <GiftForm
         mode={{
           kind: 'entry',
+          draftKey: entryDraftKey(null),
+          deadlineMessage: '그룹 만들기가 마감됐어요',
           cancel: () => setBoxStep(false),
           // Throws to keep the user on the box screen with the backend's message.
           submit: async (box) => {
             const group = await createGroup(name, true, box)
             setBoxStep(false)
-            setSubmit({ status: 'created', group, name: name.trim() })
+            setSubmit({ status: 'created', group, name: name.trim(), withBox: true })
           },
         }}
         initial={emptyDraft()}
@@ -174,7 +178,9 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
           <p className="text-sm text-subtle">
             켜면 모든 멤버가 마니또 선물을 1개씩 만들어야 들어올 수 있어요. 만든 뒤에는 바꿀 수 없어요
           </p>
-          <p className="text-xs text-faint">그룹은 나갈 수 없어요 · 마니또 선물은 고칠 수만 있고 취소할 수 없어요</p>
+          <p className="text-xs text-faint">
+            {allManito ? '그룹은 나갈 수 없어요 · 마니또 선물은 고칠 수만 있고 취소할 수 없어요' : '그룹은 나갈 수 없어요'}
+          </p>
         </div>
 
         <ul className="flex flex-col gap-1 rounded-lg bg-primary-soft p-3 text-sm">
@@ -207,7 +213,11 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
           title="🎉 그룹이 만들어졌어요!"
           code={submit.group.inviteCode}
           groupName={submit.name}
-          onClose={() => navigate(`/groups/${submit.group.groupId}`, { replace: true })}
+          onClose={() => {
+            navigate(`/groups/${submit.group.groupId}`, { replace: true })
+            // The box was a first save (FE-10); the notify sheet waits for the invite sheet so the two never stack.
+            if (submit.withBox) void openNotifySheet()
+          }}
         />
       )}
     </main>

@@ -1,4 +1,4 @@
-import { errorMessage, isUniqueViolation } from '../../lib/errors'
+import { isUniqueViolation, raisedMessage } from '../../lib/errors'
 import { countChars } from '../../lib/text'
 import { formatKst } from '../../lib/time'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
@@ -29,7 +29,7 @@ export const openFailureMessage = (failure: OpenFailure, openAt: Date): string =
   })[failure]
 
 export function openFailure(e: unknown): OpenFailure {
-  const code = errorMessage(e)
+  const code = raisedMessage(e)
   return code === 'not_opened_yet' || code === 'not_recipient' ? code : 'failed'
 }
 
