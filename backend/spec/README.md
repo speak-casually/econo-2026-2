@@ -56,7 +56,7 @@ RPC는 규칙 위반 시 `raise exception '<코드>'`(errcode `P0001`)를 낸다
 |---|---|---|
 | `not_authenticated` | 로그인 없이 호출 | (로그인 화면으로 이동) |
 | `service_not_open` | 공개(12/21 00:00) 전에 일반 사용자가 가입·쓰기 RPC 호출 | "12/21에 열려요" |
-| `rate_limited` | 카드·선물 저장 분당 10회, 신고 하루 20회 초과 | "잠시 후 다시 시도해 주세요" |
+| `rate_limited` | 카드·선물 저장 분당 10회, 신고 하루 20회 초과. 사진 업로드는 Storage가 메시지를 가려 `500`, `message: "database error, code: P0001"`로 온다 | "잠시 후 다시 시도해 주세요" |
 | `profile_exists` | 프로필을 두 번 만듦 | (무시하고 진행) |
 | `deadline_passed` | 마감 후 그룹 생성·참여, 선물 쓰기 | "마감됐어요" |
 | `invite_not_found` | 없는 초대 코드 | "초대 링크를 찾을 수 없어요" |
@@ -66,7 +66,8 @@ RPC는 규칙 위반 시 `raise exception '<코드>'`(errcode `P0001`)를 낸다
 | `invalid_recipient` | 자기 자신 또는 다른 그룹 사람에게 지정 선물 | "받을 수 없는 사람이에요" |
 | `already_sent` | 같은 사람에게 지정 선물 2개, 또는 마니또 2개 | "이미 선물을 놓았어요" |
 | `empty_contents` | 편지·사진·음반 모두 없음 | "편지, 사진, 음반 중 하나는 넣어 주세요" |
-| `invalid_photo_path` | 본인 폴더가 아닌 사진 경로 | "사진을 다시 올려 주세요" |
+| `invalid_photo_path` | 본인 폴더가 아닌 사진 경로, 문자열이 아닌 경로 | "사진을 다시 올려 주세요" |
+| `invalid_gift_box` | 상자(`GiftBoxInput`)가 객체가 아니거나 색·리본·스티커 형식이 틀림 | "상자를 다시 꾸며 주세요" |
 | `not_sender` | 남의 선물 수정·삭제 | "내가 보낸 선물만 고칠 수 있어요" |
 | `manito_box_locked` | 모두 마니또 그룹의 마니또 선물 삭제 | "모두 마니또 선물은 지울 수 없어요" |
 | `not_recipient` | 내가 받지 않은 상자 열기 | "내 선물이 아니에요" |
@@ -100,7 +101,7 @@ RPC를 거치지 않고 `supabase.from(...)`이나 `supabase.storage`로 바로 
 | `gift_replies` (P2) | 받은 사람, 보낸 사람 | 쓰기는 개봉 후 `react_deadline_at` 전 | 받은 사람이 상자당 1번 추가 | [BE-11](BE-11-open-reply.md) |
 | Storage `avatars` (공개) | 누구나 | - | 본인 폴더(`{user_id}/`)에 올리기·지우기 | [BE-01](BE-01-foundation.md) |
 | Storage `card-images` (공개, P1) | 누구나 | 올리기는 걸기 마감 전 | 본인 폴더에 올리기. 지우기는 언제든 | [BE-15](BE-15-card-images.md) |
-| Storage `gift-photos` (비공개) | 올린 본인, 개봉 후 받는 사람 | 올리기·지우기는 마감 전 | 본인 폴더에 올리기·지우기 | [BE-07](BE-07-gift-write.md) |
+| Storage `gift-photos` (비공개) | 올린 본인, 개봉 후 받는 사람 | 올리기·바꾸기·지우기는 마감 전 | 본인 폴더에 올리기·바꾸기·지우기 | [BE-07](BE-07-gift-write.md) |
 
 클라이언트가 접근하지 않는 테이블: `banned_words`, `kakao_tokens`, `notification_logs`.
 
@@ -152,4 +153,6 @@ supabase.storage.from('gift-photos').createSignedUrl(path, 3600)
 }
 ```
 
-`letter`·`youtube_id`는 없으면 `null`, `photo_paths`는 없으면 `[]`. 셋 중 하나 이상 있어야 한다. 색과 스티커 id 목록은 디자이너가 정하며 DB는 형식만 검사한다.
+`letter`·`youtube_id`는 없으면 `null`, `photo_paths`는 없으면 `[]`. 셋 중 하나 이상 있어야 한다(`empty_contents`). 색과 스티커 id 목록은 디자이너가 정하며 DB는 형식만 검사한다.
+
+형식 에러: 상자가 객체가 아니거나 `box_color`·`ribbon_color`가 문자열이 아니면(`null` 포함), `stickers`가 배열도 `null`도 아니면 `invalid_gift_box`. `stickers`·`photo_paths`의 `null`은 `[]`로 본다. 사진 경로가 문자열이 아니거나 본인 폴더 한 단계가 아니면 `invalid_photo_path`. 길이·개수(편지 1000자, 사진 5장, 스티커 20개)와 YouTube id 형식은 테이블 제약이 `23514`로 막는다.
