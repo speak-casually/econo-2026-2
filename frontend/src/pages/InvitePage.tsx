@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
-import { emptyDraft } from '../features/gift/gift'
+import { emptyDraft, entryDraftKey } from '../features/gift/gift'
 import { GiftForm } from '../features/gift/GiftForm'
 import {
   fetchInvite,
@@ -15,6 +15,7 @@ import {
   type Invite,
   type JoinFailure,
 } from '../features/group/group'
+import { useNotifySheet } from '../features/notify/notify'
 import { raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
 import { fetchAppConfig, formatKst, phaseAt } from '../lib/time'
@@ -103,6 +104,7 @@ function InviteLanding({ code }: { code: string }) {
 function InviteCard({ code, invite, closed, openAt }: { code: string; invite: Invite; closed: boolean; openAt: Date }) {
   const { profile } = useAuth()
   const navigate = useNavigate()
+  const openNotifySheet = useNotifySheet()
   const [params, setParams] = useSearchParams()
   const [join, setJoin] = useState<Join>({ status: 'idle' })
   // An all-manito group takes the joiner's manito box with the join, made first in the editor's entry mode.
@@ -166,11 +168,15 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
       <GiftForm
         mode={{
           kind: 'entry',
+          draftKey: entryDraftKey(code),
+          deadlineMessage: JOIN_FAILURE_MESSAGE.deadline_passed,
           cancel: () => setBoxStep(false),
           // Throws to keep the user on the box screen with the backend's message.
           submit: async (box) => {
             const groupId = await joinGroup(code, box)
             navigate(`/groups/${groupId}`, { replace: true })
+            // The box was a first save (FE-10); the sheet skips itself when a channel is saved.
+            void openNotifySheet()
           },
         }}
         initial={emptyDraft()}

@@ -83,11 +83,21 @@ const isYoutubeMeta = (body: unknown): body is YoutubeMeta => {
   return typeof meta?.video_id === 'string' && typeof meta.title === 'string' && typeof meta.author_name === 'string'
 }
 
+// Found songs by link, so reopening a gift does not ask youtube-meta again this session.
+const foundMusic = new Map<string, GiftMusic>()
+
 // BE-09. Until the function is deployed the call fails like any other and reads as 'failed'.
-export async function lookupYoutube(url: string): Promise<{ music: GiftMusic } | { failure: YoutubeFailure }> {
-  const { data, error } = await supabase.functions.invoke<unknown>('youtube-meta', { body: { url: url.trim() } })
+export async function lookupYoutube(raw: string): Promise<{ music: GiftMusic } | { failure: YoutubeFailure }> {
+  const url = raw.trim()
+  const found = foundMusic.get(url)
+  if (found) return { music: found }
+  const { data, error } = await supabase.functions.invoke<unknown>('youtube-meta', { body: { url } })
   if (!error) {
-    if (isYoutubeMeta(data)) return { music: { videoId: data.video_id, meta: { title: data.title, author: data.author_name } } }
+    if (isYoutubeMeta(data)) {
+      const music = { videoId: data.video_id, meta: { title: data.title, author: data.author_name } }
+      foundMusic.set(url, music)
+      return { music }
+    }
     console.error('youtube-meta returned an unexpected body', data)
     return { failure: 'failed' }
   }

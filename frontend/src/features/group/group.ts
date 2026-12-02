@@ -48,7 +48,7 @@ export function joinFailure(e: unknown): JoinFailure {
 }
 
 export const JOIN_FAILURE_MESSAGE: Record<JoinFailure, string> = {
-  group_full: '정원이 다 찼어요',
+  group_full: '가득 찼어요',
   deadline_passed: '참여가 마감됐어요',
   invite_not_found: '초대 링크를 찾을 수 없어요',
   service_not_open: SERVICE_NOT_OPEN_MESSAGE,
