@@ -16,16 +16,16 @@ React 앱의 뼈대, 라우트, Supabase 클라이언트, 그리고 여러 화�
 
 ## 만드는 것
 
-- `src/lib/supabase.ts`: `supabase: SupabaseClient<Database>` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)
+- `src/lib/supabase.ts`: `supabase: SupabaseClient<Database>` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. 둘 중 하나라도 비면 변수 이름을 담은 에러를 던진다)
 - `src/lib/database.types.ts`: `frontend/`에서 `supabase gen types typescript --local --workdir ../backend > src/lib/database.types.ts`로 생성. 백엔드 마이그레이션이 머지될 때마다 다시 생성한다.
 - `src/lib/time.ts`
-  - `type AppConfig = { deadlineAt: Date; openAt: Date; treeDeadlineAt: Date }`
+  - `type AppConfig = { serviceOpenAt: Date; deadlineAt: Date; openAt: Date; treeDeadlineAt: Date; reactDeadlineAt: Date }` (`app_config` 열 이름을 camelCase로)
   - `fetchAppConfig(): Promise<AppConfig>` (앱 시작 시 한 번 읽고 공유)
-  - `dDayKst(now: Date): number`: KST 달력 기준으로 12/25까지 남은 날 수
+  - `dDayKst(now: Date, target = 12/25 00:00 KST): number`: KST 달력 기준으로 `target`(보통 `openAt`)의 날짜까지 남은 날 수
 - `src/lib/text.ts`: `countChars(s: string): number` (코드 포인트 수, `[...s].length`)
 - `vercel.json`: 모든 경로를 `index.html`로 rewrite
 - `.env.example`: 변수 이름만
-- CI(`.github/workflows/ci.yml`): `frontend/**` 변경 시 `npm ci`, `lint`, `typecheck`, `test`, `build`
+- CI(`.github/workflows/ci.yml`): `frontend/**` 또는 `ci.yml` 변경 시 `npm ci`, `lint`, `typecheck`, `test`, `build`
 - Vercel 프로젝트: Root Directory `frontend`, Production Branch `main`, `develop`은 스테이징 주소. 환경 변수는 BE-05의 스테이징 값
 
 ## 완료 조건

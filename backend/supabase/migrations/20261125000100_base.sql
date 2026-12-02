@@ -4,16 +4,20 @@
 
 -- 설정 시각 (한 행만) ----------------------------------------------------------
 create table public.app_config (
-  id               boolean primary key default true check (id),
-  deadline_at      timestamptz not null,  -- 그룹 생성·참여, 선물 놓기·수정·삭제 마감
-  open_at          timestamptz not null,  -- 선물 개봉
-  tree_deadline_at timestamptz not null   -- 공개 트리 카드 걸기 마감
+  id                boolean primary key default true check (id),
+  service_open_at   timestamptz not null,  -- 일반 사용자 가입·쓰기 시작 (그 전에는 관리자만)
+  deadline_at       timestamptz not null,  -- 그룹 생성·참여, 선물 놓기·수정·삭제, 닉네임 수정 마감
+  open_at           timestamptz not null,  -- 선물 개봉
+  tree_deadline_at  timestamptz not null,  -- 공개 트리 카드 걸기 마감
+  react_deadline_at timestamptz not null   -- 좋아요·고마워요 답장 마감
 );
 
-insert into public.app_config (deadline_at, open_at, tree_deadline_at) values (
+insert into public.app_config (service_open_at, deadline_at, open_at, tree_deadline_at, react_deadline_at) values (
+  '2026-12-21 00:00:00+09',
   '2026-12-24 23:59:00+09',
   '2026-12-25 12:25:00+09',
-  '2026-12-25 23:59:00+09'
+  '2026-12-25 23:59:00+09',
+  '2026-12-31 23:59:00+09'
 );
 
 alter table public.app_config enable row level security;
@@ -31,11 +35,20 @@ as $$
   select coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin';
 $$;
 
+-- 공개 전 잠금: 쓰기 정책과 RPC가 함께 확인한다. 관리자는 공개 전에도 쓸 수 있다(시험, 첫 카드 준비).
+create function public.is_service_open() returns boolean
+  language sql stable
+  set search_path = ''
+as $$
+  select now() >= (select service_open_at from public.app_config) or public.is_admin();
+$$;
+
 -- 공개 프로필 ------------------------------------------------------------------
 create table public.profiles (
   id          uuid primary key references auth.users (id) on delete cascade,
+  -- 보이는 글자가 하나는 있어야 한다. btrim은 일반 공백만 지우므로 탭·전각 공백(U+3000)만 있는 경우는 정규식으로 막는다.
   nickname    text not null
-              check (char_length(nickname) between 1 and 12 and btrim(nickname) <> ''),
+              check (char_length(nickname) between 1 and 12 and nickname ~ '[^[:space:]　]'),
   avatar_path text,
   created_at  timestamptz not null default now()
 );
@@ -52,8 +65,28 @@ create policy "profiles: owner updates" on public.profiles
   for update using (id = auth.uid())
   with check (
     id = auth.uid()
-    and (avatar_path is null or avatar_path like auth.uid()::text || '/%')
+    and (avatar_path is null or avatar_path like auth.uid()::text || '/_%')  -- 본인 폴더 + 파일명 한 글자 이상
   );
+
+-- 마감 후 닉네임 수정 불가 (사진은 계속). 정책은 바뀌기 전 값을 볼 수 없어서 트리거로 막는다.
+-- 관리자 프로필 초기화(BE-13)는 security definer 함수라 current_user가 클라이언트 역할이 아니므로 통과한다.
+create function public.lock_nickname_after_deadline() returns trigger
+  language plpgsql
+  set search_path = ''
+as $$
+begin
+  if new.nickname is distinct from old.nickname
+     and current_user in ('anon', 'authenticated')
+     and now() >= (select deadline_at from public.app_config) then
+    raise exception 'deadline_passed';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger profiles_lock_nickname_after_deadline
+  before update of nickname on public.profiles
+  for each row execute function public.lock_nickname_after_deadline();
 
 -- 개인 설정 (본인만) -------------------------------------------------------------
 create table public.user_settings (
@@ -89,16 +122,22 @@ begin
     raise exception 'not_authenticated';
   end if;
 
-  if exists (select 1 from public.profiles where id = v_uid) then
-    raise exception 'profile_exists';
+  if not public.is_service_open() then
+    raise exception 'service_not_open';
   end if;
 
-  if p_avatar_path is not null and p_avatar_path not like v_uid::text || '/%' then
+  if p_avatar_path is not null and p_avatar_path not like v_uid::text || '/_%' then
     raise exception 'invalid_photo_path';
   end if;
 
+  -- 버튼을 두 번 눌러 동시에 들어와도 에러가 profile_exists 하나로 나오도록,
+  -- exists로 먼저 묻지 않고 insert를 시도한 뒤 들어갔는지로 판단한다.
   insert into public.profiles (id, nickname, avatar_path)
-  values (v_uid, p_nickname, p_avatar_path);
+  values (v_uid, p_nickname, p_avatar_path)
+  on conflict (id) do nothing;
+  if not found then
+    raise exception 'profile_exists';
+  end if;
 
   -- 동의 체크는 프론트가 막는다. 서버는 동의한 시각만 기록한다.
   insert into public.user_settings (user_id, privacy_agreed_at, age14_agreed_at, kakao_notify)
@@ -128,10 +167,16 @@ $$;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('avatars', 'avatars', true, 5242880, array['image/jpeg', 'image/png', 'image/webp']);
 
--- 공개 버킷이라 읽기는 공개 URL로 된다. 올리기·바꾸기·지우기는 본인 폴더({user_id}/)만.
+-- 공개 버킷이라 남이 읽는 것은 공개 URL로 된다. 올리기·바꾸기·지우기는 본인 폴더({user_id}/)만.
+-- select 정책은 본인 폴더만 준다. Storage는 덮어쓰기(upsert)·교체·삭제 때 기존 객체를 먼저 조회하므로,
+-- 이것이 없으면 처음 올리기만 되고 바꾸기·지우기가 모두 막힌다(PR #5 리뷰).
+create policy "avatars: owner selects" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "avatars: owner inserts" on storage.objects
   for insert to authenticated
-  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text
+              and public.is_service_open());
 create policy "avatars: owner updates" on storage.objects
   for update to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
