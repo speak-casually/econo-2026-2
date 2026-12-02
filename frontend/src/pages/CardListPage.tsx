@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Avatar } from '../features/tree/Avatar'
 import { CardPreview } from '../features/tree/CardPreview'
-import { countVisibleCards, fetchCardsPage, fetchRandomCards, type CardsPage, type TreeCard } from '../features/tree/api'
-import { TREE_CARD_LIMIT } from '../features/tree/tree'
+import { countVisibleCards, fetchCardsPage, fetchRandomCards, RANDOM_BATCH, type CardsPage, type TreeCard } from '../features/tree/api'
 
 type CardSort = 'random' | 'likes' | 'latest'
 
@@ -11,7 +10,7 @@ const PAGE_SIZE = 20
 
 // pageSize null: one random batch with no further pages, reshuffled on demand instead.
 const SORTS: Record<CardSort, { label: string; load: (after: string | null) => Promise<CardsPage>; pageSize: number | null }> = {
-  random: { label: '무작위', load: async () => ({ cards: await fetchRandomCards(TREE_CARD_LIMIT), after: null }), pageSize: null },
+  random: { label: '무작위', load: async () => ({ cards: await fetchRandomCards(RANDOM_BATCH), after: null }), pageSize: null },
   likes: { label: '좋아요순', load: (after) => fetchCardsPage('likes', after, PAGE_SIZE), pageSize: PAGE_SIZE },
   latest: { label: '최신순', load: (after) => fetchCardsPage('latest', after, PAGE_SIZE), pageSize: PAGE_SIZE },
 }

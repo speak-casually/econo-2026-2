@@ -8,6 +8,7 @@ import {
   fetchLikers,
   fetchMyLike,
   fetchRandomCardIds,
+  RANDOM_BATCH,
   likeCard,
   report,
   REPORT_REASONS,
@@ -19,7 +20,6 @@ import {
   type TreeCard,
 } from '../features/tree/api'
 import { CardPreview } from '../features/tree/CardPreview'
-import { TREE_CARD_LIMIT } from '../features/tree/tree'
 import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, stepDeck, type Deck } from '../features/tree/card'
 import { errorCode } from '../lib/errors'
 import { fetchAppConfig, reactionsClosed } from '../lib/time'
@@ -278,7 +278,7 @@ function CardDetail({ card }: { card: TreeCard }) {
   async function move(dir: 1 | -1) {
     setBusy(true)
     try {
-      const deck = carried ?? deckFrom(await fetchRandomCardIds(TREE_CARD_LIMIT), card.id)
+      const deck = carried ?? deckFrom(await fetchRandomCardIds(RANDOM_BATCH), card.id)
       if (deck.ids.length < 2) {
         setNotice('아직 다른 카드가 없어요')
         return

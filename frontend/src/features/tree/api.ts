@@ -35,6 +35,9 @@ const toTreeCard = (row: CardRow): TreeCard => ({
   author: { nickname: row.profiles.nickname, avatarPath: row.profiles.avatar_path },
 })
 
+// FE-13's random list and FE-06's deck draw this many; the tree shows TREE_CARD_LIMIT, sized to its art.
+export const RANDOM_BATCH = 50
+
 export async function fetchRandomCards(limit: number): Promise<TreeCard[]> {
   const { data, error } = await supabase.rpc('random_tree_cards', { p_limit: limit }).select(CARD_SELECT)
   if (error) throw error
