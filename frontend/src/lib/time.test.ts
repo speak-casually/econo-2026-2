@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dDayKst, dDayLabel, formatKst, phaseAt } from './time'
+import { dDayKst, dDayLabel, formatKst, msUntilNextKstDay, phaseAt, reactionsClosed } from './time'
 
 test.each([
   ['2026-12-20T15:00:00Z', 4],
@@ -28,3 +28,20 @@ test.each([
 ])('phaseAt(%s) = %s', (iso, phase) => expect(phaseAt(config, new Date(iso))).toBe(phase))
 
 test('formatKst', () => expect(formatKst(new Date('2026-12-25T03:25:00Z'))).toBe('12/25 12:25'))
+
+test('dDayKst는 기준 시각의 KST 날짜로 센다', () => {
+  expect(dDayKst(new Date('2026-12-24T15:00:00Z'), new Date('2026-12-25T12:25:00+09:00'))).toBe(0)
+  expect(dDayKst(new Date('2026-12-20T15:00:00Z'), new Date('2026-12-21T00:00:00+09:00'))).toBe(0)
+})
+
+test.each([
+  ['2026-12-20T14:59:59Z', 1000],
+  ['2026-12-20T15:00:00Z', 24 * 60 * 60 * 1000],
+  ['2026-12-20T03:00:00Z', 12 * 60 * 60 * 1000],
+])('msUntilNextKstDay(%s) = %i', (iso, ms) => expect(msUntilNextKstDay(new Date(iso))).toBe(ms))
+
+test('좋아요는 반응 마감 시각부터 닫힌다', () => {
+  const deadline = new Date('2026-12-31T23:59:00+09:00')
+  expect(reactionsClosed(new Date('2026-12-31T23:58:59+09:00'), deadline)).toBe(false)
+  expect(reactionsClosed(deadline, deadline)).toBe(true)
+})

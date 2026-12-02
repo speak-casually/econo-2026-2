@@ -8,10 +8,12 @@ import {
   JOIN_FAILURE_MESSAGE,
   joinFailure,
   joinGroup,
+  rememberPendingJoin,
+  takePendingJoin,
   type Invite,
   type JoinFailure,
 } from '../features/group/group'
-import { errorMessage } from '../lib/errors'
+import { raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
 import { fetchAppConfig, formatKst, phaseAt } from '../lib/time'
 
@@ -96,9 +98,6 @@ function InviteLanding({ code }: { code: string }) {
   }
 }
 
-// Set when this tab leaves for login from 참여하기, so only that trip joins on return, not a shared ?join=1 link.
-const JOIN_TRIP_KEY = 'joinAfterLogin'
-
 function InviteCard({ code, invite, closed, openAt }: { code: string; invite: Invite; closed: boolean; openAt: Date }) {
   const { profile } = useAuth()
   const navigate = useNavigate()
@@ -115,7 +114,7 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
   const canJoin = !closed && !full && !needsBox && !settled && join.status !== 'joining'
 
   function toLogin() {
-    sessionStorage.setItem(JOIN_TRIP_KEY, code)
+    rememberPendingJoin(code)
     // Login sends a user without a profile through profile setup before coming back here.
     navigate(`/login?returnTo=${encodeURIComponent(`/g/${code}?join=1`)}`)
   }
@@ -128,7 +127,7 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
       navigate(`/groups/${groupId}`, { replace: true })
     } catch (e) {
       console.error('group join failed', e)
-      if (errorMessage(e) === 'not_authenticated') {
+      if (raisedMessage(e) === 'not_authenticated') {
         // The session is dead; dropping it keeps /login from sending the user straight back here.
         await supabase.auth.signOut({ scope: 'local' })
         return toLogin()
@@ -147,9 +146,7 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
       },
       { replace: true },
     )
-    const trip = sessionStorage.getItem(JOIN_TRIP_KEY) === code
-    sessionStorage.removeItem(JOIN_TRIP_KEY)
-    if (trip && profile && canJoin) start()
+    if (takePendingJoin(code) && profile && canJoin) start()
   })
   // The ref keeps StrictMode's second effect run from joining twice.
   useEffect(() => {
