@@ -17,7 +17,7 @@
 | 수정 | `/gifts/{boxId}/edit` | 바꿀 수 없음 | "수정하기", "선물 취소" | `update_gift` / `delete_gift` |
 | 입장 | FE-07·08 (모두 마니또) | 없음 | "이 선물로 참여하기" | 호출한 화면에 `GiftBoxInput`을 돌려준다 |
 
-입장 모드의 상자는 브라우저(`localStorage`)에 임시 저장한다(기획 F8-10). 키는 참여면 초대 코드별(`giftEntry:join:<코드>`), 그룹 만들기면 하나(`giftEntry:create`). 다시 입장 모드를 열면 그 상자로 시작한다. 그룹 만들기·참여가 성공하면 지우고, `deadline_passed`면 지운다(F5-03·F6-05). `group_full`이면 남긴다. 사진 탭이 없어 사진은 저장하지 않는다.
+입장 모드의 상자는 브라우저(`localStorage`)에 임시 저장한다(기획 F8-10). 키는 사용자별로, 참여면 초대 코드별(`giftEntry:<userId>:join:<코드>`), 그룹 만들기면 하나(`giftEntry:<userId>:create`). 로그아웃하면 `giftEntry:` 키를 모두 지운다(같은 브라우저의 다른 계정이 보지 않게). 다시 입장 모드를 열면 그 상자로 시작한다. 그룹 만들기·참여가 성공하면 지우고, `deadline_passed`면 지운다(F5-03·F6-05). `group_full`이면 남긴다. 사진 탭이 없어 사진은 저장하지 않는다.
 
 ## 화면과 동작 (⑧)
 

@@ -216,10 +216,11 @@ export function giftFailure(e: unknown): GiftFailure {
   return code && Object.hasOwn(GIFT_FAILURE, code) ? (code as GiftFailure) : 'failed'
 }
 
-// F8-10: the entry-mode box survives a reload or a closed tab, kept per invite code plus one key for group create.
-// It holds no photos: entry mode has no photo tab.
-export const entryDraftKey = (inviteCode: string | null): string =>
-  inviteCode ? `giftEntry:join:${inviteCode}` : 'giftEntry:create'
+// F8-10: the entry-mode box survives a reload or a closed tab, kept per user and invite code plus one key per user
+// for group create, so another account in the same browser never sees it. It holds no photos: entry mode has none.
+const ENTRY_PREFIX = 'giftEntry:'
+export const entryDraftKey = (userId: string, inviteCode: string | null): string =>
+  inviteCode ? `${ENTRY_PREFIX}${userId}:join:${inviteCode}` : `${ENTRY_PREFIX}${userId}:create`
 
 type StoredEntry = { box: GiftBoxInput; musicMeta: GiftMusic['meta'] }
 
@@ -252,6 +253,16 @@ export function forgetEntryDraft(key: string): void {
     localStorage.removeItem(key)
   } catch (e) {
     console.error('entry draft removal failed', e)
+  }
+}
+
+// On sign-out: the next person on this browser starts with no one's boxes.
+export function forgetAllEntryDrafts(): void {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
+    for (const key of keys) if (key?.startsWith(ENTRY_PREFIX)) localStorage.removeItem(key)
+  } catch (e) {
+    console.error('entry drafts removal failed', e)
   }
 }
 

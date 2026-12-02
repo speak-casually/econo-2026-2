@@ -7,6 +7,7 @@ import {
   draftProblem,
   emptyDraft,
   entryDraftKey,
+  forgetAllEntryDrafts,
   forgetEntryDraft,
   loadEntryDraft,
   storeEntryDraft,
@@ -153,6 +154,10 @@ const memoryStorage = () => {
     getItem: (key: string) => entries.get(key) ?? null,
     setItem: (key: string, value: string) => void entries.set(key, value),
     removeItem: (key: string) => void entries.delete(key),
+    key: (i: number) => [...entries.keys()][i] ?? null,
+    get length() {
+      return entries.size
+    },
   }
 }
 
@@ -166,25 +171,39 @@ test('an entry box is kept per invite code and once for group create, and comes 
     letter: '메리 크리스마스',
     music: { videoId: 'dQw4w9WgXcQ', meta: { title: '캐롤', author: '산타' } },
   }
-  storeEntryDraft(entryDraftKey('ab12cd34'), draft)
-  storeEntryDraft(entryDraftKey(null), { ...draft, letter: '만들기' })
+  storeEntryDraft(entryDraftKey('u1', 'ab12cd34'), draft)
+  storeEntryDraft(entryDraftKey('u1', null), { ...draft, letter: '만들기' })
 
-  expect(loadEntryDraft(entryDraftKey('ab12cd34'))).toEqual(draft)
-  expect(loadEntryDraft(entryDraftKey(null))?.letter).toBe('만들기')
-  expect(loadEntryDraft(entryDraftKey('zz99zz99'))).toBeNull()
+  expect(loadEntryDraft(entryDraftKey('u1', 'ab12cd34'))).toEqual(draft)
+  expect(loadEntryDraft(entryDraftKey('u1', null))?.letter).toBe('만들기')
+  expect(loadEntryDraft(entryDraftKey('u1', 'zz99zz99'))).toBeNull()
 
-  forgetEntryDraft(entryDraftKey('ab12cd34'))
-  expect(loadEntryDraft(entryDraftKey('ab12cd34'))).toBeNull()
-  expect(loadEntryDraft(entryDraftKey(null))).not.toBeNull()
+  forgetEntryDraft(entryDraftKey('u1', 'ab12cd34'))
+  expect(loadEntryDraft(entryDraftKey('u1', 'ab12cd34'))).toBeNull()
+  expect(loadEntryDraft(entryDraftKey('u1', null))).not.toBeNull()
+})
+
+test('an entry box is kept per user: another account in the same browser starts fresh, and sign-out drops them all', () => {
+  const storage = memoryStorage()
+  vi.stubGlobal('localStorage', storage)
+  storeEntryDraft(entryDraftKey('u1', 'ab12cd34'), { ...emptyDraft(), letter: 'A의 편지' })
+  storeEntryDraft(entryDraftKey('u1', null), { ...emptyDraft(), letter: 'A의 만들기' })
+  storage.entries.set('other', 'kept')
+
+  expect(loadEntryDraft(entryDraftKey('u2', 'ab12cd34'))).toBeNull()
+  expect(loadEntryDraft(entryDraftKey('u2', null))).toBeNull()
+
+  forgetAllEntryDrafts()
+  expect([...storage.entries.keys()]).toEqual(['other'])
 })
 
 test('a stored entry box in another shape, or storage that throws, gives a fresh box', () => {
   const storage = memoryStorage()
   vi.stubGlobal('localStorage', storage)
-  storage.entries.set(entryDraftKey(null), '{"box":{"box_color":1}}')
-  expect(loadEntryDraft(entryDraftKey(null))).toBeNull()
-  storage.entries.set(entryDraftKey(null), 'not json')
-  expect(loadEntryDraft(entryDraftKey(null))).toBeNull()
+  storage.entries.set(entryDraftKey('u1', null), '{"box":{"box_color":1}}')
+  expect(loadEntryDraft(entryDraftKey('u1', null))).toBeNull()
+  storage.entries.set(entryDraftKey('u1', null), 'not json')
+  expect(loadEntryDraft(entryDraftKey('u1', null))).toBeNull()
 
   vi.stubGlobal('localStorage', {
     getItem() {
@@ -197,9 +216,9 @@ test('a stored entry box in another shape, or storage that throws, gives a fresh
       throw new Error('blocked')
     },
   })
-  expect(() => storeEntryDraft(entryDraftKey(null), emptyDraft())).not.toThrow()
-  expect(loadEntryDraft(entryDraftKey(null))).toBeNull()
-  expect(() => forgetEntryDraft(entryDraftKey(null))).not.toThrow()
+  expect(() => storeEntryDraft(entryDraftKey('u1', null), emptyDraft())).not.toThrow()
+  expect(loadEntryDraft(entryDraftKey('u1', null))).toBeNull()
+  expect(() => forgetEntryDraft(entryDraftKey('u1', null))).not.toThrow()
 })
 
 test('every gift color class has its token in index.css', () => {
