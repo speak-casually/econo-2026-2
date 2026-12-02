@@ -1,6 +1,6 @@
 -- BE-03 공개 트리: 카드·좋아요·신고·금칙어
 begin;
-select plan(24);
+select plan(25);
 
 -- 준비 (기본 역할 postgres): a·b·c와 각자 프로필, 금칙어 하나
 insert into auth.users (id, email) values
@@ -13,6 +13,8 @@ insert into public.profiles (id, nickname) values
   ('00000000-0000-0000-0000-00000000000c', '씨');
 -- seed에도 같은 금칙어가 있으므로 이미 있으면 넘어간다
 insert into public.banned_words values ('나쁜말') on conflict do nothing;
+-- 공개 전 잠금은 public_tree_guards.test.sql에서 본다. 여기서는 공개 후 상태로 둔다.
+update public.app_config set service_open_at = now() - interval '1 day';
 
 -- a: 카드 걸기와 쓰기 규칙 -----------------------------------------------------------
 set local role authenticated;
@@ -22,6 +24,7 @@ select throws_ok($$ insert into public.tree_cards (template, letter) values ('tr
 select throws_ok($$ update public.tree_cards set like_count = 999 where user_id = auth.uid() $$, '42501', null, 'client cannot set like_count');
 select throws_ok($$ update public.tree_cards set hidden = false where user_id = auth.uid() $$, '42501', null, 'client cannot set hidden');
 select throws_ok($$ update public.tree_cards set letter = '   ' where user_id = auth.uid() $$, '23514', null, 'whitespace-only letter rejected');
+select throws_ok($$ update public.tree_cards set letter = E'\n\t　' where user_id = auth.uid() $$, '23514', null, 'newline/tab/full-width-space letter rejected');
 select throws_ok($$ update public.tree_cards set letter = '나 쁜 말 이야' where user_id = auth.uid() $$, 'P0001', 'banned_word', 'banned word ignoring spaces');
 
 -- b: 이모지 편지, 좋아요, 신고 --------------------------------------------------------
@@ -33,8 +36,8 @@ select is((select like_count from public.tree_cards where letter = '메리 크�
 select lives_ok($$ delete from public.card_likes where user_id = auth.uid() $$, 'b cancels like');
 select is((select like_count from public.tree_cards where letter = '메리 크리스마스'), 0, 'like_count decremented');
 select lives_ok($$ insert into public.card_likes (card_id) select id from public.tree_cards where letter = '메리 크리스마스' $$, 'b likes again');
-select lives_ok($$ insert into public.reports (target_type, target_id) select 'card', id from public.tree_cards where letter = '메리 크리스마스' $$, 'b reports card');
-select throws_ok($$ insert into public.reports (target_type, target_id) select 'card', id from public.tree_cards where letter = '메리 크리스마스' $$, '23505', null, 'duplicate report rejected');
+select lives_ok($$ insert into public.reports (target_type, target_id, reason) select 'card', id, 'spam' from public.tree_cards where letter = '메리 크리스마스' $$, 'b reports card');
+select throws_ok($$ insert into public.reports (target_type, target_id, reason) select 'card', id, 'spam' from public.tree_cards where letter = '메리 크리스마스' $$, '23505', null, 'duplicate report rejected');
 select is((select count(*)::int from public.reports), 0, 'non-admin cannot read reports');
 
 -- c: 좋아요 누른 사람 목록은 못 본다 ----------------------------------------------------

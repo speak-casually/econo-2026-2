@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
-import { AuthContext, authView, loadProfile, saveKakaoToken, type ProfileLoad } from './auth'
+import { AuthContext, authView, forgetKakaoToken, loadProfile, saveKakaoToken, type ProfileLoad } from './auth'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
@@ -12,9 +12,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
-      if (event === 'SIGNED_OUT') setKakaoMessageConsent(null)
+      if (event === 'SIGNED_OUT') {
+        setKakaoMessageConsent(null)
+        forgetKakaoToken()
+      }
       // Deferred: awaiting another supabase call inside this callback deadlocks the auth lock.
-      if (event === 'SIGNED_IN' && s) setTimeout(() => saveKakaoToken(s).then((c) => c !== null && setKakaoMessageConsent(c)))
+      if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && s) setTimeout(() => saveKakaoToken(s).then((c) => c !== null && setKakaoMessageConsent(c)))
     })
     return () => data.subscription.unsubscribe()
   }, [])
