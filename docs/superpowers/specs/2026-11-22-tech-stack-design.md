@@ -28,9 +28,9 @@
 | DB | Postgres (Supabase) | 스키마는 `backend/supabase/migrations/*.sql`로 버전 관리 |
 | API | 자동 생성 REST(PostgREST) + `supabase-js` | 단순 CRUD는 클라이언트가 바로 호출. 여러 행을 함께 바꾸는 작업은 Postgres 함수(RPC)로 |
 | 권한 | RLS | **보안의 전부.** 아래 「권한 규칙」 참고 |
-| 인증 | Supabase Auth: 카카오 (구글은 P2, 기획 11/27) | 세션은 브라우저 localStorage(JWT)에 저장. 쿠키 도메인 문제가 없다. 카카오 앱은 비즈 앱(이메일 선택 동의)이어야 한다: Supabase가 `account_email`을 항상 요청하기 때문 |
+| 인증 | Supabase Auth: 카카오 (구글은 P2, 기획 11/27) | 세션은 브라우저 localStorage(JWT)에 저장. 쿠키 도메인 문제가 없다. 카카오 앱은 비즈 앱(이메일 필수 동의, 2026-11-29 설계)이어야 한다: Supabase가 `account_email`을 항상 요청하기 때문 |
 | 파일 | Supabase Storage | 비공개 버킷 + 서명 URL |
-| 서버 코드 | Edge Functions (Deno, TypeScript) | 브라우저가 직접 할 수 없는 일에만 쓴다: 카카오 토큰 저장(`save-kakao-token`), 카톡 발송(`send-open-notifications`), YouTube 링크 검사·정보 조회(`youtube-meta`) |
+| 서버 코드 | Edge Functions (Deno, TypeScript) | 브라우저가 직접 할 수 없는 일에만 쓴다: 카카오 토큰 저장(`save-kakao-token`), 카톡 메시지 동의 연결(`connect-kakao-message`), 알림 발송(`send-open-notifications`: 카톡·이메일), YouTube 링크 검사·정보 조회(`youtube-meta`) |
 | 스케줄 | Supabase Cron (pg_cron) + pg_net | 하나만: 12/25 12:25 개봉 알림 발송. 추첨은 수동만(기획 11/27). 잠금·개봉은 스케줄이 필요 없다(아래 참고) |
 | 테스트 | pgTAP (`supabase test db`) | RLS 잠금, 추첨 함수 우선 |
 
@@ -59,6 +59,7 @@
   │                   ├─ Postgres + RLS  ← 모든 권한 판정
   │                   ├─ Storage (gift-photos 비공개, card-images·avatars 공개)
   │                   └─ Edge Functions ──> Kakao API (토큰 갱신, 나에게 보내기)
+  │                          └──────────> 메일 발송 서비스 (이메일 알림, 미정)
   │                          ▲
   │                   Cron (12/25 12:25 알림) ┘
   └─ Kakao JS SDK (공유)
@@ -92,7 +93,7 @@ create table app_config (
 | 대상 | 읽기 | 쓰기 |
 |---|---|---|
 | `profiles` (닉네임, 프로필 사진만) | 모두 | 생성은 `complete_profile` RPC로만(`user_settings`와 한 트랜잭션, 공개 전에는 관리자만). 수정은 본인만. 닉네임 1~12자, 닉네임 수정은 `now() < deadline_at`일 때만 |
-| `user_settings` (필수 동의 시각 2개, `kakao_notify`, `first_home_visit_at`) | 본인만 | 생성은 `complete_profile`. 본인이 직접 고칠 수 있는 열은 `kakao_notify`뿐이고, `first_home_visit_at`은 `mark_home_visit`. 공개 열과 섞지 않으려고 `profiles`와 분리한다(RLS가 행 단위라서) |
+| `user_settings` (필수 동의 시각 2개, `notify_channel`, `notify_email`, `first_home_visit_at`) | 본인만 | 생성은 `complete_profile`. 본인이 직접 고칠 수 있는 열은 없다. 알림 받을 곳은 `set_notify_channel`, `first_home_visit_at`은 `mark_home_visit`. 공개 열과 섞지 않으려고 `profiles`와 분리한다(RLS가 행 단위라서) |
 | `tree_cards` | 숨김이 아닌 카드는 비로그인 포함 모두. 숨긴 카드는 작성자 본인과 관리자만 | 추가·수정: 본인, `now() < tree_deadline_at`. 삭제: 본인, 언제든. 1인 1장(`unique(user_id)`), 편지 1~300자, 스티커 20개, 금칙어 트리거 통과. `like_count`·`hidden`은 열 권한(`grant insert/update (열 목록)`)으로 클라이언트가 못 바꾼다 |
 | `card_likes` | **카드 작성자와 좋아요 누른 본인만** (누른 사람 목록은 작성자만 본다) | 본인 것만 추가·삭제, `now() < react_deadline_at`. `unique(card_id, user_id)`. 개수는 `tree_cards.like_count`(트리거로 갱신)로 공개 |
 | `reports` | 관리자만 | 로그인 사용자가 추가. 대상은 카드·프로필, 선물(P1, 개봉 후 받은 사람만). **사유 필수**(`reason`, 목록 중 하나). 1인 하루 20회 |
@@ -128,17 +129,16 @@ create table app_config (
 - 테스트: 자료의 예시 그룹 5명을 재현한다(받은 수 최소 규칙이 강제하는 배정 확인, 동률은 시드에 따름). 일반 그룹: 자기 배정 없음, 지정 선물을 보낸 상대에게는 배정되지 않음, 후보 없음이면 미전달, 같은 시드면 같은 결과, 이미 배정된 상자는 다시 실행해도 그대로. 모두 마니또: 1명·2명·3명·30명에서 모두 정확히 1개씩 주고받음, 자기 배정 없음. 마감 전 실행은 거부.
 
 ### 4.4 12/25 카톡 알림: "나에게 보내기"
-1. 카카오 로그인 시 `scopes: 'talk_message'`를 요청한다(선택 동의).
+1. 카카오 로그인은 `talk_message`를 요청하지 않는다. 메시지 동의는 `scope=talk_message` authorize와 Edge Function `connect-kakao-message`로 따로 받는다(BE-16, [알림 받을 곳 설계](2026-11-29-notify-channel-design.md)).
 2. 로그인 직후 세션의 `provider_refresh_token`을 Edge Function `save-kakao-token`에 보낸다. **Supabase는 이 토큰을 보관해 주지 않고, 로그인 직후에만 받을 수 있다.**
 3. 함수는 JWT로 사용자를 확인하고, 토큰을 AES-GCM으로 암호화해 `kakao_tokens` 테이블에 저장한다. 이 테이블은 RLS를 켜고 정책을 하나도 두지 않아서 `service_role`(Edge Function)만 접근한다. 별도 스키마에 두면 Edge Function의 supabase-js도 접근하지 못하므로 쓰지 않는다. 암호화 키는 함수 secrets에 둔다.
 4. 12/25 12:25 KST에 Cron이 pg_net으로 Edge Function `send-open-notifications`를 호출한다. 함수는 동의자마다 토큰을 갱신(`POST kauth.kakao.com/oauth/token`)하고 `POST kapi.kakao.com/v2/api/talk/memo/default/send`로 발송한 뒤 결과를 `notification_logs`에 기록한다.
 5. 실패한 사람만 다시 보내는 "알림 재발송"은 같은 함수에 `retry_failed` 옵션으로 둔다(운영 매뉴얼).
-- 프로필 설정(①-a)과 마이페이지(⑩)의 알림 토글은 `user_settings.kakao_notify`에 저장한다. 발송 대상은 토글이 켜져 있고 토큰이 있는 사람이다.
-- 동의 시점: 카카오 로그인 동의 화면에서 `talk_message`를 받는다. 거기서 거부했는데 나중에 토글을 켜면, 카카오 로그인을 다시 실행해(`scopes: 'talk_message'`) 동의 화면을 띄운다. 토큰은 그때 새로 저장된다.
+- 알림 받을 곳은 `user_settings.notify_channel`(`'kakao'` / `'email'`)에 `set_notify_channel`로 저장한다. 메시지 동의가 없는 토큰은 저장하지 않으므로 `kakao_tokens` 행이 있으면 카톡을 보낼 수 있다. 이메일을 고른 사람은 같은 함수가 메일 발송 서비스로 보낸다.
 - refresh token 유효기간은 약 2개월이라 12/21 이후 가입자는 문제없다.
 - **토큰 삭제 (기획 11/27)**: 12/25 발송과 재발송이 끝나면 `kakao_tokens`를 비운다(`send-open-notifications`의 `purge` 모드). 토큰은 알림 한 번에만 쓰므로 파기일까지 들고 있지 않는다.
 - 문구는 그룹 멤버면 "🎁 크리스마스 선물이 열렸어요", 아니면 "🎄 트리에 불이 켜졌어요".
-- 미동의자는 카톡을 받지 못한다. 계획의 대체안(캘린더 추가, 홈 안내 배너)으로 보완한다.
+- 받을 곳을 고르지 않은 사람은 계획의 대체안(캘린더 추가, 홈 안내 배너)으로 보완한다.
 
 ### 4.5 사진·음반
 - 사진은 브라우저에서 긴 변 1600px JPEG로 줄인 뒤 업로드한다(무료 저장 용량 절약).
@@ -152,7 +152,7 @@ create table app_config (
 - **홈 트리(⓪)**: 카드 50장을 무작위로 보여준다. `random_tree_cards(50)` RPC(`order by random() limit 50`)를 쓴다. 이 규모에서는 충분하다.
 - **반짝임**: 좋아요 5·20·50 단계. `like_count`만 있으면 프론트가 판단한다.
 - **카드 목록(④)**: 무작위(기본)·좋아요순·최신순. `like_count`, `created_at`에 인덱스를 건다.
-- **카드 보기(③)**: ‹ › 버튼은 다음 무작위 카드로 넘어간다. 좋아요는 1인 1카드 1회.
+- **카드 보기(③)**: ‹ › 버튼은 정해진 카드 순서(덱)를 앞뒤로 넘기고, 양 끝에서는 반대쪽 끝으로 넘어간다. 덱은 카드 목록에서 열면 목록 순서, 아니면 지금 카드와 `random_tree_cards(50)` 결과다. 좋아요는 1인 1카드 1회.
 - **금칙어**: `banned_words` 테이블 + `tree_cards` insert/update 트리거(P0). 닉네임 금칙어와 전화번호·URL 패턴(카드 편지·닉네임)은 P1. 비공개 그룹의 글은 검사하지 않는다. 클라이언트 검사는 안내용일 뿐이다.
 - **신고·숨김**: 자동 숨김은 없다. 관리자가 하루 2회(10시·22시) 확인하고 `hidden = true`로 바꾼다. 숨긴 카드는 RLS에서 걸러진다. 신고는 사유를 함께 받고, `unique(reporter_id, target_type, target_id)`로 1회만. 프로필 신고 처리는 4.2 참고.
 - **지표**: 성공 지표를 SQL view로 만든다(요구사항 13절, 분모 B). 그룹 지표는 일반 그룹·모두 마니또 그룹을 나눠 계산한다. "공개 트리를 연 가입자"는 로그인 사용자가 홈을 처음 열 때 `user_settings.first_home_visit_at`을 채워서 센다.
@@ -214,7 +214,7 @@ econo-2026-2/
 │   └── supabase/         # backend/에서 `supabase init`으로 생성
 │       ├── config.toml
 │       ├── migrations/   # 스키마·RLS·함수 SQL
-│       ├── functions/    # Edge Functions (save-kakao-token, send-kakao-test, send-open-notifications, youtube-meta)
+│       ├── functions/    # Edge Functions (save-kakao-token, connect-kakao-message, send-kakao-test, send-open-notifications, youtube-meta)
 │       ├── tests/        # pgTAP
 │       └── scripts/      # 운영 스크립트 (BE-14)
 ├── frontend/
@@ -232,6 +232,7 @@ econo-2026-2/
 
 **확인할 한도** (가입 시 요금 페이지에서 수치 확인)
 - DB 500MB, Storage 1GB, 월 전송량, MAU 50,000, Edge Function 호출 수
+- 메일 발송 서비스(예: Resend)의 무료 한도와 발신 도메인. 도메인이 없으면 계정 주인에게만 보낼 수 있다(일반 정책, 추정). [알림 받을 곳 설계](2026-11-29-notify-channel-design.md)의 "미해결" 참고(12/7까지 결정).
 - **자동 백업 없음**: 추첨 전과 12/24 마감 직후에 `supabase db dump`(또는 `pg_dump`)로 수동 백업한다.
 - 7일간 활동이 없으면 프로젝트가 일시정지된다. 개발 기간에는 해당 없음.
 
