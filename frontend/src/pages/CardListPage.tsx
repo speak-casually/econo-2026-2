@@ -10,10 +10,10 @@ type CardSort = 'random' | 'likes' | 'latest'
 const PAGE_SIZE = 20
 
 // pageSize null: one random batch with no further pages, reshuffled on demand instead.
-const SORTS: Record<CardSort, { label: string; fetch: (after: string | null) => Promise<CardsPage>; pageSize: number | null }> = {
-  random: { label: '무작위', fetch: async () => ({ cards: await fetchRandomCards(TREE_CARD_LIMIT), after: '' }), pageSize: null },
-  likes: { label: '좋아요순', fetch: (after) => fetchCardsPage('likes', after, PAGE_SIZE), pageSize: PAGE_SIZE },
-  latest: { label: '최신순', fetch: (after) => fetchCardsPage('latest', after, PAGE_SIZE), pageSize: PAGE_SIZE },
+const SORTS: Record<CardSort, { label: string; load: (after: string | null) => Promise<CardsPage>; pageSize: number | null }> = {
+  random: { label: '무작위', load: async () => ({ cards: await fetchRandomCards(TREE_CARD_LIMIT), after: null }), pageSize: null },
+  likes: { label: '좋아요순', load: (after) => fetchCardsPage('likes', after, PAGE_SIZE), pageSize: PAGE_SIZE },
+  latest: { label: '최신순', load: (after) => fetchCardsPage('latest', after, PAGE_SIZE), pageSize: PAGE_SIZE },
 }
 
 const isSort = (value: string | null): value is CardSort => value !== null && Object.hasOwn(SORTS, value)
@@ -23,7 +23,7 @@ type More = 'idle' | 'loading' | 'error' | 'done'
 type ListLoad =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'ready'; cards: TreeCard[]; after: string; more: More }
+  | { status: 'ready'; cards: TreeCard[]; after: string | null; more: More }
 
 const moreAfter = (fetched: TreeCard[], pageSize: number | null): More =>
   pageSize !== null && fetched.length === pageSize ? 'idle' : 'done'
@@ -82,14 +82,14 @@ export function CardListPage() {
 
 // Keyed by sort, so a tab switch starts from a fresh loading state.
 function CardList({ sort }: { sort: CardSort }) {
-  const { label, fetch, pageSize } = SORTS[sort]
+  const { label, load, pageSize } = SORTS[sort]
   const [list, setList] = useState<ListLoad>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const sentinel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let stale = false
-    fetch(null).then(
+    load(null).then(
       ({ cards, after }) => !stale && setList({ status: 'ready', cards, after, more: moreAfter(cards, pageSize) }),
       (e) => {
         console.error('card list load failed', e)
@@ -99,14 +99,14 @@ function CardList({ sort }: { sort: CardSort }) {
     return () => {
       stale = true
     }
-  }, [fetch, pageSize, attempt])
+  }, [load, pageSize, attempt])
 
   const nextAfter = list.status === 'ready' && list.more === 'loading' ? list.after : null
 
   useEffect(() => {
     if (nextAfter === null) return
     let stale = false
-    fetch(nextAfter).then(
+    load(nextAfter).then(
       ({ cards: fetched, after }) => {
         if (stale) return
         setList((l) => {
@@ -125,7 +125,7 @@ function CardList({ sort }: { sort: CardSort }) {
     return () => {
       stale = true
     }
-  }, [fetch, pageSize, nextAfter])
+  }, [load, pageSize, nextAfter])
 
   const idle = list.status === 'ready' && list.more === 'idle'
 

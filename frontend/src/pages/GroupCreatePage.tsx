@@ -12,7 +12,7 @@ import {
 } from '../features/group/group'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { countChars } from '../lib/text'
-import { errorMessage } from '../lib/errors'
+import { raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
 import { fetchAppConfig, formatKst } from '../lib/time'
 
@@ -21,7 +21,7 @@ type Load = { status: 'loading' | 'error' | 'closed' } | { status: 'open'; openA
 type Submit =
   | { status: 'idle' }
   | { status: 'saving' }
-  | { status: 'failed'; reason: CreateFailure }
+  | { status: 'failed'; reason: Exclude<CreateFailure, 'closed'> }
   | { status: 'created'; group: CreatedGroup; name: string }
 
 export function GroupCreatePage() {
@@ -100,7 +100,7 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
     } catch (err) {
       console.error('group create failed', err)
       // RequireProfile sends the dropped session to /login and back here.
-      if (errorMessage(err) === 'not_authenticated') return void supabase.auth.signOut({ scope: 'local' })
+      if (raisedMessage(err) === 'not_authenticated') return void supabase.auth.signOut({ scope: 'local' })
       const reason = createFailure(err)
       // The deadline will not move on a retry, so show the closed screen instead of a live 만들기.
       if (reason === 'closed') return onClosed()
@@ -149,7 +149,9 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
           <p className="text-sm text-subtle">
             켜면 모든 멤버가 마니또 선물을 1개씩 만들어야 들어올 수 있어요. 만든 뒤에는 바꿀 수 없어요
           </p>
-          <p className="text-xs text-faint">그룹은 나갈 수 없어요 · 마니또 선물은 고칠 수만 있고 취소할 수 없어요</p>
+          <p className="text-xs text-faint">
+            {allManito ? '그룹은 나갈 수 없어요 · 마니또 선물은 고칠 수만 있고 취소할 수 없어요' : '그룹은 나갈 수 없어요'}
+          </p>
         </div>
 
         <ul className="flex flex-col gap-1 rounded-lg bg-primary-soft p-3 text-sm">
@@ -186,6 +188,7 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
         <InviteSheet
           code={submit.group.inviteCode}
           groupName={submit.name}
+          title="🎉 그룹이 만들어졌어요!"
           onClose={() => navigate(`/groups/${submit.group.groupId}`, { replace: true })}
         />
       )}

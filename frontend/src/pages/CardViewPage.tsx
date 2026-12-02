@@ -10,19 +10,24 @@ import {
   fetchRandomCardIds,
   likeCard,
   report,
+  REPORT_REASONS,
   unlikeCard,
   type Liker,
+  type ReportReason,
+  type ReportResult,
   type ReportTarget,
   type TreeCard,
 } from '../features/tree/api'
 import { CardPreview } from '../features/tree/CardPreview'
-import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, stepDeck, type Deck } from '../features/tree/card'
 import { TREE_CARD_LIMIT } from '../features/tree/tree'
+import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, stepDeck, type Deck } from '../features/tree/card'
 import { errorCode } from '../lib/errors'
+import { fetchAppConfig, reactionsClosed } from '../lib/time'
 
 type ViewLoad = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ready'; card: TreeCard }
 
 const FAILED = SAVE_FAILURE_MESSAGE.failed
+const LIKES_CLOSED = '좋아요는 마감됐어요'
 
 // The order ‹ › walk rides in history state; a fresh visit or a stale state builds a new one on the first press.
 function useCarriedDeck(cardId: string): Deck | null {
@@ -139,18 +144,31 @@ function useLoginGate(cardId: string) {
   }
 }
 
+const REPORT_NOTICE: Record<Exclude<ReportResult, 'missing'>, string> = {
+  ok: '신고했어요',
+  already: '이미 신고했어요',
+  rate_limited: '잠시 후 다시 시도해 주세요',
+}
+const MISSING_TARGET: Record<ReportTarget, string> = { card: '카드를 찾을 수 없어요', profile: '프로필을 찾을 수 없어요' }
+
 // notify lets the caller show report results in its own notice line.
-function useReport(cardId: string, notify?: (notice: string) => void) {
+function useReport(cardId: string, targetType: ReportTarget, targetId: string, notify?: (notice: string) => void) {
   const requireLogin = useLoginGate(cardId)
+  const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setOwnNotice] = useState<string | null>(null)
   const setNotice = notify ?? setOwnNotice
 
-  async function send(targetType: ReportTarget, targetId: string) {
-    if (!requireLogin()) return
+  function start() {
+    if (requireLogin()) setPicking(true)
+  }
+
+  async function send(reason: ReportReason) {
+    setPicking(false)
     setBusy(true)
     try {
-      setNotice((await report(targetType, targetId)) === 'ok' ? '신고했어요' : '이미 신고했어요')
+      const result = await report(targetType, targetId, reason)
+      setNotice(result === 'missing' ? MISSING_TARGET[targetType] : REPORT_NOTICE[result])
     } catch (e) {
       console.error('report failed', e)
       setNotice(FAILED)
@@ -159,7 +177,23 @@ function useReport(cardId: string, notify?: (notice: string) => void) {
     }
   }
 
-  return { send, busy, notice }
+  return { start, send, cancel: () => setPicking(false), picking, busy, notice }
+}
+
+function ReportReasons({ reporting }: { reporting: ReturnType<typeof useReport> }) {
+  if (!reporting.picking) return null
+  return (
+    <div role="group" aria-label="신고 사유" className="flex flex-wrap justify-center gap-1">
+      {REPORT_REASONS.map(({ id, label }) => (
+        <button key={id} type="button" onClick={() => reporting.send(id)} className="rounded-full border px-3 py-1 text-sm">
+          {label}
+        </button>
+      ))}
+      <button type="button" onClick={reporting.cancel} className="px-3 py-1 text-sm text-muted">
+        취소
+      </button>
+    </div>
+  )
 }
 
 function CardDetail({ card }: { card: TreeCard }) {
@@ -175,12 +209,25 @@ function CardDetail({ card }: { card: TreeCard }) {
   const [likeCount, setLikeCount] = useState(card.likeCount)
   const [likeBusy, setLikeBusy] = useState(false)
   const [likersVersion, setLikersVersion] = useState(0)
+  // Unknown until app_config loads; the server still rejects late likes if it never does.
+  const [reactDeadline, setReactDeadline] = useState<Date | null>(null)
+  const [likesClosed, setLikesClosed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   // One notice line: the latest like, report, move or delete result wins.
-  const cardReport = useReport(card.id, setNotice)
+  const cardReport = useReport(card.id, 'card', card.id, setNotice)
   const sheet = useRef<HTMLDialogElement>(null)
   const carried = useCarriedDeck(card.id)
+
+  useEffect(() => {
+    fetchAppConfig().then(
+      (config) => {
+        setReactDeadline(config.reactDeadlineAt)
+        if (reactionsClosed(new Date(), config.reactDeadlineAt)) closeLikes()
+      },
+      (e) => console.error('app config load failed', e),
+    )
+  }, [])
 
   useEffect(() => {
     if (!userId) return
@@ -189,7 +236,7 @@ function CardDetail({ card }: { card: TreeCard }) {
       (value) => !stale && setLiked(value),
       (e) => {
         console.error('my like load failed', e)
-        // Keep the button usable; liking an already-liked card is a no-op.
+        // Keep the button usable; likeCard reports an existing like, so the count stays right.
         if (!stale) setLiked(false)
       },
     )
@@ -198,7 +245,14 @@ function CardDetail({ card }: { card: TreeCard }) {
     }
   }, [card.id, userId])
 
+  function closeLikes() {
+    setLikesClosed(true)
+    setNotice(LIKES_CLOSED)
+  }
+
   async function toggleLike() {
+    // A page left open past the deadline closes on the next press.
+    if (reactDeadline && reactionsClosed(new Date(), reactDeadline)) return closeLikes()
     const uid = requireLogin()
     if (!uid || liked === null) return
     const next = !liked
@@ -207,8 +261,9 @@ function CardDetail({ card }: { card: TreeCard }) {
     setLikeCount((n) => n + step)
     setLikeBusy(true)
     try {
-      if (next) await likeCard(card.id)
-      else await unlikeCard(card.id, uid)
+      const changed = next ? await likeCard(card.id) : await unlikeCard(card.id, uid)
+      // Another tab already did it, so the count we showed already included it.
+      if (!changed) setLikeCount((n) => n - step)
       setLikersVersion((n) => n + 1)
     } catch (e) {
       console.error('like toggle failed', e)
@@ -293,7 +348,7 @@ function CardDetail({ card }: { card: TreeCard }) {
           onClick={toggleLike}
           aria-pressed={liked ?? false}
           aria-label={`좋아요 ${likeCount}개`}
-          disabled={authLoading || likeBusy || (!!userId && liked === null)}
+          disabled={likesClosed || authLoading || likeBusy || (!!userId && liked === null)}
           className={`rounded-full border px-3 py-1.5 text-sm disabled:opacity-50 ${liked ? 'border-like text-like' : ''}`}
         >
           {liked ? '♥' : '♡'} {likeCount}
@@ -301,14 +356,16 @@ function CardDetail({ card }: { card: TreeCard }) {
         {!mine && (
           <button
             type="button"
-            onClick={() => cardReport.send('card', card.id)}
-            disabled={cardReport.busy}
+            onClick={cardReport.start}
+            disabled={authLoading || cardReport.busy || cardReport.picking}
             className="px-2 py-1.5 text-sm text-muted disabled:opacity-50"
           >
             신고
           </button>
         )}
       </div>
+
+      <ReportReasons reporting={cardReport} />
 
       {notice && (
         <p role="status" className="text-center text-sm text-strong">
@@ -377,7 +434,8 @@ function Likers({ cardId, version }: { cardId: string; version: number }) {
 }
 
 function AuthorSheet({ ref, card, mine }: { ref: Ref<HTMLDialogElement>; card: TreeCard; mine: boolean }) {
-  const profileReport = useReport(card.id)
+  const profileReport = useReport(card.id, 'profile', card.userId)
+  const authLoading = useAuth().loading
   return (
     <dialog
       ref={ref}
@@ -392,6 +450,7 @@ function AuthorSheet({ ref, card, mine }: { ref: Ref<HTMLDialogElement>; card: T
         </span>
         <p className="text-lg font-semibold">{card.author.nickname}</p>
         <p className="text-sm text-subtle">공개 트리에 카드 1장을 걸었어요</p>
+        <ReportReasons reporting={profileReport} />
         {profileReport.notice && (
           <p role="status" className="text-sm text-strong">
             {profileReport.notice}
@@ -401,8 +460,8 @@ function AuthorSheet({ ref, card, mine }: { ref: Ref<HTMLDialogElement>; card: T
           {!mine && (
             <button
               type="button"
-              onClick={() => profileReport.send('profile', card.userId)}
-              disabled={profileReport.busy}
+              onClick={profileReport.start}
+              disabled={authLoading || profileReport.busy || profileReport.picking}
               className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50"
             >
               프로필 신고

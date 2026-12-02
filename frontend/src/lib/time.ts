@@ -1,6 +1,12 @@
 import { supabase } from './supabase'
 
-export type AppConfig = { deadlineAt: Date; openAt: Date; treeDeadlineAt: Date }
+export type AppConfig = {
+  serviceOpenAt: Date
+  deadlineAt: Date
+  openAt: Date
+  treeDeadlineAt: Date
+  reactDeadlineAt: Date
+}
 
 let appConfig: Promise<AppConfig> | undefined
 
@@ -32,13 +38,15 @@ export const formatKst = (d: Date): string => {
 async function loadAppConfig(): Promise<AppConfig> {
   const { data, error } = await supabase
     .from('app_config')
-    .select('deadline_at, open_at, tree_deadline_at')
+    .select('service_open_at, deadline_at, open_at, tree_deadline_at, react_deadline_at')
     .single()
   if (error) throw error
   return {
+    serviceOpenAt: new Date(data.service_open_at),
     deadlineAt: new Date(data.deadline_at),
     openAt: new Date(data.open_at),
     treeDeadlineAt: new Date(data.tree_deadline_at),
+    reactDeadlineAt: new Date(data.react_deadline_at),
   }
 }
 
@@ -47,4 +55,8 @@ const KST_OFFSET_MS = 9 * 60 * 60 * 1000
 const kstDay = (d: Date) => Math.floor((d.getTime() + KST_OFFSET_MS) / DAY_MS)
 const CHRISTMAS = new Date('2026-12-25T00:00:00+09:00')
 
-export const dDayKst = (now: Date): number => kstDay(CHRISTMAS) - kstDay(now)
+export const dDayKst = (now: Date, target: Date = CHRISTMAS): number => kstDay(target) - kstDay(now)
+export const msUntilNextKstDay = (now: Date): number => DAY_MS - ((now.getTime() + KST_OFFSET_MS) % DAY_MS)
+
+// Likes (and later thank-you replies) close at react_deadline_at; the like RLS uses the same `now() < deadline`.
+export const reactionsClosed = (now: Date, reactDeadlineAt: Date): boolean => now >= reactDeadlineAt
