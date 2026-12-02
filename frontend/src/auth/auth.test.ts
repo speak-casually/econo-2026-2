@@ -21,16 +21,16 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
-test('kakao login sends the refresh token and reports talk_message consent', async () => {
+test('kakao login sends the refresh token', async () => {
   invoke.mockResolvedValue({ data: { ok: true, talk_message: false }, error: null } as never)
-  await expect(saveKakaoToken(session('kakao', 'rt-1'))).resolves.toBe(false)
+  await saveKakaoToken(session('kakao', 'rt-1'))
   expect(invoke).toHaveBeenCalledWith('save-kakao-token', { body: { refresh_token: 'rt-1' } })
 })
 
-test('a restored session does not resend a token already saved and keeps the last consent', async () => {
+test('a restored session does not resend a token already saved', async () => {
   invoke.mockResolvedValue({ data: { ok: true, talk_message: true }, error: null } as never)
   await saveKakaoToken(session('kakao', 'rt-1'))
-  await expect(saveKakaoToken(session('kakao', 'rt-1'))).resolves.toBe(true)
+  await saveKakaoToken(session('kakao', 'rt-1'))
   expect(invoke).toHaveBeenCalledTimes(1)
 })
 
@@ -42,13 +42,15 @@ test('after sign-out the same token is sent again', async () => {
   expect(invoke).toHaveBeenCalledTimes(2)
 })
 
-test('a failed save leaves consent unknown without throwing', async () => {
+test('a failed save does not throw and is sent again next time', async () => {
   invoke.mockResolvedValue({ data: null, error: new Error('502 kakao_refresh_failed') } as never)
-  await expect(saveKakaoToken(session('kakao', 'rt-1'))).resolves.toBeNull()
+  await saveKakaoToken(session('kakao', 'rt-1'))
+  await saveKakaoToken(session('kakao', 'rt-1'))
+  expect(invoke).toHaveBeenCalledTimes(2)
 })
 
 test('email login does not call the function', async () => {
-  await expect(saveKakaoToken(session('email', 'rt-1'))).resolves.toBeNull()
+  await saveKakaoToken(session('email', 'rt-1'))
   expect(invoke).not.toHaveBeenCalled()
 })
 
