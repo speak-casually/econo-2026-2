@@ -30,6 +30,7 @@ type Submit =
   | { status: 'idle' }
   | { status: 'invalid'; problem: LetterProblem }
   | { status: 'saving' }
+  | { status: 'deleting' }
   | { status: 'failed'; reason: SaveFailure }
 
 type Side = 'front' | 'back'
@@ -126,7 +127,7 @@ function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
   const [flipped, setFlipped] = useState(false)
   const [copyNote, setCopyNote] = useState<CopyNote>(null)
 
-  const busy = submit.status === 'saving'
+  const busy = submit.status === 'saving' || submit.status === 'deleting'
   // When the deadline or an existing card rejects a save, the letter stays readable for copying but nothing can be sent.
   const kept = submit.status === 'failed' && (submit.reason === 'closed' || submit.reason === 'duplicate')
   const duplicate = submit.status === 'failed' && submit.reason === 'duplicate'
@@ -173,8 +174,8 @@ function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
   }
 
   async function remove() {
-    if (!card || !window.confirm('삭제하면 좋아요도 사라져요')) return
-    setSubmit({ status: 'saving' })
+    if (!card || !confirmDelete()) return
+    setSubmit({ status: 'deleting' })
     try {
       await deleteCard(card.id)
       navigate('/', { replace: true })
@@ -289,25 +290,27 @@ function CardForm({ card, userId }: { card: TreeCard | null; userId: string }) {
           disabled={locked}
           className="flex-1 rounded-lg bg-red-600 py-3 font-semibold text-white disabled:opacity-50"
         >
-          {busy ? '저장 중…' : card ? '수정하기' : '트리에 걸기'}
+          {submit.status === 'saving' ? '저장 중…' : card ? '수정하기' : '트리에 걸기'}
         </button>
       </div>
 
       {card && (
         <button type="button" onClick={remove} disabled={busy} className="mt-4 py-2 text-sm text-gray-500 underline disabled:opacity-50">
-          카드 삭제
+          {submit.status === 'deleting' ? '삭제 중…' : '카드 삭제'}
         </button>
       )}
     </main>
   )
 }
 
+const confirmDelete = () => window.confirm('삭제하면 좋아요도 사라져요')
+
 function ClosedDelete({ cardId }: { cardId: string }) {
   const navigate = useNavigate()
   const [state, setState] = useState<'idle' | 'deleting' | 'failed'>('idle')
 
   async function remove() {
-    if (!window.confirm('삭제하면 좋아요도 사라져요')) return
+    if (!confirmDelete()) return
     setState('deleting')
     try {
       await deleteCard(cardId)
