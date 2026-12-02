@@ -9,6 +9,10 @@
 -- id 규칙: seed는 사용자 10…, 그룹 21…, 상자 31…, 카드 41…. pgTAP 테스트는 00…, 20…, 30…을 쓴다.
 -- 테스트는 seed가 들어간 DB에서 돌기 때문에 같은 id를 쓰면 pk 충돌로 테스트가 깨진다.
 
+-- 로컬에서는 공개(12/21) 전이라도 일반 계정으로 쓰기를 시험할 수 있게 공개 시각을 과거로 둔다.
+-- 공개 전 화면을 보고 싶으면: update public.app_config set service_open_at = now() + interval '1 day';
+update public.app_config set service_open_at = now() - interval '1 day';
+
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   created_at, updated_at, raw_app_meta_data, raw_user_meta_data,

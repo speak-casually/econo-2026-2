@@ -1,4 +1,4 @@
-# BE-10 마니또 추첨과 자동 안전장치
+# BE-10 마니또 추첨 (수동 실행)
 
 - 주차: 2주차 (12/4~12/5) · 우선순위: P0
 - 근거: 요구사항 8.2절, 기술 4.3절
@@ -6,7 +6,7 @@
 
 ## 목적
 
-마감 후 마니또 선물의 받는 사람을 정한다. 아무것도 못 받는 멤버를 줄이는 것이 목표다. 사람이 실행을 놓쳐도 12/25 11:00에 자동으로 실행된다.
+마감 후 마니또 선물의 받는 사람을 정한다. 아무것도 못 받는 멤버를 줄이는 것이 목표다. 운영자가 12/25 01:00까지 수동으로 실행하고 결과를 검수한다(기획 11/27: 자동 실행 없음).
 
 ## 동작 규칙
 
@@ -29,22 +29,19 @@
 - 마니또 상자를 가진 멤버를 `md5(시드 || user_id)` 순서로 한 줄로 세우고, 각자 다음 사람에게, 마지막 사람은 첫 사람에게 배정한다(하나의 순환). 자기 자신만 피하고, 지정 선물을 보낸 상대도 후보다.
 - 멤버가 1명이면 미전달.
 
-**자동 안전장치**: Cron `0 2 25 12 *`(UTC, 12/25 11:00 KST)이 `run_draw(null, 'auto')`를 부른다. 수동 실행을 마쳤다면 처리할 그룹이 없어 아무 일도 일어나지 않는다.
+**자동 실행 없음 (기획 11/27)**: Cron을 두지 않는다. 계산은 함수가 하지만 사람이 결과를 검수하는 시간을 두기 위해서다. 11/25에 정한 12/25 11:00 안전장치는 취소됐다.
 
 **공개 범위**: `draws`는 그 그룹 멤버가 읽는다. 프론트는 이것으로 "추첨이 끝났는지"와 미전달 여부를 안다.
 
 ## 인터페이스
 
 ```sql
-public.draws(group_id uuid pk → groups, seed bigint, mode text /* 'manual' | 'auto' */,
+public.draws(group_id uuid pk → groups, seed bigint,
              assigned_box_ids uuid[], undelivered_box_ids uuid[], executed_at timestamptz)
-public.run_draw(p_seed bigint default null, p_mode text default 'manual')
+public.run_draw(p_seed bigint default null)
   returns table (group_id uuid, assigned int, undelivered int)
 public._draw_group(p_group_id uuid, p_seed bigint) returns table (box_id uuid, recipient_id uuid)  -- 내부용
-cron job 'draw-safety': '0 2 25 12 *' → select public.run_draw(null, 'auto')
 ```
-
-기술 문서의 `run_draw_if_missing()`은 `run_draw(null, 'auto')`와 같다(별도 함수를 만들지 않는다).
 
 ## 완료 조건
 
@@ -56,7 +53,6 @@ cron job 'draw-safety': '0 2 25 12 *' → select public.run_draw(null, 'auto')
 - [ ] `run_draw`를 두 번 실행하면 두 번째는 0개 그룹을 처리하고 배정이 바뀌지 않는다.
 - [ ] 후보가 없는 경우(2명 그룹에서 서로 지정 선물을 보내고 한 명이 마니또) 미전달로 기록된다.
 - [ ] 모두 마니또 1명·2명·3명·30명: 1명은 미전달, 나머지는 모두 정확히 1개씩 주고받고 자기 자신에게 가지 않는다.
-- [ ] `mode = 'auto'`로 실행하면 `draws.mode`가 `auto`.
 - [ ] 로그인 사용자가 `run_draw`를 부르면 권한 오류.
 - [ ] 같은 그룹 멤버는 `draws`를 읽고, 그룹 밖 사람은 0행.
 
