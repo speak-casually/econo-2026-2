@@ -1,4 +1,4 @@
-import { errorMessage } from '../../lib/errors'
+import { raisedMessage } from '../../lib/errors'
 import { countChars } from '../../lib/text'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 
@@ -205,7 +205,7 @@ export const GIFT_FAILURE: Record<GiftFailure, { message: string; settled: boole
 }
 
 export function giftFailure(e: unknown): GiftFailure {
-  const code = errorMessage(e)
+  const code = raisedMessage(e)
   return code && Object.hasOwn(GIFT_FAILURE, code) ? (code as GiftFailure) : 'failed'
 }
 

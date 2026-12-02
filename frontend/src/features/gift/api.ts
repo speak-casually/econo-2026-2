@@ -1,6 +1,5 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { isInvalidUuid } from '../../lib/errors'
-import { pendingRpc } from '../../lib/pending'
 import { supabase } from '../../lib/supabase'
 import { parseStickers, type GiftBoxInput, type GiftKind, type GiftMusic, type YoutubeFailure } from './gift'
 
@@ -10,10 +9,11 @@ export async function placeGift(
   recipientId: string | null,
   box: GiftBoxInput,
 ): Promise<string> {
-  const { data, error } = await pendingRpc('place_gift', {
+  const { data, error } = await supabase.rpc('place_gift', {
     p_group_id: groupId,
     p_kind: kind,
-    p_recipient_id: kind === 'designated' ? recipientId : null,
+    // Generated arg types are never nullable; place_gift ignores the recipient of a manito box.
+    p_recipient_id: (kind === 'designated' ? recipientId : null) as string,
     p_box: box,
   })
   if (error) throw error
@@ -21,12 +21,12 @@ export async function placeGift(
 }
 
 export async function updateGift(boxId: string, box: GiftBoxInput): Promise<void> {
-  const { error } = await pendingRpc('update_gift', { p_box_id: boxId, p_box: box })
+  const { error } = await supabase.rpc('update_gift', { p_box_id: boxId, p_box: box })
   if (error) throw error
 }
 
 export async function deleteGift(boxId: string): Promise<void> {
-  const { error } = await pendingRpc('delete_gift', { p_box_id: boxId })
+  const { error } = await supabase.rpc('delete_gift', { p_box_id: boxId })
   if (error) throw error
 }
 
