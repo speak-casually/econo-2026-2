@@ -1,33 +1,46 @@
+import type { ReactNode } from 'react'
 import { createBrowserRouter } from 'react-router'
+import { RequireAuth, RequireProfile } from '../auth/guards'
+import { AuthCallbackPage } from '../pages/AuthCallbackPage'
+import { LoginPage } from '../pages/LoginPage'
 import { Layout } from './Layout'
 import { NotFound, Placeholder } from './pages'
 
+// public: anyone. auth: signed in. profile: signed in with a profile.
+type Access = 'public' | 'auth' | 'profile'
+
+const guard: Record<Access, (element: ReactNode) => ReactNode> = {
+  public: (element) => element,
+  auth: (element) => <RequireAuth>{element}</RequireAuth>,
+  profile: (element) => <RequireProfile>{element}</RequireProfile>,
+}
+
 // Every route from frontend/spec/README.md; each FE task swaps its placeholder for the real screen.
-const screens: [path: string, name: string][] = [
-  ['/', '홈'],
-  ['/login', '로그인'],
-  ['/auth/callback', '로그인 콜백'],
-  ['/profile/setup', '프로필 설정'],
-  ['/cards', '카드 목록'],
-  ['/cards/new', '카드 꾸미기'],
-  ['/cards/:id', '카드 보기'],
-  ['/cards/:id/edit', '카드 꾸미기'],
-  ['/groups/new', '그룹 만들기'],
-  ['/g/:code', '초대 랜딩'],
-  ['/groups/:groupId', '그룹 홈'],
-  ['/groups/:groupId/members/:userId', '집 내부'],
-  ['/groups/:groupId/gifts/new', '선물상자 꾸미기'],
-  ['/groups/:groupId/gifts/:boxId/edit', '선물상자 꾸미기'],
-  ['/groups/:groupId/open', '개봉'],
-  ['/me', '마이페이지'],
-  ['/admin', '관리 화면'],
+const screens: { path: string; access: Access; element: ReactNode }[] = [
+  { path: '/', access: 'public', element: <Placeholder name="홈" /> },
+  { path: '/login', access: 'public', element: <LoginPage /> },
+  { path: '/auth/callback', access: 'public', element: <AuthCallbackPage /> },
+  { path: '/profile/setup', access: 'auth', element: <Placeholder name="프로필 설정" /> },
+  { path: '/cards', access: 'public', element: <Placeholder name="카드 목록" /> },
+  { path: '/cards/new', access: 'profile', element: <Placeholder name="카드 꾸미기" /> },
+  { path: '/cards/:id', access: 'public', element: <Placeholder name="카드 보기" /> },
+  { path: '/cards/:id/edit', access: 'profile', element: <Placeholder name="카드 꾸미기" /> },
+  { path: '/groups/new', access: 'profile', element: <Placeholder name="그룹 만들기" /> },
+  { path: '/g/:code', access: 'public', element: <Placeholder name="초대 랜딩" /> },
+  { path: '/groups/:groupId', access: 'profile', element: <Placeholder name="그룹 홈" /> },
+  { path: '/groups/:groupId/members/:userId', access: 'profile', element: <Placeholder name="집 내부" /> },
+  { path: '/groups/:groupId/gifts/new', access: 'profile', element: <Placeholder name="선물상자 꾸미기" /> },
+  { path: '/groups/:groupId/gifts/:boxId/edit', access: 'profile', element: <Placeholder name="선물상자 꾸미기" /> },
+  { path: '/groups/:groupId/open', access: 'profile', element: <Placeholder name="개봉" /> },
+  { path: '/me', access: 'profile', element: <Placeholder name="마이페이지" /> },
+  { path: '/admin', access: 'profile', element: <Placeholder name="관리 화면" /> },
 ]
 
 export const router = createBrowserRouter([
   {
     element: <Layout />,
     children: [
-      ...screens.map(([path, name]) => ({ path, element: <Placeholder name={name} /> })),
+      ...screens.map(({ path, access, element }) => ({ path, element: guard[access](element) })),
       { path: '*', element: <NotFound /> },
     ],
   },

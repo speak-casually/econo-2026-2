@@ -1,0 +1,65 @@
+import type { Session } from '@supabase/supabase-js'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { supabase } from '../lib/supabase'
+import { authErrorFrom, forgetKakaoToken, postLoginPath, saveKakaoToken } from './auth'
+
+vi.mock('../lib/supabase', () => ({ supabase: { functions: { invoke: vi.fn() } } }))
+const invoke = vi.mocked(supabase.functions.invoke)
+
+const session = (provider: string, provider_refresh_token?: string) =>
+  ({ provider_refresh_token, user: { app_metadata: { provider } } }) as Session
+
+beforeEach(() => {
+  invoke.mockReset()
+  vi.stubGlobal('location', { origin: 'https://app.test' })
+  const store = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => store.set(k, v),
+    removeItem: (k: string) => store.delete(k),
+  })
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+
+test('kakao login sends the refresh token and reports talk_message consent', async () => {
+  invoke.mockResolvedValue({ data: { ok: true, talk_message: false }, error: null } as never)
+  await expect(saveKakaoToken(session('kakao', 'rt-1'))).resolves.toBe(false)
+  expect(invoke).toHaveBeenCalledWith('save-kakao-token', { body: { refresh_token: 'rt-1' } })
+})
+
+test('a restored session does not resend a token already saved and keeps the last consent', async () => {
+  invoke.mockResolvedValue({ data: { ok: true, talk_message: true }, error: null } as never)
+  await saveKakaoToken(session('kakao', 'rt-1'))
+  await expect(saveKakaoToken(session('kakao', 'rt-1'))).resolves.toBe(true)
+  expect(invoke).toHaveBeenCalledTimes(1)
+})
+
+test('after sign-out the same token is sent again', async () => {
+  invoke.mockResolvedValue({ data: { ok: true, talk_message: true }, error: null } as never)
+  await saveKakaoToken(session('kakao', 'rt-1'))
+  forgetKakaoToken()
+  await saveKakaoToken(session('kakao', 'rt-1'))
+  expect(invoke).toHaveBeenCalledTimes(2)
+})
+
+test('a failed save leaves consent unknown without throwing', async () => {
+  invoke.mockResolvedValue({ data: null, error: new Error('502 kakao_refresh_failed') } as never)
+  await expect(saveKakaoToken(session('kakao', 'rt-1'))).resolves.toBeNull()
+})
+
+test('email login does not call the function', async () => {
+  await expect(saveKakaoToken(session('email', 'rt-1'))).resolves.toBeNull()
+  expect(invoke).not.toHaveBeenCalled()
+})
+
+test('a user without a profile keeps the destination through profile setup', () => {
+  expect(postLoginPath(null, '/g/abc?join=1')).toBe('/profile/setup?returnTo=%2Fg%2Fabc%3Fjoin%3D1')
+  expect(postLoginPath(null, '/')).toBe('/profile/setup')
+})
+
+test.each([
+  ['?error=access_denied&error_description=User%20denied', '', true],
+  ['', '#error=server_error&error_description=x', true],
+  ['?code=abc', '', false],
+  ['', '#access_token=t&refresh_token=r', false],
+])('authErrorFrom(%j, %j) = %s', (search, hash, out) => expect(authErrorFrom({ search, hash })).toBe(out))
