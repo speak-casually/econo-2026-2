@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useBlocker, useNavigate } from 'react-router'
-import { fetchAppConfig } from '../../lib/time'
+import { fetchAppConfig, formatKst } from '../../lib/time'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 import {
   channelSaveFailure,
@@ -18,7 +18,10 @@ import {
 } from './notify'
 
 // required: nothing closes the sheet until a channel is saved.
-type SheetLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; kakaoReady: boolean; required: boolean }
+type SheetLoad =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; kakaoReady: boolean; required: boolean; openAt: Date }
 
 // The sheet asks for a channel and stays until one is saved. It calls onDone at once when the backend has nowhere
 // to save one, or, unless change is set, when a channel is already saved. With change (FE-12) it opens on the
@@ -47,10 +50,10 @@ export function NotifyChannelSheet({
   const [note, setNote] = useState<string | null>(consent && consent !== 'connected' ? CONSENT_MESSAGE[consent] : null)
 
   const skip = useEffectEvent(() => onDone(true))
-  const loaded = useEffectEvent((settings: NotifySettings, kakaoReady: boolean) => {
+  const loaded = useEffectEvent((settings: NotifySettings, kakaoReady: boolean, openAt: Date) => {
     if (settings.email) setEmail(settings.email)
     setChoice(consent === 'connected' && kakaoReady ? 'kakao' : settings.channel)
-    setLoad({ status: 'ready', kakaoReady, required: !change && !settings.channel })
+    setLoad({ status: 'ready', kakaoReady, required: !change && !settings.channel, openAt })
   })
 
   useEffect(() => {
@@ -60,7 +63,7 @@ export function NotifyChannelSheet({
       if (stale) return
       if (!settings || (!change && requiredSheetSkips(settings, config, new Date()))) return skip()
       const kakaoReady = await fetchKakaoReady()
-      if (!stale) loaded(settings, kakaoReady)
+      if (!stale) loaded(settings, kakaoReady, config.openAt)
     }
     run().catch((e) => {
       console.error('notify sheet load failed', e)
@@ -137,7 +140,7 @@ export function NotifyChannelSheet({
     >
       <div className="flex flex-col gap-4 px-4 pt-6 pb-8">
         <p id="notify-sheet-title" className="text-center text-lg font-semibold">
-          12/25 12:25에 선물이 열리면 어디로 알려 드릴까요?
+          {load.status === 'ready' && `${formatKst(load.openAt)}에 `}선물이 열리면 어디로 알려 드릴까요?
         </p>
 
         {load.status === 'error' ? (
