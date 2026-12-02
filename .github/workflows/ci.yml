@@ -18,10 +18,13 @@ jobs:
           filters: |
             db:
               - 'backend/supabase/**'
+              - '.github/workflows/ci.yml'
             functions:
               - 'backend/supabase/functions/**'
+              - '.github/workflows/ci.yml'
             frontend:
               - 'frontend/**'
+              - '.github/workflows/ci.yml'
 
   db:
     needs: changes
@@ -48,7 +51,9 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno test backend/supabase/functions/_shared/
+      # 테스트가 import하지 않는 함수 진입점의 타입 오류도 잡는다
+      - run: deno check backend/supabase/functions/*/index.ts
+      - run: deno test backend/supabase/functions/
 
   frontend:
     needs: changes

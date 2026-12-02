@@ -7,6 +7,9 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local'),
   ('00000000-0000-0000-0000-00000000000b', 'b@test.local');
 
+-- 공개 전 잠금은 base_guards.test.sql에서 본다. 여기서는 공개 후 상태로 둔다.
+update public.app_config set service_open_at = now() - interval '1 day';
+
 -- 설정 시각
 select is((select count(*)::int from public.app_config), 1, 'app_config has one row');
 select is((select deadline_at from public.app_config), '2026-12-24 23:59:00+09'::timestamptz, 'deadline is 12/24 23:59 KST');
