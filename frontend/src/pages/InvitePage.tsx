@@ -102,7 +102,7 @@ function InviteLanding({ code }: { code: string }) {
 }
 
 function InviteCard({ code, invite, closed, openAt }: { code: string; invite: Invite; closed: boolean; openAt: Date }) {
-  const { profile } = useAuth()
+  const { profile, session } = useAuth()
   const navigate = useNavigate()
   const openNotifySheet = useNotifySheet()
   const [params, setParams] = useSearchParams()
@@ -168,7 +168,7 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
       <GiftForm
         mode={{
           kind: 'entry',
-          draftKey: entryDraftKey(code),
+          draftKey: entryDraftKey(session?.user.id ?? '', code),
           deadlineMessage: JOIN_FAILURE_MESSAGE.deadline_passed,
           cancel: () => setBoxStep(false),
           // Throws to keep the user on the box screen with the backend's message.
