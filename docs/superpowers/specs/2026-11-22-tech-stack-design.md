@@ -44,7 +44,7 @@
 | 그리기 (P1) | Canvas API | |
 | 음악 | YouTube IFrame Player API + `<audio>`(캐롤) | 음반 재생 중에는 캐롤을 멈춤 |
 | 카톡 공유 | Kakao JavaScript SDK | 초대 링크 공유 |
-| 인앱 브라우저 탈출 (P2) | User-Agent 감지 + `kakaotalk://web/openExternal?url=` | 구글 로그인을 넣을 때만 필요하다. **구글 로그인은 인앱 브라우저(웹뷰)에서 막힌다**(`disallowed_useragent`) |
+| 인앱 브라우저 | 카카오 로그인은 카톡 인앱에서 그대로 진행. User-Agent 감지 + `kakaotalk://web/openExternal?url=`은 로그인 화면의 작은 "다른 브라우저로 열기" 링크에만 쓴다(FE-02) | 탈출을 강제하지 않는다. 구글 로그인(P2)을 넣으면 다시 본다: **구글 로그인은 인앱 브라우저(웹뷰)에서 막힌다**(`disallowed_useragent`) |
 
 ### 호스팅
 | 영역 | 선택 | 비고 |
