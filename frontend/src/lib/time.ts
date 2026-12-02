@@ -70,5 +70,11 @@ export function dDayLabel(now: Date): string | null {
 // gifting: groups and gifts can change. waiting: past the deadline, boxes still locked. opened: open_at has passed.
 export type Phase = 'gifting' | 'waiting' | 'opened'
 
-export const phaseAt = ({ deadlineAt, openAt }: Pick<AppConfig, 'deadlineAt' | 'openAt'>, now: Date): Phase =>
+export type PhaseTimes = Pick<AppConfig, 'deadlineAt' | 'openAt'>
+
+export const phaseAt = ({ deadlineAt, openAt }: PhaseTimes, now: Date): Phase =>
   now >= openAt ? 'opened' : now >= deadlineAt ? 'waiting' : 'gifting'
+
+// When phaseAt next changes, null once opened.
+export const nextPhaseChange = ({ deadlineAt, openAt }: PhaseTimes, now: Date): Date | null =>
+  now < deadlineAt ? deadlineAt : now < openAt ? openAt : null

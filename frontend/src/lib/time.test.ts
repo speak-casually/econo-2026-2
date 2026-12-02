@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dDayKst, dDayLabel, formatKst, msUntilNextKstDay, phaseAt, reactionsClosed } from './time'
+import { dDayKst, dDayLabel, formatKst, msUntilNextKstDay, nextPhaseChange, phaseAt, reactionsClosed } from './time'
 
 test.each([
   ['2026-12-20T15:00:00Z', 4],
@@ -26,6 +26,12 @@ test.each([
   ['2026-12-25T03:24:59Z', 'waiting'],
   ['2026-12-25T03:25:00Z', 'opened'],
 ])('phaseAt(%s) = %s', (iso, phase) => expect(phaseAt(config, new Date(iso))).toBe(phase))
+
+test.each([
+  ['2026-12-20T00:00:00Z', config.deadlineAt],
+  ['2026-12-24T14:59:00Z', config.openAt],
+  ['2026-12-25T03:25:00Z', null],
+])('nextPhaseChange(%s)', (iso, next) => expect(nextPhaseChange(config, new Date(iso))).toEqual(next))
 
 test('formatKst', () => expect(formatKst(new Date('2026-12-25T03:25:00Z'))).toBe('12/25 12:25'))
 
