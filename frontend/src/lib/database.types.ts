@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "app_config": {
                   Row: {
-                    "deadline_at": string,"id": boolean,"open_at": string,"tree_deadline_at": string
+                    "deadline_at": string,"id": boolean,"open_at": string,"react_deadline_at": string,"service_open_at": string,"tree_deadline_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "deadline_at": string,"id"?: boolean,"open_at": string,"tree_deadline_at": string
+                    "deadline_at": string,"id"?: boolean,"open_at": string,"react_deadline_at": string,"service_open_at": string,"tree_deadline_at": string
                   }
                   Update: {
-                    "deadline_at"?: string,"id"?: boolean,"open_at"?: string,"tree_deadline_at"?: string
+                    "deadline_at"?: string,"id"?: boolean,"open_at"?: string,"react_deadline_at"?: string,"service_open_at"?: string,"tree_deadline_at"?: string
                   }
                   Relationships: [
                     
@@ -157,14 +157,14 @@ isOneToOne: false
                   ]
                 },"groups": {
                   Row: {
-                    "all_manito": boolean,"created_at": string,"created_by": string,"id": string,"invite_code": string,"name": string
+                    "all_manito": boolean,"created_at": string,"created_by": string | null,"id": string,"invite_code": string,"name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "all_manito"?: boolean,"created_at"?: string,"created_by": string,"id"?: string,"invite_code"?: string,"name": string
+                    "all_manito"?: boolean,"created_at"?: string,"created_by"?: string | null,"id"?: string,"invite_code"?: string,"name": string
                   }
                   Update: {
-                    "all_manito"?: boolean,"created_at"?: string,"created_by"?: string,"id"?: string,"invite_code"?: string,"name"?: string
+                    "all_manito"?: boolean,"created_at"?: string,"created_by"?: string | null,"id"?: string,"invite_code"?: string,"name"?: string
                   }
                   Relationships: [
                     
@@ -199,14 +199,14 @@ isOneToOne: false
                   ]
                 },"reports": {
                   Row: {
-                    "created_at": string,"id": string,"reporter_id": string,"target_id": string,"target_type": string
+                    "created_at": string,"id": string,"reason": string,"reporter_id": string,"target_id": string,"target_type": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"reporter_id"?: string,"target_id": string,"target_type": string
+                    "created_at"?: string,"id"?: string,"reason": string,"reporter_id"?: string,"target_id": string,"target_type": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"reporter_id"?: string,"target_id"?: string,"target_type"?: string
+                    "created_at"?: string,"id"?: string,"reason"?: string,"reporter_id"?: string,"target_id"?: string,"target_type"?: string
                   }
                   Relationships: [
                     {
@@ -251,14 +251,74 @@ isOneToOne: true
                   Relationships: [
                     
                   ]
+                },"write_events": {
+                  Row: {
+                    "created_at": string,"id": number,"kind": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: never,"kind": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: never,"kind"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            "complete_profile":
+            "_add_member":
+{ Args: { "p_group_id": string,"p_manito_box": Json,"p_user_id": string }; Returns: undefined
+                           },
+"_insert_gift_box":
+{ Args: { "p_box": Json,"p_group_id": string,"p_kind": string,"p_recipient_id": string,"p_sender_id": string }; Returns: string
+                           },
+"_my_gift_box":
+{ Args: { "p_box_id": string }; Returns: {
+              "box_color": string,
+"created_at": string,
+"group_id": string,
+"id": string,
+"kind": string,
+"opened_at": string | null,
+"recipient_id": string | null,
+"ribbon_color": string,
+"stickers": NonNullable<Json>
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "gift_boxes"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"_parse_gift_contents":
+{ Args: { "p_box": Json,"p_sender_id": string }; Returns: Record<string, unknown>
+                           },
+"check_rate_limit":
+{ Args: { "p_kind": string,"p_max": number,"p_window": string }; Returns: undefined
+                           },
+"check_rate_limit_for":
+{ Args: { "p_kind": string,"p_max": number,"p_user_id": string,"p_window": string }; Returns: undefined
+                           },
+"complete_profile":
 { Args: { "p_avatar_path": string,"p_kakao_notify": boolean,"p_nickname": string }; Returns: undefined
+                           },
+"create_group":
+{ Args: { "p_all_manito": boolean,"p_manito_box"?: Json,"p_name": string }; Returns: {
+              "group_id": string,"invite_code": string
+            }[]
+                           },
+"delete_gift":
+{ Args: { "p_box_id": string }; Returns: undefined
+                           },
+"get_invite":
+{ Args: { "p_code": string }; Returns: {
+              "all_manito": boolean,"group_id": string,"is_member": boolean,"member_count": number,"name": string
+            }[]
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -266,8 +326,17 @@ isOneToOne: true
 "is_group_member":
 { Args: { "p_group_id": string }; Returns: boolean
                            },
+"is_service_open":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"join_group":
+{ Args: { "p_code": string,"p_manito_box"?: Json }; Returns: string
+                           },
 "mark_home_visit":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"place_gift":
+{ Args: { "p_box": Json,"p_group_id": string,"p_kind": string,"p_recipient_id": string }; Returns: string
                            },
 "random_tree_cards":
 { Args: { "p_limit"?: number }; Returns: {
@@ -287,7 +356,10 @@ isOneToOne: true
         to: "tree_cards"
         isOneToOne: false
         isSetofReturn: true
-      } }
+      } },
+"update_gift":
+{ Args: { "p_box": Json,"p_box_id": string }; Returns: undefined
+                           }
           }
           Enums: {
             [_ in never]: never
