@@ -68,7 +68,9 @@ test('a house shows its boxes with no count', () => {
     owner: friend,
     boxIds: ['a', 'b', 'c', 'd'],
     sentBoxId: null,
-    ...at('gifting'),
+    // Fixed times with no 4 in them: the lock copy shows the deadline, and a clock time like 18:42 would match.
+    deadlineAt: new Date('2099-12-20T12:00:00+09:00'),
+    openAt: new Date('2099-12-25T12:25:00+09:00'),
   }
   const shown = text(<HouseView house={house} me="me" />)
   expect(shown).toContain('산타님의 집')
