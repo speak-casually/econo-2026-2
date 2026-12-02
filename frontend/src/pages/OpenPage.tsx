@@ -76,8 +76,11 @@ export function OpenView({ data, onUnlock }: { data: OpenData; onUnlock?(): void
   const left = useCountdown(data.openAt)
   const [lockedAtLoad] = useState(!left.done)
   const unlocked = lockedAtLoad && left.done
+  // Spread over 0-2s so every open page does not refetch in the same second.
   useEffect(() => {
-    if (unlocked) onUnlock?.()
+    if (!unlocked || !onUnlock) return
+    const id = setTimeout(onUnlock, Math.random() * 2000)
+    return () => clearTimeout(id)
   }, [unlocked, onUnlock])
   const { group } = data
   return (

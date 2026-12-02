@@ -168,7 +168,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const { group } = home
   const phase = usePhase(home)
   const [sheet, setSheet] = useState<Sheet>(null)
-  const [dLabel] = useState(() => dDayLabel(new Date()))
+  const [dLabel] = useState(() => dDayLabel(new Date(), home.openAt))
   const actions = homeActions(phase, group.id, home.myManitoBoxId)
   const canInvite = actions.some((a) => a.kind === 'invite')
   const solo = group.members.length <= 1
