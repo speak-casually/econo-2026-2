@@ -30,7 +30,7 @@
 | 권한 | RLS | **보안의 전부.** 아래 「권한 규칙」 참고 |
 | 인증 | Supabase Auth: 카카오, 구글 | 세션은 브라우저 localStorage(JWT)에 저장. 쿠키 도메인 문제가 없다 |
 | 파일 | Supabase Storage | 비공개 버킷 + 서명 URL |
-| 서버 코드 | Edge Functions (Deno, TypeScript) | 브라우저가 직접 할 수 없는 일에만 쓴다: 카카오 토큰 저장(`save-kakao-token`), 카톡 발송(`send-open-notifications`), YouTube 링크 검사·정보 조회(`youtube-meta`) |
+| 서버 코드 | Edge Functions (Deno, TypeScript) | 브라우저가 직접 할 수 없는 일에만 쓴다: 카카오 토큰 저장(`save-kakao-token`), 카톡 메시지 동의 연결(`connect-kakao-message`), 알림 발송(`send-open-notifications`: 카톡·이메일), YouTube 링크 검사·정보 조회(`youtube-meta`) |
 | 스케줄 | Supabase Cron (pg_cron) + pg_net | 두 개만: 12/25 11:00 추첨 안전장치(`run_draw(null, 'auto')`), 12/25 12:25 개봉 알림 발송. 잠금·개봉은 스케줄이 필요 없다(아래 참고) |
 | 테스트 | pgTAP (`supabase test db`) | RLS 잠금, 추첨 함수 우선 |
 
@@ -59,6 +59,7 @@
   │                   ├─ Postgres + RLS  ← 모든 권한 판정
   │                   ├─ Storage (gift-photos 비공개, card-images·avatars 공개)
   │                   └─ Edge Functions ──> Kakao API (토큰 갱신, 나에게 보내기)
+  │                          └──────────> 메일 발송 서비스 (이메일 알림, 미정)
   │                          ▲
   │                   Cron (12/25 11:00 추첨 안전장치, 12:25 알림) ┘
   └─ Kakao JS SDK (공유)
@@ -200,7 +201,7 @@ econo-2026-2/
 │   └── supabase/         # backend/에서 `supabase init`으로 생성
 │       ├── config.toml
 │       ├── migrations/   # 스키마·RLS·함수 SQL
-│       ├── functions/    # Edge Functions (save-kakao-token, send-kakao-test, send-open-notifications, youtube-meta)
+│       ├── functions/    # Edge Functions (save-kakao-token, connect-kakao-message, send-kakao-test, send-open-notifications, youtube-meta)
 │       ├── tests/        # pgTAP
 │       └── scripts/      # 운영 스크립트 (BE-14)
 ├── frontend/
@@ -218,6 +219,7 @@ econo-2026-2/
 
 **확인할 한도** (가입 시 요금 페이지에서 수치 확인)
 - DB 500MB, Storage 1GB, 월 전송량, MAU 50,000, Edge Function 호출 수
+- 메일 발송 서비스(예: Resend)의 무료 한도와 발신 도메인. 도메인이 없으면 계정 주인에게만 보낼 수 있다(일반 정책, 추정). [알림 받을 곳 설계](2026-11-29-notify-channel-design.md)의 "미해결" 참고(12/7까지 결정).
 - **자동 백업 없음**: 추첨 전과 12/24 마감 직후에 `supabase db dump`(또는 `pg_dump`)로 수동 백업한다.
 - 7일간 활동이 없으면 프로젝트가 일시정지된다. 개발 기간에는 해당 없음.
 

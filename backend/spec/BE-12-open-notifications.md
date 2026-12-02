@@ -15,8 +15,8 @@
 - `mode = "all"`: 아직 `sent`가 아닌 대상 전부. `mode = "retry_failed"`: 채널과 상관없이 `failed`인 사람만. 다시 보낼 때는 그 시점의 `notify_channel`로 보낸다.
 - 개봉 시각 전에는 `409 not_open_yet`으로 거부한다. 리허설은 스테이징의 `app_config.open_at`을 옮겨서 한다.
 - 카톡: 토큰 복호화 → 갱신(새 refresh token이 오면 저장) → 발송.
-- 이메일: 메일 발송 서비스(예: Resend) API로 보낸다. 제목은 구현자 재량, 본문은 카톡과 같은 문구에 홈 링크(`SITE_URL`). **미정**: 발송 서비스(무료 한도로 예상 인원을 감당하는지 포함)와 발신 도메인(아직 도메인이 없다). 정하면 함수 secret(API 키, 발신 주소) 이름도 이 명세에 적는다([설계 미해결](../../docs/superpowers/specs/2026-11-29-notify-channel-design.md#미해결)).
-- 사람마다 결과를 `notification_logs`에 `channel`, `sent` 또는 `failed`(에러 원문), 시도 횟수와 함께 기록한다. 한 사람의 실패가 다른 사람 발송을 막지 않는다.
+- 이메일: 메일 발송 서비스(예: Resend) API로 보낸다. 제목은 구현자 재량, 본문은 카톡과 같은 문구에 홈 링크(`SITE_URL`). **미결정(12/7까지 도메인 구매 또는 Gmail SMTP 중 결정, 열린 항목)**: 발송 서비스(무료 한도로 예상 인원을 감당하는지 포함)와 발신 도메인(아직 도메인이 없다). 정하면 함수 secret(API 키, 발신 주소) 이름도 이 명세에 적는다([설계 미해결](../../docs/superpowers/specs/2026-11-29-notify-channel-design.md#미해결)).
+- 사람마다 결과를 `notification_logs`에 `channel`, `sent` 또는 `failed`(에러 원문. `failed`는 카카오·메일 API가 오류를 돌려준 경우만이다. API가 받은 뒤 반송되는 메일은 `sent`로 남는다), 시도 횟수와 함께 기록한다. 한 사람의 실패가 다른 사람 발송을 막지 않는다.
 - 동시에 5명씩 보낸다.
 - 메시지: 본문 200자 이내(문구는 구현자 재량, 요구사항 15절). 링크는 `SITE_URL`(홈).
 - 호출 권한: `Authorization: Bearer <service_role key>`만 허용한다. 사용자 JWT는 거부한다.

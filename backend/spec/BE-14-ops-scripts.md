@@ -27,6 +27,7 @@
 - `draw_undo.sql`: 그룹 하나의 추첨을 되돌린다(`draws.assigned_box_ids`의 `recipient_id`를 비우고 `draws` 행 삭제).
 - `reports.sql`: BE-13 함수 호출 예시(목록, 숨김, 프로필 초기화).
 - `purge.ts`(Deno, service_role 키를 환경 변수로): Storage 세 버킷의 모든 파일을 Storage API로 지우고, `auth.users`를 전부 지운다(외래 키 cascade로 나머지 데이터도 지워진다). `--yes` 없이 실행하면 지울 개수만 출력하고 멈춘다. 12/20 정리와 1/31 파기에 같이 쓴다. SQL로 `storage.objects`를 지우면 파일이 남거나 막힐 수 있어서 Storage API를 쓴다.
+- `check_kakao_scope`(할 일, 12/24): `notify_channel='kakao'`인 사용자마다 `hasTalkMessageScope`(`/v2/user/scopes`)로 메시지 동의가 남아 있는지 점검한다. 카카오 설정에서 동의를 철회한 사용자는 `kakao_tokens` 행과 `notify_channel='kakao'`가 그대로 남기 때문이다. 철회한 사람은 알림이 가지 않으니 12/25 전에 다른 수단으로 알린다. 구현 방식은 구현자 재량.
 - 알림 재발송: `curl`로 `send-open-notifications`에 `{"mode":"retry_failed"}`.
 
 ## 완료 조건
