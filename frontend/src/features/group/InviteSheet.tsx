@@ -11,7 +11,17 @@ declare global {
 type CopyNote = 'copied' | 'copy_failed' | null
 
 // Opens as a modal as soon as it mounts; any way of closing it (나중에 할게요, Esc, backdrop) calls onClose.
-export function InviteSheet({ code, groupName, onClose }: { code: string; groupName: string; onClose(): void }) {
+export function InviteSheet({
+  code,
+  groupName,
+  title,
+  onClose,
+}: {
+  code: string
+  groupName: string
+  title: string
+  onClose(): void
+}) {
   const url = inviteUrl(location.origin, code)
   const [note, setNote] = useState<CopyNote>(null)
   const kakao = window.Kakao?.isInitialized() ? window.Kakao.Share : null
@@ -49,7 +59,7 @@ export function InviteSheet({ code, groupName, onClose }: { code: string; groupN
     >
       <div className="flex flex-col gap-4 px-4 pt-6 pb-8">
         <div className="text-center">
-          <p className="text-lg font-semibold">🎉 그룹이 만들어졌어요!</p>
+          <p className="text-lg font-semibold">{title}</p>
           <p className="mt-1 text-sm text-gray-600">초대 링크를 공유해서 친구들을 불러요</p>
         </div>
         <div className="flex gap-2">
