@@ -13,10 +13,17 @@ import { ProfileEditSheet } from '../features/profile/ProfileEditSheet'
 import { fetchCardBy, type TreeCard } from '../features/tree/api'
 import { Avatar } from '../features/tree/Avatar'
 import { CardPreview } from '../features/tree/CardPreview'
-import { fetchAppConfig, phaseAt, type Phase } from '../lib/time'
+import { fetchAppConfig, formatKst, phaseAt, type Phase } from '../lib/time'
 
 // notify is null while BE-01 has nowhere to save a channel.
-export type MyPageData = { card: TreeCard | null; groups: MyGroup[]; notify: NotifySettings | null; phase: Phase }
+export type MyPageData = {
+  card: TreeCard | null
+  groups: MyGroup[]
+  notify: NotifySettings | null
+  phase: Phase
+  deadlineAt: Date
+  openAt: Date
+}
 
 type MyPageLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: MyPageData }
 
@@ -27,7 +34,7 @@ async function loadMyPage(userId: string): Promise<MyPageData> {
     fetchMyGroups(userId),
     fetchNotifySettings(userId),
   ])
-  return { card, groups, notify, phase: phaseAt(config, new Date()) }
+  return { card, groups, notify, phase: phaseAt(config, new Date()), deadlineAt: config.deadlineAt, openAt: config.openAt }
 }
 
 export function MyPage() {
@@ -91,11 +98,7 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
     // Leave the profile-only route first, so its guard does not send the signed-out user to the login screen.
     // flushSync renders home before the session goes; a transition would still show /me when it does.
     await navigate('/', { replace: true, flushSync: true })
-    try {
-      await signOut()
-    } catch (e) {
-      console.error('sign out failed', e)
-    }
+    await signOut()
   }
 
   return (
@@ -106,7 +109,10 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
         <span className="size-16 shrink-0 overflow-hidden rounded-full bg-avatar text-2xl">
           <Avatar author={profile} />
         </span>
-        <p className="min-w-0 flex-1 truncate text-lg font-semibold">{profile.nickname}</p>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="truncate text-lg font-semibold">{profile.nickname}</p>
+          <p className="text-sm text-subtle">카카오 로그인</p>
+        </div>
         <button type="button" onClick={() => setEditing(true)} className="shrink-0 rounded-lg border px-4 py-2 text-sm">
           수정
         </button>
@@ -144,7 +150,7 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
               <li key={g.id}>
                 <Link to={`/groups/${g.id}`} className="flex flex-col gap-0.5 rounded-lg border px-3 py-2">
                   <span className="truncate font-semibold">{g.name}</span>
-                  <span className="text-sm text-subtle">멤버 {g.memberCount}명 · 12/25 12:25 개봉</span>
+                  <span className="text-sm text-subtle">멤버 {g.memberCount}명 · {formatKst(data.openAt)} 개봉</span>
                 </Link>
               </li>
             ))}
@@ -162,7 +168,7 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-sm text-subtle">알림 받을 곳</span>
               <span className="truncate font-semibold">{notify.value}</span>
-              <span className="text-xs text-muted">12/25 12:25 선물이 열렸다고 알려드려요</span>
+              <span className="text-xs text-muted">{formatKst(data.openAt)} 선물이 열렸다고 알려드려요</span>
             </div>
             {notify.canChange && (
               <button
@@ -187,7 +193,11 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
         </Link>
       </footer>
 
-      {editing && <ProfileEditSheet profile={profile} onClose={() => setEditing(false)} />}
+      {editing && <ProfileEditSheet
+          profile={profile}
+          nicknameLockedAt={data.phase === 'gifting' ? null : data.deadlineAt}
+          onClose={() => setEditing(false)}
+        />}
     </main>
   )
 }

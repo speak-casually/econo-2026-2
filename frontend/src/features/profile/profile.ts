@@ -22,6 +22,10 @@ export async function uploadAvatar(userId: string, jpeg: Blob): Promise<string> 
   return path
 }
 
+// After deadline_at a trigger refuses a nickname change (BE-01).
+export const profileSaveFailure = (e: unknown): 'deadline_passed' | 'failed' =>
+  raisedMessage(e) === 'deadline_passed' ? 'deadline_passed' : 'failed'
+
 // RLS hides rows I may not update, so single() turns an update that matched nothing into an error.
 export async function updateProfile(userId: string, nickname: string, avatarPath: string | null): Promise<void> {
   const { error } = await supabase
