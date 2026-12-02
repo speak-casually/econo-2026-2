@@ -29,17 +29,12 @@ export type NudgeBanner = { nudge: Nudge; text: string; action: string | null; t
 
 export function nudgeBanner(state: NudgeState, closed?: (nudge: Nudge) => boolean): NudgeBanner | null {
   const nudge = pickNudge(state, closed)
-  const first = firstShared(state.groups)!
-  switch (nudge) {
-    case 'card':
-      return { nudge, text: '아직 카드를 걸지 않았어요', action: '카드 걸기', to: '/cards/new' }
-    case 'gift':
-      return { nudge, text: `${first.name}에 아직 선물을 놓지 않았어요`, action: null, to: `/groups/${first.id}` }
-    case 'open':
-      return { nudge, text: '🎁 선물이 열렸어요!', action: '열어보기', to: `/groups/${first.id}/open` }
-    case null:
-      return null
-  }
+  if (nudge === 'card') return { nudge, text: '아직 카드를 걸지 않았어요', action: '카드 걸기', to: '/cards/new' }
+  const first = firstShared(state.groups)
+  if (!nudge || !first) return null
+  return nudge === 'gift'
+    ? { nudge, text: `${first.name}에 아직 선물을 놓지 않았어요`, action: null, to: `/groups/${first.id}` }
+    : { nudge, text: '🎁 선물이 열렸어요!', action: '열어보기', to: `/groups/${first.id}/open` }
 }
 
 export async function fetchNudgeState(userId: string): Promise<NudgeState> {

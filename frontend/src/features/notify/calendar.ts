@@ -1,5 +1,7 @@
 // The 12/25 open as an iCalendar file (RFC 5545), for people with no notify channel to add to their calendar.
 
+import { formatKst } from '../../lib/kst.ts'
+
 const SUMMARY = 'Christmas Gift For You 선물 개봉'
 const DURATION_MS = 30 * 60 * 1000
 
@@ -47,7 +49,7 @@ export function buildIcs(siteUrl: string, openAt: Date, now: Date): string {
     `DTSTART:${icsTime(openAt)}`,
     `DTEND:${icsTime(new Date(openAt.getTime() + DURATION_MS))}`,
     `SUMMARY:${escapeText(SUMMARY)}`,
-    `DESCRIPTION:${escapeText(`12/25 12:25, 함께 여는 크리스마스 선물\n${siteUrl}`)}`,
+    `DESCRIPTION:${escapeText(`${formatKst(openAt)}, 함께 여는 크리스마스 선물\n${siteUrl}`)}`,
     `URL:${siteUrl}`,
     'BEGIN:VALARM',
     'ACTION:DISPLAY',
