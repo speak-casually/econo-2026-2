@@ -1,6 +1,6 @@
 -- BE-11 개봉과 고마워요 답장: 받는 사람만 개봉 시각 뒤에 열고, 처음 연 시각만 남는다
 begin;
-select plan(26);
+select plan(29);
 
 -- a: 지정 선물을 보낸 사람, b: 받는 사람, c: 마니또를 보낸 같은 그룹 멤버, d: 그룹 밖
 insert into auth.users (id, email) values
@@ -83,6 +83,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 select lives_ok($$ insert into public.gift_replies (box_id, message) values ('30000000-0000-0000-0000-000000000001', '고마워요!') $$,
                 'recipient replies after open');
+select is((select message from public.gift_replies where box_id = '30000000-0000-0000-0000-000000000001'), '고마워요!', 'recipient reads own reply');
 select throws_ok($$ insert into public.gift_replies (box_id, message) values ('30000000-0000-0000-0000-000000000001', '한 번 더') $$,
                  '23505', null, 'second reply rejected');
 select throws_ok(format($$ insert into public.gift_replies (box_id, message) values ('30000000-0000-0000-0000-000000000002', %L) $$, repeat('가', 51)),
@@ -100,6 +101,9 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select is((select message from public.gift_replies where box_id = '30000000-0000-0000-0000-000000000001'), '고마워요!', 'sender reads reply');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated"}', true);
 select is((select count(*)::int from public.gift_replies), 0, 'outsider reads no reply');
+set local role anon;
+select is((select count(*)::int from public.gift_replies), 0, 'anon reads no reply');
+set local role authenticated;
 
 -- 선물 신고 ---------------------------------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
@@ -108,6 +112,8 @@ select throws_ok($$ insert into public.reports (target_type, target_id, reason) 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 select lives_ok($$ insert into public.reports (target_type, target_id, reason) values ('gift', '30000000-0000-0000-0000-000000000002', 'abuse') $$,
                 'recipient reports gift after open');
+select throws_ok($$ insert into public.reports (target_type, target_id, reason) values ('gift', '30000000-0000-0000-0000-000000000002', 'spam') $$,
+                 '23505', null, 'duplicate gift report rejected');
 
 -- 반응 마감 후 -----------------------------------------------------------------------------
 reset role;

@@ -70,8 +70,8 @@ RPC는 규칙 위반 시 `raise exception '<코드>'`(errcode `P0001`)를 낸다
 | `invalid_gift_box` | 상자(`GiftBoxInput`)가 객체가 아니거나 색·리본·스티커 형식이 틀림 | "상자를 다시 꾸며 주세요" |
 | `not_sender` | 남의 선물 수정·삭제 | "내가 보낸 선물만 고칠 수 있어요" |
 | `manito_box_locked` | 모두 마니또 그룹의 마니또 선물 삭제 | "모두 마니또 선물은 지울 수 없어요" |
-| `not_recipient` | 내가 받지 않은 상자 열기 | "내 선물이 아니에요" |
-| `not_opened_yet` | 개봉 시각 전에 열기 | "12/25 12:25에 열 수 있어요" |
+| `not_recipient` | 내가 받지 않은 상자 열기·신고(없는 상자 포함) | "내 선물이 아니에요" |
+| `not_opened_yet` | 개봉 시각 전에 열기·선물 신고 | "12/25 12:25에 열 수 있어요" |
 | `banned_word` | 공개 카드 금칙어 | "쓸 수 없는 단어가 있어요" |
 | `target_not_found` | 없는 카드·프로필 신고 | "이미 사라진 대상이에요" |
 | `draw_before_deadline` | 마감 전 추첨 실행 | (관리자 전용) |
@@ -92,7 +92,7 @@ RPC를 거치지 않고 `supabase.from(...)`이나 `supabase.storage`로 바로 
 | `user_settings` | 본인만 | - | `kakao_notify`만 수정. `first_home_visit_at`은 `mark_home_visit` | [BE-01](BE-01-foundation.md) |
 | `tree_cards` | 숨김 아닌 카드: 누구나. 숨긴 카드: 작성자·관리자 | 걸기·수정은 공개 후 `tree_deadline_at` 전, 삭제는 언제든 | 본인 카드 추가·수정(`template, drawing_path, stickers, letter`)·삭제 | [BE-03](BE-03-public-tree.md) |
 | `card_likes` | 카드 작성자, 그리고 누른 본인 | 누르기·취소는 공개 후 `react_deadline_at`(12/31 23:59) 전 | 본인 좋아요 추가·삭제. 개수는 `tree_cards.like_count` | [BE-03](BE-03-public-tree.md) |
-| `reports` | 관리자만(일반 사용자는 0행) | 공개 후 | 로그인 사용자가 `target_type`, `target_id`, `reason`으로 추가. 하루 20회 | [BE-03](BE-03-public-tree.md) |
+| `reports` | 관리자만(일반 사용자는 0행) | 공개 후 | 로그인 사용자가 `target_type`(`card`·`profile`·`gift`), `target_id`, `reason`으로 추가. 하루 20회. `gift`는 받은 사람만 개봉 후 | [BE-03](BE-03-public-tree.md), [BE-11](BE-11-open-reply.md) |
 | `groups` | 같은 그룹 멤버. 비멤버는 `get_invite` | - | 없음(`create_group`) | [BE-02](BE-02-gift-lock-rls.md), [BE-06](BE-06-groups-invite.md) |
 | `group_members` | 같은 그룹 멤버 | - | 없음(`create_group`, `join_group`) | [BE-02](BE-02-gift-lock-rls.md), [BE-06](BE-06-groups-invite.md) |
 | `gift_boxes` (겉) | 같은 그룹 멤버. **보낸 사람 열 없음** | - | 없음(`place_gift` 등) | [BE-02](BE-02-gift-lock-rls.md) |
@@ -126,7 +126,7 @@ supabase.from('groups').select('id, name, all_manito')
 supabase.from('group_members').select('user_id, joined_at, profiles(nickname, avatar_path)').eq('group_id', groupId)
 // 집 내부 상자 그림 (겉만)
 supabase.from('gift_boxes').select('id, recipient_id, kind, box_color, ribbon_color, stickers, opened_at').eq('group_id', groupId)
-// 받은 상자 목록 (겉만). 속은 open_gift RPC로 연다
+// 받은 상자 목록 (겉만). 속은 꼭 open_gift RPC로 연다(gift_box_contents를 직접 읽으면 opened_at이 남지 않아 개봉률이 빠진다)
 supabase.from('gift_boxes').select('*').eq('recipient_id', myId)
 // 내가 보낸 선물 (속 + 겉)
 supabase.from('gift_box_contents').select('*, gift_boxes(*)').eq('sender_id', myId)
