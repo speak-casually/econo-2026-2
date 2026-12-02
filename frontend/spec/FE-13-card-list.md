@@ -20,15 +20,19 @@
 
 ## 사용하는 백엔드
 
-- `tree_cards` + `profiles`(`hidden = false`, `order by like_count desc` 또는 `created_at desc`, `range`), `random_tree_cards(50)` (BE-03)
+- `tree_cards` + `profiles`(`hidden = false`, `order by like_count desc, id` 또는 `created_at desc, id`, keyset 조건으로 다음 장), `random_tree_cards(50)` (BE-03)
 
 ## 만드는 것 (`api.ts`에 추가)
 
-- `fetchCardsPage(sort: 'likes' | 'latest', page: number, size = 20): Promise<TreeCard[]>`
+- `fetchCardsPage(sort: 'likes' | 'latest', after: string | null, size = 20): Promise<{ cards: TreeCard[]; after: string | null }>`
+  - keyset 방식. `after`는 앞 장 마지막 카드의 (정렬 키, `id`)로 만든 조건이고, 빈 장이면 `null`. offset과 달리 앞 장 카드가 지워지거나 좋아요가 바뀌어도 뒤 장이 밀리지 않는다.
+  - 한계: 아직 안 받은 카드가 그사이 좋아요가 늘어 커서 앞으로 가면 목록을 다시 불러올 때까지 빠진다. 이미 받은 카드가 좋아요가 줄어 뒤 장에 다시 나오면 목록이 중복을 뺀다.
+- `keysetAfter(column, value, id)` (`card.ts`, PostgREST `or` 조건 문자열. `created_at`은 마이크로초까지 원래 문자열 그대로)
 
 ## 완료 조건
 
-- [ ] Vitest: `pageRange(page, size)`가 `(0, 20)` → `[0, 19]`, `(2, 20)` → `[40, 59]`.
+- [ ] Vitest: `keysetAfter`가 `like_count`·`created_at`(마이크로초) 조건을 만든다.
+- [ ] 로컬 DB에 공개 카드 45장(좋아요 동점, 같은 `created_at` 포함)을 넣고 좋아요순·최신순을 끝까지 받으면 DB 순서와 같고 중복·누락이 없다.
 - [ ] 직접 확인: 좋아요순 첫 카드가 좋아요가 가장 많은 카드다. 끝까지 스크롤하면 더 불러오지 않는다. 숨긴 카드는 없다.
 
 ## 범위 밖

@@ -41,11 +41,13 @@ export async function fetchRandomCards(limit: number): Promise<TreeCard[]> {
   return data.map(toTreeCard)
 }
 
-export type CardsPage = { cards: TreeCard[]; after: string }
+// after: the cursor for the next page, null when this page came back empty.
+export type CardsPage = { cards: TreeCard[]; after: string | null }
 
 // RLS lets authors and admins read hidden cards, so the list filters them out itself.
-// Keyset paging: `after` filters past the last row (raw key, no Date rounding), so likes or deletes
-// between loads don't skip cards the way offsets do. The id tie-break makes the key unique.
+// Keyset paging: `after` filters past the last row (raw key, no Date rounding), so deletes or likes on
+// cards already shown don't shift later pages the way offsets do. A card not yet shown that gains likes
+// past the cursor is still missed until the list reloads. The id tie-break makes the key unique.
 export async function fetchCardsPage(sort: 'likes' | 'latest', after: string | null, size = 20): Promise<CardsPage> {
   const key = sort === 'likes' ? 'like_count' : 'created_at'
   let query = supabase.from('tree_cards').select(CARD_SELECT).eq('hidden', false)
@@ -53,7 +55,7 @@ export async function fetchCardsPage(sort: 'likes' | 'latest', after: string | n
   const { data, error } = await query.order(key, { ascending: false }).order('id').limit(size)
   if (error) throw error
   const last = data.at(-1)
-  return { cards: data.map(toTreeCard), after: last ? keysetAfter(key, last[key], last.id) : '' }
+  return { cards: data.map(toTreeCard), after: last ? keysetAfter(key, last[key], last.id) : null }
 }
 
 export async function fetchCard(id: string): Promise<TreeCard | null> {
