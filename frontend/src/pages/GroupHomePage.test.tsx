@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
+import { NotifySheetContext } from '../features/notify/notify'
 import type { Phase } from '../lib/time'
 import { GroupHomeView, HouseView, type GroupHome } from './GroupHomePage'
 
@@ -84,4 +85,15 @@ test('a house draws each box in its own colors, with no count', () => {
     expect(markup).toContain(swatch)
   }
   expect(text(<HouseView house={house} me="me" />)).not.toMatch(/4/)
+})
+
+test('with nowhere to send the 12/25 notice, the banner offers the calendar and the notify sheet', () => {
+  const sheet = { open: async () => true, closes: 0 }
+  const shown = text(
+    <NotifySheetContext value={sheet}>
+      <GroupHomeView home={{ ...home(), notifyFallback: 'banner' }} me="me" />
+    </NotifySheetContext>,
+  )
+  expect(shown).toContain('캘린더에 추가')
+  expect(shown).toContain('알림 받을 곳 정하기')
 })
