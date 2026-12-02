@@ -11,6 +11,7 @@ const session = (provider: string, provider_refresh_token?: string) =>
 
 beforeEach(() => {
   invoke.mockReset()
+  vi.stubGlobal('location', { origin: 'https://app.test' })
   const store = new Map<string, string>()
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => store.get(k) ?? null,
