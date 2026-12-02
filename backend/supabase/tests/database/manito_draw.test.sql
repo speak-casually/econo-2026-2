@@ -1,6 +1,6 @@
 -- BE-10 마니또 추첨: 자기 자신·지정 선물 상대는 피하고, 받은 수가 적은 멤버부터 준다
 begin;
-select plan(20);
+select plan(21);
 
 -- 사용자 1~30. 일반 그룹 예시는 1~5(민지·서준·하은·지호·유나), 4명 그룹은 6~9(A·B·C·D), 2명 그룹은 10~11, 분산 그룹은 12~15. 30은 그룹 1의 외부인.
 insert into auth.users (id, email)
@@ -140,6 +140,24 @@ select is((select array_agg(ok order by s)
                      join public.gift_box_contents c on c.box_id = b.id
                     group by s) t),
           array[true, true, true], 'all-manito 2, 3, 30: each gives one, receives one, never self');
+
+-- 하나의 순환: 한 사람에서 받는 사람을 따라가면 정확히 n번째에 처음으로 돌아온다
+select is((select array_agg(back_at order by s)
+             from (values (13, 3), (130, 30)) v(gn, s)
+             cross join lateral (
+               with recursive edge as (
+                 select c.sender_id, b.recipient_id from public.gift_boxes b
+                   join public.gift_box_contents c on c.box_id = b.id
+                  where b.group_id = pg_temp.g(v.gn)),
+               walk(start_id, at_id, step) as (
+                 select e.sender_id, e.recipient_id, 1
+                   from edge e where e.sender_id = (select min(sender_id::text)::uuid from edge)
+                 union all
+                 select w.start_id, e.recipient_id, w.step + 1
+                   from walk w join edge e on e.sender_id = w.at_id
+                  where w.at_id <> w.start_id and w.step < 100)
+               select min(step) as back_at from walk where at_id = start_id) t),
+          array[3, 30], 'all-manito 3, 30: assignments form a single cycle');
 
 -- 읽기 -----------------------------------------------------------------------------
 set local role authenticated;
