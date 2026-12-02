@@ -15,6 +15,7 @@ test('banned word', () => {
   expect(isBannedWord({ code: 'P0001', message: 'banned_word' })).toBe(true)
   expect(isBannedWord({ code: 'P0001', message: 'something else' })).toBe(false)
   expect(isBannedWord({ code: '42501', message: 'banned_word' })).toBe(false)
+  expect(isBannedWord({ message: 'banned_word' })).toBe(false)
 })
 
 test.each([null, undefined, 'banned_word', new Error('boom'), { code: 23505 }])('%o is no known error', (e) => {

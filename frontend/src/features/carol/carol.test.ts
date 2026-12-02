@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { pauseCarol, resumeCarol, shouldPlay, toggleCarol, type CarolState } from './carol'
+import { carolPressed, pauseCarol, resumeCarol, shouldPlay, toggleCarol, type CarolState } from './carol'
 
 const playing: CarolState = { on: true, pausedBy: new Set() }
 
@@ -31,4 +31,12 @@ test('turning the carol on while paused stays silent until the pause ends', () =
   const pausedThenOn = toggleCarol(pauseCarol(off, 'youtube'))
   expect(shouldPlay(pausedThenOn)).toBe(false)
   expect(shouldPlay(resumeCarol(pausedThenOn, 'youtube'))).toBe(true)
+})
+
+test('the bell reads pressed only when a tap would switch the carol off', () => {
+  expect(carolPressed(playing, true)).toBe(true)
+  // On but autoplay-blocked: the tap starts playback, so it is not pressed yet.
+  expect(carolPressed(playing, false)).toBe(false)
+  expect(carolPressed(pauseCarol(playing, 'youtube'), false)).toBe(true)
+  expect(carolPressed({ on: false, pausedBy: new Set() }, false)).toBe(false)
 })
