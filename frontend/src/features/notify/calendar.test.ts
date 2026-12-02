@@ -33,3 +33,8 @@ test('a later download keeps the UID and stamps the new time', () => {
   expect(uid(later)).toBe(uid(buildIcs(site, openAt, now)))
   expect(unfold(later)).toContain('DTSTAMP:20261220T000000Z')
 })
+
+test('the description shows the open time it was built for', () => {
+  const lines = unfold(buildIcs(site, new Date('2026-12-25T13:00:00+09:00'), now))
+  expect(lines).toContain(`DESCRIPTION:12/25 13:00\\, 함께 여는 크리스마스 선물\\n${site}`)
+})
