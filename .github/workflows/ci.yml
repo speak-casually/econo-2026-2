@@ -20,6 +20,7 @@ jobs:
               - '.github/workflows/ci.yml'
             functions:
               - 'backend/supabase/functions/**'
+              - 'backend/supabase/scripts/**'
               - '.github/workflows/ci.yml'
 
   db:
@@ -49,4 +50,4 @@ jobs:
           deno-version: v2.x
       # 테스트가 import하지 않는 함수 진입점의 타입 오류도 잡는다
       - run: deno check backend/supabase/functions/*/index.ts
-      - run: deno test --allow-env=KAKAO_REST_API_KEY,KAKAO_CLIENT_SECRET,SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,SITE_URL,TOKEN_ENC_KEY backend/supabase/functions/
+      - run: deno test --allow-env=KAKAO_REST_API_KEY,KAKAO_CLIENT_SECRET,SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,SITE_URL,TOKEN_ENC_KEY backend/supabase/functions/ backend/supabase/scripts/
