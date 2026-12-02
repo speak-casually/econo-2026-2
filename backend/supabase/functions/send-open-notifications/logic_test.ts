@@ -1,19 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { encryptToken, importTokenKey } from "../_shared/crypto.ts";
-import { messageFor, type LogRow, mapPool, notifyOne, selectTargets } from "./logic.ts";
-
-const logs: LogRow[] = [
-  { user_id: "sent", status: "sent", attempts: 1 },
-  { user_id: "failed", status: "failed", attempts: 1 },
-];
-
-Deno.test("all: 이미 sent인 사람은 빠진다", () => {
-  assertEquals(selectTargets(["sent", "failed", "new"], logs, "all"), ["failed", "new"]);
-});
-
-Deno.test("retry_failed: failed인 사람만", () => {
-  assertEquals(selectTargets(["sent", "failed", "new"], logs, "retry_failed"), ["failed"]);
-});
+import { messageFor, mapPool, notifyOne } from "./logic.ts";
 
 Deno.test("메시지: 멤버와 비멤버가 다르다", () => {
   assertEquals(messageFor(true), "🎁 크리스마스 선물이 열렸어요");

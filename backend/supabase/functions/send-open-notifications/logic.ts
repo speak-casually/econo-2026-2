@@ -3,16 +3,9 @@ import { decryptToken, encryptToken } from "../_shared/crypto.ts";
 import { buildMemoTemplate, refreshKakaoToken, sendKakaoMemo } from "../_shared/kakao.ts";
 
 export type Mode = "all" | "retry_failed";
-export type LogRow = { user_id: string; status: "sent" | "failed"; attempts: number };
 
 export function isMode(m: unknown): m is Mode | "purge" {
   return m === "all" || m === "retry_failed" || m === "purge";
-}
-
-// all: 아직 sent가 아닌 대상 전부, retry_failed: failed인 대상만. 이미 sent인 사람은 어느 모드에서도 빠진다.
-export function selectTargets(targets: string[], logs: LogRow[], mode: Mode): string[] {
-  const status = new Map(logs.map((l) => [l.user_id, l.status]));
-  return targets.filter((id) => mode === "all" ? status.get(id) !== "sent" : status.get(id) === "failed");
 }
 
 export function messageFor(isMember: boolean): string {

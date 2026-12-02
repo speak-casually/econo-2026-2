@@ -3,7 +3,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { importTokenKey } from "../_shared/crypto.ts";
 import { corsHeaders, json } from "../_shared/http.ts";
-import { isMode, type LogRow, mapPool, notifyOne, selectTargets } from "./logic.ts";
+import { isMode, mapPool, notifyOne } from "./logic.ts";
 
 const CONCURRENCY = 5;
 const PAGE = 1000; // PostgREST 기본 응답 한도
@@ -49,9 +49,10 @@ Deno.serve(async (req) => {
 
     const { data: targets, error: targetError } = await admin.rpc("notification_targets");
     if (targetError) throw targetError;
-    const logs = await fetchAll<LogRow>(admin, "notification_logs", "user_id, status, attempts");
-    const ids = selectTargets(targets as string[], logs, mode);
-    const attempts = new Map(logs.map((l) => [l.user_id, l.attempts]));
+    // 보내기 전에 sending으로 잡는다. 겹친 실행이나 기록 실패가 있어도 두 번 보내지 않는다.
+    const { data: claimed, error: claimError } = await admin.rpc("claim_notifications", { p_mode: mode });
+    if (claimError) throw claimError;
+    const ids = claimed as string[];
     const tokens = new Map((await fetchAll<{ user_id: string; enc_refresh_token: string; iv: string }>(
       admin, "kakao_tokens", "user_id, enc_refresh_token, iv",
     )).map((t) => [t.user_id, t]));
@@ -65,14 +66,13 @@ Deno.serve(async (req) => {
 
     const results = await mapPool(ids, CONCURRENCY, async (id) => {
       const r = await notifyOne(id, tokens.get(id), key, members.has(id), siteUrl, saveRefreshToken);
-      const { error } = await admin.from("notification_logs").upsert({
-        user_id: id,
+      const { error } = await admin.from("notification_logs").update({
         status: r.ok ? "sent" : "failed",
         error: r.ok ? null : r.error,
-        attempts: (attempts.get(id) ?? 0) + 1,
         updated_at: new Date().toISOString(),
-      });
-      if (error) console.error(error); // 기록 실패가 다른 사람 발송을 막지 않는다
+      }).eq("user_id", id);
+      // 기록 실패가 다른 사람 발송을 막지 않는다. 그 사람은 sending으로 남아 다시 보내지지 않는다.
+      if (error) console.error(error);
       return r.ok;
     });
     const sent = results.filter(Boolean).length;

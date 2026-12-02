@@ -3,7 +3,7 @@
 
 create table public.notification_logs (
   user_id    uuid primary key references auth.users (id) on delete cascade,
-  status     text not null check (status in ('sent', 'failed')),
+  status     text not null check (status in ('sending', 'sent', 'failed')),  -- sending: 보내기 전에 잡아 둔 상태
   error      text,
   attempts   int not null default 1,
   updated_at timestamptz not null default now()
@@ -26,6 +26,39 @@ $$;
 revoke execute on function public.notification_targets() from public, anon, authenticated;
 grant execute on function public.notification_targets() to postgres, service_role;
 
+-- 보낼 사람을 보내기 전에 sending으로 잡고 그 id를 돌려준다. 1인 1통을 여기서 지킨다.
+-- 두 실행이 겹쳐도 같은 행을 두 번 잡지 못한다: 뒤 실행은 앞 실행의 행 잠금을 기다린 뒤 status를 다시 보고 건너뛴다.
+-- 발송 뒤 sent/failed 기록이 실패하면 sending으로 남고 다시 잡히지 않는다(두 번 보내느니 안 보낸다). 운영자가 로그로 확인한다.
+-- all: 기록이 없거나 failed인 대상, retry_failed: failed인 대상만.
+create function public.claim_notifications(p_mode text) returns setof uuid
+  language plpgsql
+  set search_path = ''
+as $$
+begin
+  if p_mode = 'all' then
+    return query
+      insert into public.notification_logs as l (user_id, status)
+      select t.id, 'sending' from public.notification_targets() as t(id)
+      on conflict (user_id) do update
+        set status = 'sending', error = null, attempts = l.attempts + 1, updated_at = now()
+        where l.status = 'failed'
+      returning l.user_id;
+  elsif p_mode = 'retry_failed' then
+    return query
+      update public.notification_logs as l
+         set status = 'sending', error = null, attempts = l.attempts + 1, updated_at = now()
+       where l.status = 'failed'
+         and l.user_id in (select t.id from public.notification_targets() as t(id))
+      returning l.user_id;
+  else
+    raise exception 'invalid_mode';
+  end if;
+end;
+$$;
+
+revoke execute on function public.claim_notifications(text) from public, anon, authenticated;
+grant execute on function public.claim_notifications(text) to postgres, service_role;
+
 -- Cron: 12/25 12:25 KST = 12/25 03:25 UTC. 프로젝트 URL과 service_role 키는 Vault(이름 project_url, service_role_key)에서 읽는다.
 -- 시크릿이 없으면 연결한 문자열이 null이 되어 실행 때 실패할 뿐, 마이그레이션은 통과한다.
 create extension if not exists pg_cron;
@@ -41,7 +74,9 @@ select cron.schedule(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key')
     ),
-    body := '{"mode":"all"}'::jsonb
+    body := '{"mode":"all"}'::jsonb,
+    -- 기본 5초면 발송이 끝나기 전에 끊긴다. 겹쳐 실행돼도 claim_notifications가 1인 1통을 지킨다.
+    timeout_milliseconds := 300000
   );
   $cron$
 );
