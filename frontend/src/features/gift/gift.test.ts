@@ -1,11 +1,15 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import {
   addSticker,
   draftFrom,
   draftProblem,
   emptyDraft,
+  entryDraftKey,
+  forgetEntryDraft,
+  loadEntryDraft,
+  storeEntryDraft,
   GIFT_LOOK,
   GIFT_STICKER_MAX,
   giftColor,
@@ -115,6 +119,10 @@ test.each([
   ['manito_box_locked', '모두 마니또 선물은 지울 수 없어요'],
   ['manito_box_required', '마니또 선물을 먼저 만들어 주세요'],
   ['deadline_passed', '마감됐어요'],
+  ['group_full', '가득 찼어요'],
+  ['rate_limited', '잠시 후 다시 시도해 주세요'],
+  ['service_not_open', '12/21에 열려요'],
+  ['invalid_gift_box', '상자를 다시 꾸며 주세요'],
 ])('the backend code %s shows %s', (code, message) => expect(GIFT_FAILURE[giftFailure(raised(code))].message).toBe(message))
 
 test('an unknown code, a prototype key or a network error reads as failed and leaves the letter editable', () => {
@@ -128,6 +136,70 @@ test('a box error leaves the box editable; the deadline keeps the letter for cop
   expect(GIFT_FAILURE[giftFailure(raised('empty_contents'))].settled).toBe(false)
   expect(GIFT_FAILURE[giftFailure(raised('manito_box_required'))].settled).toBe(false)
   expect(GIFT_FAILURE[giftFailure(raised('deadline_passed'))].settled).toBe(true)
+})
+
+test('a recipient the backend refuses leaves the form open, so the sender can switch to manito', () => {
+  expect(GIFT_FAILURE[giftFailure(raised('invalid_recipient'))].settled).toBe(false)
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+const memoryStorage = () => {
+  const entries = new Map<string, string>()
+  return {
+    entries,
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => void entries.set(key, value),
+    removeItem: (key: string) => void entries.delete(key),
+  }
+}
+
+test('an entry box is kept per invite code and once for group create, and comes back after a reload', () => {
+  const storage = memoryStorage()
+  vi.stubGlobal('localStorage', storage)
+  const draft: GiftDraft = {
+    ...emptyDraft(),
+    boxColor: 'navy',
+    stickers: [{ id: 'star', x: 0.2, y: 0.45 }],
+    letter: '메리 크리스마스',
+    music: { videoId: 'dQw4w9WgXcQ', meta: { title: '캐롤', author: '산타' } },
+  }
+  storeEntryDraft(entryDraftKey('ab12cd34'), draft)
+  storeEntryDraft(entryDraftKey(null), { ...draft, letter: '만들기' })
+
+  expect(loadEntryDraft(entryDraftKey('ab12cd34'))).toEqual(draft)
+  expect(loadEntryDraft(entryDraftKey(null))?.letter).toBe('만들기')
+  expect(loadEntryDraft(entryDraftKey('zz99zz99'))).toBeNull()
+
+  forgetEntryDraft(entryDraftKey('ab12cd34'))
+  expect(loadEntryDraft(entryDraftKey('ab12cd34'))).toBeNull()
+  expect(loadEntryDraft(entryDraftKey(null))).not.toBeNull()
+})
+
+test('a stored entry box in another shape, or storage that throws, gives a fresh box', () => {
+  const storage = memoryStorage()
+  vi.stubGlobal('localStorage', storage)
+  storage.entries.set(entryDraftKey(null), '{"box":{"box_color":1}}')
+  expect(loadEntryDraft(entryDraftKey(null))).toBeNull()
+  storage.entries.set(entryDraftKey(null), 'not json')
+  expect(loadEntryDraft(entryDraftKey(null))).toBeNull()
+
+  vi.stubGlobal('localStorage', {
+    getItem() {
+      throw new Error('blocked')
+    },
+    setItem() {
+      throw new Error('blocked')
+    },
+    removeItem() {
+      throw new Error('blocked')
+    },
+  })
+  expect(() => storeEntryDraft(entryDraftKey(null), emptyDraft())).not.toThrow()
+  expect(loadEntryDraft(entryDraftKey(null))).toBeNull()
+  expect(() => forgetEntryDraft(entryDraftKey(null))).not.toThrow()
 })
 
 test('every gift color class has its token in index.css', () => {
