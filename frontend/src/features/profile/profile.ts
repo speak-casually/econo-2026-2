@@ -20,8 +20,11 @@ export async function uploadAvatar(userId: string, jpeg: Blob): Promise<string> 
   return path
 }
 
-// Best effort: a photo replaced or skipped after upload would otherwise stay in storage unused.
+// Best effort: a photo replaced or skipped after upload would otherwise stay in storage unused. A profile may
+// already point to it (complete_profile saved but its reply was lost), so it stays unless that is ruled out.
 export async function removeAvatar(path: string): Promise<void> {
+  const used = await supabase.from('profiles').select('id').eq('avatar_path', path).limit(1)
+  if (used.error || used.data.length > 0) return
   const { error } = await supabase.storage.from('avatars').remove([path])
   if (error) console.error('avatar remove failed', error)
 }
@@ -32,7 +35,7 @@ export async function completeProfile(nickname: string, avatarPath: string | nul
     p_nickname: nickname.trim(),
     // Generated types mark every RPC arg non-null; the function takes null for "default image".
     p_avatar_path: avatarPath as string,
-    // Until BE-16 drops this arg: Kakao users stay on the 12/25 KakaoTalk notice, as the DB default rule does.
+    // Until BE-16 drops this arg: Kakao users get the 12/25 notice on by default (FE-03, 기획 F1a-04 "기본 켜짐").
     p_kakao_notify: kakaoNotify,
   })
   if (error && raisedMessage(error) !== 'profile_exists') throw error
