@@ -1,4 +1,4 @@
-import { errorMessage } from '../../lib/errors'
+import { raisedMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import { countChars } from '../../lib/text'
 
@@ -29,5 +29,5 @@ export async function completeProfile(nickname: string, avatarPath: string | nul
     // ponytail: placeholder until the BE-01 change in #12 drops this arg; remove it then.
     p_kakao_notify: false,
   })
-  if (error && errorMessage(error) !== 'profile_exists') throw error
+  if (error && raisedMessage(error) !== 'profile_exists') throw error
 }
