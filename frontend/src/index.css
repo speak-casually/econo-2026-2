@@ -43,8 +43,8 @@
   --color-sparkle-1: var(--color-yellow-200);
   --color-sparkle-2: var(--color-yellow-300);
   --color-sparkle-3: var(--color-yellow-400);
-  --shadow-sparkle-2: 0 0 12px #fde047;
-  --shadow-sparkle-3: 0 0 20px #facc15;
+  --shadow-sparkle-2: 0 0 12px var(--color-sparkle-2);
+  --shadow-sparkle-3: 0 0 20px var(--color-sparkle-3);
   /* Kakao's brand yellow, fixed by Kakao's design guide. */
   --color-kakao: #fee500;
 }

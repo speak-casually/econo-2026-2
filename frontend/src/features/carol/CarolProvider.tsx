@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   CAROL_TRACKS,
+  carolPressed,
   CarolContext,
   loadCarolOn,
   pauseCarol,
@@ -27,8 +28,6 @@ export function CarolProvider({ children }: { children: ReactNode }) {
   // Tracks that failed to load in a row; once every track has failed, stop skipping ahead.
   const failures = useRef(0)
   const play = shouldPlay(state)
-
-  useEffect(() => saveCarolOn(state.on), [state.on])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -59,17 +58,21 @@ export function CarolProvider({ children }: { children: ReactNode }) {
   }, [play, track])
 
   // On but silent (autoplay blocked, or paused by OS media controls): the tap means "start".
+  // Saved only on a tap, so a first visit leaves no "off" behind.
   const toggle = useCallback(() => {
     const audio = audioRef.current
     if (play && audio?.paused) audio.play().catch(logPlayError)
-    else setState(toggleCarol)
-  }, [play])
+    else {
+      saveCarolOn(!state.on)
+      setState(toggleCarol)
+    }
+  }, [play, state.on])
   const pauseFor = useCallback((reason: string) => setState((s) => pauseCarol(s, reason)), [])
   const resume = useCallback((reason: string) => setState((s) => resumeCarol(s, reason)), [])
 
   const value = useMemo(
-    () => ({ on: state.on, playing, toggle, pauseFor, resume }),
-    [state.on, playing, toggle, pauseFor, resume],
+    () => ({ on: carolPressed(state, playing), playing, toggle, pauseFor, resume }),
+    [state, playing, toggle, pauseFor, resume],
   )
 
   return (

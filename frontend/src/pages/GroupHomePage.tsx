@@ -21,14 +21,14 @@ import {
 import { InviteSheet } from '../features/group/InviteSheet'
 import { Avatar } from '../features/tree/Avatar'
 import { TREE } from '../features/tree/tree'
-import { dDayLabel, fetchAppConfig, formatKst, phaseAt, type Phase } from '../lib/time'
+import { dDayLabel, fetchAppConfig, formatKst, nextPhaseChange, phaseAt, type Phase, type PhaseTimes } from '../lib/time'
 
 export type GroupHome = {
   group: Group
   myGroups: GroupSummary[]
   myManitoBoxId: string | null
   draw: Draw | null
-  phase: Phase
+  deadlineAt: Date
   openAt: Date
 }
 
@@ -38,7 +38,7 @@ export type House = {
   owner: Member | null
   boxIds: string[]
   sentBoxId: string | null
-  phase: Phase
+  deadlineAt: Date
   openAt: Date
 }
 
@@ -52,7 +52,7 @@ async function loadGroupHome(groupId: string, me: string): Promise<GroupHome | n
     fetchDraw(groupId),
   ])
   if (!group) return null
-  return { group, myGroups, myManitoBoxId: findMyManitoBox(sent, groupId), draw, phase: phaseAt(config, new Date()), openAt: config.openAt }
+  return { group, myGroups, myManitoBoxId: findMyManitoBox(sent, groupId), draw, deadlineAt: config.deadlineAt, openAt: config.openAt }
 }
 
 async function loadHouse(groupId: string, userId: string, me: string): Promise<House | null> {
@@ -64,7 +64,7 @@ async function loadHouse(groupId: string, userId: string, me: string): Promise<H
     owner,
     boxIds: owner ? await fetchReceivedBoxIds(groupId, userId) : [],
     sentBoxId: findMySentBox(sent, groupId, userId),
-    phase: phaseAt(config, new Date()),
+    deadlineAt: config.deadlineAt,
     openAt: config.openAt,
   }
 }
@@ -146,10 +146,24 @@ function GroupLoader<T>({ load, children }: { load(): Promise<T | null>; childre
   }
 }
 
+// Re-renders when the deadline or open_at passes, so a screen left open drops the gift and invite buttons on time.
+function usePhase(times: PhaseTimes): Phase {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const next = nextPhaseChange(times, now)
+    if (!next) return
+    // setTimeout overflows past ~24.8 days; waking early just schedules again.
+    const timer = setTimeout(() => setNow(new Date()), Math.min(next.getTime() - now.getTime(), 2 ** 31 - 1))
+    return () => clearTimeout(timer)
+  }, [times, now])
+  return phaseAt(times, now)
+}
+
 type Sheet = 'invite' | 'members' | null
 
 export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
-  const { group, phase } = home
+  const { group } = home
+  const phase = usePhase(home)
   const [sheet, setSheet] = useState<Sheet>(null)
   const [dLabel] = useState(() => dDayLabel(new Date()))
   const actions = homeActions(phase, group.id, home.myManitoBoxId)
@@ -309,7 +323,8 @@ function MemberSheet({ group, me, onClose }: { group: Group; me: string; onClose
 }
 
 export function HouseView({ house, me }: { house: House; me: string }) {
-  const { group, owner, phase } = house
+  const { group, owner } = house
+  const phase = usePhase(house)
   const home = `/groups/${group.id}`
 
   if (!owner)

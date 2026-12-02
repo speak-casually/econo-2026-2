@@ -1,6 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { createContext, useContext } from 'react'
-import { errorCode, errorMessage } from '../../lib/errors'
+import { errorCode, raisedMessage } from '../../lib/errors'
 import { PENDING_COLUMN_MISSING, pendingFrom, pendingRpc } from '../../lib/pending'
 import { safeReturnTo } from '../../lib/returnTo'
 import { supabase } from '../../lib/supabase'
@@ -168,7 +168,7 @@ export async function setNotifyChannel(channel: NotifyChannel, email: string): P
 export type ChannelSaveFailure = 'kakao_not_ready' | 'invalid_email' | 'profile_required' | 'deadline_passed' | 'failed'
 
 export function channelSaveFailure(e: unknown): ChannelSaveFailure {
-  const code = errorMessage(e)
+  const code = raisedMessage(e)
   return code === 'kakao_not_ready' || code === 'invalid_email' || code === 'profile_required' || code === 'deadline_passed'
     ? code
     : 'failed'

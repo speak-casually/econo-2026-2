@@ -18,23 +18,22 @@
 
 ## 설정할 것
 
-- Supabase Auth: 카카오·구글 provider, Site URL(Vercel 스테이징 주소), Redirect URLs(`<스테이징>/auth/callback`, `http://localhost:5173/auth/callback`)
+- Supabase Auth: 카카오 provider(구글은 P2), Site URL(Vercel 스테이징 주소), Redirect URLs(`<스테이징>/auth/callback`, `http://localhost:5173/auth/callback`)
 - 카카오 디벨로퍼스: Redirect URI `https://<ref>.supabase.co/auth/v1/callback`, Web 사이트 도메인에 Vercel 스테이징 주소
-- 구글 Cloud: OAuth 웹 클라이언트, 승인된 리디렉션 URI에 같은 Supabase 콜백. 동의 화면 "게시" 소요 기간 확인
 - 함수 secrets: `KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET`, `TOKEN_ENC_KEY`, `SITE_URL`
 - GitHub Secrets: `SUPABASE_ACCESS_TOKEN`, `STAGING_PROJECT_REF`, `STAGING_DB_PASSWORD`, `PROD_PROJECT_REF`, `PROD_DB_PASSWORD`
 
 ## 인터페이스
 
 - `.github/workflows/deploy-db.yml` (작업 디렉터리 `backend`)
-- `docs/ops/environments.md`: 프로젝트 ref, 주소, 콘솔에 등록한 값 목록(비밀 값 제외), 구글 게시 소요 기간
+- `docs/ops/environments.md`: 프로젝트 ref, 주소, 콘솔에 등록한 값 목록(비밀 값 제외)
 - 프론트에 넘기는 값: 스테이징 `SUPABASE_URL`, `anon key`
 
 ## 완료 조건
 
 - [ ] `develop` 머지 후 Actions 로그에 `Finished supabase db push.`와 함수 배포가 보인다.
 - [ ] 스테이징 대시보드에 BE-01~04의 테이블이 있다.
-- [ ] Vercel 스테이징 주소에서 카카오·구글 로그인이 된다(FE-02와 함께 확인).
+- [ ] Vercel 스테이징 주소에서 카카오 로그인이 된다(FE-02와 함께 확인).
 
 ## 범위 밖
 

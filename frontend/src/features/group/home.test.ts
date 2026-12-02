@@ -1,5 +1,18 @@
-import { expect, test } from 'vitest'
-import { findMySentBox, homeActions, houseAction, isUndelivered, myGroupsTarget, type SentBox } from './home'
+import { expect, test, vi } from 'vitest'
+import { supabase } from '../../lib/supabase'
+import { fetchSentBoxes, findMySentBox, homeActions, houseAction, isUndelivered, myGroupsTarget, type SentBox } from './home'
+
+vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
+
+test('fetchSentBoxes skips a box whose outside RLS hides', async () => {
+  const data = [
+    { box_id: 'seen', gift_boxes: { group_id: 'g1', kind: 'manito', recipient_id: null } },
+    { box_id: 'hidden', gift_boxes: null },
+  ]
+  const chain = { select: () => chain, eq: () => chain, then: (f: (v: unknown) => unknown) => f({ data, error: null }) }
+  vi.mocked(supabase.from).mockReturnValue(chain as never)
+  expect(await fetchSentBoxes('me')).toEqual([{ id: 'seen', groupId: 'g1', kind: 'manito', recipientId: null }])
+})
 
 const sent: SentBox[] = [
   { id: 'to-b-in-g2', groupId: 'g2', kind: 'designated', recipientId: 'b' },
