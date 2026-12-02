@@ -23,6 +23,7 @@ export function LoginPage() {
   if (session) return <Navigate to={postLoginPath(profile, returnTo)} replace />
 
   async function startKakao() {
+    setKakaoFailed(false)
     setPending(true)
     try {
       await signInWithKakao(returnTo ?? '/')
@@ -53,13 +54,20 @@ export function LoginPage() {
         </p>
       )}
       {detectInAppBrowser(navigator.userAgent) === 'kakaotalk' && (
-        <a href={kakaoExternalUrl(location.href)} className="text-center text-xs text-gray-500 underline">
+        <a href={kakaoExternalUrl(withoutError(location.href))} className="text-center text-xs text-gray-500 underline">
           다른 브라우저로 열기
         </a>
       )}
       {import.meta.env.DEV && <DevEmailLogin />}
     </main>
   )
+}
+
+// The other browser starts fresh; only returnTo carries over.
+function withoutError(href: string): string {
+  const url = new URL(href)
+  url.searchParams.delete('error')
+  return url.href
 }
 
 // Seed accounts (backend/supabase/seed.sql) can sign in locally without Kakao keys.
