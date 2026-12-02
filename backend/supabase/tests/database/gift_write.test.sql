@@ -27,7 +27,7 @@ insert into public.group_members (group_id, user_id) values
   ('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000b');
 update public.app_config set service_open_at = now() - interval '1 day';
 
--- 모두 마니또 그룹의 입장 상자(원래는 BE-08 join이 만든다)
+-- 모두 마니또 그룹의 입장 상자. 실제로는 join_group(BE-08)이 만들지만, 여기서는 BE-07 규칙만 보려고 내부 함수로 넣는다
 select public._insert_gift_box('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a', 'manito', null,
   '{"box_color":"red","ribbon_color":"gold","stickers":[],"letter":"입장 상자","photo_paths":[],"youtube_id":null}');
 
