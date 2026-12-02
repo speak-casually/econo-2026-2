@@ -74,6 +74,8 @@ RPC는 규칙 위반 시 `raise exception '<코드>'`(errcode `P0001`)를 낸다
 | `not_opened_yet` | 개봉 시각 전에 열기·선물 신고 | "12/25 12:25에 열 수 있어요" |
 | `banned_word` | 공개 카드 금칙어 | "쓸 수 없는 단어가 있어요" |
 | `target_not_found` | 없는 카드·프로필 신고 | "이미 사라진 대상이에요" |
+| `nickname_reserved` | 닉네임을 "숨김 사용자"로 정함(관리자 초기화 표시라 예약) | "쓸 수 없는 닉네임이에요" |
+| `invalid_hidden` | 관리자 카드 숨김에 true/false가 아닌 값 | (관리자 전용) |
 | `draw_before_deadline` | 마감 전 추첨 실행 | (관리자 전용) |
 | `forbidden` | 관리자 전용 기능을 일반 사용자가 호출 | (관리자 전용) |
 

@@ -9,6 +9,16 @@
 -- 사용자 단위 지표(gift_sent_rate, open_rate)는 그 유형의 그룹에 속하고 그 그룹에서 보내거나 받은 사용자만 센다.
 -- card_rate·group_join_rate는 그룹 유형과 무관해 한 줄이다.
 -- 개봉률 마감 12/25 23:59는 app_config에 전용 열이 없고 걸기 마감(tree_deadline_at)과 같은 시각이라 그 열을 쓴다.
+-- 운영자: 관리자 JWT, 또는 대시보드 SQL 편집기처럼 postgres로 직접 접속한 세션(SET ROLE 없음).
+-- 명세는 FE-17 전까지 SQL 편집기에서 이 함수들을 부른다고 한다. API 요청은 항상 SET ROLE을 거치므로 role이 'none'일 수 없다.
+create function public._is_operator() returns boolean
+  language sql stable
+  set search_path = ''
+as $$
+  select public.is_admin() or (session_user = 'postgres' and current_setting('role') = 'none');
+$$;
+revoke execute on function public._is_operator() from public, anon, authenticated;
+
 create function public.admin_metrics()
   returns table (metric text, basis text, numerator int, denominator int)
   language plpgsql
@@ -18,7 +28,7 @@ create function public.admin_metrics()
 as $$
 #variable_conflict use_column
 begin
-  if not public.is_admin() then
+  if not public._is_operator() then
     raise exception 'forbidden';
   end if;
 
@@ -93,7 +103,7 @@ create function public.admin_list_reports()
 as $$
 #variable_conflict use_column
 begin
-  if not public.is_admin() then
+  if not public._is_operator() then
     raise exception 'forbidden';
   end if;
 
@@ -134,11 +144,15 @@ create function public.admin_set_card_hidden(p_card_id uuid, p_hidden boolean) r
   set search_path = ''
 as $$
 begin
-  if not public.is_admin() then
+  if not public._is_operator() then
     raise exception 'forbidden';
   end if;
+  -- 빈 값을 false로 읽으면 실수로 숨긴 카드가 다시 보인다
+  if p_hidden is null then
+    raise exception 'invalid_hidden';
+  end if;
 
-  update public.tree_cards set hidden = coalesce(p_hidden, false) where id = p_card_id;
+  update public.tree_cards set hidden = p_hidden where id = p_card_id;
   if not found then
     raise exception 'target_not_found';
   end if;
@@ -154,11 +168,13 @@ create function public.admin_reset_profile(p_user_id uuid) returns void
   set search_path = ''
 as $$
 begin
-  if not public.is_admin() then
+  if not public._is_operator() then
     raise exception 'forbidden';
   end if;
 
+  perform set_config('app.admin_reset', 'on', true);
   update public.profiles set nickname = '숨김 사용자', avatar_path = null where id = p_user_id;
+  perform set_config('app.admin_reset', '', true);
   if not found then
     raise exception 'target_not_found';
   end if;
@@ -175,7 +191,7 @@ create function public.admin_group_status()
 as $$
 #variable_conflict use_column
 begin
-  if not public.is_admin() then
+  if not public._is_operator() then
     raise exception 'forbidden';
   end if;
 
@@ -196,3 +212,24 @@ revoke execute on function public.admin_metrics(), public.admin_list_reports(),
 grant execute on function public.admin_metrics(), public.admin_list_reports(),
   public.admin_set_card_hidden(uuid, boolean), public.admin_reset_profile(uuid), public.admin_group_status()
   to authenticated;
+
+-- '숨김 사용자'는 관리자 초기화 표시라서 사용자가 고를 수 없다. 고를 수 있으면 신고된 사람이 스스로 처리된 것처럼 보인다.
+-- admin_reset_profile만 트랜잭션 안에서 app.admin_reset을 켜고 바꾼다. complete_profile(definer)로 넣는 것도 막는다.
+create function public.reserve_hidden_nickname() returns trigger
+  language plpgsql
+  set search_path = ''
+as $$
+begin
+  if new.nickname = '숨김 사용자'
+     and (tg_op = 'INSERT' or old.nickname is distinct from new.nickname)
+     and coalesce(current_setting('app.admin_reset', true), '') <> 'on' then
+    raise exception 'nickname_reserved';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.reserve_hidden_nickname() from public, anon, authenticated;
+
+create trigger profiles_reserve_hidden_nickname
+  before insert or update of nickname on public.profiles
+  for each row execute function public.reserve_hidden_nickname();

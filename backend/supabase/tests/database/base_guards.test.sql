@@ -87,7 +87,7 @@ select lives_ok($$ update public.profiles set avatar_path = '00000000-0000-0000-
 
 -- 관리자 프로필 초기화(BE-13)는 security definer로 돌기 때문에 마감 후에도 닉네임을 바꿀 수 있어야 한다
 reset role;
-select lives_ok($$ update public.profiles set nickname = '숨김 사용자' where id = '00000000-0000-0000-0000-00000000000a' $$, 'definer role can reset nickname after deadline');
+select lives_ok($$ update public.profiles set nickname = '초기화됨' where id = '00000000-0000-0000-0000-00000000000a' $$, 'definer role can reset nickname after deadline');
 
 -- 공개 전에는 아바타도 못 올린다
 update public.app_config set service_open_at = now() + interval '1 day';

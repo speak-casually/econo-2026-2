@@ -1,6 +1,6 @@
 -- BE-13 지표와 관리자 기능: 관리자만, 지표 분자·분모, 신고 묶음, 카드 숨김, 프로필 초기화
 begin;
-select plan(43);
+select plan(50);
 
 -- 개발 DB에 남은 데이터가 지표에 섞이지 않게 비운다(롤백되므로 안전하다)
 delete from public.groups;
@@ -133,6 +133,7 @@ select is((select preview from rp where target_type = 'gift'), '30000000-0000-00
 
 -- 카드 숨김 ---------------------------------------------------------------------------------
 select lives_ok($$ select public.admin_set_card_hidden('10000000-0000-0000-0000-00000000000a', true) $$, 'admin hides card');
+select throws_ok($$ select public.admin_set_card_hidden('10000000-0000-0000-0000-00000000000a', null) $$, 'P0001', 'invalid_hidden', 'null hidden rejected, card stays hidden');
 select is((select hidden from public.admin_list_reports() where target_type = 'card'), true, 'list shows hidden');
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -151,6 +152,27 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select lives_ok($$ select public.admin_reset_profile('00000000-0000-0000-0000-00000000000a') $$, 'admin resets profile after deadline');
 select is((select nickname from public.profiles where id = '00000000-0000-0000-0000-00000000000a'), '숨김 사용자', 'nickname reset');
 select is((select avatar_path from public.profiles where id = '00000000-0000-0000-0000-00000000000a'), null, 'avatar cleared');
+
+select is((select hidden from public.admin_list_reports() where target_type = 'profile'), false, 'reported profile not hidden before reset');
+select lives_ok($$ select public.admin_reset_profile('00000000-0000-0000-0000-00000000000d') $$, 'admin resets reported profile');
+select is((select hidden from public.admin_list_reports() where target_type = 'profile'),
+          true, 'reset profile shows hidden');
+
+-- 사용자는 '숨김 사용자'를 고를 수 없다 (스스로 처리된 것처럼 보이는 것을 막는다)
+reset role;
+update public.app_config set deadline_at = now() + interval '1 day';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
+select throws_ok($$ update public.profiles set nickname = '숨김 사용자' where id = auth.uid() $$, 'P0001', 'nickname_reserved', 'user cannot take reserved nickname');
+reset role;
+select throws_ok($$ insert into public.profiles (id, nickname) values (gen_random_uuid(), '숨김 사용자') $$,
+                 'P0001', 'nickname_reserved', 'reserved nickname rejected on insert too');
+
+-- 대시보드 SQL 편집기(postgres, SET ROLE 없음, JWT 없음)에서도 부를 수 있다
+select set_config('request.jwt.claims', '', true);
+select lives_ok($$ select * from public.admin_metrics() $$, 'SQL editor session can call admin_metrics');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e","role":"authenticated","app_metadata":{"role":"admin"}}', true);
 
 -- 그룹 현황 ---------------------------------------------------------------------------------
 select is((select row(name, member_count, box_count, manito_count, drawn_at is not null)::text
