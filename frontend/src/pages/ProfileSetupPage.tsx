@@ -5,13 +5,14 @@ import {
   AVATAR_MAX_EDGE,
   completeProfile,
   NICKNAME_MAX,
+  removeAvatar,
   uploadAvatar,
   validateNickname,
 } from '../features/profile/profile'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
 import { resizeImage } from '../lib/image'
 import { safeReturnTo } from '../lib/returnTo'
-import { countChars } from '../lib/text'
+import { countChars, firstChar } from '../lib/text'
 
 // path is set once uploaded, so a retry after a failed save does not upload the same photo twice.
 type Photo = { blob: Blob; url: string; path: string | null }
@@ -40,6 +41,7 @@ export function ProfileSetupPage() {
   if (!session) return null
   if (profile) return <Navigate to={returnTo} replace />
   const userId = session.user.id
+  const kakaoNotify = session.user.app_metadata.provider === 'kakao'
 
   const problem = validateNickname(nickname)
   const busy = submit.status === 'saving' || photoBusy
@@ -52,6 +54,7 @@ export function ProfileSetupPage() {
     setPhotoBusy(true)
     try {
       const blob = await resizeImage(file, AVATAR_MAX_EDGE)
+      if (photo?.path) void removeAvatar(photo.path)
       setPhoto({ blob, url: URL.createObjectURL(blob), path: null })
       setSubmit({ status: 'idle' })
     } catch (err) {
@@ -63,6 +66,7 @@ export function ProfileSetupPage() {
   }
 
   function skipPhoto() {
+    if (photo?.path) void removeAvatar(photo.path)
     setPhoto(null)
     setSubmit({ status: 'idle' })
   }
@@ -83,7 +87,7 @@ export function ProfileSetupPage() {
       }
     }
     try {
-      await completeProfile(nickname, avatarPath)
+      await completeProfile(nickname, avatarPath, kakaoNotify)
       await refreshProfile()
       navigate(returnTo, { replace: true })
     } catch (err) {
@@ -105,7 +109,7 @@ export function ProfileSetupPage() {
 
       <section className="flex flex-col items-center gap-3">
         <span className="flex size-24 items-center justify-center overflow-hidden rounded-full bg-red-100 text-3xl font-semibold text-red-700">
-          {photo ? <img src={photo.url} alt="고른 프로필 사진" className="size-full object-cover" /> : (nickname.trim()[0] ?? '🎁')}
+          {photo ? <img src={photo.url} alt="고른 프로필 사진" className="size-full object-cover" /> : (firstChar(nickname) ?? '🎁')}
         </span>
         <div className="flex gap-2">
           <label

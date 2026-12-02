@@ -40,6 +40,11 @@ export async function loadProfile(userId: string): Promise<ProfileLoad> {
   return { userId, status: 'ready', profile }
 }
 
+// Only an error from refreshing a loaded profile keeps the old one, so the screen stays up.
+export function refreshedLoad(prev: ProfileLoad | null, next: ProfileLoad): ProfileLoad {
+  return next.status === 'error' && prev?.status === 'ready' && prev.profile && prev.userId === next.userId ? prev : next
+}
+
 // session is undefined until the first auth event says whether anyone is signed in.
 export function authView(session: Session | null | undefined, load: ProfileLoad | null) {
   const userId = session?.user.id
