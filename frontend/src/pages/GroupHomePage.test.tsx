@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { NotifySheetContext } from '../features/notify/notify'
 import type { Phase } from '../lib/time'
 import { GroupHomeView, HouseView, type GroupHome } from './GroupHomePage'
@@ -88,6 +88,8 @@ test('a house draws each box in its own colors, with no count', () => {
 })
 
 test('with nowhere to send the 12/25 notice, the banner offers the calendar and the notify sheet', () => {
+  // openAt here is not ICS_OPEN_AT, so the calendar link is a data: file built for location.origin.
+  vi.stubGlobal('location', { origin: 'https://gift.example' })
   const sheet = { open: async () => true, closes: 0 }
   const shown = text(
     <NotifySheetContext value={sheet}>
@@ -96,4 +98,5 @@ test('with nowhere to send the 12/25 notice, the banner offers the calendar and 
   )
   expect(shown).toContain('캘린더에 추가')
   expect(shown).toContain('알림 받을 곳 정하기')
+  vi.unstubAllGlobals()
 })
