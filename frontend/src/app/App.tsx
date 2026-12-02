@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { createBrowserRouter } from 'react-router'
 import { RequireAuth, RequireProfile } from '../auth/guards'
 import { AuthCallbackPage } from '../pages/AuthCallbackPage'
+import { HomePage } from '../pages/HomePage'
 import { LoginPage } from '../pages/LoginPage'
 import { Layout } from './Layout'
 import { NotFound, Placeholder } from './pages'
@@ -17,7 +18,7 @@ const guard: Record<Access, (element: ReactNode) => ReactNode> = {
 
 // Every route from frontend/spec/README.md; each FE task swaps its placeholder for the real screen.
 const screens: { path: string; access: Access; element: ReactNode }[] = [
-  { path: '/', access: 'public', element: <Placeholder name="홈" /> },
+  { path: '/', access: 'public', element: <HomePage /> },
   { path: '/login', access: 'public', element: <LoginPage /> },
   { path: '/auth/callback', access: 'public', element: <AuthCallbackPage /> },
   { path: '/profile/setup', access: 'auth', element: <Placeholder name="프로필 설정" /> },
