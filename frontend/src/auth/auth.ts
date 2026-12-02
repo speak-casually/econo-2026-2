@@ -53,6 +53,7 @@ export function authView(session: Session | null | undefined, load: ProfileLoad 
 }
 
 const KAKAO_TOKEN_SENT = 'kakaoTokenSent'
+const KAKAO_MESSAGE_CONSENT = 'kakaoMessageConsent'
 
 // Only a hash is kept so a second copy of the refresh token does not outlive the session in localStorage.
 const tokenHash = async (token: string): Promise<string> => {
@@ -60,14 +61,17 @@ const tokenHash = async (token: string): Promise<string> => {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-// Returns talk_message consent, or null when the session is not a fresh Kakao login or the save failed.
+// Returns talk_message consent from the last save of this token, or null when the session has no Kakao token or the save failed.
 export async function saveKakaoToken(session: Session): Promise<boolean | null> {
   const refresh_token = session.provider_refresh_token
   if (!refresh_token || session.user.app_metadata.provider !== 'kakao') return null
   // SIGNED_IN also fires on session restore and tab refocus with the same token; a stale resend could
   // overwrite a newer token saved from another device.
   const hash = await tokenHash(refresh_token)
-  if (localStorage.getItem(KAKAO_TOKEN_SENT) === hash) return null
+  if (localStorage.getItem(KAKAO_TOKEN_SENT) === hash) {
+    const consent = localStorage.getItem(KAKAO_MESSAGE_CONSENT)
+    return consent === null ? null : consent === 'true'
+  }
   const { data, error } = await supabase.functions.invoke<{ talk_message: boolean }>(
     'save-kakao-token',
     { body: { refresh_token } },
@@ -77,7 +81,13 @@ export async function saveKakaoToken(session: Session): Promise<boolean | null> 
     return null
   }
   localStorage.setItem(KAKAO_TOKEN_SENT, hash)
+  localStorage.setItem(KAKAO_MESSAGE_CONSENT, String(data.talk_message))
   return data.talk_message
+}
+
+export function forgetKakaoToken(): void {
+  localStorage.removeItem(KAKAO_TOKEN_SENT)
+  localStorage.removeItem(KAKAO_MESSAGE_CONSENT)
 }
 
 export async function signInWithKakao(returnTo: string): Promise<void> {
@@ -99,3 +109,7 @@ export const postLoginPath = (profile: Profile | null, returnTo: string | null):
   if (profile) return target
   return target === '/' ? '/profile/setup' : `/profile/setup?returnTo=${encodeURIComponent(target)}`
 }
+
+// Supabase reports a failed or cancelled OAuth login as ?error= or #error= on the callback URL.
+export const authErrorFrom = ({ search, hash }: { search: string; hash: string }): boolean =>
+  new URLSearchParams(search).has('error') || new URLSearchParams(hash.slice(1)).has('error')
