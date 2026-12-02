@@ -5,6 +5,7 @@ import { PENDING_COLUMN_MISSING, pendingFrom, pendingRpc } from '../../lib/pendi
 import { safeReturnTo } from '../../lib/returnTo'
 import { supabase } from '../../lib/supabase'
 import { countChars } from '../../lib/text'
+import { phaseAt, type PhaseTimes } from '../../lib/time'
 
 export type NotifyChannel = 'kakao' | 'email'
 
@@ -117,11 +118,12 @@ async function connectKakaoMessage(code: string, redirectUri: string): Promise<C
   return CONNECT_FAILURE.get(reason) ?? 'failed'
 }
 
-// Kakao's answer counts only when its state matches the one this tab stored before leaving.
+// Kakao's answer counts only when its state matches the one this tab stored before leaving. fromSheet is false
+// when no trip was stored, so the callback was not reached from the sheet and should not reopen it.
 export async function finishKakaoConsent(
   search: string,
   origin: string,
-): Promise<{ to: string; returnState: unknown; outcome: ConsentOutcome }> {
+): Promise<{ to: string; returnState: unknown; outcome: ConsentOutcome; fromSheet: boolean }> {
   const trip = takeConsentTrip()
   const params = new URLSearchParams(search)
   const code = params.get('code')
@@ -135,7 +137,7 @@ export async function finishKakaoConsent(
         console.error('connect-kakao-message threw', e)
         return 'failed'
       })
-  return { to: safeReturnTo(trip?.returnTo ?? null), returnState: trip?.returnState, outcome }
+  return { to: safeReturnTo(trip?.returnTo ?? null), returnState: trip?.returnState, outcome, fromSheet: trip !== null }
 }
 
 // null while BE-01 has not added the columns: with nowhere to save a channel, nobody is asked.
@@ -150,6 +152,10 @@ export async function fetchNotifySettings(userId: string): Promise<NotifySetting
   if (error) throw error
   return data && { channel: data.notify_channel, email: data.notify_email }
 }
+
+// FE-18: the required sheet asks only while no channel is saved and the boxes have not opened.
+export const requiredSheetSkips = (settings: NotifySettings, config: PhaseTimes, now: Date): boolean =>
+  settings.channel !== null || phaseAt(config, now) === 'opened'
 
 export async function fetchKakaoReady(): Promise<boolean> {
   const { data, error } = await pendingRpc('kakao_message_ready', {})

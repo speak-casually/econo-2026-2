@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { finishKakaoConsent, useNotifySheet } from '../features/notify/notify'
 
 // Kakao sends the user here after the 권한 허용 consent screen. Every outcome, success or failure, goes back to
-// the screen the sheet was on and reopens the sheet, which shows the outcome.
+// the screen the sheet was on and reopens the sheet, which shows the outcome. Without a stored trip it goes home.
 export function KakaoConsentCallbackPage() {
   const navigate = useNavigate()
   const openNotifySheet = useNotifySheet()
@@ -13,9 +13,9 @@ export function KakaoConsentCallbackPage() {
   useEffect(() => {
     if (started.current) return
     started.current = true
-    finishKakaoConsent(location.search, location.origin).then(({ to, returnState, outcome }) => {
+    finishKakaoConsent(location.search, location.origin).then(({ to, returnState, outcome, fromSheet }) => {
       navigate(to, { replace: true, state: returnState })
-      openNotifySheet({ consent: outcome, returnState })
+      if (fromSheet) void openNotifySheet({ consent: outcome, returnState })
     })
   }, [navigate, openNotifySheet])
 

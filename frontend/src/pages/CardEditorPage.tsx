@@ -96,6 +96,7 @@ export function CardEditorPage() {
 }
 
 function CardEditor({ id, userId }: { id: string | undefined; userId: string }) {
+  const location = useLocation()
   const [load, setLoad] = useState<EditorLoad>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
@@ -143,7 +144,8 @@ function CardEditor({ id, userId }: { id: string | undefined; userId: string }) 
         </main>
       )
     case 'redirect':
-      return <Navigate to={load.to} replace />
+      // Keep a carried draft: /cards/new sends to the card another tab made, which then resumes the save.
+      return <Navigate to={load.to} replace state={location.state} />
     case 'ready':
       return <CardForm card={load.card} userId={userId} prompt={load.prompt} />
   }
