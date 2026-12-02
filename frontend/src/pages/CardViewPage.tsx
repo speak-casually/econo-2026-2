@@ -21,11 +21,13 @@ import {
 import { CardPreview } from '../features/tree/CardPreview'
 import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, stepDeck, type Deck } from '../features/tree/card'
 import { errorCode } from '../lib/errors'
+import { fetchAppConfig, reactionsClosed } from '../lib/time'
 
 type ViewLoad = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ready'; card: TreeCard }
 
 const FAILED = SAVE_FAILURE_MESSAGE.failed
 const DECK_SIZE = 50
+const LIKES_CLOSED = '좋아요는 마감됐어요'
 
 // The order ‹ › walk rides in history state; a fresh visit or a stale state builds a new one on the first press.
 function useCarriedDeck(cardId: string): Deck | null {
@@ -207,12 +209,25 @@ function CardDetail({ card }: { card: TreeCard }) {
   const [likeCount, setLikeCount] = useState(card.likeCount)
   const [likeBusy, setLikeBusy] = useState(false)
   const [likersVersion, setLikersVersion] = useState(0)
+  // Unknown until app_config loads; the server still rejects late likes if it never does.
+  const [reactDeadline, setReactDeadline] = useState<Date | null>(null)
+  const [likesClosed, setLikesClosed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   // One notice line: the latest like, report, move or delete result wins.
   const cardReport = useReport(card.id, 'card', card.id, setNotice)
   const sheet = useRef<HTMLDialogElement>(null)
   const carried = useCarriedDeck(card.id)
+
+  useEffect(() => {
+    fetchAppConfig().then(
+      (config) => {
+        setReactDeadline(config.reactDeadlineAt)
+        if (reactionsClosed(new Date(), config.reactDeadlineAt)) closeLikes()
+      },
+      (e) => console.error('app config load failed', e),
+    )
+  }, [])
 
   useEffect(() => {
     if (!userId) return
@@ -230,7 +245,14 @@ function CardDetail({ card }: { card: TreeCard }) {
     }
   }, [card.id, userId])
 
+  function closeLikes() {
+    setLikesClosed(true)
+    setNotice(LIKES_CLOSED)
+  }
+
   async function toggleLike() {
+    // A page left open past the deadline closes on the next press.
+    if (reactDeadline && reactionsClosed(new Date(), reactDeadline)) return closeLikes()
     const uid = requireLogin()
     if (!uid || liked === null) return
     const next = !liked
@@ -326,7 +348,7 @@ function CardDetail({ card }: { card: TreeCard }) {
           onClick={toggleLike}
           aria-pressed={liked ?? false}
           aria-label={`좋아요 ${likeCount}개`}
-          disabled={authLoading || likeBusy || (!!userId && liked === null)}
+          disabled={likesClosed || authLoading || likeBusy || (!!userId && liked === null)}
           className={`rounded-full border px-3 py-1.5 text-sm disabled:opacity-50 ${liked ? 'border-red-600 text-red-600' : ''}`}
         >
           {liked ? '♥' : '♡'} {likeCount}

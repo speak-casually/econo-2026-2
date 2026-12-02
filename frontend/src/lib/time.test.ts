@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dDayKst, msUntilNextKstDay } from './time'
+import { dDayKst, msUntilNextKstDay, reactionsClosed } from './time'
 
 test.each([
   ['2026-12-20T15:00:00Z', 4],
@@ -18,3 +18,9 @@ test.each([
   ['2026-12-20T15:00:00Z', 24 * 60 * 60 * 1000],
   ['2026-12-20T03:00:00Z', 12 * 60 * 60 * 1000],
 ])('msUntilNextKstDay(%s) = %i', (iso, ms) => expect(msUntilNextKstDay(new Date(iso))).toBe(ms))
+
+test('좋아요는 반응 마감 시각부터 닫힌다', () => {
+  const deadline = new Date('2026-12-31T23:59:00+09:00')
+  expect(reactionsClosed(new Date('2026-12-31T23:58:59+09:00'), deadline)).toBe(false)
+  expect(reactionsClosed(deadline, deadline)).toBe(true)
+})

@@ -40,3 +40,6 @@ const CHRISTMAS = new Date('2026-12-25T00:00:00+09:00')
 
 export const dDayKst = (now: Date, target: Date = CHRISTMAS): number => kstDay(target) - kstDay(now)
 export const msUntilNextKstDay = (now: Date): number => DAY_MS - ((now.getTime() + KST_OFFSET_MS) % DAY_MS)
+
+// Likes (and later thank-you replies) close at react_deadline_at; the like RLS uses the same `now() < deadline`.
+export const reactionsClosed = (now: Date, reactDeadlineAt: Date): boolean => now >= reactDeadlineAt
