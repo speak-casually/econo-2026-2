@@ -1,7 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from './database.types'
 
-export const supabase = createClient<Database>(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY,
-)
+const url = import.meta.env.VITE_SUPABASE_URL
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+if (!url || !anonKey) {
+  throw new Error('VITE_SUPABASE_URL과 VITE_SUPABASE_ANON_KEY를 frontend/.env에 넣어 주세요.')
+}
+
+export const supabase = createClient<Database>(url, anonKey)
