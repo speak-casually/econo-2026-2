@@ -15,7 +15,7 @@
 ## 준비
 
 ```bash
-# backend/ 에서. 프로젝트 ref는 environments.md (스테이징 zuelutgquumulkzmyady)
+# 레포 루트에서(아래 경로는 모두 루트 기준). 프로젝트 ref는 environments.md (스테이징 zuelutgquumulkzmyady)
 export REF=<project-ref>
 export SUPABASE_URL=https://$REF.supabase.co
 export SUPABASE_SERVICE_ROLE_KEY=<대시보드 Settings > API의 service_role key>   # 셸 기록에 남기지 않는다
@@ -49,7 +49,11 @@ select (select count(*) from auth.users) users, (select count(*) from public.gro
        (select count(*) from storage.objects where bucket_id in ('avatars','gift-photos','card-images')) files;
 ```
 
-사용자를 지우면 외래 키 cascade로 나머지 데이터가 지워지고, 멤버가 0명이 된 그룹은 트리거로 지워진다. `storage.objects`를 SQL로 지우지 않는 이유: 파일이 스토리지에 남거나 막힐 수 있어서다. 이어서 첫 카드를 준비한다(관리자 계정으로 로그인해 건다).
+사용자를 지우면 외래 키 cascade로 나머지 데이터가 지워지고, 멤버가 0명이 된 그룹은 트리거로 지워진다. `storage.objects`를 SQL로 지우지 않는 이유: 파일이 스토리지에 남거나 막힐 수 있어서다. 관리자 계정도 함께 지워진다. 첫 카드를 준비하기 전에 관리자가 앱에 다시 로그인해 계정을 만든 뒤, SQL 편집기에서 관리자 권한을 다시 준다(공개 전이라 관리자가 아니면 프로필도 못 만든다):
+```sql
+update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = '<관리자 이메일>';
+```
+권한은 다음 로그인(토큰 갱신)부터 적용된다. 로그아웃 후 다시 로그인하고 첫 카드를 건다.
 
 ## 신고 확인·처리 (12/21부터 10:00·22:00)
 
@@ -69,7 +73,7 @@ select * from public.admin_metrics();                           -- 지표
 
 마감(`deadline_at`) 전에는 `run_draw()`가 `draw_before_deadline`으로 거부한다. 12/25 01:00까지 끝낸다.
 
-**1. 백업** (`backend/` 에서. 원격 DB 비밀번호는 STAGING_DB_PASSWORD 등 팀 금고에 있다)
+**1. 백업** (레포 루트에서. 원격 DB 비밀번호는 STAGING_DB_PASSWORD 등 팀 금고에 있다)
 
 ```bash
 export SUPABASE_DB_PASSWORD=<db password>
@@ -111,10 +115,12 @@ select count(*) from public.gift_boxes b join public.gift_box_contents c on c.bo
 ```sql
 select seed from public.draws where group_id = '<group uuid>';   -- 지우기 전에 시드를 적어 둔다
 ```
+SQL 편집기에서 `backend/supabase/scripts/draw_undo.sql`을 붙여 넣고 `:group_id`를 `'<group uuid>'`로 바꿔 실행한다(한 트랜잭션).
+psql로 할 때는 대시보드 Settings > Database의 연결 문자열을 쓴다:
 ```bash
-psql "$DB_URL" -v group_id="'<group uuid>'" -f backend/supabase/scripts/draw_undo.sql   # 한 트랜잭션
+psql "<connection string>" -v group_id="'<group uuid>'" -f backend/supabase/scripts/draw_undo.sql
 ```
-SQL 편집기에서는 `draw_undo.sql`의 `:group_id`를 `'<group uuid>'`로 바꿔 붙여 넣는다. 다시 추첨한다.
+스크립트는 다른 그룹이 추첨 전 상태이거나(`other_group_undrawn`) 이미 연 상자가 있으면(`already_opened`) 아무것도 바꾸지 않고 멈춘다. 한 번에 한 그룹만 되돌리고 바로 다시 추첨한다. `run_draw(시드)`는 추첨 기록이 없는 모든 그룹에 같은 시드를 쓰기 때문이다. 다시 추첨한다.
 ```sql
 select * from public.run_draw(<적어 둔 시드>);   -- draws 행이 없는 그룹만 추첨된다
 ```
@@ -137,7 +143,7 @@ curl -sS -X POST "$SUPABASE_URL/functions/v1/send-open-notifications" \
   -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H 'Content-Type: application/json' \
   -d '{"mode":"retry_failed"}'
 
-# Cron이 안 돌았을 때: 아직 sent가 아닌 대상 전부
+# Cron이 안 돌았을 때: 기록이 없거나 failed인 대상 (sent·sending은 빠진다)
 curl -sS -X POST "$SUPABASE_URL/functions/v1/send-open-notifications" \
   -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H 'Content-Type: application/json' \
   -d '{"mode":"all"}'
@@ -172,7 +178,7 @@ curl -sS -X DELETE "$SUPABASE_URL/auth/v1/admin/users/$UID_" \
 select count(*) from auth.users where id = '<uid>';   -- 0
 select count(*) from storage.objects where name like '<uid>/%';   -- 0
 ```
-남은 영향: 이 사용자가 보낸 선물은 겉과 속이 함께 지워지고, 만든 그룹은 남지만 `created_by`가 비워진다. 추첨 전에 지우면 추첨 대상에서 빠진다. 추첨 후에는 그 사람이 받을 선물이 미전달이 되므로 필요하면 해당 그룹만 되돌린다.
+남은 영향: 이 사용자가 보낸 선물은 겉과 속이 함께 지워지고, 만든 그룹은 남지만 `created_by`가 비워진다. 추첨 전에 지우면 추첨 대상에서 빠진다. 추첨 후에 지우면 그 사람에게 배정된 상자는 `recipient_id` 연쇄 삭제로 겉과 속이 함께 사라진다. 미전달이 되는 것이 아니라 보낸 사람의 선물이 없어지고, 추첨을 되돌려도 돌아오지 않는다. 추첨 후 삭제 요청은 개봉(12/25 12:25) 뒤로 미룰 수 있는지 먼저 요청자에게 묻는다.
 
 ## 1/31 전체 파기
 

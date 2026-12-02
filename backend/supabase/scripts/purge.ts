@@ -17,29 +17,33 @@ async function call(f: typeof fetch, env: Env, path: string, init: RequestInit =
 
 // 폴더(id가 null)는 안으로 들어가며 모든 파일 경로를 모은다. 버킷이 없으면 null.
 async function listBucket(f: typeof fetch, env: Env, bucket: string): Promise<string[] | null> {
+  // 없는 버킷도 목록 API는 200 []을 돌려주므로 버킷 조회로 먼저 확인한다(실제 Storage는 400 NoSuchBucket).
+  // card-images는 BE-15 전에는 없을 수 있다.
+  const head = await call(f, env, `/storage/v1/bucket/${bucket}`);
+  if (!head.ok) {
+    const text = await head.text();
+    if (/not.?found|NoSuchBucket/i.test(text)) return null;
+    throw new Error(`bucket ${bucket}: ${head.status} ${text}`);
+  }
   const out: string[] = [];
-  const walk = async (prefix: string): Promise<boolean> => {
+  const walk = async (prefix: string): Promise<void> => {
     for (let offset = 0; ; offset += PAGE) {
       const res = await call(f, env, `/storage/v1/object/list/${bucket}`, {
         method: "POST",
         body: JSON.stringify({ prefix, limit: PAGE, offset }),
       });
-      if (!res.ok) {
-        // 없는 버킷은 404 또는 본문에 "not found". card-images는 BE-15 전에는 없을 수 있다.
-        const text = await res.text();
-        if (res.status === 404 || /not.?found/i.test(text)) return false;
-        throw new Error(`list ${bucket}/${prefix}: ${res.status} ${text}`);
-      }
+      if (!res.ok) throw new Error(`list ${bucket}/${prefix}: ${res.status} ${await res.text()}`);
       const items: { name: string; id: string | null }[] = await res.json();
       for (const it of items) {
         const p = prefix ? `${prefix}/${it.name}` : it.name;
         if (it.id === null) await walk(p);
         else out.push(p);
       }
-      if (items.length < PAGE) return true;
+      if (items.length < PAGE) return;
     }
   };
-  return (await walk("")) ? out : null;
+  await walk("");
+  return out;
 }
 
 async function listUserIds(f: typeof fetch, env: Env): Promise<string[]> {

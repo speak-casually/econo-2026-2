@@ -16,10 +16,17 @@ function fake(userCount: number) {
     const url = String(input);
     const method = init?.method ?? "GET";
     calls.push(`${method} ${url.replace("http://t", "")}`);
+    const bucket = url.match(/storage\/v1\/bucket\/([^/]+)$/);
+    if (bucket) {
+      // 실제 Storage처럼 없는 버킷은 400 NoSuchBucket, 목록 API는 없는 버킷에도 200 []
+      return tree[bucket[1]]
+        ? Response.json({ id: bucket[1] })
+        : new Response(JSON.stringify({ error: "Bucket not found", code: "NoSuchBucket" }), { status: 400 });
+    }
     const list = url.match(/object\/list\/([^/]+)$/);
     if (list) {
       const b = tree[list[1]];
-      if (!b) return new Response(JSON.stringify({ message: "Bucket not found" }), { status: 404 });
+      if (!b) return Response.json([]);
       const { prefix, limit, offset } = JSON.parse(init!.body as string);
       return Response.json((b[prefix] ?? []).slice(offset, offset + limit));
     }
