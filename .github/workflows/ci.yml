@@ -49,4 +49,4 @@ jobs:
           deno-version: v2.x
       # 테스트가 import하지 않는 함수 진입점의 타입 오류도 잡는다
       - run: deno check backend/supabase/functions/*/index.ts
-      - run: deno test backend/supabase/functions/
+      - run: deno test --allow-env=KAKAO_REST_API_KEY,KAKAO_CLIENT_SECRET backend/supabase/functions/
