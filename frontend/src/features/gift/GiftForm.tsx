@@ -5,13 +5,14 @@ import { FEATURES } from '../../config'
 import { resizeImage } from '../../lib/image'
 import { countChars } from '../../lib/text'
 import type { Member } from '../group/home'
-import { fetchNotifySettings, notifyPromptTiming, useNotifySheet, type NotifyPrompt } from '../notify/notify'
+import { useNotifySheet, type NotifyPrompt } from '../notify/notify'
 import { CopyLetter } from '../tree/CopyLetter'
 import { deleteGift, lookupYoutube, placeGift, updateGift, uploadGiftPhoto } from './api'
 import {
   addSticker,
   DRAFT_PROBLEM_MESSAGE,
   draftProblem,
+  forgetEntryDraft,
   GIFT_FAILURE,
   GIFT_LETTER_MAX,
   GIFT_LOOK,
@@ -19,6 +20,8 @@ import {
   GIFT_PHOTO_MAX,
   GIFT_STICKER_MAX,
   giftFailure,
+  loadEntryDraft,
+  storeEntryDraft,
   toGiftBoxInput,
   YOUTUBE_FAILURE_MESSAGE,
   youtubeThumbnail,
@@ -34,6 +37,8 @@ import { GiftBoxArt } from './GiftBoxArt'
 
 // new and edit save through BE-07's RPCs and return to the group. entry is the all-manito box made before
 // create_group or join_group: submit runs that call with the box and moves on, and throws to keep the user here.
+// The entry box is kept in the browser under draftKey until it goes through or the deadline refuses it (F8-10);
+// the caller asks for the notify channel once its own screens are done.
 // ponytail: the caller shows entry mode as a step in its own state, so the browser back button leaves that page
 // instead of returning to its form; push a history entry for the step if testers trip on it.
 export type EditorMode =
@@ -48,7 +53,7 @@ export type EditorMode =
       deletable: boolean
       prompt: NotifyPrompt
     }
-  | { kind: 'entry'; submit(box: GiftBoxInput): Promise<void>; cancel(): void }
+  | { kind: 'entry'; draftKey: string; deadlineMessage: string; submit(box: GiftBoxInput): Promise<void>; cancel(): void }
 
 // What the notify sheet hands back through router state after a trip to Kakao's consent screen.
 export type CarriedGift = { kind: GiftKind; box: GiftBoxInput }
@@ -88,7 +93,7 @@ export function GiftForm({
   const location = useLocation()
   const openNotifySheet = useNotifySheet()
   const userId = useAuth().session?.user.id ?? ''
-  const [draft, setDraft] = useState(initial)
+  const [draft, setDraft] = useState(() => (mode.kind === 'entry' && loadEntryDraft(mode.draftKey)) || initial)
   const [kind, setKind] = useState(initialKind)
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
   const [tab, setTab] = useState<Tab>('letter')
@@ -102,6 +107,10 @@ export function GiftForm({
     photos.current = draft.photos
   })
   useEffect(() => () => photos.current.forEach(revokePreview), [])
+  const draftKey = mode.kind === 'entry' ? mode.draftKey : null
+  useEffect(() => {
+    if (draftKey) storeEntryDraft(draftKey, draft)
+  }, [draftKey, draft])
 
   // save waits on the sheet the consent callback reopened, then saves. The state is cleared so a reload or a
   // revisit does not bring the box back.
@@ -213,30 +222,22 @@ export function GiftForm({
     try {
       if (mode.kind === 'entry') {
         await mode.submit(box)
-      } else {
-        if (mode.kind === 'new') await placeGift(mode.groupId, kind, recipient?.userId ?? null, box)
-        else await updateGift(mode.boxId, box)
-        navigate(done, { replace: true })
+        forgetEntryDraft(mode.draftKey)
+        return
       }
+      if (mode.kind === 'new') await placeGift(mode.groupId, kind, recipient?.userId ?? null, box)
+      else await updateGift(mode.boxId, box)
+      navigate(done, { replace: true })
     } catch (e) {
       console.error('gift save failed', e)
       const reason = giftFailure(e)
+      // F5-03, F6-05: the deadline drops the stored entry box; a full group keeps it.
+      if (mode.kind === 'entry' && reason === 'deadline_passed') forgetEntryDraft(mode.draftKey)
       if (GIFT_FAILURE[reason].settled) setTab('letter')
       setSubmit({ status: 'failed', reason })
       return
     }
-    // Entry mode asks only once the create or join went through (FE-10), the way a first save asks.
-    const after =
-      mode.kind === 'entry'
-        ? await fetchNotifySettings(userId).then(
-            (s) => s && notifyPromptTiming({ channel: s.channel, beforeOpen: true, hasSaved: false }),
-            (e: unknown) => {
-              console.error('notify settings load failed', e)
-              return null
-            },
-          )
-        : mode.prompt
-    if (after === 'after_save') void openNotifySheet()
+    if (mode.prompt === 'after_save') void openNotifySheet()
   }
 
   async function remove() {
@@ -252,7 +253,10 @@ export function GiftForm({
   }
 
   const letterLength = countChars(draft.letter.trim())
-  const failure = submit.status === 'failed' ? GIFT_FAILURE[submit.reason].message : null
+  const failure =
+    submit.status !== 'failed' ? null
+    : mode.kind === 'entry' && submit.reason === 'deadline_passed' ? mode.deadlineMessage
+    : GIFT_FAILURE[submit.reason].message
 
   return (
     <main className="flex flex-col gap-5 px-4 pb-8">

@@ -1,5 +1,5 @@
 import type { PostgrestSingleResponse, SupabaseClient } from '@supabase/supabase-js'
-import type { GiftBoxInput, GiftKind } from '../features/gift/gift'
+import type { GiftKind } from '../features/gift/gift'
 import type { Database } from './database.types'
 import { supabase } from './supabase'
 
@@ -7,33 +7,6 @@ import { supabase } from './supabase'
 // interface section. When one ships: regenerate database.types.ts, delete its entry here, and move the callers
 // typecheck flags to supabase.rpc or supabase.from. Delete this file once all three maps are empty.
 export type PendingRpcs = {
-  // BE-06, BE-08
-  create_group: {
-    args: { p_name: string; p_all_manito: boolean; p_manito_box?: GiftBoxInput }
-    returns: { group_id: string; invite_code: string }[]
-  }
-  get_invite: {
-    args: { p_code: string }
-    // group_id is null unless the caller is a member. An unknown code returns no rows.
-    returns: { group_id: string | null; name: string; member_count: number; all_manito: boolean; is_member: boolean }[]
-  }
-  join_group: {
-    args: { p_code: string; p_manito_box?: GiftBoxInput }
-    returns: string
-  }
-  // BE-07
-  place_gift: {
-    args: { p_group_id: string; p_kind: GiftKind; p_recipient_id: string | null; p_box: GiftBoxInput }
-    returns: string
-  }
-  update_gift: {
-    args: { p_box_id: string; p_box: GiftBoxInput }
-    returns: null
-  }
-  delete_gift: {
-    args: { p_box_id: string }
-    returns: null
-  }
   // BE-01 change
   set_notify_channel: {
     args: { p_channel: 'kakao' | 'email'; p_email: string | null }

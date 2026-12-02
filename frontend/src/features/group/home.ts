@@ -116,13 +116,20 @@ export async function fetchSentBoxes(userId: string): Promise<SentBox[]> {
     .select('box_id, gift_boxes(group_id, kind, recipient_id)')
     .eq('sender_id', userId)
   if (error) throw error
-  return data.map((c) => ({
-    id: c.box_id,
-    groupId: c.gift_boxes.group_id,
-    // The table's check constraint allows only these two kinds.
-    kind: c.gift_boxes.kind === 'manito' ? 'manito' : 'designated',
-    recipientId: c.gift_boxes.recipient_id,
-  }))
+  // The outside comes back null when RLS hides it from me; skip that box rather than fail the whole home.
+  return data.flatMap(({ box_id, gift_boxes: box }) =>
+    box
+      ? [
+          {
+            id: box_id,
+            groupId: box.group_id,
+            // The table's check constraint allows only these two kinds.
+            kind: box.kind === 'manito' ? ('manito' as const) : ('designated' as const),
+            recipientId: box.recipient_id,
+          },
+        ]
+      : [],
+  )
 }
 
 // The outside only: the sender and the contents stay locked (BE-02). openedAt is set once its recipient opens it.

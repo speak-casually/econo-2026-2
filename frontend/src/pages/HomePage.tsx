@@ -5,7 +5,7 @@ import { Avatar } from '../features/tree/Avatar'
 import { countVisibleCards, fetchMyCard, fetchRandomCards, type TreeCard } from '../features/tree/api'
 import { sparkleLevel, TREE, TREE_CARD_LIMIT, type SparkleLevel } from '../features/tree/tree'
 import { supabase } from '../lib/supabase'
-import { dDayLabel } from '../lib/time'
+import { dDayLabel, msUntilNextKstDay } from '../lib/time'
 
 // count is null when only the count query failed; the tree still shows without the chip.
 type TreeLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; cards: TreeCard[]; count: number | null }
@@ -67,7 +67,12 @@ export function HomePage() {
 }
 
 function Chip({ count }: { count: number }) {
-  const [dLabel] = useState(() => dDayLabel(new Date()))
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setTimeout(() => setNow(new Date()), msUntilNextKstDay(now))
+    return () => clearTimeout(timer)
+  }, [now])
+  const dLabel = dDayLabel(now)
   return (
     <p className="chip">
       지금까지 걸린 마음 {count}개{dLabel && ` · ${dLabel}`}
@@ -100,6 +105,9 @@ function Tree({ cards }: { cards: TreeCard[] }) {
   )
 }
 
+// The server keeps only the first visit, so one call per page load is enough.
+let homeVisitMarkedFor: string | null = null
+
 type MyCardLoad = { userId: string } & ({ status: 'error' } | { status: 'ready'; id: string | null })
 
 function HangCardButton() {
@@ -109,8 +117,13 @@ function HangCardButton() {
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (!userId) return
-    supabase.rpc('mark_home_visit').then(({ error }) => error && console.error('mark_home_visit failed', error))
+    if (!userId || homeVisitMarkedFor === userId) return
+    homeVisitMarkedFor = userId
+    supabase.rpc('mark_home_visit').then(({ error }) => {
+      if (!error) return
+      homeVisitMarkedFor = null
+      console.error('mark_home_visit failed', error)
+    })
   }, [userId])
 
   useEffect(() => {

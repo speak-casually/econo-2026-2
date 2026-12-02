@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
-import { emptyDraft } from '../features/gift/gift'
+import { emptyDraft, entryDraftKey } from '../features/gift/gift'
 import { GiftForm } from '../features/gift/GiftForm'
 import {
   fetchInvite,
@@ -10,10 +10,13 @@ import {
   JOIN_FAILURE_MESSAGE,
   joinFailure,
   joinGroup,
+  rememberPendingJoin,
+  takePendingJoin,
   type Invite,
   type JoinFailure,
 } from '../features/group/group'
-import { errorMessage } from '../lib/errors'
+import { useNotifySheet } from '../features/notify/notify'
+import { raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
 import { fetchAppConfig, formatKst, phaseAt } from '../lib/time'
 
@@ -98,12 +101,10 @@ function InviteLanding({ code }: { code: string }) {
   }
 }
 
-// Set when this tab leaves for login from 참여하기, so only that trip joins on return, not a shared ?join=1 link.
-const JOIN_TRIP_KEY = 'joinAfterLogin'
-
 function InviteCard({ code, invite, closed, openAt }: { code: string; invite: Invite; closed: boolean; openAt: Date }) {
   const { profile } = useAuth()
   const navigate = useNavigate()
+  const openNotifySheet = useNotifySheet()
   const [params, setParams] = useSearchParams()
   const [join, setJoin] = useState<Join>({ status: 'idle' })
   // An all-manito group takes the joiner's manito box with the join, made first in the editor's entry mode.
@@ -116,7 +117,7 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
   const canJoin = !closed && !full && !settled && join.status !== 'joining'
 
   function toLogin() {
-    sessionStorage.setItem(JOIN_TRIP_KEY, code)
+    rememberPendingJoin(code)
     // Login sends a user without a profile through profile setup before coming back here.
     navigate(`/login?returnTo=${encodeURIComponent(`/g/${code}?join=1`)}`)
   }
@@ -134,7 +135,7 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
       navigate(`/groups/${groupId}`, { replace: true })
     } catch (e) {
       console.error('group join failed', e)
-      if (errorMessage(e) === 'not_authenticated') {
+      if (raisedMessage(e) === 'not_authenticated') {
         // The session is dead; dropping it keeps /login from sending the user straight back here.
         await supabase.auth.signOut({ scope: 'local' })
         return toLogin()
@@ -153,9 +154,7 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
       },
       { replace: true },
     )
-    const trip = sessionStorage.getItem(JOIN_TRIP_KEY) === code
-    sessionStorage.removeItem(JOIN_TRIP_KEY)
-    if (trip && profile && canJoin) start()
+    if (takePendingJoin(code) && profile && canJoin) start()
   })
   // The ref keeps StrictMode's second effect run from joining twice.
   useEffect(() => {
@@ -169,11 +168,15 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
       <GiftForm
         mode={{
           kind: 'entry',
+          draftKey: entryDraftKey(code),
+          deadlineMessage: JOIN_FAILURE_MESSAGE.deadline_passed,
           cancel: () => setBoxStep(false),
           // Throws to keep the user on the box screen with the backend's message.
           submit: async (box) => {
             const groupId = await joinGroup(code, box)
             navigate(`/groups/${groupId}`, { replace: true })
+            // The box was a first save (FE-10); the sheet skips itself when a channel is saved.
+            void openNotifySheet()
           },
         }}
         initial={emptyDraft()}

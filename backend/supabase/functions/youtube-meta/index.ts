@@ -1,0 +1,22 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { fetchYoutubeMeta, parseYoutubeId } from "../_shared/youtube.ts";
+import { corsHeaders, getCaller, json } from "../_shared/http.ts";
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
+
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { persistSession: false },
+  });
+  const user = await getCaller(admin, req);
+  if (user instanceof Response) return user;
+
+  const body = await req.json().catch(() => ({}));
+  const videoId = typeof body?.url === "string" ? parseYoutubeId(body.url) : null;
+  if (!videoId) return json(400, { error: "invalid_url" });
+
+  const result = await fetchYoutubeMeta(videoId);
+  if (result.ok) return json(200, result.meta);
+  return json(result.error === "not_playable" ? 422 : 502, { error: result.error });
+});
