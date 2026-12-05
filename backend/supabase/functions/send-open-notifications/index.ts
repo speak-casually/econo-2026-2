@@ -7,7 +7,9 @@ import { isMode, mapPool, notifyOne } from "./logic.ts";
 
 const CONCURRENCY = 5;
 const PAGE = 1000; // PostgREST 기본 응답 한도
-const CLAIM_BATCH = 100; // 한 번에 sending으로 잡는 사람 수. PAGE보다 작아야 응답이 잘리지 않는다
+// 한 번에 sending으로 잡는 사람 수. 동시 발송 수와 같게 둬서 잡힌 사람은 모두 바로 보내는 중이 되게 한다.
+// 더 크게 잡으면 실행이 죽었을 때 아직 보내지도 않은 사람이 sending으로 남아 다시 잡히지 않는다.
+const CLAIM_BATCH = CONCURRENCY;
 
 // 한 번에 1000행까지만 오므로 끝날 때까지 페이지를 넘긴다
 async function fetchAll<T>(admin: SupabaseClient, table: string, cols: string): Promise<T[]> {
@@ -66,7 +68,7 @@ Deno.serve(async (req) => {
     const startedAt = new Date().toISOString();
     let sent = 0, failed = 0;
     // 보내기 전에 CLAIM_BATCH명씩 sending으로 잡는다. 겹친 실행이나 기록 실패가 있어도 두 번 보내지 않는다.
-    // 실행이 중간에 죽으면 그 묶음만 sending으로 남고, 나머지는 다시 부르면 잡힌다.
+    // 실행이 중간에 죽으면 그때 보내던 사람(최대 CLAIM_BATCH명)만 sending으로 남고, 나머지는 다시 부르면 잡힌다.
     for (;;) {
       const { data: claimed, error: claimError } = await admin.rpc("claim_notifications", {
         p_mode: mode, p_limit: CLAIM_BATCH, p_before: startedAt,

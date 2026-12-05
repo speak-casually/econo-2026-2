@@ -134,11 +134,12 @@ Cron이 `{"mode":"all"}`로 자동 호출한다(토큰 `Authorization: Bearer <s
 -- 발송 결과 (sent/failed/sending)
 select status, count(*) from public.notification_logs group by status;
 select user_id, error, attempts from public.notification_logs where status = 'failed';
--- sending으로 남은 사람은 다시 잡히지 않는다(두 번 보내지 않으려는 선택). 둘 중 하나다.
---   1) 실행이 중간에 죽었다(시간 제한 등): 그때 잡고 있던 묶음(최대 100명)이 남는다. 대부분 아직 못 받았다.
---   2) 보낸 뒤 결과 기록이 실패했다: 이미 받았을 수 있다.
--- 함수 로그(대시보드 Edge Functions > send-open-notifications > Logs)에서 실행이 끊긴 것을 확인했고
--- 실행이 더 돌고 있지 않을 때만 failed로 돌린 뒤 retry_failed를 부른다. 2)인 사람은 두 통을 받을 수 있다.
+-- sending으로 남은 사람은 다시 잡히지 않는다(두 번 보내지 않으려는 선택). 받았는지 DB로는 알 수 없다.
+--   1) 실행이 중간에 죽었다(시간 제한 등): 그 순간 보내던 사람(최대 5명)이 남는다. 아직 안 보낸 사람은 잡히지 않은 채라
+--      "all"을 다시 부르면 보내진다.
+--   2) 보낸 뒤 결과 기록이 실패했다: 이미 받았을 가능성이 높다. 함수 로그에 기록 실패 에러가 남는다.
+-- 함수 로그(대시보드 Edge Functions > send-open-notifications > Logs)에서 실행이 더 돌고 있지 않은 것을 확인한 뒤,
+-- 다시 보내기로 했으면 failed로 돌리고 retry_failed를 부른다. 이미 받은 사람은 두 통을 받는다.
 select user_id, attempts, updated_at from public.notification_logs where status = 'sending';
 update public.notification_logs set status = 'failed', error = 'stuck_sending'
  where status = 'sending' and updated_at < now() - interval '10 minutes';
