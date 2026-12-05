@@ -1,0 +1,42 @@
+import { raisedMessage } from '../../lib/errors'
+import { supabase } from '../../lib/supabase'
+import { countChars } from '../../lib/text'
+
+export const NICKNAME_MAX = 12
+export const AVATAR_MAX_EDGE = 512
+
+export type NicknameProblem = 'empty' | 'too_long'
+
+export function validateNickname(raw: string): NicknameProblem | null {
+  const nickname = raw.trim()
+  if (!nickname) return 'empty'
+  return countChars(nickname) > NICKNAME_MAX ? 'too_long' : null
+}
+
+export async function uploadAvatar(userId: string, jpeg: Blob): Promise<string> {
+  const path = `${userId}/${crypto.randomUUID()}.jpg`
+  const { error } = await supabase.storage.from('avatars').upload(path, jpeg, { contentType: 'image/jpeg' })
+  if (error) throw error
+  return path
+}
+
+// Best effort: a photo replaced or skipped after upload would otherwise stay in storage unused. A profile may
+// already point to it (complete_profile saved but its reply was lost), so it stays unless that is ruled out.
+export async function removeAvatar(path: string): Promise<void> {
+  const used = await supabase.from('profiles').select('id').eq('avatar_path', path).limit(1)
+  if (used.error || used.data.length > 0) return
+  const { error } = await supabase.storage.from('avatars').remove([path])
+  if (error) console.error('avatar remove failed', error)
+}
+
+// A profile that already exists (another tab finished first) counts as done.
+export async function completeProfile(nickname: string, avatarPath: string | null, kakaoNotify: boolean): Promise<void> {
+  const { error } = await supabase.rpc('complete_profile', {
+    p_nickname: nickname.trim(),
+    // Generated types mark every RPC arg non-null; the function takes null for "default image".
+    p_avatar_path: avatarPath as string,
+    // Until BE-16 drops this arg: Kakao users get the 12/25 notice on by default (FE-03, 기획 F1a-04 "기본 켜짐").
+    p_kakao_notify: kakaoNotify,
+  })
+  if (error && raisedMessage(error) !== 'profile_exists') throw error
+}

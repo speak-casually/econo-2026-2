@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
-import { AuthContext, authView, forgetKakaoToken, loadProfile, saveKakaoToken, type ProfileLoad } from './auth'
+import { AuthContext, authView, forgetKakaoToken, loadProfile, refreshedLoad, saveKakaoToken, type ProfileLoad } from './auth'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
@@ -33,10 +33,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = useCallback(async () => {
     if (!userId) return
-    // Only an error goes back to loading; refreshing a loaded profile keeps the screen up.
+    // Only an error goes back to loading.
     setLoad((l) => (l?.status === 'error' ? null : l))
     const next = await loadProfile(userId)
-    setLoad((l) => (next.status === 'error' && l?.status === 'ready' && l.userId === userId ? l : next))
+    setLoad((l) => refreshedLoad(l, next))
   }, [userId])
 
   return <AuthContext value={{ ...authView(session, load), kakaoMessageConsent, refreshProfile }}>{children}</AuthContext>
