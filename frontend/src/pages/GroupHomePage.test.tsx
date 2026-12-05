@@ -62,18 +62,25 @@ test('with a friend the map shows each house, mine as 내 집', () => {
   expect(shown).not.toContain('아직 아무도 없어요')
 })
 
-test('a house shows its boxes with no count', () => {
+test('a house draws each box in its own colors, with no count', () => {
+  const look = (id: string, boxColor: string, ribbonColor: string) => ({ id, boxColor, ribbonColor, stickers: [] })
   const house = {
     group: home({ members: [me, friend] }).group,
     owner: friend,
-    boxIds: ['a', 'b', 'c', 'd'],
+    boxes: [look('a', 'green', 'silver'), look('b', 'navy', 'white'), look('c', 'red', 'gold'), look('d', 'pink', 'gold')],
     sentBoxId: null,
     // Fixed times with no 4 in them: the lock copy shows the deadline, and a clock time like 18:42 would match.
     deadlineAt: new Date('2099-12-20T12:00:00+09:00'),
     openAt: new Date('2099-12-25T12:25:00+09:00'),
   }
-  const shown = text(<HouseView house={house} me="me" />)
-  expect(shown).toContain('산타님의 집')
-  expect(shown.match(/🎁/g)).toHaveLength(4)
-  expect(shown).not.toMatch(/4/)
+  const markup = renderToStaticMarkup(
+    <MemoryRouter>
+      <HouseView house={house} me="me" />
+    </MemoryRouter>,
+  )
+  expect(text(<HouseView house={house} me="me" />)).toContain('산타님의 집')
+  for (const swatch of ['bg-gift-green', 'bg-gift-silver', 'bg-gift-navy', 'bg-gift-white', 'bg-gift-pink']) {
+    expect(markup).toContain(swatch)
+  }
+  expect(text(<HouseView house={house} me="me" />)).not.toMatch(/4/)
 })

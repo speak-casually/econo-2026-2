@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
+import { emptyDraft, entryDraftKey } from '../features/gift/gift'
+import { GiftForm } from '../features/gift/GiftForm'
 import {
   fetchInvite,
   GROUP_MEMBER_MAX,
@@ -13,6 +15,7 @@ import {
   type Invite,
   type JoinFailure,
 } from '../features/group/group'
+import { useNotifySheet } from '../features/notify/notify'
 import { raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
 import { fetchAppConfig, formatKst, phaseAt } from '../lib/time'
@@ -99,19 +102,19 @@ function InviteLanding({ code }: { code: string }) {
 }
 
 function InviteCard({ code, invite, closed, openAt }: { code: string; invite: Invite; closed: boolean; openAt: Date }) {
-  const { profile } = useAuth()
+  const { profile, session } = useAuth()
   const navigate = useNavigate()
+  const openNotifySheet = useNotifySheet()
   const [params, setParams] = useSearchParams()
   const [join, setJoin] = useState<Join>({ status: 'idle' })
+  // An all-manito group takes the joiner's manito box with the join, made first in the editor's entry mode.
+  const [boxStep, setBoxStep] = useState(false)
   const autoJoined = useRef(false)
 
-  // ponytail: an all-manito group takes the joiner's manito box, made in the gift editor's entry mode (P4, FE-10).
-  // Until then 참여하기 stays disabled here; P4 passes the box to joinGroup, which already takes it.
-  const needsBox = invite.allManito
   // A full group, the deadline or a vanished code will not change on a retry.
   const settled = join.status === 'failed' && join.reason !== 'failed'
   const full = invite.memberCount >= GROUP_MEMBER_MAX
-  const canJoin = !closed && !full && !needsBox && !settled && join.status !== 'joining'
+  const canJoin = !closed && !full && !settled && join.status !== 'joining'
 
   function toLogin() {
     rememberPendingJoin(code)
@@ -121,6 +124,11 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
 
   async function start() {
     if (!profile) return toLogin()
+    if (invite.allManito) {
+      // A full group never gets here (canJoin); join_group still checks with the box.
+      setBoxStep(true)
+      return
+    }
     setJoin({ status: 'joining' })
     try {
       const groupId = await joinGroup(code)
@@ -155,6 +163,28 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
     joinOnArrival()
   }, [])
 
+  if (boxStep)
+    return (
+      <GiftForm
+        mode={{
+          kind: 'entry',
+          draftKey: entryDraftKey(session?.user.id ?? '', code),
+          deadlineMessage: JOIN_FAILURE_MESSAGE.deadline_passed,
+          cancel: () => setBoxStep(false),
+          // Throws to keep the user on the box screen with the backend's message.
+          submit: async (box) => {
+            const groupId = await joinGroup(code, box)
+            navigate(`/groups/${groupId}`, { replace: true })
+            // The box was a first save (FE-10); the sheet skips itself when a channel is saved.
+            void openNotifySheet()
+          },
+        }}
+        initial={emptyDraft()}
+        initialKind="manito"
+        readOnly={false}
+      />
+    )
+
   return (
     <main className="flex flex-col gap-6 px-4 pb-8">
       <section className="flex flex-col items-center gap-2 rounded-2xl border-2 border-primary-line bg-primary-soft px-4 py-10 text-center">
@@ -181,9 +211,6 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
             <p role="alert" className="text-center text-sm text-danger">
               {JOIN_FAILURE_MESSAGE[join.reason]}
             </p>
-          )}
-          {needsBox && (
-            <p className="text-center text-sm text-subtle">선물상자 꾸미기 화면이 열리면 참여할 수 있어요</p>
           )}
           <p className="text-center text-xs text-faint">
             {invite.allManito

@@ -5,7 +5,7 @@ import { PENDING_COLUMN_MISSING, pendingFrom, pendingRpc } from '../../lib/pendi
 import { safeReturnTo } from '../../lib/returnTo'
 import { supabase } from '../../lib/supabase'
 import { countChars } from '../../lib/text'
-import { phaseAt, type PhaseTimes } from '../../lib/time'
+import { phaseAt, type AppConfig, type PhaseTimes } from '../../lib/time'
 
 export type NotifyChannel = 'kakao' | 'email'
 
@@ -26,6 +26,11 @@ export function notifyPromptTiming({
   if (channel || !beforeOpen) return null
   return hasSaved ? 'before_save' : 'after_save'
 }
+
+// The prompt for a card or gift editor. settings is null while BE-01 has nowhere to save a channel.
+export const notifyPrompt = (settings: NotifySettings | null, config: AppConfig, hasSaved: boolean): NotifyPrompt =>
+  settings &&
+  notifyPromptTiming({ channel: settings.channel, beforeOpen: phaseAt(config, new Date()) !== 'opened', hasSaved })
 
 export const EMAIL_MAX = 254
 

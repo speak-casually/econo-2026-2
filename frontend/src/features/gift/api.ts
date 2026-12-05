@@ -1,0 +1,108 @@
+import { FunctionsHttpError } from '@supabase/supabase-js'
+import { isInvalidUuid } from '../../lib/errors'
+import { supabase } from '../../lib/supabase'
+import { parseStickers, type GiftBoxInput, type GiftKind, type GiftMusic, type YoutubeFailure } from './gift'
+
+export async function placeGift(
+  groupId: string,
+  kind: GiftKind,
+  recipientId: string | null,
+  box: GiftBoxInput,
+): Promise<string> {
+  const { data, error } = await supabase.rpc('place_gift', {
+    p_group_id: groupId,
+    p_kind: kind,
+    // Generated arg types are never nullable; place_gift ignores the recipient of a manito box.
+    p_recipient_id: (kind === 'designated' ? recipientId : null) as string,
+    p_box: box,
+  })
+  if (error) throw error
+  return data
+}
+
+export async function updateGift(boxId: string, box: GiftBoxInput): Promise<void> {
+  const { error } = await supabase.rpc('update_gift', { p_box_id: boxId, p_box: box })
+  if (error) throw error
+}
+
+export async function deleteGift(boxId: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_gift', { p_box_id: boxId })
+  if (error) throw error
+}
+
+export async function uploadGiftPhoto(userId: string, jpeg: Blob): Promise<string> {
+  const path = `${userId}/${crypto.randomUUID()}.jpg`
+  const { error } = await supabase.storage.from('gift-photos').upload(path, jpeg, { contentType: 'image/jpeg' })
+  if (error) throw error
+  return path
+}
+
+// Signed URLs for my own photos; a path the bucket would not sign is left out.
+export async function signGiftPhotos(paths: string[]): Promise<Map<string, string>> {
+  if (paths.length === 0) return new Map()
+  const { data, error } = await supabase.storage.from('gift-photos').createSignedUrls(paths, 3600)
+  if (error) throw error
+  return new Map(data.flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl] as const] : [])))
+}
+
+export type MyGift = { id: string; groupId: string; kind: GiftKind; recipientId: string | null; box: GiftBoxInput }
+
+// null when the box does not exist or I did not send it: the contents row is readable by its sender only.
+export async function fetchMyGift(boxId: string, userId: string): Promise<MyGift | null> {
+  const { data, error } = await supabase
+    .from('gift_box_contents')
+    .select('box_id, letter, photo_paths, youtube_id, gift_boxes(group_id, kind, recipient_id, box_color, ribbon_color, stickers)')
+    .eq('box_id', boxId)
+    .eq('sender_id', userId)
+    .maybeSingle()
+  if (isInvalidUuid(error)) return null
+  if (error) throw error
+  if (!data) return null
+  const outside = data.gift_boxes
+  return {
+    id: data.box_id,
+    groupId: outside.group_id,
+    // The table's check constraint allows only these two kinds.
+    kind: outside.kind === 'manito' ? 'manito' : 'designated',
+    recipientId: outside.recipient_id,
+    box: {
+      box_color: outside.box_color,
+      ribbon_color: outside.ribbon_color,
+      stickers: parseStickers(outside.stickers),
+      letter: data.letter,
+      photo_paths: data.photo_paths,
+      youtube_id: data.youtube_id,
+    },
+  }
+}
+
+type YoutubeMeta = { video_id: string; title: string; author_name: string }
+
+const isYoutubeMeta = (body: unknown): body is YoutubeMeta => {
+  const meta = body as YoutubeMeta | null
+  return typeof meta?.video_id === 'string' && typeof meta.title === 'string' && typeof meta.author_name === 'string'
+}
+
+// Found songs by link, so reopening a gift does not ask youtube-meta again this session.
+const foundMusic = new Map<string, GiftMusic>()
+
+// BE-09. Until the function is deployed the call fails like any other and reads as 'failed'.
+export async function lookupYoutube(raw: string): Promise<{ music: GiftMusic } | { failure: YoutubeFailure }> {
+  const url = raw.trim()
+  const found = foundMusic.get(url)
+  if (found) return { music: found }
+  const { data, error } = await supabase.functions.invoke<unknown>('youtube-meta', { body: { url } })
+  if (!error) {
+    if (isYoutubeMeta(data)) {
+      const music = { videoId: data.video_id, meta: { title: data.title, author: data.author_name } }
+      foundMusic.set(url, music)
+      return { music }
+    }
+    console.error('youtube-meta returned an unexpected body', data)
+    return { failure: 'failed' }
+  }
+  console.error('youtube-meta failed', error)
+  const body: unknown = error instanceof FunctionsHttpError ? await error.context.json().catch(() => null) : null
+  const reason = typeof body === 'object' && body !== null && 'error' in body ? body.error : null
+  return { failure: reason === 'invalid_url' || reason === 'not_playable' ? reason : 'failed' }
+}

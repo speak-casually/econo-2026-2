@@ -1,7 +1,8 @@
-import { errorCode } from '../../lib/errors'
+import { errorCode, isInvalidUuid } from '../../lib/errors'
 import { PENDING_TABLE_MISSING, pendingFrom } from '../../lib/pending'
 import { supabase } from '../../lib/supabase'
 import type { Phase } from '../../lib/time'
+import { parseStickers, type GiftSticker } from '../gift/gift'
 
 export type Member = { userId: string; nickname: string; avatarPath: string | null }
 
@@ -71,9 +72,6 @@ export function myGroupsTarget(myGroups: GroupSummary[] | null): string {
   return '/me'
 }
 
-// Postgres rejects a malformed uuid in the URL with 22P02; that group cannot exist.
-const INVALID_UUID = '22P02'
-
 // null when the group does not exist or I am not a member: RLS returns no row in both cases.
 export async function fetchGroup(groupId: string): Promise<Group | null> {
   const { data, error } = await supabase
@@ -82,7 +80,7 @@ export async function fetchGroup(groupId: string): Promise<Group | null> {
     .eq('id', groupId)
     .order('joined_at', { referencedTable: 'group_members' })
     .maybeSingle()
-  if (errorCode(error) === INVALID_UUID) return null
+  if (isInvalidUuid(error)) return null
   if (error) throw error
   if (!data) return null
   return {
@@ -130,16 +128,23 @@ export async function fetchSentBoxes(userId: string): Promise<SentBox[]> {
   )
 }
 
-// Ids only: every box draws the same picture until FE-10 brings the designer's box and ribbon colors.
-export async function fetchReceivedBoxIds(groupId: string, recipientId: string): Promise<string[]> {
+// The outside only: the sender and the contents stay locked (BE-02).
+export type BoxLook = { id: string; boxColor: string; ribbonColor: string; stickers: GiftSticker[] }
+
+export async function fetchReceivedBoxes(groupId: string, recipientId: string): Promise<BoxLook[]> {
   const { data, error } = await supabase
     .from('gift_boxes')
-    .select('id')
+    .select('id, box_color, ribbon_color, stickers')
     .eq('group_id', groupId)
     .eq('recipient_id', recipientId)
     .order('created_at')
   if (error) throw error
-  return data.map((b) => b.id)
+  return data.map((b) => ({
+    id: b.id,
+    boxColor: b.box_color,
+    ribbonColor: b.ribbon_color,
+    stickers: parseStickers(b.stickers),
+  }))
 }
 
 export async function fetchDraw(groupId: string): Promise<Draw | null> {
@@ -150,7 +155,7 @@ export async function fetchDraw(groupId: string): Promise<Draw | null> {
   // ponytail: until BE-10 creates draws, PostgREST answers 404 PGRST205. Read that as "no draw yet" so group
   // home still loads; delete this line with the PendingTables entry.
   if (errorCode(error) === PENDING_TABLE_MISSING) return null
-  if (errorCode(error) === INVALID_UUID) return null
+  if (isInvalidUuid(error)) return null
   if (error) throw error
   return data && { undeliveredBoxIds: data.undelivered_box_ids }
 }

@@ -5,7 +5,7 @@ import {
   fetchDraw,
   fetchGroup,
   fetchMyGroups,
-  fetchReceivedBoxIds,
+  fetchReceivedBoxes,
   fetchSentBoxes,
   findMyManitoBox,
   findMySentBox,
@@ -13,11 +13,13 @@ import {
   homeActions,
   houseAction,
   isUndelivered,
+  type BoxLook,
   type Draw,
   type Group,
   type GroupSummary,
   type Member,
 } from '../features/group/home'
+import { GiftBoxArt } from '../features/gift/GiftBoxArt'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { Avatar } from '../features/tree/Avatar'
 import { TREE } from '../features/tree/tree'
@@ -36,7 +38,7 @@ export type House = {
   group: Group
   // null when the user in the URL is not in this group.
   owner: Member | null
-  boxIds: string[]
+  boxes: BoxLook[]
   sentBoxId: string | null
   deadlineAt: Date
   openAt: Date
@@ -62,7 +64,7 @@ async function loadHouse(groupId: string, userId: string, me: string): Promise<H
   return {
     group,
     owner,
-    boxIds: owner ? await fetchReceivedBoxIds(groupId, userId) : [],
+    boxes: owner ? await fetchReceivedBoxes(groupId, userId) : [],
     sentBoxId: findMySentBox(sent, groupId, userId),
     deadlineAt: config.deadlineAt,
     openAt: config.openAt,
@@ -93,8 +95,9 @@ export function HousePage() {
 
 type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'not_member' } | { status: 'ready'; data: T }
 
-// Callers key it by the URL params, so a new group or house starts from loading.
-function GroupLoader<T>({ load, children }: { load(): Promise<T | null>; children(data: T): ReactNode }) {
+// Callers key it by the URL params, so a new group or house starts from loading. load returns null when I am
+// not a member of the group.
+export function GroupLoader<T>({ load, children }: { load(): Promise<T | null>; children(data: T): ReactNode }) {
   const [state, setState] = useState<Load<T>>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const loadNow = useEffectEvent(load)
@@ -353,13 +356,13 @@ export function HouseView({ house, me }: { house: House; me: string }) {
       <div className={`relative ${TREE.aspect} w-1/2`}>
         <div className={TREE.art} />
       </div>
-      {house.boxIds.length > 0 ? (
+      {house.boxes.length > 0 ? (
         // One picture for the whole pile, so a screen reader does not count the boxes either.
-        <div role="img" aria-label="트리 아래 놓인 선물 상자들" className="flex flex-wrap justify-center gap-2">
-          {house.boxIds.map((id) => (
-            <span key={id} aria-hidden className="text-4xl">
-              🎁
-            </span>
+        <div role="img" aria-label="트리 아래 놓인 선물 상자들" className="flex flex-wrap justify-center gap-3">
+          {house.boxes.map((b) => (
+            <div key={b.id} className="w-16">
+              <GiftBoxArt boxColor={b.boxColor} ribbonColor={b.ribbonColor} stickers={b.stickers} />
+            </div>
           ))}
         </div>
       ) : (
