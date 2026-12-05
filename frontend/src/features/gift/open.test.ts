@@ -1,0 +1,34 @@
+import { expect, test } from 'vitest'
+import { carolOnPlayerState, openFailure, openTitle, replyFailureMessage, validateReply } from './open'
+
+test('openTitle reveals a manito sender and names a designated one', () => {
+  expect(openTitle('manito', '서준')).toBe('🎁 마니또는 서준님이었어요')
+  expect(openTitle('designated', '민지')).toBe('민지님의 선물')
+})
+
+test('openFailure reads the two open_gift codes and nothing else', () => {
+  expect(openFailure({ code: 'P0001', message: 'not_opened_yet' })).toBe('not_opened_yet')
+  expect(openFailure({ code: 'P0001', message: 'not_recipient' })).toBe('not_recipient')
+  expect(openFailure({ code: 'PGRST202', message: 'Could not find the function public.open_gift(p_box_id)' })).toBe('failed')
+  expect(openFailure(new TypeError('Failed to fetch'))).toBe('failed')
+})
+
+test('the carol pauses while the song plays and resumes on pause or end, not while buffering', () => {
+  expect(carolOnPlayerState(1)).toBe('pause')
+  expect(carolOnPlayerState(2)).toBe('resume')
+  expect(carolOnPlayerState(0)).toBe('resume')
+  for (const s of [-1, 3, 5]) expect(carolOnPlayerState(s)).toBeNull()
+})
+
+test('a reply is 1 to 50 characters, spaces alone do not count', () => {
+  expect(validateReply('   ')).toBe('empty')
+  expect(validateReply('고마워')).toBeNull()
+  expect(validateReply(` ${'가'.repeat(50)} `)).toBeNull()
+  expect(validateReply('가'.repeat(51))).toBe('too_long')
+  expect(validateReply('🎄'.repeat(50))).toBeNull()
+})
+
+test('a second reply says 이미 답장했어요', () => {
+  expect(replyFailureMessage({ code: '23505', message: 'duplicate key value' })).toBe('이미 답장했어요')
+  expect(replyFailureMessage({ code: 'PGRST205', message: 'missing' })).toBe('요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요')
+})

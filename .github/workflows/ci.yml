@@ -9,6 +9,7 @@ jobs:
     outputs:
       db: ${{ steps.filter.outputs.db }}
       functions: ${{ steps.filter.outputs.functions }}
+      frontend: ${{ steps.filter.outputs.frontend }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -20,6 +21,9 @@ jobs:
               - '.github/workflows/ci.yml'
             functions:
               - 'backend/supabase/functions/**'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
               - '.github/workflows/ci.yml'
 
   db:
@@ -50,3 +54,26 @@ jobs:
       # 테스트가 import하지 않는 함수 진입점의 타입 오류도 잡는다
       - run: deno check backend/supabase/functions/*/index.ts
       - run: deno test --allow-env=KAKAO_REST_API_KEY,KAKAO_CLIENT_SECRET,SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,SITE_URL,TOKEN_ENC_KEY backend/supabase/functions/
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      # 빌드는 .ics에 넣을 사이트 주소가 없으면 실패한다. CI는 산출물을 배포하지 않으므로 아무 주소나 준다
+      - run: npm run build
+        env:
+          VITE_SITE_URL: https://ci.invalid

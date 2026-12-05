@@ -29,10 +29,11 @@
 | [BE-09](BE-09-youtube-meta.md) | YouTube 링크 검사 | 2 (12/3) | P1 | BE-01 |
 | [BE-10](BE-10-manito-draw.md) | 마니또 추첨 (수동 실행) | 2 (12/4~5) | P0 | BE-07, BE-08 |
 | [BE-11](BE-11-open-reply.md) | 개봉과 고마워요 답장 | 3 (12/7) | P0 (답장 P2) | BE-07, BE-10 |
-| [BE-12](BE-12-open-notifications.md) | 12/25 카톡 알림 발송 | 3 (12/7) | P0 | BE-04 |
+| [BE-12](BE-12-open-notifications.md) | 12/25 개봉 알림 발송 (카톡·이메일) | 3 (12/7) | P0 | BE-04, BE-16 |
 | [BE-13](BE-13-metrics-admin.md) | 지표와 관리자 기능 | 3 (12/8) | P0 지표 / P1 관리 | BE-03, BE-10, BE-11 |
 | [BE-14](BE-14-ops-scripts.md) | 운영 스크립트 (백업·리허설·정리·파기) | 3 (12/9) | P0 | BE-10, BE-12, BE-13 |
 | [BE-15](BE-15-card-images.md) | 직접 그리기 이미지 저장소 | 3 이후 | P1 | BE-03 |
+| [BE-16](BE-16-kakao-message-consent.md) | 카카오 메시지 동의 연결 | 2 (11/30) | P0 | BE-01, BE-04 |
 
 1주차 작업(BE-00~05)의 단계별 실행 순서는 [1주차 계획](../../docs/superpowers/plans/2026-11-25-week1-foundation-public-tree.md)에 있다(B0~B5와 같은 작업).
 
@@ -58,9 +59,12 @@ RPC는 규칙 위반 시 `raise exception '<코드>'`(errcode `P0001`)를 낸다
 | `service_not_open` | 공개(12/21 00:00) 전에 일반 사용자가 가입·쓰기 RPC 호출 | "12/21에 열려요" |
 | `rate_limited` | 카드·선물 저장 분당 10회, 신고 하루 20회 초과. 사진 업로드는 Storage가 메시지를 가려 `500`, `message: "database error, code: P0001"`로 온다 | "잠시 후 다시 시도해 주세요" |
 | `profile_exists` | 프로필을 두 번 만듦 | (무시하고 진행) |
-| `deadline_passed` | 마감 후 그룹 생성·참여, 선물 쓰기 | "마감됐어요" |
+| `profile_required` | 프로필 없이 알림 받을 곳 저장 | (로그인 후 프로필 설정으로 이동) |
+| `kakao_not_ready` | 메시지 동의 없이 카카오톡을 받을 곳으로 저장 | "카카오톡 메시지 권한을 먼저 허용해 주세요" |
+| `invalid_email` | 알림 받을 이메일 형식이 틀림 | "이메일 주소를 확인해 주세요" |
+| `deadline_passed` | 마감 후 그룹 생성·참여, 선물 쓰기. 개봉 후 알림 받을 곳 변경 | "마감됐어요". 그룹 만들기는 "그룹 만들기가 마감됐어요", 참여는 "참여가 마감됐어요"(F5-03·F6-05) |
 | `invite_not_found` | 없는 초대 코드 | "초대 링크를 찾을 수 없어요" |
-| `group_full` | 정원 30명 초과 | "정원이 다 찼어요" |
+| `group_full` | 정원 30명 초과 | "가득 찼어요" |
 | `manito_box_required` | 모두 마니또 그룹에 상자 없이 참여 | "마니또 선물을 먼저 만들어 주세요" |
 | `not_member` | 그룹 멤버가 아님 | "이 그룹의 멤버가 아니에요" |
 | `invalid_recipient` | 자기 자신 또는 다른 그룹 사람에게 지정 선물 | "받을 수 없는 사람이에요" |
@@ -89,7 +93,7 @@ RPC를 거치지 않고 `supabase.from(...)`이나 `supabase.storage`로 바로 
 |---|---|---|---|---|
 | `app_config` | 누구나(비로그인 포함) | - | 없음. 공개(`service_open_at`) 전이면 쓰기 버튼 대신 "12/21에 열려요" | [BE-01](BE-01-foundation.md) |
 | `profiles` | 누구나(비로그인 포함) | 닉네임 수정은 `deadline_at` 전, 사진은 언제든 | 본인 행 수정. 생성은 `complete_profile`(공개 전에는 관리자만) | [BE-01](BE-01-foundation.md) |
-| `user_settings` | 본인만 | - | `kakao_notify`만 수정. `first_home_visit_at`은 `mark_home_visit` | [BE-01](BE-01-foundation.md) |
+| `user_settings` | 본인만 | - | 없음. `notify_channel`·`notify_email`은 `set_notify_channel`, `first_home_visit_at`은 `mark_home_visit` | [BE-01](BE-01-foundation.md) |
 | `tree_cards` | 숨김 아닌 카드: 누구나. 숨긴 카드: 작성자·관리자 | 걸기·수정은 공개 후 `tree_deadline_at` 전, 삭제는 언제든 | 본인 카드 추가·수정(`template, drawing_path, stickers, letter`)·삭제 | [BE-03](BE-03-public-tree.md) |
 | `card_likes` | 카드 작성자, 그리고 누른 본인 | 누르기·취소는 공개 후 `react_deadline_at`(12/31 23:59) 전 | 본인 좋아요 추가·삭제. 개수는 `tree_cards.like_count` | [BE-03](BE-03-public-tree.md) |
 | `reports` | 관리자만(일반 사용자는 0행) | 공개 후 | 로그인 사용자가 `target_type`(`card`·`profile`·`gift`), `target_id`, `reason`으로 추가. 하루 20회. `gift`는 받은 사람만 개봉 후 | [BE-03](BE-03-public-tree.md), [BE-11](BE-11-open-reply.md) |
@@ -110,6 +114,10 @@ RPC를 거치지 않고 `supabase.from(...)`이나 `supabase.storage`로 바로 
 ```ts
 // 시각 설정 (마감·개봉 안내)
 supabase.from('app_config').select('deadline_at, open_at, tree_deadline_at').single()
+
+// 알림 받을 곳 (FE-18). 카카오톡 선택지를 켤지는 kakao_message_ready로 본다
+supabase.from('user_settings').select('notify_channel, notify_email').single()
+supabase.rpc('kakao_message_ready')
 
 // 공개 트리: 무작위, 인기순. 작성자 정보는 profiles를 붙인다
 // card_likes 때문에 tree_cards → profiles 경로가 둘이라 외래 키를 지정한다 (없으면 PGRST201)

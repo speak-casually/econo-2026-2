@@ -1,0 +1,102 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
+import { expect, test, vi } from 'vitest'
+import { NotifySheetContext } from '../features/notify/notify'
+import type { Phase } from '../lib/time'
+import { GroupHomeView, HouseView, type GroupHome } from './GroupHomePage'
+
+const me = { userId: 'me', nickname: '루돌프', avatarPath: null }
+const friend = { userId: 'f', nickname: '산타', avatarPath: null }
+
+const HOUR = 60 * 60 * 1000
+// The views read the phase off the clock, so each phase is a deadline and an open time around now.
+const at = (phase: Phase) => {
+  const now = Date.now()
+  const deadlineAt = new Date(now + (phase === 'gifting' ? HOUR : -HOUR))
+  return { deadlineAt, openAt: new Date(phase === 'opened' ? now - 1 : now + HOUR) }
+}
+
+const home = (over: Partial<GroupHome['group']> = {}, phase: Phase = 'gifting'): GroupHome => ({
+  group: { id: 'g1', name: '우리 동아리', inviteCode: 'ab12cd34', allManito: false, members: [me], ...over },
+  myGroups: [{ id: 'g1', name: '우리 동아리' }],
+  myManitoBoxId: null,
+  draw: null,
+  ...at(phase),
+  notifyFallback: null,
+})
+
+const text = (ui: React.ReactNode) =>
+  renderToStaticMarkup(<MemoryRouter>{ui}</MemoryRouter>)
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+
+test('a group I just made shows the empty state with 초대하기 instead of the map', () => {
+  const shown = text(<GroupHomeView home={home()} me="me" />)
+  expect(shown).toContain('아직 아무도 없어요. 친구를 초대해야 선물을 주고받을 수 있어요')
+  expect(shown).toContain('초대하기')
+  expect(shown).not.toContain('내 집')
+})
+
+test('an all-manito group alone shows its own empty copy', () =>
+  expect(text(<GroupHomeView home={home({ allManito: true })} me="me" />)).toContain(
+    '친구를 초대해야 내 마니또 선물이 전달돼요',
+  ))
+
+test('alone after the deadline, the copy drops the invite and the chip shows open_at in KST', () => {
+  const shown = text(
+    <GroupHomeView home={{ ...home({}, 'waiting'), openAt: new Date('2099-12-25T12:25:00+09:00') }} me="me" />,
+  )
+  expect(shown).toContain('아무도 참여하지 않아 주고받은 선물이 없어요')
+  expect(shown).not.toContain('초대')
+  expect(shown).toContain('12/25 12:25 개봉')
+})
+
+test('after the deadline the gift and invite buttons are gone', () => {
+  const shown = text(<GroupHomeView home={home({ members: [me, friend] }, 'waiting')} me="me" />)
+  expect(shown).not.toContain('마니또 선물')
+  expect(shown).not.toContain('초대하기')
+})
+
+test('with a friend the map shows each house, mine as 내 집', () => {
+  const shown = text(<GroupHomeView home={home({ members: [me, friend] })} me="me" />)
+  expect(shown).toContain('내 집')
+  expect(shown).toContain('산타')
+  expect(shown).not.toContain('아직 아무도 없어요')
+})
+
+test('a house draws each box in its own colors, with no count', () => {
+  const look = (id: string, boxColor: string, ribbonColor: string) => ({ id, boxColor, ribbonColor, stickers: [], openedAt: null })
+  const house = {
+    group: home({ members: [me, friend] }).group,
+    owner: friend,
+    boxes: [look('a', 'green', 'silver'), look('b', 'navy', 'white'), look('c', 'red', 'gold'), look('d', 'pink', 'gold')],
+    sentBoxId: null,
+    // Fixed times with no 4 in them: the lock copy shows the deadline, and a clock time like 18:42 would match.
+    deadlineAt: new Date('2099-12-20T12:00:00+09:00'),
+    openAt: new Date('2099-12-25T12:25:00+09:00'),
+  }
+  const markup = renderToStaticMarkup(
+    <MemoryRouter>
+      <HouseView house={house} me="me" />
+    </MemoryRouter>,
+  )
+  expect(text(<HouseView house={house} me="me" />)).toContain('산타님의 집')
+  for (const swatch of ['bg-gift-green', 'bg-gift-silver', 'bg-gift-navy', 'bg-gift-white', 'bg-gift-pink']) {
+    expect(markup).toContain(swatch)
+  }
+  expect(text(<HouseView house={house} me="me" />)).not.toMatch(/4/)
+})
+
+test('with nowhere to send the 12/25 notice, the banner offers the calendar and the notify sheet', () => {
+  // openAt here is not ICS_OPEN_AT, so the calendar link is a data: file built for location.origin.
+  vi.stubGlobal('location', { origin: 'https://gift.example' })
+  const sheet = { open: async () => true, closes: 0 }
+  const shown = text(
+    <NotifySheetContext value={sheet}>
+      <GroupHomeView home={{ ...home(), notifyFallback: 'banner' }} me="me" />
+    </NotifySheetContext>,
+  )
+  expect(shown).toContain('캘린더에 추가')
+  expect(shown).toContain('알림 받을 곳 정하기')
+  vi.unstubAllGlobals()
+})
