@@ -7,6 +7,7 @@ import { isMode, mapPool, notifyOne } from "./logic.ts";
 
 const CONCURRENCY = 5;
 const PAGE = 1000; // PostgREST 기본 응답 한도
+const CLAIM_BATCH = 100; // 한 번에 sending으로 잡는 사람 수. PAGE보다 작아야 응답이 잘리지 않는다
 
 // 한 번에 1000행까지만 오므로 끝날 때까지 페이지를 넘긴다
 async function fetchAll<T>(admin: SupabaseClient, table: string, cols: string): Promise<T[]> {
@@ -47,16 +48,14 @@ Deno.serve(async (req) => {
     if (!siteUrl) throw new Error("SITE_URL is not set");
     const key = await importTokenKey(Deno.env.get("TOKEN_ENC_KEY") ?? "");
 
-    const { data: targets, error: targetError } = await admin.rpc("notification_targets");
-    if (targetError) throw targetError;
-    // 보내기 전에 sending으로 잡는다. 겹친 실행이나 기록 실패가 있어도 두 번 보내지 않는다.
-    const { data: claimed, error: claimError } = await admin.rpc("claim_notifications", { p_mode: mode });
-    if (claimError) throw claimError;
-    const ids = claimed as string[];
+    // 토큰과 멤버를 먼저 읽는다. 여기서 실패하면 아무도 sending으로 잡히지 않은 채 끝나 다시 부를 수 있다.
     const tokens = new Map((await fetchAll<{ user_id: string; enc_refresh_token: string; iv: string }>(
       admin, "kakao_tokens", "user_id, enc_refresh_token, iv",
     )).map((t) => [t.user_id, t]));
     const members = new Set((await fetchAll<{ user_id: string }>(admin, "group_members", "user_id")).map((m) => m.user_id));
+    // 대상 수만 센다. 행을 받으면 1000행에서 잘린다.
+    const { count: targetCount, error: targetError } = await admin.rpc("notification_targets", {}, { count: "exact", head: true });
+    if (targetError) throw targetError;
 
     const saveRefreshToken = async (userId: string, enc_refresh_token: string, iv: string) => {
       const { error } = await admin.from("kakao_tokens")
@@ -64,19 +63,34 @@ Deno.serve(async (req) => {
       if (error) throw error;
     };
 
-    const results = await mapPool(ids, CONCURRENCY, async (id) => {
-      const r = await notifyOne(id, tokens.get(id), key, members.has(id), siteUrl, saveRefreshToken);
-      const { error } = await admin.from("notification_logs").update({
-        status: r.ok ? "sent" : "failed",
-        error: r.ok ? null : r.error,
-        updated_at: new Date().toISOString(),
-      }).eq("user_id", id);
-      // 기록 실패가 다른 사람 발송을 막지 않는다. 그 사람은 sending으로 남아 다시 보내지지 않는다.
-      if (error) console.error(error);
-      return r.ok;
-    });
-    const sent = results.filter(Boolean).length;
-    return json(200, { sent, failed: results.length - sent, skipped: (targets as string[]).length - ids.length });
+    const startedAt = new Date().toISOString();
+    let sent = 0, failed = 0;
+    // 보내기 전에 CLAIM_BATCH명씩 sending으로 잡는다. 겹친 실행이나 기록 실패가 있어도 두 번 보내지 않는다.
+    // 실행이 중간에 죽으면 그 묶음만 sending으로 남고, 나머지는 다시 부르면 잡힌다.
+    for (;;) {
+      const { data: claimed, error: claimError } = await admin.rpc("claim_notifications", {
+        p_mode: mode, p_limit: CLAIM_BATCH, p_before: startedAt,
+      });
+      if (claimError) throw claimError;
+      const ids = claimed as string[];
+      if (ids.length === 0) break;
+
+      const results = await mapPool(ids, CONCURRENCY, async (id) => {
+        const r = await notifyOne(id, tokens.get(id), key, members.has(id), siteUrl, saveRefreshToken);
+        const { error } = await admin.from("notification_logs").update({
+          status: r.ok ? "sent" : "failed",
+          error: r.ok ? null : r.error,
+          updated_at: new Date().toISOString(),
+        }).eq("user_id", id);
+        // 기록 실패가 다른 사람 발송을 막지 않는다. 그 사람은 sending으로 남아 다시 보내지지 않는다.
+        if (error) console.error(error);
+        return r.ok;
+      });
+      const ok = results.filter(Boolean).length;
+      sent += ok;
+      failed += results.length - ok;
+    }
+    return json(200, { sent, failed, skipped: Math.max((targetCount ?? 0) - sent - failed, 0) });
   } catch (e) {
     console.error(e);
     return json(500, { error: "internal_error" });

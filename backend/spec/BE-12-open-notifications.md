@@ -16,6 +16,7 @@
 - 개봉 시각 전에는 `409 not_open_yet`으로 거부한다. 리허설은 스테이징의 `app_config.open_at`을 옮겨서 한다.
 - 사람마다: 토큰 복호화 → 갱신(새 refresh token이 오면 저장) → 발송 → `notification_logs`에 `sent` 또는 `failed`(에러 원문)와 시도 횟수 기록. 한 사람의 실패가 다른 사람 발송을 막지 않는다.
 - 동시에 5명씩 보낸다.
+- 보내기 전에 100명씩 `sending`으로 잡고(`claim_notifications`), 그 묶음을 다 보내면 다음 묶음을 잡는다. 빈 묶음이 오면 끝난다. 토큰·멤버 조회는 잡기 전에 끝낸다. 실행이 중간에 죽으면 그 묶음만 `sending`으로 남고, 같은 모드로 다시 부르면 나머지가 잡힌다.
 - 메시지: 본문 200자 이내. 그룹 멤버면 "🎁 크리스마스 선물이 열렸어요", 아니면 "🎄 트리에 불이 켜졌어요"(기획 11/27). 링크는 `SITE_URL`(홈).
 - **토큰 삭제 (기획 11/27)**: `mode = "purge"`는 `kakao_tokens`를 모두 지운다. 12/25 발송과 재발송이 끝나면 운영자가 부른다. `notification_logs`는 남긴다.
 - 호출 권한: `Authorization: Bearer <service_role key>`만 허용한다. 사용자 JWT는 거부한다.
@@ -24,9 +25,10 @@
 ## 인터페이스
 
 ```sql
-public.notification_logs(user_id uuid pk → auth.users on delete cascade, status text /* 'sent' | 'failed' */,
+public.notification_logs(user_id uuid pk → auth.users on delete cascade, status text /* 'sending' | 'sent' | 'failed' */,
                          error text null, attempts int, updated_at timestamptz)  -- RLS 켬, 정책 없음
 public.notification_targets() returns setof uuid  -- 대상 user_id. postgres·service_role만
+public.claim_notifications(p_mode text, p_limit int default 100, p_before timestamptz default now()) returns setof uuid  -- postgres·service_role만
 cron job 'open-notifications': '25 3 25 12 *'
 ```
 
@@ -39,6 +41,8 @@ cron job 'open-notifications': '25 3 25 12 *'
 
 - [ ] pgTAP `notification_targets.test.sql`: 토글이 꺼진 사람, 토큰이 없는 사람은 빠진다.
 - [ ] 사용자 JWT로 부르면 `401`. 개봉 시각 전에는 `409`.
+- [ ] pgTAP: `claim_notifications`는 `p_limit`명까지만 잡고, `p_before` 뒤에 `failed`가 된 사람은 다시 잡지 않는다.
+- [ ] 토큰 조회가 실패하면 아무도 `sending`으로 잡히지 않는다.
 - [ ] 12/10 스테이징 리허설: 팀원 전원에게 메시지가 도착한다. 같은 함수를 한 번 더 부르면 `sent: 0`. 발송 소요 시간과 호출 수를 `docs/ops/week3-rehearsal.md`에 기록한다.
 - [ ] 한 명의 토큰을 일부러 망가뜨리면 그 사람만 `failed`가 되고, `retry_failed`로 그 사람만 다시 시도된다.
 - [ ] 그룹 멤버와 비멤버가 서로 다른 문구를 받는다.

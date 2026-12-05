@@ -1,6 +1,6 @@
 -- BE-12 notification_targets: 알림을 켜고 토큰이 있는 사람만. 클라이언트는 함수도 로그도 못 쓴다
 begin;
-select plan(14);
+select plan(18);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local'),
@@ -53,6 +53,19 @@ reset role;
 select is((select attempts from public.notification_logs where user_id = '00000000-0000-0000-0000-00000000000a'), 2, 'retry counts an attempt');
 set local role service_role;
 select throws_ok($$ select * from public.claim_notifications('purge') $$, 'P0001', 'invalid_mode', 'unknown mode rejected');
+reset role;
+
+-- 묶음 단위로 잡기: p_limit명까지만, 실행 시작(p_before) 뒤에 failed가 된 사람은 그 실행에서 다시 잡지 않는다
+update public.notification_logs set status = 'failed'
+ where user_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000d');
+set local role service_role;
+select is((select count(*)::int from public.claim_notifications('retry_failed', 100, now() - interval '1 minute')), 0,
+  'failed after run start is not claimed again in that run');
+select is((select array_agg(c) from public.claim_notifications('all', 1) c),
+  array['00000000-0000-0000-0000-00000000000a']::uuid[], 'all claims at most p_limit');
+select is((select array_agg(c) from public.claim_notifications('all', 1) c),
+  array['00000000-0000-0000-0000-00000000000d']::uuid[], 'next batch claims the rest');
+select is((select count(*)::int from public.claim_notifications('all', 1)), 0, 'empty batch ends the run');
 
 select * from finish();
 rollback;
