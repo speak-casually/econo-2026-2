@@ -51,6 +51,7 @@ public.admin_group_status() returns table (group_id uuid, name text, member_coun
 - [ ] 신고 2건이 들어온 카드는 `report_count = 2`로 한 줄에 나온다.
 - [ ] `admin_set_card_hidden(id, true)` 후 비로그인은 그 카드를 못 본다.
 - [ ] `admin_reset_profile` 후 닉네임은 "숨김 사용자", 사진은 null.
+- [ ] 없는 사용자를 `admin_reset_profile`하면 `target_not_found`.
 
 ## 범위 밖
 
