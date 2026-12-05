@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cardTemplate, CARD_TEMPLATES, saveFailure, validateLetter } from './card'
+import { cardTemplate, CARD_TEMPLATES, deckFrom, isDeck, saveFailure, stepDeck, validateLetter } from './card'
 
 test.each([
   ['', 'empty'],
@@ -31,3 +31,26 @@ test.each([
   [new TypeError('Failed to fetch'), 'failed'],
   [null, 'failed'],
 ])('saveFailure(%o) = %s', (e, reason) => expect(saveFailure(e)).toBe(reason))
+
+test('the deck starts at the current card and drops its duplicate', () => {
+  expect(deckFrom(['b', 'a', 'c'], 'a')).toEqual({ ids: ['a', 'b', 'c'], index: 0 })
+  expect(deckFrom([], 'a')).toEqual({ ids: ['a'], index: 0 })
+})
+
+test('stepping forward then back returns to the same card, wrapping at both ends', () => {
+  const deck = deckFrom(['b', 'c'], 'a')
+  const ids = (d: { ids: string[]; index: number }) => d.ids[d.index]
+  expect(ids(stepDeck(deck, 1))).toBe('b')
+  expect(ids(stepDeck(stepDeck(deck, 1), -1))).toBe('a')
+  expect(ids(stepDeck(deck, -1))).toBe('c')
+  expect(ids(stepDeck(stepDeck(stepDeck(deck, 1), 1), 1))).toBe('a')
+})
+
+test.each([
+  [{ ids: ['a', 'b'], index: 1 }, true],
+  [{ ids: ['a'], index: 1 }, false],
+  [{ ids: [1], index: 0 }, false],
+  [{ ids: ['a'], index: 0.5 }, false],
+  [null, false],
+  ['deck', false],
+])('isDeck(%j) = %s', (value, ok) => expect(isDeck(value)).toBe(ok))

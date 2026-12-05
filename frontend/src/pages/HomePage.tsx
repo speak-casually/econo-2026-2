@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth'
-import { avatarUrl, countVisibleCards, fetchMyCard, fetchRandomCards, type TreeCard } from '../features/tree/api'
+import { Avatar } from '../features/tree/Avatar'
+import { countVisibleCards, fetchMyCard, fetchRandomCards, type TreeCard } from '../features/tree/api'
 import { sparkleLevel, TREE_SLOTS, type SparkleLevel } from '../features/tree/tree'
 import { supabase } from '../lib/supabase'
-import { firstChar } from '../lib/text'
 import { dDayKst, msUntilNextKstDay } from '../lib/time'
 
 // count is null when only the count query failed; the tree still shows without the chip.
@@ -92,34 +92,13 @@ function Tree({ cards }: { cards: TreeCard[] }) {
           aria-label={`${card.author.nickname}의 카드`}
           data-sparkle={sparkle}
           style={{ left: `${TREE_SLOTS[i].x}%`, top: `${TREE_SLOTS[i].y}%` }}
-          className={`absolute size-8 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full bg-red-100 ${SPARKLE_CLASS[sparkle]}`}
+          className={`absolute size-8 -translate-x-1/2 text-sm -translate-y-1/2 overflow-hidden rounded-full bg-red-100 ${SPARKLE_CLASS[sparkle]}`}
         >
           <Avatar author={card.author} />
         </Link>
         )
       })}
     </div>
-  )
-}
-
-function Avatar({ author }: { author: TreeCard['author'] }) {
-  const [broken, setBroken] = useState(false)
-  if (author.avatarPath && !broken) return (
-      <img
-        src={avatarUrl(author.avatarPath)}
-        alt=""
-        width={32}
-        height={32}
-        loading="lazy"
-        decoding="async"
-        onError={() => setBroken(true)}
-        className="size-full object-cover"
-      />
-    )
-  return (
-    <span className="flex size-full items-center justify-center text-sm font-semibold text-red-700">
-      {firstChar(author.nickname) ?? '🎁'}
-    </span>
   )
 }
 

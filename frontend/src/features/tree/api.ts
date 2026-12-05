@@ -1,4 +1,5 @@
 import type { Json, Tables } from '../../lib/database.types'
+import { isUniqueViolation, raisedMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import type { TemplateId } from './card'
 
@@ -90,3 +91,78 @@ export async function deleteCard(id: string): Promise<void> {
 
 export const avatarUrl = (path: string): string =>
   supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl
+
+export type Liker = { userId: string; nickname: string; avatarPath: string | null }
+
+export async function fetchMyLike(cardId: string, userId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('card_likes')
+    .select('card_id')
+    .eq('card_id', cardId)
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) throw error
+  return data !== null
+}
+
+// false: already liked (e.g. in another tab), which is the state we wanted but adds nothing to the count.
+export async function likeCard(cardId: string): Promise<boolean> {
+  const { error } = await supabase.from('card_likes').insert({ card_id: cardId })
+  if (isUniqueViolation(error)) return false
+  if (error) throw error
+  return true
+}
+
+// false: there was no like to remove.
+export async function unlikeCard(cardId: string, userId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('card_likes')
+    .delete()
+    .eq('card_id', cardId)
+    .eq('user_id', userId)
+    .select('card_id')
+  if (error) throw error
+  return data.length > 0
+}
+
+// RLS returns every liker only to the card's author; anyone else gets at most their own like.
+export async function fetchLikers(cardId: string): Promise<Liker[]> {
+  const { data, error } = await supabase
+    .from('card_likes')
+    .select('user_id, profiles!card_likes_user_id_fkey(nickname, avatar_path)')
+    .eq('card_id', cardId)
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data.map(({ user_id, profiles }) => ({ userId: user_id, nickname: profiles.nickname, avatarPath: profiles.avatar_path }))
+}
+
+export type ReportTarget = 'card' | 'profile'
+
+// Ids match the reports.reason check in BE-03.
+export const REPORT_REASONS = [
+  { id: 'abuse', label: '욕설·비하' },
+  { id: 'sexual', label: '성적인 내용' },
+  { id: 'spam', label: '광고·홍보' },
+  { id: 'privacy', label: '개인정보 노출' },
+  { id: 'other', label: '기타' },
+] as const
+
+export type ReportReason = (typeof REPORT_REASONS)[number]['id']
+
+export type ReportResult = 'ok' | 'already' | 'missing' | 'rate_limited'
+
+export async function report(targetType: ReportTarget, targetId: string, reason: ReportReason): Promise<ReportResult> {
+  const { error } = await supabase.from('reports').insert({ target_type: targetType, target_id: targetId, reason })
+  if (isUniqueViolation(error)) return 'already'
+  const raised = raisedMessage(error)
+  if (raised === 'target_not_found') return 'missing'
+  if (raised === 'rate_limited') return 'rate_limited'
+  if (error) throw error
+  return 'ok'
+}
+
+export async function fetchRandomCardIds(limit: number): Promise<string[]> {
+  const { data, error } = await supabase.rpc('random_tree_cards', { p_limit: limit }).select('id')
+  if (error) throw error
+  return data.map((c) => c.id)
+}
