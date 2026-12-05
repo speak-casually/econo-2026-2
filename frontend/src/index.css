@@ -53,6 +53,13 @@
   --color-gift-gold: var(--color-amber-400);
   --color-gift-silver: var(--color-gray-300);
   --color-gift-white: var(--color-white);
+  --color-gift-mint: #9ed8c3;
+  --color-gift-kraft: #d9b28c;
+  --color-gift-brown: #7a4e2d;
+  --color-gift-cream: #fbe7a1;
+  /* The room a box stands in beside the tree: its wall and its floor. */
+  --color-room: var(--color-sky-50);
+  --color-floor: var(--color-amber-100);
   /* Kakao's brand yellow, fixed by Kakao's design guide. */
   --color-kakao: #fee500;
 }

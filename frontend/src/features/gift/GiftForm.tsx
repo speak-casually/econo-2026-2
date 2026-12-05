@@ -11,6 +11,7 @@ import { deleteGift, lookupYoutube, placeGift, updateGift, uploadGiftPhoto } fro
 import {
   addSticker,
   DRAFT_PROBLEM_MESSAGE,
+  draftPhotos,
   draftProblem,
   forgetEntryDraft,
   GIFT_FAILURE,
@@ -33,6 +34,7 @@ import {
   type GiftPhoto,
   type YoutubeFailure,
 } from './gift'
+import { slotFor } from './layout'
 import { GiftBoxArt } from './GiftBoxArt'
 
 // new and edit save through BE-07's RPCs and return to the group. entry is the all-manito box made before
@@ -73,6 +75,10 @@ const revokePreview = (p: GiftPhoto) => {
   if (p.preview?.startsWith('blob:')) URL.revokeObjectURL(p.preview)
 }
 
+// ponytail: until the wizard replaces this form, every photo is a plain one of its own.
+const asGroups = (photos: GiftPhoto[]): GiftDraft['photoGroups'] =>
+  photos.map((p, i) => ({ key: p.key, frame: 'plain', photos: [p], at: slotFor(i + 1) }))
+
 const MANITO_LABEL = '🎁 마니또로 보내기 — 마감 후 그룹 안 한 명에게 가요'
 
 export function GiftForm({
@@ -102,9 +108,9 @@ export function GiftForm({
   const [lookup, setLookup] = useState<Lookup>({ status: 'idle' })
   // Slots held by picks still resizing, so a second pick cannot read a stale count and go past the limit.
   const resizing = useRef(0)
-  const photos = useRef(draft.photos)
+  const photos = useRef(draftPhotos(draft))
   useEffect(() => {
-    photos.current = draft.photos
+    photos.current = draftPhotos(draft)
   })
   useEffect(() => () => photos.current.forEach(revokePreview), [])
   const draftKey = mode.kind === 'entry' ? mode.draftKey : null
@@ -150,7 +156,7 @@ export function GiftForm({
   const setPhoto = (key: string, next: (preview: string) => GiftPhoto) =>
     setDraft((d) => ({
       ...d,
-      photos: d.photos.map((p) => (p.key === key && p.status !== 'ready' ? next(p.preview) : p)),
+      photoGroups: asGroups(draftPhotos(d).map((p) => (p.key === key && p.status !== 'ready' ? next(p.preview) : p))),
     }))
 
   async function upload(key: string, jpeg: Blob) {
@@ -166,7 +172,7 @@ export function GiftForm({
   async function pickPhotos(e: ChangeEvent<HTMLInputElement>) {
     const files = [...(e.target.files ?? [])]
     e.target.value = ''
-    const room = Math.max(0, GIFT_PHOTO_MAX - draft.photos.length - resizing.current)
+    const room = Math.max(0, GIFT_PHOTO_MAX - draftPhotos(draft).length - resizing.current)
     setPhotoNote(files.length > room ? 'over_limit' : null)
     setSubmit({ status: 'idle' })
     const taken = files.slice(0, room)
@@ -184,7 +190,10 @@ export function GiftForm({
           resizing.current -= 1
         }
         const key = crypto.randomUUID()
-        setDraft((d) => ({ ...d, photos: [...d.photos, { key, status: 'uploading', preview: URL.createObjectURL(jpeg) }] }))
+        setDraft((d) => ({
+          ...d,
+          photoGroups: asGroups([...draftPhotos(d), { key, status: 'uploading', preview: URL.createObjectURL(jpeg) }]),
+        }))
         await upload(key, jpeg)
       }),
     )
@@ -385,7 +394,7 @@ export function GiftForm({
       {tab === 'photo' && (
         <div role="tabpanel" aria-label="사진" className="flex flex-col gap-2">
           <div className="grid grid-cols-3 gap-2">
-            {draft.photos.map((p) => (
+            {draftPhotos(draft).map((p) => (
               <PhotoTile
                 key={p.key}
                 photo={p}
@@ -393,11 +402,11 @@ export function GiftForm({
                 onRetry={retryPhoto}
                 onRemove={() => {
                   revokePreview(p)
-                  edit({ photos: draft.photos.filter((q) => q.key !== p.key) })
+                  edit({ photoGroups: asGroups(draftPhotos(draft).filter((q) => q.key !== p.key)) })
                 }}
               />
             ))}
-            {!locked && draft.photos.length < GIFT_PHOTO_MAX && (
+            {!locked && draftPhotos(draft).length < GIFT_PHOTO_MAX && (
               <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border text-sm text-subtle">
                 <span aria-hidden className="text-2xl">
                   ＋
@@ -414,7 +423,7 @@ export function GiftForm({
             )}
           </div>
           <p className="text-right text-sm text-muted">
-            {draft.photos.length}/{GIFT_PHOTO_MAX}
+            {draftPhotos(draft).length}/{GIFT_PHOTO_MAX}
           </p>
           {photoNote && (
             <p role="status" className="text-sm text-danger">

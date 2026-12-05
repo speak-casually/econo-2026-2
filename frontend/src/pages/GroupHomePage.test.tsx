@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { DEFAULT_SIZE } from '../features/gift/boxShape'
 import { NotifySheetContext } from '../features/notify/notify'
 import { googleCalendarUrl } from '../features/notify/calendar'
 import type { Phase } from '../lib/time'
@@ -73,7 +74,16 @@ test('with a friend the map shows each house, mine as 내 집', () => {
 })
 
 test('a house draws each box in its own colors, with no count', () => {
-  const look = (id: string, boxColor: string, ribbonColor: string) => ({ id, boxColor, ribbonColor, stickers: [], openedAt: null })
+  const look = (id: string, boxColor: string, ribbonColor: string) => ({
+    id,
+    boxColor,
+    ribbonColor,
+    stickers: [],
+    size: DEFAULT_SIZE,
+    faces: {},
+    spot: null,
+    openedAt: null,
+  })
   const house = {
     group: home({ members: [me, friend] }).group,
     owner: friend,

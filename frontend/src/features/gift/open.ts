@@ -3,6 +3,7 @@ import { countChars } from '../../lib/text'
 import { formatKst } from '../../lib/time'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 import type { GiftKind } from './gift'
+import type { GiftLayout } from './layout'
 
 // What open_gift returns (BE-11). The sender comes back for both kinds; only the title tells them apart.
 export type OpenedGift = {
@@ -13,6 +14,9 @@ export type OpenedGift = {
   letter: string | null
   photoPaths: string[]
   youtubeId: string | null
+  letterDrawingPath: string | null
+  // null for a box made before the six steps: it is shown the plain way.
+  layout: GiftLayout | null
 }
 
 export const openTitle = (kind: GiftKind, nickname: string): string =>
