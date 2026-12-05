@@ -134,7 +134,14 @@ Cron이 `{"mode":"all"}`로 자동 호출한다(토큰 `Authorization: Bearer <s
 -- 발송 결과 (sent/failed/sending)
 select status, count(*) from public.notification_logs group by status;
 select user_id, error, attempts from public.notification_logs where status = 'failed';
--- sending으로 남은 사람은 기록 실패다. 다시 잡히지 않는다(두 번 보내지 않으려는 선택). 로그를 보고 직접 판단한다.
+-- sending으로 남은 사람은 다시 잡히지 않는다(두 번 보내지 않으려는 선택). 둘 중 하나다.
+--   1) 실행이 중간에 죽었다(시간 제한 등): 그때 잡고 있던 묶음(최대 100명)이 남는다. 대부분 아직 못 받았다.
+--   2) 보낸 뒤 결과 기록이 실패했다: 이미 받았을 수 있다.
+-- 함수 로그(대시보드 Edge Functions > send-open-notifications > Logs)에서 실행이 끊긴 것을 확인했고
+-- 실행이 더 돌고 있지 않을 때만 failed로 돌린 뒤 retry_failed를 부른다. 2)인 사람은 두 통을 받을 수 있다.
+select user_id, attempts, updated_at from public.notification_logs where status = 'sending';
+update public.notification_logs set status = 'failed', error = 'stuck_sending'
+ where status = 'sending' and updated_at < now() - interval '10 minutes';
 ```
 
 ```bash
@@ -143,7 +150,7 @@ curl -sS -X POST "$SUPABASE_URL/functions/v1/send-open-notifications" \
   -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H 'Content-Type: application/json' \
   -d '{"mode":"retry_failed"}'
 
-# Cron이 안 돌았을 때: 기록이 없거나 failed인 대상 (sent·sending은 빠진다)
+# Cron이 안 돌았거나 중간에 끊겼을 때: 기록이 없거나 failed인 대상 (sent·sending은 빠진다)
 curl -sS -X POST "$SUPABASE_URL/functions/v1/send-open-notifications" \
   -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H 'Content-Type: application/json' \
   -d '{"mode":"all"}'
