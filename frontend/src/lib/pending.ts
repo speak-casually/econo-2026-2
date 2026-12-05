@@ -1,4 +1,5 @@
 import type { PostgrestSingleResponse, SupabaseClient } from '@supabase/supabase-js'
+import type { GiftKind } from '../features/gift/gift'
 import type { Database } from './database.types'
 import { supabase } from './supabase'
 
@@ -15,9 +16,22 @@ export type PendingRpcs = {
     args: Record<string, never>
     returns: boolean
   }
+  // BE-11
+  open_gift: {
+    args: { p_box_id: string }
+    returns: {
+      box_id: string
+      kind: GiftKind
+      opened_at: string
+      sender: { id: string; nickname: string; avatar_path: string | null }
+      letter: string | null
+      photo_paths: string[]
+      youtube_id: string | null
+    }
+  }
 }
 
-// Row types; the client only reads these tables.
+// Row types.
 export type PendingTables = {
   // BE-10
   draws: {
@@ -28,6 +42,13 @@ export type PendingTables = {
     undelivered_box_ids: string[]
     executed_at: string
   }
+  // BE-11
+  gift_replies: { box_id: string; message: string; created_at: string }
+}
+
+// What the client may insert into a pending table; a table missing here is read-only.
+type PendingInserts = {
+  gift_replies: { box_id: string; message: string }
 }
 
 // Columns the specs add to tables that already exist; the client only reads these.
@@ -42,7 +63,7 @@ type WithPendingTables = Omit<Database, 'public'> & {
     Tables: Public['Tables'] & {
       [T in keyof PendingTables]: {
         Row: PendingTables[T]
-        Insert: Record<string, never>
+        Insert: T extends keyof PendingInserts ? PendingInserts[T] : Record<string, never>
         Update: Record<string, never>
         Relationships: []
       }

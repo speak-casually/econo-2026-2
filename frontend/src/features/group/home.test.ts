@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { fetchSentBoxes, findMySentBox, homeActions, houseAction, isUndelivered, myGroupsTarget, type SentBox } from './home'
+import { fetchSentBoxes, findMySentBox, homeActions, houseAction, isUndelivered, myGroupsTarget, sentToMembers, type SentBox } from './home'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
 
@@ -28,6 +28,14 @@ test('findMySentBox skips a box to the same person in another group', () =>
 
 test('findMySentBox skips my manito box even after the draw gave it a recipient', () =>
   expect(findMySentBox([sent[1]], 'g1', 'b')).toBeNull())
+
+test('sentToMembers lists who got my boxes in this group, the drawn manito included, in member order', () => {
+  const member = (userId: string) => ({ userId, nickname: userId, avatarPath: null })
+  const group = { id: 'g1', name: 'g', inviteCode: 'c', allManito: false, members: ['a', 'b', 'c', 'd'].map(member) }
+  const toDInG2: SentBox = { id: 'to-d-in-g2', groupId: 'g2', kind: 'designated', recipientId: 'd' }
+  expect(sentToMembers([...sent, toDInG2], group).map((m) => m.userId)).toEqual(['b', 'c'])
+  expect(sentToMembers([{ id: 'undrawn', groupId: 'g1', kind: 'manito', recipientId: null }], group)).toEqual([])
+})
 
 test('isUndelivered', () => {
   expect(isUndelivered(null, 'box')).toBe(false)

@@ -62,8 +62,8 @@ export const msUntilNextKstDay = (now: Date): number => DAY_MS - ((now.getTime()
 export const reactionsClosed = (now: Date, reactDeadlineAt: Date): boolean => now >= reactDeadlineAt
 
 // D-n before Christmas, D-DAY on it, null after.
-export function dDayLabel(now: Date): string | null {
-  const d = dDayKst(now)
+export function dDayLabel(now: Date, target?: Date): string | null {
+  const d = dDayKst(now, target)
   return d > 0 ? `D-${d}` : d === 0 ? 'D-DAY' : null
 }
 

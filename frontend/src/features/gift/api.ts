@@ -1,7 +1,9 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
-import { isInvalidUuid } from '../../lib/errors'
+import { errorCode, isInvalidUuid } from '../../lib/errors'
+import { PENDING_TABLE_MISSING, pendingFrom, pendingRpc } from '../../lib/pending'
 import { supabase } from '../../lib/supabase'
 import { parseStickers, type GiftBoxInput, type GiftKind, type GiftMusic, type YoutubeFailure } from './gift'
+import type { OpenedGift } from './open'
 
 export async function placeGift(
   groupId: string,
@@ -37,7 +39,8 @@ export async function uploadGiftPhoto(userId: string, jpeg: Blob): Promise<strin
   return path
 }
 
-// Signed URLs for my own photos; a path the bucket would not sign is left out.
+// Signed URLs for photos I uploaded, or, once open, photos in a box I received. A path the bucket would not sign
+// is left out.
 export async function signGiftPhotos(paths: string[]): Promise<Map<string, string>> {
   if (paths.length === 0) return new Map()
   const { data, error } = await supabase.storage.from('gift-photos').createSignedUrls(paths, 3600)
@@ -105,4 +108,33 @@ export async function lookupYoutube(raw: string): Promise<{ music: GiftMusic } |
   const body: unknown = error instanceof FunctionsHttpError ? await error.context.json().catch(() => null) : null
   const reason = typeof body === 'object' && body !== null && 'error' in body ? body.error : null
   return { failure: reason === 'invalid_url' || reason === 'not_playable' ? reason : 'failed' }
+}
+
+export async function openGift(boxId: string): Promise<OpenedGift> {
+  const { data, error } = await pendingRpc('open_gift', { p_box_id: boxId })
+  if (error) throw error
+  return {
+    boxId: data.box_id,
+    kind: data.kind,
+    openedAt: data.opened_at,
+    sender: { nickname: data.sender.nickname, avatarPath: data.sender.avatar_path },
+    letter: data.letter,
+    photoPaths: data.photo_paths,
+    youtubeId: data.youtube_id,
+  }
+}
+
+// null when I have not replied to this box yet.
+export async function fetchReply(boxId: string): Promise<string | null> {
+  const { data, error } = await pendingFrom('gift_replies').select('message').eq('box_id', boxId).maybeSingle()
+  // ponytail: until BE-11 creates gift_replies, PostgREST answers 404 PGRST205. Read that as "no reply yet" so the
+  // box still opens; delete this line with the PendingTables entry.
+  if (errorCode(error) === PENDING_TABLE_MISSING) return null
+  if (error) throw error
+  return data?.message ?? null
+}
+
+export async function sendReply(boxId: string, message: string): Promise<void> {
+  const { error } = await pendingFrom('gift_replies').insert({ box_id: boxId, message: message.trim() })
+  if (error) throw error
 }

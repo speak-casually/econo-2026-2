@@ -174,7 +174,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
     const timer = setTimeout(() => setToday(new Date()), msUntilNextKstDay(today))
     return () => clearTimeout(timer)
   }, [today])
-  const dLabel = dDayLabel(today)
+  const dLabel = dDayLabel(today, home.openAt)
   const actions = homeActions(phase, group.id, home.myManitoBoxId)
   const canInvite = actions.some((a) => a.kind === 'invite')
   const solo = group.members.length <= 1
