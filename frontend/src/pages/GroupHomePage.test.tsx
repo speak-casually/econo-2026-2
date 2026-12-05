@@ -138,3 +138,43 @@ test('the Google Calendar link uses the open time the button was given', () => {
   const href = googleCalendarUrl('https://gift.example', h.openAt).replace(/&/g, '&amp;')
   expect(html(<GroupHomeView home={h} me="me" />)).toContain(`href="${href}"`)
 })
+
+test('a box stands on the floor at the spot its sender picked, and one with no spot still gets a place', () => {
+  const look = (id: string, spot: { x: number; y: number } | null) => ({
+    id,
+    boxColor: 'red',
+    ribbonColor: 'gold',
+    stickers: [],
+    size: DEFAULT_SIZE,
+    faces: {},
+    spot,
+    openedAt: null,
+  })
+  const house = {
+    group: home({ members: [me, friend] }).group,
+    owner: friend,
+    boxes: [look('a', { x: 0.62, y: 0.8 }), look('b', null)],
+    sentBoxId: null,
+    deadlineAt: new Date('2099-12-20T12:00:00+09:00'),
+    openAt: new Date('2099-12-25T12:25:00+09:00'),
+  }
+  const markup = html(<HouseView house={house} me="me" />)
+  expect(markup).toContain('left:62%;top:80%')
+  const places = [...markup.matchAll(/left:([\d.]+)%;top:([\d.]+)%;z-index/g)]
+  expect(places).toHaveLength(2)
+  expect(places[0][0]).not.toEqual(places[1][0])
+  expect(markup).toContain('aria-label="트리 아래 놓인 선물 상자들"')
+})
+
+test('a house with no boxes shows the empty line and no picture label', () => {
+  const house = {
+    group: home({ members: [me, friend] }).group,
+    owner: friend,
+    boxes: [],
+    sentBoxId: null,
+    deadlineAt: new Date('2099-12-20T12:00:00+09:00'),
+    openAt: new Date('2099-12-25T12:25:00+09:00'),
+  }
+  expect(html(<HouseView house={house} me="me" />)).not.toContain('트리 아래 놓인 선물 상자들')
+  expect(text(<HouseView house={house} me="me" />)).toContain('아직 놓인 선물이 없어요')
+})

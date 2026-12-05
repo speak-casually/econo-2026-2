@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { fetchReply, lookupYoutube, openGift, sendReply, signGiftPhotos } from '../features/gift/api'
-import { GiftBoxArt } from '../features/gift/GiftBoxArt'
+import { GiftBoxThumb } from '../features/gift/GiftBox3D'
 import {
   openFailure,
   openFailureMessage,
@@ -110,7 +110,7 @@ function Locked({ left, openAt, look }: { left: Countdown; openAt: Date; look: B
     <section className="flex flex-col items-center gap-3 py-8 text-center">
       {look ? (
         <div className="relative w-32">
-          <GiftBoxArt boxColor={look.boxColor} ribbonColor={look.ribbonColor} stickers={look.stickers} />
+          <GiftBoxThumb art={look} />
           <span aria-hidden className="absolute inset-0 flex items-center justify-center text-4xl">
             🔒
           </span>
@@ -189,9 +189,9 @@ function ReceivedBoxes({ initial, openAt }: { initial: BoxLook[]; openAt: Date }
 
   return (
     <>
-      <ul className="flex gap-3 overflow-x-auto py-2">
+      <ul className="flex gap-3 overflow-x-auto pt-8 pb-2">
         {boxes.map((b, i) => (
-          <li key={b.id} className="w-20 shrink-0">
+          <li key={b.id} className="w-24 shrink-0">
             <button
               type="button"
               aria-label={`선물 ${i + 1}${b.openedAt ? ', 열어 봄' : ''}`}
@@ -199,7 +199,7 @@ function ReceivedBoxes({ initial, openAt }: { initial: BoxLook[]; openAt: Date }
               onClick={() => open(b.id)}
               className={`w-full rounded-lg p-2 ${selected === b.id ? 'bg-primary-soft' : ''}`}
             >
-              <GiftBoxArt boxColor={b.boxColor} ribbonColor={b.ribbonColor} stickers={b.stickers} open={!!b.openedAt} />
+              <GiftBoxThumb art={b} lid={b.openedAt ? 'held' : 'closed'} />
             </button>
           </li>
         ))}

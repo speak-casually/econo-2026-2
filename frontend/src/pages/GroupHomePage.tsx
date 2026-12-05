@@ -19,12 +19,11 @@ import {
   type GroupSummary,
   type Member,
 } from '../features/group/home'
-import { GiftBoxArt } from '../features/gift/GiftBoxArt'
+import { GiftFloor } from '../features/gift/GiftFloor'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { CalendarButton } from '../features/notify/CalendarButton'
 import { fetchNotifyFallback, useNotifySheet, type NotifyFallback } from '../features/notify/notify'
 import { Avatar } from '../features/tree/Avatar'
-import { TREE } from '../features/tree/tree'
 import { dDayLabel, fetchAppConfig, formatKst, msUntilNextKstDay, nextPhaseChange, phaseAt, type Phase, type PhaseTimes } from '../lib/time'
 
 export type GroupHome = {
@@ -397,21 +396,9 @@ export function HouseView({ house, me }: { house: House; me: string }) {
         ‹ {group.name}
       </Link>
       <h1 className="text-xl font-bold">{owner.userId === me ? '내 집' : `${owner.nickname}님의 집`}</h1>
-      <div className={`relative ${TREE.aspect} w-1/2`}>
-        <div className={TREE.art} />
-      </div>
-      {house.boxes.length > 0 ? (
-        // One picture for the whole pile, so a screen reader does not count the boxes either.
-        <div role="img" aria-label="트리 아래 놓인 선물 상자들" className="flex flex-wrap justify-center gap-3">
-          {house.boxes.map((b) => (
-            <div key={b.id} className="w-16">
-              <GiftBoxArt boxColor={b.boxColor} ribbonColor={b.ribbonColor} stickers={b.stickers} />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="text-subtle">아직 놓인 선물이 없어요</p>
-      )}
+      {/* One picture for the whole floor, so a screen reader does not count the boxes either. */}
+      <GiftFloor boxes={house.boxes} label={house.boxes.length > 0 ? '트리 아래 놓인 선물 상자들' : undefined} />
+      {house.boxes.length === 0 && <p className="text-subtle">아직 놓인 선물이 없어요</p>}
       {phase !== 'opened' && <p className="text-sm text-subtle">보낸 사람·속은 {formatKst(house.openAt)}까지 잠겨 있어요</p>}
       {action && (
         <Link to={action.to} className="w-full btn-primary">
