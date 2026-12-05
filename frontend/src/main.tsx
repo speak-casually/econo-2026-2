@@ -3,12 +3,15 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 import { router } from './app/App'
 import { AuthProvider } from './auth/AuthProvider'
+import { CarolProvider } from './features/carol/CarolProvider'
 import './index.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
-      <RouterProvider router={router} />
+      <CarolProvider>
+        <RouterProvider router={router} />
+      </CarolProvider>
     </AuthProvider>
   </StrictMode>,
 )
