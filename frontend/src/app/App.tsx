@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { createBrowserRouter } from 'react-router'
 import { RequireAuth, RequireProfile } from '../auth/guards'
 import { AuthCallbackPage } from '../pages/AuthCallbackPage'
+import { CardEditorPage } from '../pages/CardEditorPage'
 import { HomePage } from '../pages/HomePage'
 import { LoginPage } from '../pages/LoginPage'
 import { Layout } from './Layout'
@@ -23,9 +24,9 @@ const screens: { path: string; access: Access; element: ReactNode }[] = [
   { path: '/auth/callback', access: 'public', element: <AuthCallbackPage /> },
   { path: '/profile/setup', access: 'auth', element: <Placeholder name="프로필 설정" /> },
   { path: '/cards', access: 'public', element: <Placeholder name="카드 목록" /> },
-  { path: '/cards/new', access: 'profile', element: <Placeholder name="카드 꾸미기" /> },
+  { path: '/cards/new', access: 'profile', element: <CardEditorPage /> },
   { path: '/cards/:id', access: 'public', element: <Placeholder name="카드 보기" /> },
-  { path: '/cards/:id/edit', access: 'profile', element: <Placeholder name="카드 꾸미기" /> },
+  { path: '/cards/:id/edit', access: 'profile', element: <CardEditorPage /> },
   { path: '/groups/new', access: 'profile', element: <Placeholder name="그룹 만들기" /> },
   { path: '/g/:code', access: 'public', element: <Placeholder name="초대 랜딩" /> },
   { path: '/groups/:groupId', access: 'profile', element: <Placeholder name="그룹 홈" /> },

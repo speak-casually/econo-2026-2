@@ -18,7 +18,7 @@
 - 성공하면 `/cards/{id}`로 간다.
 - **알림 받을 곳**: 개봉 시각 전이고 `notify_channel`이 `null`이면 [FE-18](FE-18-notify-channel.md)의 "알림 받을 곳" 시트를 띄운다. 저장한 카드·선물이 처음이면 저장 성공 직후(이동한 화면 위에), 이미 있으면 저장 요청 전에 띄운다. 시트는 받을 곳을 저장할 때까지 닫히지 않는다. 연결은 FE-18에서 한다.
 - 수정 모드: 본인 카드가 아니면 `/cards/:id`로 보낸다. 하단 "카드 삭제" → 확인 창 "삭제하면 좋아요도 사라져요" → 삭제 후 `/`.
-- 걸기 마감 후: 새 카드와 수정 화면은 "카드 걸기가 마감됐어요"만 보여준다. 삭제는 카드 보기에서 계속 할 수 있다.
+- 걸기 마감 후: 새 카드 화면은 "카드 걸기가 마감됐어요"만 보여준다. 수정 화면은 그 문구 아래에 [카드 삭제]도 둔다(확인 창은 위와 같다). 삭제는 카드 보기(FE-06)에서도 계속 할 수 있다.
 - **마감에 걸려 저장이 거절되면** 쓴 편지를 화면에서 지우지 않는다. 읽기 전용으로 남기고 [편지 복사] 버튼을 준다. 12/25 23:59 직전에 쓰던 긴 편지를 통째로 잃지 않게 하기 위해서다.
 
 ## 사용하는 백엔드
@@ -36,7 +36,7 @@
 
 ## 만드는 것
 
-- `src/lib/errors.ts`: `isUniqueViolation(e)`(`23505`), `isPermissionDenied(e)`(`42501`), `isBannedWord(e)`(`message === 'banned_word'`), `errorCode(e): string | null`(RPC 에러 코드 추출. 이후 화면들이 쓴다)
+- `src/lib/errors.ts`: `isUniqueViolation(e)`(`23505`), `isPermissionDenied(e)`(`42501`), `isBannedWord(e)`(`code === 'P0001'`이고 `message === 'banned_word'`. 금칙어 트리거가 `P0001`로 올린다), `errorCode(e): string | null`(RPC 에러 코드 추출. 이후 화면들이 쓴다)
 - `validateLetter(raw: string): 'empty' | 'too_long' | null` (1~300자, 앞뒤 공백 제거 후)
 - `CARD_TEMPLATES`: 디자이너 확정 전 임시값 `snowflake ❄️ 눈 송이`, `sled 🛷 산타 썰매`, `house 🏠 따뜻한 집`, `snowman ⛄ 눈사람`, `tree 🎄 크리스마스 트리`, `cookie 🍪 쿠키`
 - `api.ts`: `createCard({ template, letter })`, `updateCard(id, { template, letter })`, `deleteCard(id)`, `fetchCard(id)`
@@ -45,7 +45,7 @@
 
 Vitest:
 - [ ] `validateLetter`: `""`·`"  \n "` → `empty`, 300자 → `null`, 301자 → `too_long`, 이모지 300개 → `null`
-- [ ] `isUniqueViolation({code:'23505'})`, `isPermissionDenied({code:'42501'})`, `isBannedWord({message:'banned_word'})`는 true, `isBannedWord(null)`은 false
+- [ ] `isUniqueViolation({code:'23505'})`, `isPermissionDenied({code:'42501'})`, `isBannedWord({code:'P0001', message:'banned_word'})`는 true, `isBannedWord({message:'banned_word'})`·`isBannedWord(null)`은 false
 
 직접 확인:
 - [ ] 카드를 걸면 홈 트리에 나타난다. 버튼을 빠르게 두 번 눌러도 카드는 1장이다.
