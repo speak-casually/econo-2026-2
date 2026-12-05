@@ -1,6 +1,6 @@
 -- BE-13 지표와 관리자 기능: 관리자만, 지표 분자·분모, 신고 묶음, 카드 숨김, 프로필 초기화
 begin;
-select plan(50);
+select plan(51);
 
 -- 개발 DB에 남은 데이터가 지표에 섞이지 않게 비운다(롤백되므로 안전하다)
 delete from public.groups;
@@ -152,6 +152,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select lives_ok($$ select public.admin_reset_profile('00000000-0000-0000-0000-00000000000a') $$, 'admin resets profile after deadline');
 select is((select nickname from public.profiles where id = '00000000-0000-0000-0000-00000000000a'), '숨김 사용자', 'nickname reset');
 select is((select avatar_path from public.profiles where id = '00000000-0000-0000-0000-00000000000a'), null, 'avatar cleared');
+select throws_ok($$ select public.admin_reset_profile('00000000-0000-0000-0000-0000000000ff') $$, 'P0001', 'target_not_found', 'admin reset of unknown user fails');
 
 select is((select hidden from public.admin_list_reports() where target_type = 'profile'), false, 'reported profile not hidden before reset');
 select lives_ok($$ select public.admin_reset_profile('00000000-0000-0000-0000-00000000000d') $$, 'admin resets reported profile');
