@@ -7,19 +7,17 @@ import { AuthContext, authView, forgetKakaoToken, loadProfile, refreshedLoad, sa
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [load, setLoad] = useState<ProfileLoad | null>(null)
-  const [kakaoMessageConsent, setKakaoMessageConsent] = useState<boolean | null>(null)
   const userId = session?.user.id
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
       if (event === 'SIGNED_OUT') {
-        setKakaoMessageConsent(null)
         forgetKakaoToken()
         forgetAllEntryDrafts()
       }
       // Deferred: awaiting another supabase call inside this callback deadlocks the auth lock.
-      if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && s) setTimeout(() => saveKakaoToken(s).then((c) => c !== null && setKakaoMessageConsent(c)))
+      if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && s) setTimeout(() => void saveKakaoToken(s))
     })
     return () => data.subscription.unsubscribe()
   }, [])
@@ -41,5 +39,5 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoad((l) => refreshedLoad(l, next))
   }, [userId])
 
-  return <AuthContext value={{ ...authView(session, load), kakaoMessageConsent, refreshProfile }}>{children}</AuthContext>
+  return <AuthContext value={{ ...authView(session, load), refreshProfile }}>{children}</AuthContext>
 }

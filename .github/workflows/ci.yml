@@ -73,4 +73,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # 빌드는 .ics에 넣을 사이트 주소가 없으면 실패한다. CI는 산출물을 배포하지 않으므로 아무 주소나 준다
       - run: npm run build
+        env:
+          VITE_SITE_URL: https://ci.invalid

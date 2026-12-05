@@ -172,6 +172,20 @@ export async function fetchKakaoReady(): Promise<boolean> {
   return data
 }
 
+// What group home shows for the 12/25 notification: a banner for someone with nowhere to receive it, the calendar
+// button alone while BE-01 has no channel columns, or nothing.
+export type NotifyFallback = 'banner' | 'calendar' | null
+
+export function notifyFallback(settings: NotifySettings | null, kakaoReady: boolean): NotifyFallback {
+  if (!settings) return 'calendar'
+  return !settings.channel || (settings.channel === 'kakao' && !kakaoReady) ? 'banner' : null
+}
+
+export async function fetchNotifyFallback(userId: string): Promise<NotifyFallback> {
+  const settings = await fetchNotifySettings(userId)
+  return notifyFallback(settings, settings?.channel === 'kakao' && (await fetchKakaoReady()))
+}
+
 export async function setNotifyChannel(channel: NotifyChannel, email: string): Promise<void> {
   const { error } = await pendingRpc('set_notify_channel', {
     p_channel: channel,

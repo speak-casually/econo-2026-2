@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { signOut, useAuth, type Profile } from '../auth/auth'
 import { fetchMyGroups, type MyGroup } from '../features/group/home'
+import { CalendarButton } from '../features/notify/CalendarButton'
 import {
   fetchNotifySettings,
   notifyRow,
@@ -93,6 +94,7 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
   const [editing, setEditing] = useState(false)
   const { card, groups } = data
   const notify = notifyRow(data.notify, data.phase)
+  const calendar = data.phase !== 'opened'
 
   async function logout() {
     // Leave the profile-only route first, so its guard does not send the signed-out user to the login screen.
@@ -161,25 +163,28 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
         </Link>
       </section>
 
-      {notify && (
+      {(notify || calendar) && (
         <section className="flex flex-col gap-2">
           <h2 className="font-semibold">알림</h2>
-          <div className="flex items-center gap-3 rounded-lg border p-3">
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-sm text-subtle">알림 받을 곳</span>
-              <span className="truncate font-semibold">{notify.value}</span>
-              <span className="text-xs text-muted">{formatKst(data.openAt)} 선물이 열렸다고 알려드려요</span>
+          {notify && (
+            <div className="flex items-center gap-3 rounded-lg border p-3">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-sm text-subtle">알림 받을 곳</span>
+                <span className="truncate font-semibold">{notify.value}</span>
+                <span className="text-xs text-muted">{formatKst(data.openAt)} 선물이 열렸다고 알려드려요</span>
+              </div>
+              {notify.canChange && (
+                <button
+                  type="button"
+                  onClick={() => openNotifySheet({ change: true })}
+                  className="shrink-0 rounded-lg border px-4 py-2 text-sm"
+                >
+                  변경
+                </button>
+              )}
             </div>
-            {notify.canChange && (
-              <button
-                type="button"
-                onClick={() => openNotifySheet({ change: true })}
-                className="shrink-0 rounded-lg border px-4 py-2 text-sm"
-              >
-                변경
-              </button>
-            )}
-          </div>
+          )}
+          {calendar && <CalendarButton openAt={data.openAt} />}
         </section>
       )}
 

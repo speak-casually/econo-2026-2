@@ -18,22 +18,7 @@ export function fetchAppConfig(): Promise<AppConfig> {
   return appConfig
 }
 
-// "12/25 12:25" in KST, for showing app_config times.
-export const formatKst = (d: Date): string => {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Seoul',
-      month: 'numeric',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    })
-      .formatToParts(d)
-      .map((x) => [x.type, x.value]),
-  )
-  return `${p.month}/${p.day} ${p.hour}:${p.minute}`
-}
+export { formatKst } from './kst'
 
 async function loadAppConfig(): Promise<AppConfig> {
   const { data, error } = await supabase
@@ -52,7 +37,8 @@ async function loadAppConfig(): Promise<AppConfig> {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000
-const kstDay = (d: Date) => Math.floor((d.getTime() + KST_OFFSET_MS) / DAY_MS)
+// Days since the epoch in KST, so two times on the same Korean calendar day give the same number.
+export const kstDay = (d: Date) => Math.floor((d.getTime() + KST_OFFSET_MS) / DAY_MS)
 const CHRISTMAS = new Date('2026-12-25T00:00:00+09:00')
 
 export const dDayKst = (now: Date, target: Date = CHRISTMAS): number => kstDay(target) - kstDay(now)

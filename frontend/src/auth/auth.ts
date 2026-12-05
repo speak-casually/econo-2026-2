@@ -11,8 +11,6 @@ export type AuthState = {
   loading: boolean
   // Signed in but the profile could not be loaded; refreshProfile() retries.
   error: boolean
-  // ponytail: delete with the login scope below once BE-16 ships; until then login is the only talk_message consent.
-  kakaoMessageConsent: boolean | null
   refreshProfile(): Promise<void>
 }
 
@@ -59,7 +57,6 @@ export function authView(session: Session | null | undefined, load: ProfileLoad 
 }
 
 const KAKAO_TOKEN_SENT = 'kakaoTokenSent'
-const KAKAO_MESSAGE_CONSENT = 'kakaoMessageConsent'
 
 // Only a hash is kept so a second copy of the refresh token does not outlive the session in localStorage.
 const tokenHash = async (token: string): Promise<string> => {
@@ -67,33 +64,24 @@ const tokenHash = async (token: string): Promise<string> => {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-// Returns talk_message consent from the last save of this token, or null when the session has no Kakao token or the save failed.
-export async function saveKakaoToken(session: Session): Promise<boolean | null> {
+// Message consent is read with kakao_message_ready() (FE-18), not from this save.
+export async function saveKakaoToken(session: Session): Promise<void> {
   const refresh_token = session.provider_refresh_token
-  if (!refresh_token || session.user.app_metadata.provider !== 'kakao') return null
+  if (!refresh_token || session.user.app_metadata.provider !== 'kakao') return
   // SIGNED_IN also fires on session restore and tab refocus with the same token; a stale resend could
   // overwrite a newer token saved from another device.
   const hash = await tokenHash(refresh_token)
-  if (localStorage.getItem(KAKAO_TOKEN_SENT) === hash) {
-    const consent = localStorage.getItem(KAKAO_MESSAGE_CONSENT)
-    return consent === null ? null : consent === 'true'
-  }
-  const { data, error } = await supabase.functions.invoke<{ talk_message: boolean }>(
-    'save-kakao-token',
-    { body: { refresh_token } },
-  )
-  if (error || typeof data?.talk_message !== 'boolean') {
+  if (localStorage.getItem(KAKAO_TOKEN_SENT) === hash) return
+  const { error } = await supabase.functions.invoke('save-kakao-token', { body: { refresh_token } })
+  if (error) {
     console.warn('save-kakao-token failed', error)
-    return null
+    return
   }
   localStorage.setItem(KAKAO_TOKEN_SENT, hash)
-  localStorage.setItem(KAKAO_MESSAGE_CONSENT, String(data.talk_message))
-  return data.talk_message
 }
 
 export function forgetKakaoToken(): void {
   localStorage.removeItem(KAKAO_TOKEN_SENT)
-  localStorage.removeItem(KAKAO_MESSAGE_CONSENT)
 }
 
 export async function signInWithKakao(returnTo: string): Promise<void> {

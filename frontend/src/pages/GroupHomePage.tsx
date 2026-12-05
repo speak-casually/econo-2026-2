@@ -21,6 +21,8 @@ import {
 } from '../features/group/home'
 import { GiftBoxArt } from '../features/gift/GiftBoxArt'
 import { InviteSheet } from '../features/group/InviteSheet'
+import { CalendarButton } from '../features/notify/CalendarButton'
+import { fetchNotifyFallback, useNotifySheet, type NotifyFallback } from '../features/notify/notify'
 import { Avatar } from '../features/tree/Avatar'
 import { TREE } from '../features/tree/tree'
 import { dDayLabel, fetchAppConfig, formatKst, msUntilNextKstDay, nextPhaseChange, phaseAt, type Phase, type PhaseTimes } from '../lib/time'
@@ -32,6 +34,7 @@ export type GroupHome = {
   draw: Draw | null
   deadlineAt: Date
   openAt: Date
+  notifyFallback: NotifyFallback
 }
 
 export type House = {
@@ -46,15 +49,28 @@ export type House = {
 
 // Both loaders return null when I am not a member of the group.
 async function loadGroupHome(groupId: string, me: string): Promise<GroupHome | null> {
-  const [config, group, myGroups, sent, draw] = await Promise.all([
+  const [config, group, myGroups, sent, draw, notifyFallback] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
     fetchMyGroups(me),
     fetchSentBoxes(me),
     fetchDraw(groupId),
+    // The banner is a hint, so failing to read the channel leaves the calendar button and still loads the group.
+    fetchNotifyFallback(me).catch((e): NotifyFallback => {
+      console.error('notify fallback load failed', e)
+      return 'calendar'
+    }),
   ])
   if (!group) return null
-  return { group, myGroups, myManitoBoxId: findMyManitoBox(sent, groupId), draw, deadlineAt: config.deadlineAt, openAt: config.openAt }
+  return {
+    group,
+    myGroups,
+    myManitoBoxId: findMyManitoBox(sent, groupId),
+    draw,
+    deadlineAt: config.deadlineAt,
+    openAt: config.openAt,
+    notifyFallback,
+  }
 }
 
 async function loadHouse(groupId: string, userId: string, me: string): Promise<House | null> {
@@ -178,6 +194,9 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const actions = homeActions(phase, group.id, home.myManitoBoxId)
   const canInvite = actions.some((a) => a.kind === 'invite')
   const solo = group.members.length <= 1
+  const [notifyFallback, setNotifyFallback] = useState(home.notifyFallback)
+  // A calendar event is no help once the boxes are open.
+  const fallback = phase === 'opened' ? null : notifyFallback
 
   return (
     <main className="flex flex-col gap-4 px-4">
@@ -185,6 +204,9 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
         <GroupSwitcher current={group.id} groups={home.myGroups} />
         <p className="chip">{[dLabel, `${formatKst(home.openAt)} 개봉`].filter(Boolean).join(' · ')}</p>
       </div>
+
+      {fallback === 'banner' && <NotifyBanner openAt={home.openAt} me={me} onChange={setNotifyFallback} />}
+      {fallback === 'calendar' && <CalendarButton openAt={home.openAt} />}
 
       {isUndelivered(home.draw, home.myManitoBoxId) && (
         <p role="status" className="rounded-lg bg-notice p-3 text-center text-sm">
@@ -268,6 +290,28 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
       )}
       {sheet === 'members' && <MemberSheet group={group} me={me} onClose={() => setSheet(null)} />}
     </main>
+  )
+}
+
+// Someone who joined a group and saved nothing never met the sheet's save-time question; this button is their way in.
+function NotifyBanner({ openAt, me, onChange }: { openAt: Date; me: string; onChange(f: NotifyFallback): void }) {
+  const openNotifySheet = useNotifySheet()
+  async function pickChannel() {
+    await openNotifySheet({ change: true })
+    try {
+      onChange(await fetchNotifyFallback(me))
+    } catch (e) {
+      console.error('notify fallback reload failed', e)
+    }
+  }
+  return (
+    <div role="status" className="flex flex-col gap-2 rounded-lg bg-notice p-3 text-center text-sm">
+      <p className="break-keep">12/25 알림을 받을 곳이 없어요. 캘린더에 추가해 두세요</p>
+      <CalendarButton openAt={openAt} />
+      <button type="button" onClick={pickChannel} className="rounded-lg border bg-surface py-2 font-semibold">
+        알림 받을 곳 정하기
+      </button>
+    </div>
   )
 }
 
