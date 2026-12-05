@@ -3,7 +3,9 @@ import { Link, useParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { fetchReply, lookupYoutube, openGift, sendReply, signGiftPhotos } from '../features/gift/api'
 import { GiftBoxThumb } from '../features/gift/GiftBox3D'
+import { PackedGift } from '../features/gift/PackedGift'
 import {
+  openedDraft,
   openFailure,
   openFailureMessage,
   openTitle,
@@ -13,6 +15,7 @@ import {
   type OpenedGift,
   type OpenFailure,
 } from '../features/gift/open'
+import type { BoxArt } from '../features/gift/gift'
 import { YoutubePlayer } from '../features/gift/YoutubePlayer'
 import {
   fetchDraw,
@@ -211,12 +214,14 @@ function ReceivedBoxes({ initial, openAt }: { initial: BoxLook[]; openAt: Date }
           {openFailureMessage(opening.failure, openAt)}
         </p>
       )}
-      {opening.status === 'opened' && <GiftContents key={opening.gift.boxId} gift={opening.gift} />}
+      {opening.status === 'opened' && (
+        <GiftContents key={opening.gift.boxId} gift={opening.gift} art={boxes.find((b) => b.id === opening.gift.boxId)} />
+      )}
     </>
   )
 }
 
-function GiftContents({ gift }: { gift: OpenedGift }) {
+export function GiftContents({ gift, art }: { gift: OpenedGift; art: BoxArt | undefined }) {
   // null while signing; a photo the bucket would not sign keeps its placeholder.
   const [photos, setPhotos] = useState<ReadonlyMap<string, string> | null>(null)
   const [songTitle, setSongTitle] = useState<string | null>(null)
@@ -224,7 +229,7 @@ function GiftContents({ gift }: { gift: OpenedGift }) {
 
   useEffect(() => {
     let stale = false
-    signGiftPhotos(gift.photoPaths).then(
+    signGiftPhotos(gift.letterDrawingPath ? [...gift.photoPaths, gift.letterDrawingPath] : gift.photoPaths).then(
       (urls) => !stale && setPhotos(urls),
       (e: unknown) => {
         console.error('gift photo signing failed', e)
@@ -249,6 +254,31 @@ function GiftContents({ gift }: { gift: OpenedGift }) {
         </span>
         <h2 className="text-lg font-bold">{openTitle(gift.kind, gift.sender.nickname)}</h2>
       </header>
+      {gift.layout && art ? (
+        <PackedGift draft={openedDraft(gift, art, photos ?? new Map(), songTitle)} songTitle={songTitle} onZoom={setZoomed} />
+      ) : (
+        <PlainContents gift={gift} photos={photos} songTitle={songTitle} onZoom={setZoomed} />
+      )}
+      <Reply boxId={gift.boxId} />
+      {zoomed && <PhotoZoom url={zoomed} onClose={() => setZoomed(null)} />}
+    </article>
+  )
+}
+
+// A gift from before the six steps, or one whose box is not at hand: the letter, the photos in a grid, the song.
+function PlainContents({
+  gift,
+  photos,
+  songTitle,
+  onZoom,
+}: {
+  gift: OpenedGift
+  photos: ReadonlyMap<string, string> | null
+  songTitle: string | null
+  onZoom(url: string): void
+}) {
+  return (
+    <>
       {gift.letter && <p className="break-words whitespace-pre-wrap">{gift.letter}</p>}
       {gift.photoPaths.length > 0 && (
         <ul className="grid grid-cols-3 gap-2">
@@ -257,7 +287,7 @@ function GiftContents({ gift }: { gift: OpenedGift }) {
             return (
               <li key={path} className="aspect-square overflow-hidden rounded-lg bg-field">
                 {url ? (
-                  <button type="button" aria-label={`사진 ${i + 1} 크게 보기`} onClick={() => setZoomed(url)} className="size-full">
+                  <button type="button" aria-label={`사진 ${i + 1} 크게 보기`} onClick={() => onZoom(url)} className="size-full">
                     <img src={url} alt="" className="size-full object-cover" />
                   </button>
                 ) : (
@@ -269,9 +299,7 @@ function GiftContents({ gift }: { gift: OpenedGift }) {
         </ul>
       )}
       {gift.youtubeId && <YoutubePlayer videoId={gift.youtubeId} title={songTitle} />}
-      <Reply boxId={gift.boxId} />
-      {zoomed && <PhotoZoom url={zoomed} onClose={() => setZoomed(null)} />}
-    </article>
+    </>
   )
 }
 
