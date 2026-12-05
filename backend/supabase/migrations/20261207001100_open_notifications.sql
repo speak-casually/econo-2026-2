@@ -31,7 +31,8 @@ grant execute on function public.notification_targets() to postgres, service_rol
 -- 발송 뒤 sent/failed 기록이 실패하면 sending으로 남고 다시 잡히지 않는다(두 번 보내느니 안 보낸다). 운영자가 로그로 확인한다.
 -- all: 기록이 없거나 failed인 대상, retry_failed: failed인 대상만.
 -- 한 번에 p_limit명까지만 잡는다. 함수는 빈 결과가 올 때까지 잡고 보내기를 되풀이한다.
---   PostgREST 응답 한도(1000행)에 잘리지 않고, 실행이 중간에 죽어도 sending으로 남는 사람은 그 묶음뿐이다.
+--   PostgREST 응답 한도(1000행)에 잘리지 않는다. 함수는 동시 발송 수(5)만큼 잡아, 실행이 죽어도
+--   sending으로 남는 사람은 그 순간 보내던 사람뿐이다. 아직 보내지 않은 사람은 잡히지 않은 채라 다시 부르면 잡힌다.
 -- p_before(실행 시작 시각) 뒤에 failed가 된 사람은 다시 잡지 않는다. 한 실행 안에서 같은 사람을 되풀이해 잡지 않게 한다.
 create function public.claim_notifications(p_mode text, p_limit int default 100, p_before timestamptz default now())
   returns setof uuid
