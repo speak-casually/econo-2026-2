@@ -44,6 +44,9 @@ export const LETTER_FONTS = [
 
 export type LetterFont = (typeof LETTER_FONTS)[number]['id']
 
+export const paperOf = (id: LetterPaper) => LETTER_PAPERS.find((p) => p.id === id) ?? LETTER_PAPERS[0]
+export const fontFamily = (id: LetterFont): string => (LETTER_FONTS.find((f) => f.id === id) ?? LETTER_FONTS[0]).family
+
 export const LETTER_SIZE = { min: 14, max: 28, default: 18 } as const
 
 // The four web fonts are loaded the first time a letter is drawn, not for every page.

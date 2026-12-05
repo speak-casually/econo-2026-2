@@ -191,6 +191,10 @@ export type GiftDraft = {
   record: { color: string; title: string; at: Placement }
 }
 
+// How many things lie in the box. The next one added takes the next place in the tray.
+export const itemCount = (draft: GiftDraft): number =>
+  (draft.letter.trim() ? 1 : 0) + draft.photoGroups.length + (draft.music ? 1 : 0)
+
 export function draftArt(draft: GiftDraft): BoxArt {
   const faces: Faces<string> = {}
   for (const { id } of FACES) {

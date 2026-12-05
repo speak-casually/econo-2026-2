@@ -1,6 +1,16 @@
-import { useState, type PointerEvent, type KeyboardEvent, type Ref } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { useWidth } from '../../lib/useWidth'
-import { bodyFaces, boxGeometry, heldPose, lidFaces, lidTransform, type BoxGeometry, type FaceSpec } from './boxShape'
+import {
+  bodyFaces,
+  boxGeometry,
+  heldPose,
+  LID_TIMING,
+  lidFaces,
+  lidKeyframes,
+  lidTransform,
+  type BoxGeometry,
+  type FaceSpec,
+} from './boxShape'
 import { giftColor, GIFT_LOOK, NO_RIBBON, type BoxArt } from './gift'
 
 const stickerEmoji = (id: string) => GIFT_LOOK.stickers.find((s) => s.id === id)?.emoji
@@ -20,7 +30,7 @@ export function GiftBox3D({
   rotY?: number
   lid?: 'closed' | 'held'
   // The lid's own element, for the closing animation.
-  lidRef?: Ref<HTMLDivElement>
+  lidRef?: RefObject<HTMLDivElement | null>
   // True while a finger turns it: the box follows at once instead of easing.
   turning?: boolean
 }) {
@@ -127,20 +137,43 @@ export function BoxStage({
   onRotate,
   height = 340,
   lid = 'closed',
-  lidRef,
+  closing,
   hint = '끌어서 돌려 보기',
+  className = '',
 }: {
   art: BoxArt
   rotY: number
   onRotate(next: (rotY: number) => number): void
   height?: number
   lid?: 'closed' | 'held'
-  lidRef?: Ref<HTMLDivElement>
+  // Lowers the lid onto the box each time round changes, then calls onClosed. With reduced motion, or without
+  // Web Animations, the lid is closed at once.
+  closing?: { round: number; onClosed(): void }
   hint?: string | null
+  className?: string
 }) {
   const [ref, width] = useWidth<HTMLDivElement>(420)
   const [grab, setGrab] = useState<number | null>(null)
+  const lidEl = useRef<HTMLDivElement>(null)
   const scale = Math.min(1, width / 420)
+  const round = closing?.round
+  const closed = closing?.onClosed
+
+  // One animation per round: a resize or a size change meanwhile does not restart it.
+  const lower = useEffectEvent(() => {
+    const el = lidEl.current
+    if (!el) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !el.animate) {
+      closed?.()
+      return
+    }
+    const animation = el.animate(lidKeyframes(boxGeometry(art.size, scale)), LID_TIMING)
+    animation.onfinish = () => closed?.()
+    return () => animation.cancel()
+  })
+  useEffect(() => {
+    if (round !== undefined) return lower()
+  }, [round])
 
   function move(e: PointerEvent) {
     if (grab === null) return
@@ -168,10 +201,10 @@ export function BoxStage({
       onPointerUp={() => setGrab(null)}
       onPointerCancel={() => setGrab(null)}
       onKeyDown={key}
-      className="relative grid cursor-grab touch-none place-items-center rounded-2xl bg-room"
+      className={`relative grid cursor-grab touch-none place-items-center rounded-2xl bg-room ${className}`}
       style={{ height }}
     >
-      <GiftBox3D art={art} scale={scale} rotY={rotY} lid={lid} lidRef={lidRef} turning={grab !== null} />
+      <GiftBox3D art={art} scale={scale} rotY={rotY} lid={lid} lidRef={lidEl} turning={grab !== null} />
       {hint && <p className="absolute bottom-2 left-3 text-xs text-muted">{hint}</p>}
     </div>
   )

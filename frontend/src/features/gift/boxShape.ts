@@ -64,9 +64,12 @@ export type Spot = { x: number; y: number }
 // Keeps the whole box inside the band the floor is drawn in; the table itself only asks for 0 to 1.
 export const SPOT_BOUNDS = { x: [0.08, 0.92], y: [0.15, 0.95] } as const
 
+// Rounded to three places: a dragged spot is saved as a number a person could have typed.
+const third = (n: number) => Math.round(n * 1000) / 1000
+
 export const clampSpot = (s: Spot): Spot => ({
-  x: clamp(s.x, SPOT_BOUNDS.x[0], SPOT_BOUNDS.x[1]),
-  y: clamp(s.y, SPOT_BOUNDS.y[0], SPOT_BOUNDS.y[1]),
+  x: third(clamp(s.x, SPOT_BOUNDS.x[0], SPOT_BOUNDS.x[1])),
+  y: third(clamp(s.y, SPOT_BOUNDS.y[0], SPOT_BOUNDS.y[1])),
 })
 
 // spot_x and spot_y are both set or both null; anything else reads as "no spot", which means auto layout.
