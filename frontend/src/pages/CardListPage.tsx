@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Avatar } from '../features/tree/Avatar'
 import { CardPreview } from '../features/tree/CardPreview'
-import { countVisibleCards, fetchCardsPage, fetchRandomCards, type CardsPage, type TreeCard } from '../features/tree/api'
+import { countVisibleCards, fetchCardsPage, fetchRandomCards, RANDOM_BATCH, type CardsPage, type TreeCard } from '../features/tree/api'
 
 type CardSort = 'random' | 'likes' | 'latest'
 
@@ -10,7 +10,7 @@ const PAGE_SIZE = 20
 
 // pageSize null: one random batch with no further pages, reshuffled on demand instead.
 const SORTS: Record<CardSort, { label: string; load: (after: string | null) => Promise<CardsPage>; pageSize: number | null }> = {
-  random: { label: '무작위', load: async () => ({ cards: await fetchRandomCards(50), after: null }), pageSize: null },
+  random: { label: '무작위', load: async () => ({ cards: await fetchRandomCards(RANDOM_BATCH), after: null }), pageSize: null },
   likes: { label: '좋아요순', load: (after) => fetchCardsPage('likes', after, PAGE_SIZE), pageSize: PAGE_SIZE },
   latest: { label: '최신순', load: (after) => fetchCardsPage('latest', after, PAGE_SIZE), pageSize: PAGE_SIZE },
 }
@@ -48,7 +48,7 @@ export function CardListPage() {
     <main className="flex flex-col gap-4 px-4 pb-8">
       <div>
         <h1 className="text-xl font-semibold">전체 카드</h1>
-        {count !== null && <p className="text-sm text-gray-600">공개 트리에 걸린 마음 {count}개</p>}
+        {count !== null && <p className="text-sm text-subtle">공개 트리에 걸린 마음 {count}개</p>}
       </div>
       <div role="tablist" className="grid grid-cols-3 rounded-lg border p-1">
         {(Object.keys(SORTS) as CardSort[]).map((s) => (
@@ -68,7 +68,7 @@ export function CardListPage() {
                 { replace: true },
               )
             }
-            className={`rounded-md py-2 text-sm ${sort === s ? 'bg-green-800 text-white' : ''}`}
+            className={`rounded-md py-2 text-sm ${sort === s ? 'bg-accent text-accent-foreground' : ''}`}
           >
             {SORTS[s].label}
           </button>
@@ -152,7 +152,7 @@ function CardList({ sort }: { sort: CardSort }) {
 
   return (
     <div role="tabpanel" aria-label={label} className="flex flex-col gap-4">
-      {list.status === 'loading' && <p className="py-16 text-center text-gray-500">카드를 불러오는 중이에요</p>}
+      {list.status === 'loading' && <p className="py-16 text-center text-muted">카드를 불러오는 중이에요</p>}
       {list.status === 'error' && (
         <div className="flex flex-col items-center gap-3 py-16">
           <p>카드를 불러오지 못했어요</p>
@@ -162,7 +162,7 @@ function CardList({ sort }: { sort: CardSort }) {
         </div>
       )}
       {list.status === 'ready' && list.cards.length === 0 && (
-        <p className="py-16 text-center text-gray-600">아직 걸린 카드가 없어요</p>
+        <p className="py-16 text-center text-subtle">아직 걸린 카드가 없어요</p>
       )}
       {list.status === 'ready' && list.cards.length > 0 && (
         <>
@@ -181,18 +181,18 @@ function CardList({ sort }: { sort: CardSort }) {
                 >
                   <CardPreview template={card.template} letter={card.letter} flipped={false} />
                   <span className="flex items-center gap-1.5 text-sm">
-                    <span className="size-6 shrink-0 overflow-hidden rounded-full bg-red-100 text-xs">
+                    <span className="size-6 shrink-0 overflow-hidden rounded-full bg-avatar text-xs">
                       <Avatar author={card.author} />
                     </span>
                     <span className="min-w-0 flex-1 truncate">{card.author.nickname}</span>
-                    <span className="shrink-0 text-red-600">♥ {card.likeCount}</span>
+                    <span className="shrink-0 text-like">♥ {card.likeCount}</span>
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
           {list.more === 'idle' && <div ref={sentinel} />}
-          {list.more === 'loading' && <p className="text-center text-sm text-gray-500">더 불러오는 중이에요</p>}
+          {list.more === 'loading' && <p className="text-center text-sm text-muted">더 불러오는 중이에요</p>}
           {list.more === 'error' && (
             <div className="flex flex-col items-center gap-2">
               <p className="text-sm">더 불러오지 못했어요</p>

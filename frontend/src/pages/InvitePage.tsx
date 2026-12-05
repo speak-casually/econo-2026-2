@@ -33,7 +33,7 @@ async function loadLanding(code: string): Promise<Landing> {
   return { status: 'ready', invite, closed: new Date() >= config.deadlineAt, openAt: config.openAt }
 }
 
-const LOADING = <p className="px-4 py-16 text-center text-gray-500">초대장을 불러오는 중이에요</p>
+const LOADING = <p className="px-4 py-16 text-center text-muted">초대장을 불러오는 중이에요</p>
 
 export function InvitePage() {
   const { code = '' } = useParams()
@@ -157,17 +157,17 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
 
   return (
     <main className="flex flex-col gap-6 px-4 pb-8">
-      <section className="flex flex-col items-center gap-2 rounded-2xl border-2 border-red-200 bg-red-50 px-4 py-10 text-center">
+      <section className="flex flex-col items-center gap-2 rounded-2xl border-2 border-primary-line bg-primary-soft px-4 py-10 text-center">
         <span className="text-4xl" aria-hidden>
           💌
         </span>
         <h1 className="text-xl font-bold">[{invite.name}]에 초대받았어요</h1>
         <p>멤버 {invite.memberCount}명</p>
-        <p className="text-sm text-gray-600">{formatKst(openAt)}에 선물이 열려요</p>
+        <p className="text-sm text-subtle">{formatKst(openAt)}에 선물이 열려요</p>
       </section>
 
       {invite.allManito && (
-        <p className="rounded-lg bg-yellow-50 p-3 text-sm">
+        <p className="rounded-lg bg-notice p-3 text-sm">
           이 그룹은 모두 마니또예요. 마니또 선물을 1개 만들어야 들어갈 수 있어요
         </p>
       )}
@@ -176,16 +176,16 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
         <p className="text-center font-semibold">참여가 마감됐어요</p>
       ) : (
         <div className="flex flex-col gap-2">
-          {full && <p className="text-center text-sm text-gray-600">{JOIN_FAILURE_MESSAGE.group_full}</p>}
+          {full && <p className="text-center text-sm text-subtle">{JOIN_FAILURE_MESSAGE.group_full}</p>}
           {join.status === 'failed' && (
-            <p role="alert" className="text-center text-sm text-red-600">
+            <p role="alert" className="text-center text-sm text-danger">
               {JOIN_FAILURE_MESSAGE[join.reason]}
             </p>
           )}
           {needsBox && (
-            <p className="text-center text-sm text-gray-600">선물상자 꾸미기 화면이 열리면 참여할 수 있어요</p>
+            <p className="text-center text-sm text-subtle">선물상자 꾸미기 화면이 열리면 참여할 수 있어요</p>
           )}
-          <p className="text-center text-xs text-gray-400">
+          <p className="text-center text-xs text-faint">
             {invite.allManito
               ? '참여하면 나갈 수 없어요 · 마니또 선물은 고칠 수만 있고 취소할 수 없어요'
               : '참여하면 나갈 수 없어요'}
@@ -194,7 +194,7 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
             type="button"
             onClick={start}
             disabled={!canJoin}
-            className="rounded-lg bg-red-600 py-3 font-semibold text-white disabled:opacity-50"
+            className="btn-primary"
           >
             {join.status === 'joining' ? '참여하는 중…' : '참여하기'}
           </button>

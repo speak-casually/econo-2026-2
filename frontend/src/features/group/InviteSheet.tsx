@@ -55,12 +55,12 @@ export function InviteSheet({
       onClose={onClose}
       // A click on the backdrop lands on the dialog element itself.
       onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-      className="mx-auto mt-auto mb-0 w-full max-w-[480px] rounded-t-2xl p-0 backdrop:bg-black/40"
+      className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-black/40"
     >
       <div className="flex flex-col gap-4 px-4 pt-6 pb-8">
         <div className="text-center">
           <p className="text-lg font-semibold">{title}</p>
-          <p className="mt-1 text-sm text-gray-600">초대 링크를 공유해서 친구들을 불러요</p>
+          <p className="mt-1 text-sm text-subtle">초대 링크를 공유해서 친구들을 불러요</p>
         </div>
         <div className="flex gap-2">
           <input
@@ -68,14 +68,14 @@ export function InviteSheet({
             value={url}
             aria-label="초대 링크"
             onFocus={(e) => e.currentTarget.select()}
-            className="min-w-0 flex-1 rounded-lg border bg-gray-50 px-3 py-2 text-sm"
+            className="min-w-0 flex-1 rounded-lg border bg-field px-3 py-2 text-sm"
           />
           <button type="button" onClick={copy} className="shrink-0 rounded-lg border px-3 text-sm">
             복사
           </button>
         </div>
         {note && (
-          <p role="status" className="text-center text-sm text-gray-600">
+          <p role="status" className="text-center text-sm text-subtle">
             {note === 'copied' ? '링크를 복사했어요' : '복사하지 못했어요. 링크를 길게 눌러 직접 복사해 주세요'}
           </p>
         )}
@@ -87,7 +87,7 @@ export function InviteSheet({
             <button
               type="button"
               onClick={() => kakao.sendScrap({ requestUrl: url })}
-              className="flex-1 rounded-lg bg-[#FEE500] py-3 text-sm text-black/85"
+              className="flex-1 rounded-lg bg-kakao py-3 text-sm text-black/85"
             >
               카카오톡
             </button>
@@ -97,7 +97,7 @@ export function InviteSheet({
           </button>
         </div>
         <form method="dialog">
-          <button type="submit" className="w-full py-2 text-sm text-gray-500 underline">
+          <button type="submit" className="w-full py-2 text-sm text-muted underline">
             나중에 할게요
           </button>
         </form>

@@ -13,8 +13,8 @@ export function AuthPending() {
           </button>
         </>
       ) : (
-        <div role="status" className="flex flex-col items-center gap-3 text-sm text-gray-500">
-          <span className="size-6 animate-spin rounded-full border-2 border-gray-300 border-t-gray-600" />
+        <div role="status" className="flex flex-col items-center gap-3 text-sm text-muted">
+          <span className="size-6 animate-spin rounded-full border-2 border-line border-t-subtle" />
           불러오는 중…
         </div>
       )}

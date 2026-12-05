@@ -16,4 +16,16 @@ const ROWS: Slot[] = Array.from({ length: 10 }, (_, row) =>
 ).flat()
 
 // Stepping by 23 (coprime with 55) visits every slot once and spreads a few cards over the whole tree.
-export const TREE_SLOTS: Slot[] = ROWS.map((_, i) => ROWS[(i * 23) % ROWS.length])
+const SLOTS: Slot[] = ROWS.map((_, i) => ROWS[(i * 23) % ROWS.length])
+
+// The tree's look in one place. For an illustration, set art to absolute inset-0 classes with an arbitrary
+// background-image url for the file plus bg-contain bg-no-repeat, set aspect to the image's ratio,
+// and retune the slots, which are percent positions of the ornaments inside the aspect box.
+export const TREE = {
+  aspect: 'aspect-[3/4]',
+  art: 'absolute inset-x-0 top-[4%] bottom-[6%] bg-tree [clip-path:polygon(50%_0,100%_100%,0_100%)]',
+  slots: SLOTS,
+}
+
+// Cards on the tree. The list and the deck use RANDOM_BATCH, so trimming this for the art leaves them alone.
+export const TREE_CARD_LIMIT = 50

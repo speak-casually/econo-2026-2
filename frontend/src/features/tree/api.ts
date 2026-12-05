@@ -1,12 +1,12 @@
 import type { Json, Tables } from '../../lib/database.types'
 import { isUniqueViolation, raisedMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
-import { keysetAfter, type TemplateId } from './card'
+import { keysetAfter, type StoredTemplate } from './card'
 
 export type TreeCard = {
   id: string
   userId: string
-  template: string
+  template: StoredTemplate
   drawingPath: string | null
   stickers: Json
   letter: string
@@ -16,7 +16,7 @@ export type TreeCard = {
   author: { nickname: string; avatarPath: string | null }
 }
 
-export type CardInput = { template: TemplateId; letter: string }
+export type CardInput = { template: StoredTemplate; letter: string }
 
 const CARD_SELECT = '*, profiles!tree_cards_user_id_fkey(nickname, avatar_path)'
 
@@ -34,6 +34,9 @@ const toTreeCard = (row: CardRow): TreeCard => ({
   createdAt: new Date(row.created_at),
   author: { nickname: row.profiles.nickname, avatarPath: row.profiles.avatar_path },
 })
+
+// FE-13's random list and FE-06's deck draw this many; the tree shows TREE_CARD_LIMIT, sized to its art.
+export const RANDOM_BATCH = 50
 
 export async function fetchRandomCards(limit: number): Promise<TreeCard[]> {
   const { data, error } = await supabase.rpc('random_tree_cards', { p_limit: limit }).select(CARD_SELECT)

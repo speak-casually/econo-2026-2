@@ -44,17 +44,17 @@ export function LoginPage() {
         type="button"
         onClick={startKakao}
         disabled={pending}
-        className="rounded-lg bg-[#FEE500] py-3 font-semibold text-black/85 disabled:opacity-50"
+        className="rounded-lg bg-kakao py-3 font-semibold text-black/85 disabled:opacity-50"
       >
         카카오로 시작하기
       </button>
       {kakaoFailed && (
-        <p role="alert" className="text-center text-sm text-red-600">
+        <p role="alert" className="text-center text-sm text-danger">
           카카오 로그인을 마치지 못했어요. 다시 눌러 주세요
         </p>
       )}
       {detectInAppBrowser(navigator.userAgent) === 'kakaotalk' && (
-        <a href={kakaoExternalUrl(withoutError(location.href))} className="text-center text-xs text-gray-500 underline">
+        <a href={kakaoExternalUrl(withoutError(location.href))} className="text-center text-xs text-muted underline">
           다른 브라우저로 열기
         </a>
       )}

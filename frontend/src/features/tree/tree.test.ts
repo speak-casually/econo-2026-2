@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { sparkleLevel, TREE_SLOTS } from './tree'
+import { sparkleLevel, TREE, TREE_CARD_LIMIT } from './tree'
 
 test.each([
   [0, 0],
@@ -12,10 +12,10 @@ test.each([
   [999, 3],
 ])('sparkleLevel(%i) = %i', (likes, level) => expect(sparkleLevel(likes)).toBe(level))
 
-test('the tree has a slot inside the frame for each of 50 cards', () => {
-  expect(TREE_SLOTS.length).toBeGreaterThanOrEqual(50)
-  expect(new Set(TREE_SLOTS.map(({ x, y }) => `${x},${y}`)).size).toBe(TREE_SLOTS.length)
-  for (const { x, y } of TREE_SLOTS) {
+test('the tree has a slot inside the frame for each card it shows', () => {
+  expect(TREE.slots.length).toBeGreaterThanOrEqual(TREE_CARD_LIMIT)
+  expect(new Set(TREE.slots.map(({ x, y }) => `${x},${y}`)).size).toBe(TREE.slots.length)
+  for (const { x, y } of TREE.slots) {
     expect(x).toBeGreaterThan(0)
     expect(x).toBeLessThan(100)
     expect(y).toBeGreaterThan(0)

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cardTemplate, CARD_TEMPLATES, deckFrom, isDeck, keysetAfter, saveFailure, stepDeck, validateLetter } from './card'
+import { cardTemplate, CARD_TEMPLATES, deckFrom, draftFrom, isDeck, keysetAfter, saveFailure, stepDeck, validateLetter } from './card'
 
 test.each([
   ['', 'empty'],
@@ -20,6 +20,12 @@ test('six templates with unique ids', () => {
 test('a stored template resolves to itself and an unknown one to the first', () => {
   expect(cardTemplate('cookie').emoji).toBe('🍪')
   expect(cardTemplate('retired')).toBe(CARD_TEMPLATES[0])
+})
+
+test('editing a card keeps its stored template id, even one this build does not know', () => {
+  expect(draftFrom({ template: 'retired', letter: '편지' })).toEqual({ template: 'retired', letter: '편지' })
+  expect(draftFrom({ template: 'cookie', letter: '편지' })).toEqual({ template: 'cookie', letter: '편지' })
+  expect(draftFrom(null)).toEqual({ template: 'snowflake', letter: '' })
 })
 
 test.each([

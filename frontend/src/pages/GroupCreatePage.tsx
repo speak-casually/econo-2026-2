@@ -46,7 +46,7 @@ export function GroupCreatePage() {
 
   switch (load.status) {
     case 'loading':
-      return <p className="px-4 py-16 text-center text-gray-500">불러오는 중이에요</p>
+      return <p className="px-4 py-16 text-center text-muted">불러오는 중이에요</p>
     case 'error':
       return (
         <main className="flex flex-col items-center gap-3 px-4 py-16">
@@ -112,7 +112,7 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
     <main className="flex flex-col gap-6 px-4 pb-8">
       <div>
         <h1 className="text-2xl font-bold">비공개 그룹 만들기</h1>
-        <p className="mt-2 text-gray-600">초대받은 친구들끼리만 선물을 주고받아요</p>
+        <p className="mt-2 text-subtle">초대받은 친구들끼리만 선물을 주고받아요</p>
       </div>
 
       <form onSubmit={create} className="flex flex-col gap-6">
@@ -127,9 +127,9 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
             }}
             readOnly={busy}
             placeholder="우리 동아리 크리스마스"
-            className="rounded-lg border px-3 py-2 read-only:bg-gray-50"
+            className="rounded-lg border px-3 py-2 read-only:bg-field"
           />
-          <span className={`text-right text-sm ${length > GROUP_NAME_MAX ? 'text-red-600' : 'text-gray-500'}`}>
+          <span className={`text-right text-sm ${length > GROUP_NAME_MAX ? 'text-danger' : 'text-muted'}`}>
             {length}/{GROUP_NAME_MAX}
           </span>
         </label>
@@ -143,34 +143,34 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
               checked={allManito}
               disabled={busy}
               onChange={(e) => setAllManito(e.target.checked)}
-              className="size-5 accent-red-600"
+              className="size-5 accent-primary"
             />
           </label>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-subtle">
             켜면 모든 멤버가 마니또 선물을 1개씩 만들어야 들어올 수 있어요. 만든 뒤에는 바꿀 수 없어요
           </p>
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-faint">
             {allManito ? '그룹은 나갈 수 없어요 · 마니또 선물은 고칠 수만 있고 취소할 수 없어요' : '그룹은 나갈 수 없어요'}
           </p>
         </div>
 
-        <ul className="flex flex-col gap-1 rounded-lg bg-red-50 p-3 text-sm">
+        <ul className="flex flex-col gap-1 rounded-lg bg-primary-soft p-3 text-sm">
           <li>{formatKst(openAt)}에 모든 선물이 함께 열려요</li>
           <li>최대 {GROUP_MEMBER_MAX}명 · 만든 사람도 일반 멤버예요</li>
         </ul>
 
         {problem === 'too_long' && (
-          <p role="alert" className="text-center text-sm text-red-600">
+          <p role="alert" className="text-center text-sm text-danger">
             그룹 이름은 {GROUP_NAME_MAX}자까지 쓸 수 있어요
           </p>
         )}
         {submit.status === 'failed' && (
-          <p role="alert" className="text-center text-sm text-red-600">
+          <p role="alert" className="text-center text-sm text-danger">
             {CREATE_FAILURE_MESSAGE[submit.reason]}
           </p>
         )}
         {allManito && (
-          <p className="text-center text-sm text-gray-600">
+          <p className="text-center text-sm text-subtle">
             모두 마니또 그룹은 선물상자 꾸미기 화면이 열리면 만들 수 있어요
           </p>
         )}
@@ -178,7 +178,7 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
         <button
           type="submit"
           disabled={!ready}
-          className="rounded-lg bg-red-600 py-3 font-semibold text-white disabled:opacity-50"
+          className="btn-primary"
         >
           {submit.status === 'saving' ? '만드는 중…' : '만들기'}
         </button>

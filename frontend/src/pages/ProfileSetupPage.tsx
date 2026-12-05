@@ -104,11 +104,11 @@ export function ProfileSetupPage() {
     <main className="flex flex-col gap-6 px-4 pb-8">
       <div className="flex flex-col gap-1 pt-2">
         <h1 className="text-xl font-semibold">프로필 설정</h1>
-        <p className="text-sm text-gray-600">트리와 그룹에서 이렇게 보여요</p>
+        <p className="text-sm text-subtle">트리와 그룹에서 이렇게 보여요</p>
       </div>
 
       <section className="flex flex-col items-center gap-3">
-        <span className="flex size-24 items-center justify-center overflow-hidden rounded-full bg-red-100 text-3xl font-semibold text-red-700">
+        <span className="flex size-24 items-center justify-center overflow-hidden rounded-full bg-avatar text-3xl font-semibold text-avatar-foreground">
           {photo ? <img src={photo.url} alt="고른 프로필 사진" className="size-full object-cover" /> : (firstChar(nickname) ?? '🎁')}
         </span>
         <div className="flex gap-2">
@@ -123,12 +123,12 @@ export function ProfileSetupPage() {
             onClick={skipPhoto}
             disabled={busy}
             aria-pressed={!photo}
-            className={`rounded-lg border px-4 py-2 text-sm disabled:opacity-50 ${photo ? '' : 'border-red-600 bg-red-50'}`}
+            className={`rounded-lg border px-4 py-2 text-sm disabled:opacity-50 ${photo ? '' : 'border-primary bg-primary-soft'}`}
           >
             건너뛰기(기본 이미지)
           </button>
         </div>
-        <p className="text-xs text-gray-500">닉네임과 프로필 사진은 모든 사람에게 보여요</p>
+        <p className="text-xs text-muted">닉네임과 프로필 사진은 모든 사람에게 보여요</p>
       </section>
 
       <section className="flex flex-col gap-1">
@@ -145,8 +145,8 @@ export function ProfileSetupPage() {
           className="rounded-lg border px-3 py-2"
         />
         <div className="flex justify-between text-xs">
-          <span className="text-gray-500">최대 {NICKNAME_MAX}자 · 나중에 마이페이지에서 바꿀 수 있어요</span>
-          <span className={problem === 'too_long' ? 'text-red-600' : 'text-gray-500'}>
+          <span className="text-muted">최대 {NICKNAME_MAX}자 · 나중에 마이페이지에서 바꿀 수 있어요</span>
+          <span className={problem === 'too_long' ? 'text-danger' : 'text-muted'}>
             {length}/{NICKNAME_MAX}
           </span>
         </div>
@@ -158,7 +158,7 @@ export function ProfileSetupPage() {
             <input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} className="size-5" />
             [필수] 개인정보 수집·이용 동의
           </label>
-          <details className="ml-7 text-sm text-gray-600">
+          <details className="ml-7 text-sm text-subtle">
             <summary className="cursor-pointer underline">보기</summary>
             {/* Draft wording until the PM confirms the privacy notice. */}
             <ul className="mt-1 list-disc pl-5">
@@ -175,7 +175,7 @@ export function ProfileSetupPage() {
       </section>
 
       {message && (
-        <p role="alert" className="text-center text-sm text-red-600">
+        <p role="alert" className="text-center text-sm text-danger">
           {message}
         </p>
       )}
@@ -184,12 +184,12 @@ export function ProfileSetupPage() {
         type="button"
         onClick={start}
         disabled={!ready}
-        className="rounded-lg bg-red-600 py-3 font-semibold text-white disabled:opacity-50"
+        className="btn-primary"
       >
         {submit.status === 'saving' ? '저장 중…' : '시작하기'}
       </button>
 
-      <p className="text-center text-xs text-gray-500">모든 데이터는 2027-01-31에 삭제돼요</p>
+      <p className="text-center text-xs text-muted">모든 데이터는 2027-01-31에 삭제돼요</p>
     </main>
   )
 }
