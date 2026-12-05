@@ -1,8 +1,8 @@
-// Storage 세 버킷의 모든 파일과 auth.users 전체를 지운다 (BE-14). 12/20 정리와 1/31 파기에 쓴다.
+// Storage 네 버킷의 모든 파일과 auth.users 전체를 지운다 (BE-14). 12/20 정리와 1/31 파기에 쓴다.
 // 사용: SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... deno run --allow-env=SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY --allow-net purge.ts [--yes]
 // --yes가 없으면 지울 개수만 출력하고 아무것도 지우지 않는다. 사용자를 지우면 외래 키 cascade로 나머지 데이터가 지워진다.
 
-export const BUCKETS = ["avatars", "gift-photos", "card-images"];
+export const BUCKETS = ["avatars", "gift-photos", "card-images", "gift-faces"];
 const PAGE = 100;
 
 export type Env = { url: string; key: string };
@@ -18,7 +18,7 @@ async function call(f: typeof fetch, env: Env, path: string, init: RequestInit =
 // 폴더(id가 null)는 안으로 들어가며 모든 파일 경로를 모은다. 버킷이 없으면 null.
 async function listBucket(f: typeof fetch, env: Env, bucket: string): Promise<string[] | null> {
   // 없는 버킷도 목록 API는 200 []을 돌려주므로 버킷 조회로 먼저 확인한다(실제 Storage는 400 NoSuchBucket).
-  // card-images는 BE-15 전에는 없을 수 있다.
+  // card-images(BE-15)·gift-faces(BE-17)는 그 전에는 없을 수 있다.
   const head = await call(f, env, `/storage/v1/bucket/${bucket}`);
   if (!head.ok) {
     const text = await head.text();
