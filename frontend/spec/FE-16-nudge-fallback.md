@@ -11,7 +11,9 @@
 ## 화면과 동작
 
 **캘린더에 추가** (그룹 홈 ⑦, 마이페이지 알림 영역)
-- "📅 캘린더에 추가" 버튼이 `.ics` 파일을 내려받게 한다. 일정 "Christmas Gift For You 선물 개봉", 시작 `2026-12-25 12:25 KST`, 30분, 사이트 주소 포함.
+- "📅 캘린더에 추가" 버튼이 `.ics` 파일을 내려받게 한다. 일정 "Christmas Gift For You 선물 개봉", 시작 `2026-12-25 12:25 KST`, 30분, 사이트 주소 포함. 알람은 10분 전과 시작 시각 두 번.
+- 버튼 아래 "안 열리면 Google 캘린더에 추가" 링크(`googleCalendarUrl`). 내려받은 `.ics`를 바로 열지 못하는 안드로이드용이다. 구글은 링크의 알람을 받지 않고 사용자의 기본 알림을 쓴다.
+- 개봉 시각 전에는 그룹 홈에서 **모두에게** 보인다. 카카오톡 "나에게 보내기"는 휴대폰 알림이 울리지 않으므로(2026-11-29 확인), 받을 곳을 정한 사람에게도 캘린더가 실제로 울리는 알림이다.
 - 카톡 인앱 브라우저와 iOS는 `data:` 다운로드를 열지 않으므로, 빌드 때 `ICS_OPEN_AT`(calendar.ts) 기준의 정적 파일 `/christmas-gift-for-you.ics`를 만든다(사이트 주소는 `VITE_SITE_URL`, Vercel은 운영 URL. 둘 다 없으면 빌드 실패). `app_config.open_at`이 `ICS_OPEN_AT`과 다르면 버튼은 `data:` 파일로 대체하는데 위 환경에서는 열리지 않으므로, 운영에서 `open_at`을 옮기면 `ICS_OPEN_AT`을 고치고 다시 빌드한다.
 - 알림 받을 곳이 없는 사람(`notify_channel`이 `null`이거나, `'kakao'`인데 `kakao_message_ready()`가 `false`)에게는 그룹 홈 상단에 "12/25 알림을 받을 곳이 없어요. 캘린더에 추가해 두세요" 배너와 함께 보여준다. 받을 곳은 FE-18에서 정한다.
 - 위 배너에 [알림 받을 곳 정하기] 버튼을 둔다. 누르면 FE-18 시트가 열린다. 그룹에 참여만 하고 아무것도 저장하지 않은 사람은 저장 시점의 질문을 받지 못하므로 이 버튼이 유일한 입구다.
@@ -28,16 +30,22 @@
 ## 만드는 것
 
 - `buildIcs(siteUrl: string, openAt: Date, now: Date): string` (`now`는 `DTSTAMP`, 설명의 시각은 `formatKst(openAt)`)
+- `googleCalendarUrl(siteUrl: string, openAt: Date): string`
 - `pickNudge(state): 'card' | 'gift' | 'open' | null`
 
 ## 완료 조건
 
 Vitest:
 - [ ] `buildIcs`에 `DTSTART:20261225T032500Z`, `DTEND:20261225T035500Z`, `SUMMARY:Christmas Gift For You 선물 개봉`이 있다.
+- [ ] `buildIcs`의 알람은 `TRIGGER:-PT10M`, `TRIGGER:PT0S` 두 개다.
+- [ ] `googleCalendarUrl`의 `dates`는 `20261225T032500Z/20261225T035500Z`다.
+- [ ] 받을 곳이 준비된 사람도 개봉 전 그룹 홈에 캘린더 버튼이 보이고, 개봉 후에는 안 보인다.
 - [ ] `pickNudge`: 카드 없음·선물 없음 → `gift`, 카드 없음만 → `card`, 개봉 후 그룹 있음 → `open`, 둘 다 함 → `null`
 
 직접 확인:
 - [ ] iOS·안드로이드에서 `.ics`를 열면 캘린더에 일정이 추가된다.
+- [ ] 카톡 인앱 브라우저에서 버튼을 눌러도 일정이 추가된다(안 되면 외부 브라우저 안내가 필요하다).
+- [ ] 추가한 일정의 알람이 실제로 울린다. 리허설 때 `ICS_OPEN_AT`을 몇 분 뒤로 바꾼 빌드로 iOS·삼성·구글 캘린더 기기에서 확인한다.
 - [ ] 카톡에 사이트 링크를 보내면 제목·설명·이미지가 보인다.
 
 ## 범위 밖
