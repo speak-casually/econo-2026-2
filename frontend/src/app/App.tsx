@@ -1,0 +1,61 @@
+import type { ReactNode } from 'react'
+import { createBrowserRouter } from 'react-router'
+import { RequireAuth, RequireProfile } from '../auth/guards'
+import { AuthCallbackPage } from '../pages/AuthCallbackPage'
+import { CardEditorPage } from '../pages/CardEditorPage'
+import { CardListPage } from '../pages/CardListPage'
+import { CardViewPage } from '../pages/CardViewPage'
+import { GiftEditorPage } from '../pages/GiftEditorPage'
+import { GroupCreatePage } from '../pages/GroupCreatePage'
+import { GroupHomePage, HousePage } from '../pages/GroupHomePage'
+import { HomePage } from '../pages/HomePage'
+import { InvitePage } from '../pages/InvitePage'
+import { KakaoConsentCallbackPage } from '../pages/KakaoConsentCallbackPage'
+import { LoginPage } from '../pages/LoginPage'
+import { MyPage } from '../pages/MyPage'
+import { OpenPage } from '../pages/OpenPage'
+import { ProfileSetupPage } from '../pages/ProfileSetupPage'
+import { Layout } from './Layout'
+import { CarolCreditsPage, NotFound, Placeholder } from './pages'
+
+// public: anyone. auth: signed in. profile: signed in with a profile.
+type Access = 'public' | 'auth' | 'profile'
+
+const guard: Record<Access, (element: ReactNode) => ReactNode> = {
+  public: (element) => element,
+  auth: (element) => <RequireAuth>{element}</RequireAuth>,
+  profile: (element) => <RequireProfile>{element}</RequireProfile>,
+}
+
+// Every route from frontend/spec/README.md; each FE task swaps its placeholder for the real screen.
+const screens: { path: string; access: Access; element: ReactNode }[] = [
+  { path: '/', access: 'public', element: <HomePage /> },
+  { path: '/login', access: 'public', element: <LoginPage /> },
+  { path: '/auth/callback', access: 'public', element: <AuthCallbackPage /> },
+  { path: '/auth/kakao-consent', access: 'auth', element: <KakaoConsentCallbackPage /> },
+  { path: '/profile/setup', access: 'auth', element: <ProfileSetupPage /> },
+  { path: '/cards', access: 'public', element: <CardListPage /> },
+  { path: '/cards/new', access: 'profile', element: <CardEditorPage /> },
+  { path: '/cards/:id', access: 'public', element: <CardViewPage /> },
+  { path: '/cards/:id/edit', access: 'profile', element: <CardEditorPage /> },
+  { path: '/groups/new', access: 'profile', element: <GroupCreatePage /> },
+  { path: '/g/:code', access: 'public', element: <InvitePage /> },
+  { path: '/groups/:groupId', access: 'profile', element: <GroupHomePage /> },
+  { path: '/groups/:groupId/members/:userId', access: 'profile', element: <HousePage /> },
+  { path: '/groups/:groupId/gifts/new', access: 'profile', element: <GiftEditorPage /> },
+  { path: '/groups/:groupId/gifts/:boxId/edit', access: 'profile', element: <GiftEditorPage /> },
+  { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage /> },
+  { path: '/me', access: 'profile', element: <MyPage /> },
+  { path: '/credits', access: 'public', element: <CarolCreditsPage /> },
+  { path: '/admin', access: 'profile', element: <Placeholder name="관리 화면" /> },
+]
+
+export const router = createBrowserRouter([
+  {
+    element: <Layout />,
+    children: [
+      ...screens.map(({ path, access, element }) => ({ path, element: guard[access](element) })),
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+])

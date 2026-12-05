@@ -1,0 +1,69 @@
+import { expect, test } from 'vitest'
+import { cardTemplate, CARD_TEMPLATES, deckFrom, draftFrom, isDeck, keysetAfter, saveFailure, stepDeck, validateLetter } from './card'
+
+test.each([
+  ['', 'empty'],
+  ['  \n ', 'empty'],
+  ['메리', null],
+  ['가'.repeat(300), null],
+  [`  ${'가'.repeat(300)}\n`, null],
+  ['가'.repeat(301), 'too_long'],
+  ['🎄'.repeat(300), null],
+  ['🎄'.repeat(301), 'too_long'],
+])('validateLetter(%j) = %s', (raw, problem) => expect(validateLetter(raw)).toBe(problem))
+
+test('six templates with unique ids', () => {
+  expect(CARD_TEMPLATES).toHaveLength(6)
+  expect(new Set(CARD_TEMPLATES.map((t) => t.id)).size).toBe(6)
+})
+
+test('a stored template resolves to itself and an unknown one to the first', () => {
+  expect(cardTemplate('cookie').emoji).toBe('🍪')
+  expect(cardTemplate('retired')).toBe(CARD_TEMPLATES[0])
+})
+
+test('editing a card keeps its stored template id, even one this build does not know', () => {
+  expect(draftFrom({ template: 'retired', letter: '편지' })).toEqual({ template: 'retired', letter: '편지' })
+  expect(draftFrom({ template: 'cookie', letter: '편지' })).toEqual({ template: 'cookie', letter: '편지' })
+  expect(draftFrom(null)).toEqual({ template: 'snowflake', letter: '' })
+})
+
+test.each([
+  [{ code: '23505', message: 'duplicate key' }, 'duplicate'],
+  [{ code: 'P0001', message: 'banned_word' }, 'banned'],
+  [{ code: '42501', message: 'new row violates row-level security policy' }, 'closed'],
+  [{ code: '23514', message: 'check constraint' }, 'invalid'],
+  [{ code: '08006', message: 'connection failure' }, 'failed'],
+  [new TypeError('Failed to fetch'), 'failed'],
+  [null, 'failed'],
+])('saveFailure(%o) = %s', (e, reason) => expect(saveFailure(e)).toBe(reason))
+
+test('the deck starts at the current card and drops its duplicate', () => {
+  expect(deckFrom(['b', 'a', 'c'], 'a')).toEqual({ ids: ['a', 'b', 'c'], index: 0 })
+  expect(deckFrom([], 'a')).toEqual({ ids: ['a'], index: 0 })
+})
+
+test('stepping forward then back returns to the same card, wrapping at both ends', () => {
+  const deck = deckFrom(['b', 'c'], 'a')
+  const ids = (d: { ids: string[]; index: number }) => d.ids[d.index]
+  expect(ids(stepDeck(deck, 1))).toBe('b')
+  expect(ids(stepDeck(stepDeck(deck, 1), -1))).toBe('a')
+  expect(ids(stepDeck(deck, -1))).toBe('c')
+  expect(ids(stepDeck(stepDeck(stepDeck(deck, 1), 1), 1))).toBe('a')
+})
+
+test.each([
+  [{ ids: ['a', 'b'], index: 1 }, true],
+  [{ ids: ['a'], index: 1 }, false],
+  [{ ids: [1], index: 0 }, false],
+  [{ ids: ['a'], index: 0.5 }, false],
+  [null, false],
+  ['deck', false],
+])('isDeck(%j) = %s', (value, ok) => expect(isDeck(value)).toBe(ok))
+
+test('keysetAfter', () => {
+  expect(keysetAfter('like_count', 3, 'abc')).toBe('like_count.lt."3",and(like_count.eq."3",id.gt.abc)')
+  expect(keysetAfter('created_at', '2026-12-01T00:00:00.123456+00:00', 'abc')).toBe(
+    'created_at.lt."2026-12-01T00:00:00.123456+00:00",and(created_at.eq."2026-12-01T00:00:00.123456+00:00",id.gt.abc)',
+  )
+})

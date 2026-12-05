@@ -30,7 +30,7 @@
 - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`는 Supabase가 자동으로 넣는다.
 - **`TOKEN_ENC_KEY`는 바꾸지 않는다.** 바꾸면 이미 저장된 카카오 토큰을 풀 수 없다. Supabase는 넣은 값을 다시 보여주지 않으므로, 운영 키는 팀 금고에 따로 둔다(12/25 토큰 삭제 후에는 지워도 된다).
 
-**카카오 디벨로퍼스** (앱은 비즈 앱, 이메일 선택 동의)
+**카카오 디벨로퍼스** (앱은 비즈 앱, 이메일 필수 동의)
 - Redirect URI 추가: `https://zuelutgquumulkzmyady.supabase.co/auth/v1/callback`
 - Web 사이트 도메인: Vercel 스테이징 주소가 정해지면 추가한다.
 

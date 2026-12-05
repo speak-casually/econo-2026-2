@@ -1,0 +1,94 @@
+import { errorCode, isBannedWord, isPermissionDenied, isUniqueViolation } from '../../lib/errors'
+import { countChars } from '../../lib/text'
+
+// image is the front art's URL (an import from src/assets or a /public path); the emoji shows until it is set.
+export type TemplateId = 'snowflake' | 'sled' | 'house' | 'snowman' | 'tree' | 'cookie'
+export type CardTemplate = { id: TemplateId; emoji: string; label: string; image?: string }
+// A stored value may be an id this build no longer offers.
+export type StoredTemplate = TemplateId | (string & {})
+
+// Placeholder set until the designer finalizes the cards.
+// Each id is stored in tree_cards.template, so never rename or remove one; swap only its art.
+export const CARD_TEMPLATES: readonly CardTemplate[] = [
+  { id: 'snowflake', emoji: '❄️', label: '눈 송이' },
+  { id: 'sled', emoji: '🛷', label: '산타 썰매' },
+  { id: 'house', emoji: '🏠', label: '따뜻한 집' },
+  { id: 'snowman', emoji: '⛄', label: '눈사람' },
+  { id: 'tree', emoji: '🎄', label: '크리스마스 트리' },
+  { id: 'cookie', emoji: '🍪', label: '쿠키' },
+]
+
+export const CARD_ASPECT = 'aspect-[4/3]'
+
+// The column is free text, so a card saved with a retired template still renders.
+export const cardTemplate = (id: StoredTemplate): CardTemplate =>
+  CARD_TEMPLATES.find((t) => t.id === id) ?? CARD_TEMPLATES[0]
+
+// Keeps a stored id this build doesn't know, so saving only the letter doesn't overwrite it with the fallback.
+export const draftFrom = (card: { template: StoredTemplate; letter: string } | null) => ({
+  template: card?.template ?? CARD_TEMPLATES[0].id,
+  letter: card?.letter ?? '',
+})
+
+export const LETTER_MAX = 300
+
+export type LetterProblem = 'empty' | 'too_long'
+
+export function validateLetter(raw: string): LetterProblem | null {
+  const letter = raw.trim()
+  if (!letter) return 'empty'
+  return countChars(letter) > LETTER_MAX ? 'too_long' : null
+}
+
+export const LETTER_PROBLEM_MESSAGE: Record<LetterProblem, string> = {
+  empty: '편지를 써 주세요',
+  too_long: `편지는 ${LETTER_MAX}자까지 쓸 수 있어요`,
+}
+
+export type SaveFailure = 'duplicate' | 'banned' | 'closed' | 'invalid' | 'failed'
+
+export function saveFailure(e: unknown): SaveFailure {
+  if (isUniqueViolation(e)) return 'duplicate'
+  if (isBannedWord(e)) return 'banned'
+  if (isPermissionDenied(e)) return 'closed'
+  if (errorCode(e) === '23514') return 'invalid'
+  return 'failed'
+}
+
+export const SAVE_FAILURE_MESSAGE: Record<SaveFailure, string> = {
+  duplicate: '이미 카드를 걸었어요',
+  banned: '쓸 수 없는 단어가 있어요',
+  closed: '카드 걸기가 마감됐어요',
+  invalid: '편지를 확인해 주세요',
+  failed: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요',
+}
+
+// ‹ › walk a fixed shuffled order that starts at the card first opened, so ‹ returns to the card ‹ came from.
+// ponytail: one batch of random ids, so past that many cards the walk loops; fetch more at the end if the tree grows large.
+export type Deck = { ids: string[]; index: number }
+
+export const deckFrom = (randomIds: string[], currentId: string): Deck => ({
+  ids: [currentId, ...randomIds.filter((id) => id !== currentId)],
+  index: 0,
+})
+
+// Wraps at both ends.
+export const stepDeck = ({ ids, index }: Deck, dir: 1 | -1): Deck => ({
+  ids,
+  index: (index + dir + ids.length) % ids.length,
+})
+
+export const isDeck = (value: unknown): value is Deck => {
+  const deck = value as Deck | null
+  return (
+    Array.isArray(deck?.ids) &&
+    deck.ids.every((id) => typeof id === 'string') &&
+    Number.isInteger(deck.index) &&
+    deck.index >= 0 &&
+    deck.index < deck.ids.length
+  )
+}
+
+// PostgREST or() filter for rows after (column desc, id asc) = (value, id). Quoted so timestamps parse.
+export const keysetAfter = (column: string, value: string | number, id: string): string =>
+  `${column}.lt."${value}",and(${column}.eq."${value}",id.gt.${id})`
