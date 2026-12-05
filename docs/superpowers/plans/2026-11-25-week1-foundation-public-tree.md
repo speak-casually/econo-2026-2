@@ -543,8 +543,8 @@ git commit -m "feat(fe): scaffold React app with routes and time/text utils"
 - Produces:
   - `detectInAppBrowser(ua: string): 'kakaotalk' | 'other' | null`, `kakaoExternalUrl(url: string): string`
   - `safeReturnTo(raw: string | null): string`: `/`로 시작하고 `//`나 `/\`로 시작하지 않는 경로만 통과, 아니면 `'/'`
-  - `useAuth(): { session: Session | null; profile: Profile | null; loading: boolean; kakaoMessageConsent: boolean | null; refreshProfile(): Promise<void> }` (`Profile = { id: string; nickname: string; avatarPath: string | null }`)
-  - `signInWithKakao(returnTo: string): Promise<void>`, `signInWithGoogle(returnTo: string): Promise<void>`
+  - `useAuth(): { session: Session | null; profile: Profile | null; loading: boolean; error: boolean; kakaoMessageConsent: boolean | null; refreshProfile(): Promise<void> }` (`Profile = { id: string; nickname: string; avatarPath: string | null }`)
+  - `signInWithKakao(returnTo: string): Promise<void>` (구글 로그인은 P2로 미뤘다)
   - `<RequireAuth>`: 비로그인이면 `/login?returnTo=<현재 경로>`로. `<RequireProfile>`: 프로필이 없으면 `/profile/setup`으로
 
 - [ ] **Step 1: 실패하는 테스트 작성**
@@ -581,10 +581,11 @@ Expected: PASS
 
 - [ ] **Step 4: 인증 흐름 구현**
 
-- `signInWithKakao`: `sessionStorage.returnTo = safeReturnTo(returnTo)` 저장 후 `supabase.auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo: origin + '/auth/callback', scopes: 'talk_message' } })`. 구글은 scopes 없이 같은 방식.
+- `signInWithKakao`: `sessionStorage.returnTo = safeReturnTo(returnTo)` 저장 후 `supabase.auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo: origin + '/auth/callback', scopes: 'talk_message' } })`.
 - `AuthProvider`: `onAuthStateChange`에서 `SIGNED_IN`이고 `session.provider_refresh_token`이 있고 `session.user.app_metadata.provider === 'kakao'`이면 `supabase.functions.invoke('save-kakao-token', { body: { refresh_token } })`를 부르고 응답의 `talk_message`를 `kakaoMessageConsent`에 둔다. 실패해도 로그인은 막지 않는다(콘솔 경고만). 세션이 생기면 `profiles`에서 본인 행을 읽는다.
 - `AuthCallbackPage`: 세션이 잡히면 프로필이 없을 때 `/profile/setup`, 있으면 `sessionStorage.returnTo`(없으면 `/`)로 이동.
-- `LoginPage`(①): "카카오로 시작하기", "구글로 시작하기". 인앱이 `kakaotalk`이면 상단 안내 "카톡 안에서 열었어요 → [외부 브라우저로 열기]"를 보여주고, 누르면 `location.href = kakaoExternalUrl(location.href)`. 구글 버튼은 인앱(`kakaotalk`, `other`)에서 누르면 OAuth 대신 외부 브라우저 안내를 띄운다(`kakaotalk`이면 바로 외부로 열기).
+- `LoginPage`(①): "카카오로 시작하기". 인앱이 `kakaotalk`이면 버튼 아래에 작은 링크 "다른 브라우저로 열기"(`kakaoExternalUrl(location.href)`). 약관 문구는 두지 않는다(FE-03에서 동의).
+- 콜백 URL에 `error`가 있으면(query 또는 hash) `/login?error=1`로 보내고 "카카오 로그인을 마치지 못했어요. 다시 눌러 주세요"를 보여 준다. 불러오는 중·프로필 조회 실패는 공용 화면("불러오는 중…" / "정보를 불러오지 못했어요" + [다시 시도])으로 그린다.
 
 - [ ] **Step 5: 로컬 확인**
 
@@ -790,11 +791,11 @@ git commit -m "feat(fe): add card view with likes, reports and author profile"
 
 모든 작업이 `develop`에 머지되고 스테이징에 배포된 뒤 실기기로 확인한다. 결과는 `docs/ops/week1-check.md`에 기록한다.
 
-- [ ] **Step 1: 카카오톡 인앱에서 시작**: 스테이징 주소를 카톡으로 보내고 열기 → "외부 브라우저로 열기" → 외부 브라우저로 넘어간다.
+- [ ] **Step 1: 카카오톡 인앱에서 시작**: 스테이징 주소를 카톡으로 보내고 열기 → 인앱 그대로 카카오 로그인까지 마친다.
 - [ ] **Step 2: 로그인과 토큰**: 카카오 로그인(메시지 동의 포함) → 프로필 설정 → 홈. 스테이징 `kakao_tokens`에 1행.
 - [ ] **Step 3: 실제 발송**: 대시보드에서 본인 계정의 `app_metadata`에 `{"role":"admin"}`을 넣고 다시 로그인한 뒤, 브라우저 콘솔에서 `supabase.functions.invoke('send-kakao-test')` → 카톡 "나와의 채팅"에 메시지가 온다. **B0에 이어 우리 코드로 위험 확인 완료.**
 - [ ] **Step 4: 공개 트리 흐름**: 카드 걸기 → 다른 계정으로 좋아요 → 신고 → 관리자가 SQL로 숨김 → 다른 계정에서 사라짐(계획의 1주차 시연 시나리오).
-- [ ] **Step 5: 구글 로그인**: 외부 브라우저에서 구글 로그인 → 알림 토글이 비활성으로 보인다.
+- [ ] **Step 5: 로그인 실패 안내**: 카카오 동의 화면에서 취소 → 로그인 화면에 실패 안내가 보인다.
 - [ ] **Step 6: 개봉 전 잠금**: `supabase test db`의 `gift_lock` 결과를 시연에서 보여준다(UI는 2주차).
 - [ ] **Step 7: 커밋**
 
