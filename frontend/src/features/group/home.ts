@@ -2,7 +2,9 @@ import { errorCode, isInvalidUuid } from '../../lib/errors'
 import { PENDING_TABLE_MISSING, pendingFrom } from '../../lib/pending'
 import { supabase } from '../../lib/supabase'
 import type { Phase } from '../../lib/time'
-import { parseStickers, type GiftSticker } from '../gift/gift'
+import { giftFaceUrls } from '../gift/api'
+import { parseFaces, parseSize, spotFrom, type Spot } from '../gift/boxShape'
+import { parseStickers, type BoxArt } from '../gift/gift'
 
 export type Member = { userId: string; nickname: string; avatarPath: string | null }
 
@@ -136,12 +138,13 @@ export async function fetchSentBoxes(userId: string): Promise<SentBox[]> {
 }
 
 // The outside only: the sender and the contents stay locked (BE-02). openedAt is set once its recipient opens it.
-export type BoxLook = { id: string; boxColor: string; ribbonColor: string; stickers: GiftSticker[]; openedAt: string | null }
+// spot is null until its sender picks a place; the house then lays it out.
+export type BoxLook = BoxArt & { id: string; spot: Spot | null; openedAt: string | null }
 
 export async function fetchReceivedBoxes(groupId: string, recipientId: string): Promise<BoxLook[]> {
   const { data, error } = await supabase
     .from('gift_boxes')
-    .select('id, box_color, ribbon_color, stickers, opened_at')
+    .select('id, box_color, ribbon_color, stickers, opened_at, size_w, size_d, size_h, faces, spot_x, spot_y')
     .eq('group_id', groupId)
     .eq('recipient_id', recipientId)
     .order('created_at')
@@ -151,6 +154,9 @@ export async function fetchReceivedBoxes(groupId: string, recipientId: string): 
     boxColor: b.box_color,
     ribbonColor: b.ribbon_color,
     stickers: parseStickers(b.stickers),
+    size: parseSize({ w: b.size_w, d: b.size_d, h: b.size_h }),
+    faces: giftFaceUrls(parseFaces(b.faces)),
+    spot: spotFrom(b.spot_x, b.spot_y),
     openedAt: b.opened_at,
   }))
 }
