@@ -1,0 +1,67 @@
+import { beforeEach, expect, test, vi } from 'vitest'
+import {
+  CREATE_FAILURE_MESSAGE,
+  createFailure,
+  inviteUrl,
+  JOIN_FAILURE_MESSAGE,
+  joinFailure,
+  rememberPendingJoin,
+  takePendingJoin,
+  validateGroupName,
+} from './group'
+
+test('inviteUrl', () => expect(inviteUrl('https://a.vercel.app', 'ab12cd34')).toBe('https://a.vercel.app/g/ab12cd34'))
+
+test.each([
+  ['', 'empty'],
+  ['   ', 'empty'],
+  ['우리 동아리 크리스마스', null],
+  ['가'.repeat(20), null],
+  [` ${'가'.repeat(20)}  `, null],
+  ['가'.repeat(21), 'too_long'],
+  ['🎄'.repeat(20), null],
+  ['🎄'.repeat(21), 'too_long'],
+])('validateGroupName(%j) = %s', (raw, problem) => expect(validateGroupName(raw)).toBe(problem))
+
+const raised = (message: string) => ({ code: 'P0001', message })
+
+test.each([
+  ['group_full', '정원이 다 찼어요'],
+  ['deadline_passed', '참여가 마감됐어요'],
+  ['invite_not_found', '초대 링크를 찾을 수 없어요'],
+  ['service_not_open', '12/21에 열려요'],
+  ['not_authenticated', '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요'],
+])('join raising %s shows %s', (code, message) => expect(JOIN_FAILURE_MESSAGE[joinFailure(raised(code))]).toBe(message))
+
+test('join failing without a response shows the generic message', () =>
+  expect(JOIN_FAILURE_MESSAGE[joinFailure(new TypeError('Failed to fetch'))]).toBe(JOIN_FAILURE_MESSAGE.failed))
+
+test('create failures', () => {
+  expect(createFailure(raised('deadline_passed'))).toBe('closed')
+  expect(createFailure(raised('manito_box_required'))).toBe('failed')
+  expect(createFailure({ code: '42501', message: 'deadline_passed' })).toBe('failed')
+  expect(CREATE_FAILURE_MESSAGE.service_not_open).toBe('12/21에 열려요')
+  expect(createFailure(raised('service_not_open'))).toBe('service_not_open')
+})
+
+beforeEach(() => {
+  const store = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => store.set(k, v),
+    removeItem: (k: string) => store.delete(k),
+  })
+})
+
+test('?join=1 without pendingJoin does not join', () => expect(takePendingJoin('ab12cd34')).toBe(false))
+
+test('pendingJoin for another code does not join', () => {
+  rememberPendingJoin('zz99zz99')
+  expect(takePendingJoin('ab12cd34')).toBe(false)
+})
+
+test('pendingJoin for this code joins once', () => {
+  rememberPendingJoin('ab12cd34')
+  expect(takePendingJoin('ab12cd34')).toBe(true)
+  expect(takePendingJoin('ab12cd34')).toBe(false)
+})
