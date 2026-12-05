@@ -174,10 +174,11 @@ begin
 
   perform set_config('app.admin_reset', 'on', true);
   update public.profiles set nickname = '숨김 사용자', avatar_path = null where id = p_user_id;
-  perform set_config('app.admin_reset', '', true);
+  -- perform도 FOUND를 바꾸므로 update 바로 뒤에서 본다
   if not found then
     raise exception 'target_not_found';
   end if;
+  perform set_config('app.admin_reset', '', true);
 end;
 $$;
 

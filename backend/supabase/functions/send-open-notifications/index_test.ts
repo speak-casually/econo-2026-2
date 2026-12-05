@@ -42,3 +42,25 @@ Deno.test("개봉 시각 전에는 409, 아무것도 보내지 않는다", async
     globalThis.fetch = realFetch;
   }
 });
+
+Deno.test("토큰 조회가 실패하면 아무도 sending으로 잡지 않는다", async () => {
+  Deno.env.set("SITE_URL", "http://site.test");
+  Deno.env.set("TOKEN_ENC_KEY", btoa("k".repeat(32)));
+  const realFetch = globalThis.fetch;
+  const urls: string[] = [];
+  globalThis.fetch = (input: string | URL | Request) => {
+    const url = input instanceof Request ? input.url : String(input);
+    urls.push(url);
+    if (url.includes("/rest/v1/app_config")) {
+      return Promise.resolve(Response.json({ open_at: new Date(Date.now() - 3600_000).toISOString() }));
+    }
+    return Promise.resolve(Response.json({ message: "boom" }, { status: 500 }));
+  };
+  try {
+    const res = await call("service-key");
+    assertEquals(res.status, 500);
+    assertEquals(urls.some((u) => u.includes("claim_notifications")), false);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
