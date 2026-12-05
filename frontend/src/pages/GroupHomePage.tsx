@@ -48,7 +48,7 @@ export type House = {
 }
 
 // Both loaders return null when I am not a member of the group.
-async function loadGroupHome(groupId: string, me: string): Promise<GroupHome | null> {
+export async function loadGroupHome(groupId: string, me: string): Promise<GroupHome | null> {
   const [config, group, myGroups, sent, draw, notifyFallback] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
