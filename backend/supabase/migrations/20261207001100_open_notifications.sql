@@ -30,7 +30,11 @@ grant execute on function public.notification_targets() to postgres, service_rol
 -- 두 실행이 겹쳐도 같은 행을 두 번 잡지 못한다: 뒤 실행은 앞 실행의 행 잠금을 기다린 뒤 status를 다시 보고 건너뛴다.
 -- 발송 뒤 sent/failed 기록이 실패하면 sending으로 남고 다시 잡히지 않는다(두 번 보내느니 안 보낸다). 운영자가 로그로 확인한다.
 -- all: 기록이 없거나 failed인 대상, retry_failed: failed인 대상만.
-create function public.claim_notifications(p_mode text) returns setof uuid
+-- 한 번에 p_limit명까지만 잡는다. 함수는 빈 결과가 올 때까지 잡고 보내기를 되풀이한다.
+--   PostgREST 응답 한도(1000행)에 잘리지 않고, 실행이 중간에 죽어도 sending으로 남는 사람은 그 묶음뿐이다.
+-- p_before(실행 시작 시각) 뒤에 failed가 된 사람은 다시 잡지 않는다. 한 실행 안에서 같은 사람을 되풀이해 잡지 않게 한다.
+create function public.claim_notifications(p_mode text, p_limit int default 100, p_before timestamptz default now())
+  returns setof uuid
   language plpgsql
   set search_path = ''
 as $$
@@ -38,17 +42,27 @@ begin
   if p_mode = 'all' then
     return query
       insert into public.notification_logs as l (user_id, status)
-      select t.id, 'sending' from public.notification_targets() as t(id)
+      select t.id, 'sending'
+        from public.notification_targets() as t(id)
+        left join public.notification_logs x on x.user_id = t.id
+       where x.user_id is null or (x.status = 'failed' and x.updated_at <= p_before)
+       order by t.id
+       limit p_limit
       on conflict (user_id) do update
         set status = 'sending', error = null, attempts = l.attempts + 1, updated_at = now()
-        where l.status = 'failed'
+        where l.status = 'failed' and l.updated_at <= p_before
       returning l.user_id;
   elsif p_mode = 'retry_failed' then
     return query
       update public.notification_logs as l
          set status = 'sending', error = null, attempts = l.attempts + 1, updated_at = now()
-       where l.status = 'failed'
-         and l.user_id in (select t.id from public.notification_targets() as t(id))
+       where l.status = 'failed' and l.updated_at <= p_before
+         and l.user_id in (select x.user_id
+                             from public.notification_logs x
+                             join public.notification_targets() as t(id) on t.id = x.user_id
+                            where x.status = 'failed' and x.updated_at <= p_before
+                            order by x.user_id
+                            limit p_limit)
       returning l.user_id;
   else
     raise exception 'invalid_mode';
@@ -56,8 +70,8 @@ begin
 end;
 $$;
 
-revoke execute on function public.claim_notifications(text) from public, anon, authenticated;
-grant execute on function public.claim_notifications(text) to postgres, service_role;
+revoke execute on function public.claim_notifications(text, int, timestamptz) from public, anon, authenticated;
+grant execute on function public.claim_notifications(text, int, timestamptz) to postgres, service_role;
 
 -- Cron: 12/25 12:25 KST = 12/25 03:25 UTC. 프로젝트 URL과 service_role 키는 Vault(이름 project_url, service_role_key)에서 읽는다.
 -- 시크릿이 없으면 연결한 문자열이 null이 되어 실행 때 실패할 뿐, 마이그레이션은 통과한다.
