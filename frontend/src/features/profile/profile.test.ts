@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { removeAvatar, validateNickname } from './profile'
+import { profileSaveFailure, removeAvatar, validateNickname } from './profile'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), storage: { from: vi.fn() } } }))
 
@@ -41,3 +41,9 @@ test.each([
   ['🎄'.repeat(12), null],
   ['🎄'.repeat(13), 'too_long'],
 ])('validateNickname(%j) = %s', (raw, problem) => expect(validateNickname(raw)).toBe(problem))
+
+test('a nickname change the deadline trigger refused is told apart from other failures', () => {
+  expect(profileSaveFailure({ code: 'P0001', message: 'deadline_passed' })).toBe('deadline_passed')
+  expect(profileSaveFailure({ code: 'XX000', message: 'deadline_passed' })).toBe('failed')
+  expect(profileSaveFailure(new Error('boom'))).toBe('failed')
+})

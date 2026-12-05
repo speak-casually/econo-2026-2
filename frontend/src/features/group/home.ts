@@ -10,6 +10,9 @@ export type Group = { id: string; name: string; inviteCode: string; allManito: b
 
 export type GroupSummary = { id: string; name: string }
 
+// Members only: the my page never shows how many gifts anyone got.
+export type MyGroup = GroupSummary & { memberCount: number }
+
 // A box I sent, from gift_box_contents (which its sender can always read) joined to its outside.
 export type SentBox = { id: string; groupId: string; kind: 'designated' | 'manito'; recipientId: string | null }
 
@@ -100,14 +103,14 @@ export async function fetchGroup(groupId: string): Promise<Group | null> {
   }
 }
 
-export async function fetchMyGroups(userId: string): Promise<GroupSummary[]> {
+export async function fetchMyGroups(userId: string): Promise<MyGroup[]> {
   const { data, error } = await supabase
     .from('group_members')
-    .select('group_id, groups(name)')
+    .select('group_id, groups(name, group_members(count))')
     .eq('user_id', userId)
     .order('joined_at')
   if (error) throw error
-  return data.map((m) => ({ id: m.group_id, name: m.groups.name }))
+  return data.map((m) => ({ id: m.group_id, name: m.groups.name, memberCount: m.groups.group_members[0]?.count ?? 0 }))
 }
 
 export async function fetchSentBoxes(userId: string): Promise<SentBox[]> {

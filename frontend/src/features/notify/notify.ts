@@ -5,7 +5,7 @@ import { PENDING_COLUMN_MISSING, pendingFrom, pendingRpc } from '../../lib/pendi
 import { safeReturnTo } from '../../lib/returnTo'
 import { supabase } from '../../lib/supabase'
 import { countChars } from '../../lib/text'
-import { phaseAt, type AppConfig, type PhaseTimes } from '../../lib/time'
+import { phaseAt, type AppConfig, type Phase, type PhaseTimes } from '../../lib/time'
 
 export type NotifyChannel = 'kakao' | 'email'
 
@@ -80,14 +80,15 @@ const CONNECT_FAILURE = new Map<unknown, ConsentOutcome>([
 
 const CONSENT_TRIP_KEY = 'kakaoConsent'
 
-type ConsentTrip = { state: string; returnTo: string; returnState: unknown }
+// reopen: the sheet to open again on return, without the outcome.
+type ConsentTrip = { state: string; returnTo: string; reopen: NotifySheetRequest }
 
 // Leaves for Kakao and returns nothing, or returns why it could not leave.
-export function startKakaoConsent(returnState: unknown): ConsentFailure | null {
+export function startKakaoConsent(reopen: NotifySheetRequest): ConsentFailure | null {
   const restKey = import.meta.env.VITE_KAKAO_REST_API_KEY
   if (!restKey) return 'unconfigured'
   const state = crypto.randomUUID()
-  const trip: ConsentTrip = { state, returnTo: location.pathname + location.search, returnState }
+  const trip: ConsentTrip = { state, returnTo: location.pathname + location.search, reopen }
   try {
     sessionStorage.setItem(CONSENT_TRIP_KEY, JSON.stringify(trip))
   } catch {
@@ -103,10 +104,13 @@ function takeConsentTrip(): ConsentTrip | null {
     const raw = sessionStorage.getItem(CONSENT_TRIP_KEY)
     sessionStorage.removeItem(CONSENT_TRIP_KEY)
     const trip: unknown = raw && JSON.parse(raw)
-    return typeof trip === 'object' && trip !== null && 'state' in trip && typeof trip.state === 'string' &&
-      'returnTo' in trip && typeof trip.returnTo === 'string'
-      ? (trip as ConsentTrip)
-      : null
+    if (!(typeof trip === 'object' && trip !== null && 'state' in trip && typeof trip.state === 'string' &&
+      'returnTo' in trip && typeof trip.returnTo === 'string')) return null
+    // A trip stored before reopen existed kept only returnState.
+    const reopen =
+      'reopen' in trip && typeof trip.reopen === 'object' && trip.reopen !== null ? (trip.reopen as NotifySheetRequest)
+      : { returnState: 'returnState' in trip ? trip.returnState : undefined }
+    return { state: trip.state, returnTo: trip.returnTo, reopen }
   } catch {
     return null
   }
@@ -128,7 +132,7 @@ async function connectKakaoMessage(code: string, redirectUri: string): Promise<C
 export async function finishKakaoConsent(
   search: string,
   origin: string,
-): Promise<{ to: string; returnState: unknown; outcome: ConsentOutcome; fromSheet: boolean }> {
+): Promise<{ to: string; reopen: NotifySheetRequest; fromSheet: boolean }> {
   const trip = takeConsentTrip()
   const params = new URLSearchParams(search)
   const code = params.get('code')
@@ -142,7 +146,7 @@ export async function finishKakaoConsent(
         console.error('connect-kakao-message threw', e)
         return 'failed'
       })
-  return { to: safeReturnTo(trip?.returnTo ?? null), returnState: trip?.returnState, outcome, fromSheet: trip !== null }
+  return { to: safeReturnTo(trip?.returnTo ?? null), reopen: { ...trip?.reopen, consent: outcome }, fromSheet: trip !== null }
 }
 
 // null while BE-01 has not added the columns: with nowhere to save a channel, nobody is asked.
@@ -195,17 +199,34 @@ export async function hasSentGift(userId: string): Promise<boolean> {
 }
 
 // consent: how a trip to Kakao ended, when the sheet reopens after one. returnState: router state for the
-// screen to get back after that trip, such as an unsaved card draft.
-export type NotifySheetRequest = { consent?: ConsentOutcome; returnState?: unknown }
+// screen to get back after that trip, such as an unsaved card draft. change: opened from the my page to change
+// the channel, so it opens even when one is saved, and then it closes like any sheet.
+export type NotifySheetRequest = { consent?: ConsentOutcome; returnState?: unknown; change?: boolean }
 
-// Shows the required sheet over whatever screen is up and resolves when it closes: true when the caller may
-// go on (a channel is saved, or asking no longer applies), false when the sheet sent the user elsewhere.
+// Shows the sheet over whatever screen is up and resolves when it closes: true when the caller may go on (a
+// channel is saved, or asking no longer applies), false when the sheet sent the user elsewhere or was closed.
 export type OpenNotifySheet = (request?: NotifySheetRequest) => Promise<boolean>
 
-export const NotifySheetContext = createContext<OpenNotifySheet | null>(null)
+// closes counts closed sheets, so a screen that shows the channel knows when to read it again, even after a
+// sheet that the Kakao consent callback opened.
+export const NotifySheetContext = createContext<{ open: OpenNotifySheet; closes: number } | null>(null)
 
-export function useNotifySheet(): OpenNotifySheet {
-  const open = useContext(NotifySheetContext)
-  if (!open) throw new Error('useNotifySheet outside <NotifySheetProvider>')
-  return open
+function useNotifySheetContext() {
+  const sheet = useContext(NotifySheetContext)
+  if (!sheet) throw new Error('useNotifySheet outside <NotifySheetProvider>')
+  return sheet
+}
+
+export const useNotifySheet = (): OpenNotifySheet => useNotifySheetContext().open
+
+export const useNotifySheetCloses = (): number => useNotifySheetContext().closes
+
+// The my page's notify row: null hides it while BE-01 has nowhere to save a channel. Open time locks the channel.
+export function notifyRow(settings: NotifySettings | null, phase: Phase): { value: string; canChange: boolean } | null {
+  if (!settings) return null
+  const value =
+    settings.channel === 'kakao' ? '카카오톡'
+    : settings.channel === 'email' ? `이메일 · ${settings.email ?? ''}`
+    : '아직 고르지 않았어요'
+  return { value, canChange: phase !== 'opened' }
 }

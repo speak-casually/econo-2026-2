@@ -5,6 +5,8 @@ import { countChars } from '../../lib/text'
 export const NICKNAME_MAX = 12
 export const AVATAR_MAX_EDGE = 512
 
+export const PHOTO_FAILED_MESSAGE = '사진을 올리지 못했어요. 다시 시도하거나 건너뛰어 주세요'
+
 export type NicknameProblem = 'empty' | 'too_long'
 
 export function validateNickname(raw: string): NicknameProblem | null {
@@ -18,6 +20,21 @@ export async function uploadAvatar(userId: string, jpeg: Blob): Promise<string> 
   const { error } = await supabase.storage.from('avatars').upload(path, jpeg, { contentType: 'image/jpeg' })
   if (error) throw error
   return path
+}
+
+// After deadline_at a trigger refuses a nickname change (BE-01).
+export const profileSaveFailure = (e: unknown): 'deadline_passed' | 'failed' =>
+  raisedMessage(e) === 'deadline_passed' ? 'deadline_passed' : 'failed'
+
+// RLS hides rows I may not update, so single() turns an update that matched nothing into an error.
+export async function updateProfile(userId: string, nickname: string, avatarPath: string | null): Promise<void> {
+  const { error } = await supabase
+    .from('profiles')
+    .update({ nickname: nickname.trim(), avatar_path: avatarPath })
+    .eq('id', userId)
+    .select('id')
+    .single()
+  if (error) throw error
 }
 
 // Best effort: a photo replaced or skipped after upload would otherwise stay in storage unused. A profile may

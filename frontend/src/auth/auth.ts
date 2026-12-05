@@ -106,9 +106,10 @@ export async function signInWithKakao(returnTo: string): Promise<void> {
   if (error) throw error
 }
 
+// Signs out this device only. The local session goes first, so a failed server call still signs the device out.
 export async function signOut(): Promise<void> {
-  const { error } = await supabase.auth.signOut()
-  if (error) throw error
+  const { error } = await supabase.auth.signOut({ scope: 'local' })
+  if (error) console.warn('sign-out revoke failed', error)
 }
 
 export const postLoginPath = (profile: Profile | null, returnTo: string | null): string => {
