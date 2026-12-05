@@ -1,9 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
-import { expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { NotifySheetContext } from '../features/notify/notify'
+import { googleCalendarUrl } from '../features/notify/calendar'
 import type { Phase } from '../lib/time'
 import { GroupHomeView, HouseView, type GroupHome } from './GroupHomePage'
+
+// The calendar button shows before the open and builds its links from location.origin, which SSR lacks.
+beforeEach(() => vi.stubGlobal('location', { origin: 'https://gift.example' }))
+afterEach(() => vi.unstubAllGlobals())
 
 const me = { userId: 'me', nickname: '루돌프', avatarPath: null }
 const friend = { userId: 'f', nickname: '산타', avatarPath: null }
@@ -24,6 +29,9 @@ const home = (over: Partial<GroupHome['group']> = {}, phase: Phase = 'gifting'):
   ...at(phase),
   notifyFallback: null,
 })
+
+const html = (ui: React.ReactNode) => renderToStaticMarkup(<MemoryRouter>{ui}</MemoryRouter>)
+const calendarButtons = (ui: React.ReactNode) => html(ui).split('📅 캘린더에 추가').length - 1
 
 const text = (ui: React.ReactNode) =>
   renderToStaticMarkup(<MemoryRouter>{ui}</MemoryRouter>)
@@ -89,7 +97,6 @@ test('a house draws each box in its own colors, with no count', () => {
 
 test('with nowhere to send the 12/25 notice, the banner offers the calendar and the notify sheet', () => {
   // openAt here is not ICS_OPEN_AT, so the calendar link is a data: file built for location.origin.
-  vi.stubGlobal('location', { origin: 'https://gift.example' })
   const sheet = { open: async () => true, closes: 0 }
   const shown = text(
     <NotifySheetContext value={sheet}>
@@ -98,5 +105,26 @@ test('with nowhere to send the 12/25 notice, the banner offers the calendar and 
   )
   expect(shown).toContain('캘린더에 추가')
   expect(shown).toContain('알림 받을 곳 정하기')
-  vi.unstubAllGlobals()
+  expect(
+    calendarButtons(
+      <NotifySheetContext value={sheet}>
+        <GroupHomeView home={{ ...home(), notifyFallback: 'banner' }} me="me" />
+      </NotifySheetContext>,
+    ),
+  ).toBe(1)
+})
+
+test('with a ready channel, the calendar button still shows before the open', () => {
+  const shown = text(<GroupHomeView home={home()} me="me" />)
+  expect(shown).toContain('캘린더에 추가')
+  expect(shown).not.toContain('알림 받을 곳 정하기')
+  expect(calendarButtons(<GroupHomeView home={home()} me="me" />)).toBe(1)
+  expect(text(<GroupHomeView home={home({}, 'opened')} me="me" />)).not.toContain('캘린더에 추가')
+})
+
+test('the Google Calendar link uses the open time the button was given', () => {
+  // home()'s openAt is an hour from now, not ICS_OPEN_AT, so a link fixed to ICS_OPEN_AT would not match.
+  const h = home()
+  const href = googleCalendarUrl('https://gift.example', h.openAt).replace(/&/g, '&amp;')
+  expect(html(<GroupHomeView home={h} me="me" />)).toContain(`href="${href}"`)
 })

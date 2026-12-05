@@ -81,10 +81,10 @@ test('no channel, or Kakao without message consent, shows the banner with the ca
   expect(notifyFallback({ channel: 'kakao', email: null }, false)).toBe('banner')
 })
 
-test('a ready channel shows nothing, and missing BE-01 columns show the calendar button alone', () => {
+test('a ready channel or missing BE-01 columns need no banner', () => {
   expect(notifyFallback({ channel: 'kakao', email: null }, true)).toBeNull()
   expect(notifyFallback({ channel: 'email', email: 'a@b.co' }, false)).toBeNull()
-  expect(notifyFallback(null, false)).toBe('calendar')
+  expect(notifyFallback(null, false)).toBeNull()
 })
 
 test('a stored trip without reopen, or with a null one, still reopens the sheet with its returnState', async () => {

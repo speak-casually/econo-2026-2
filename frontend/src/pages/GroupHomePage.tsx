@@ -48,7 +48,7 @@ export type House = {
 }
 
 // Both loaders return null when I am not a member of the group.
-async function loadGroupHome(groupId: string, me: string): Promise<GroupHome | null> {
+export async function loadGroupHome(groupId: string, me: string): Promise<GroupHome | null> {
   const [config, group, myGroups, sent, draw, notifyFallback] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
@@ -58,7 +58,7 @@ async function loadGroupHome(groupId: string, me: string): Promise<GroupHome | n
     // The banner is a hint, so failing to read the channel leaves the calendar button and still loads the group.
     fetchNotifyFallback(me).catch((e): NotifyFallback => {
       console.error('notify fallback load failed', e)
-      return 'calendar'
+      return null
     }),
   ])
   if (!group) return null
@@ -206,7 +206,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
       </div>
 
       {fallback === 'banner' && <NotifyBanner openAt={home.openAt} me={me} onChange={setNotifyFallback} />}
-      {fallback === 'calendar' && <CalendarButton openAt={home.openAt} />}
+      {phase !== 'opened' && fallback !== 'banner' && <CalendarButton openAt={home.openAt} />}
 
       {isUndelivered(home.draw, home.myManitoBoxId) && (
         <p role="status" className="rounded-lg bg-notice p-3 text-center text-sm">

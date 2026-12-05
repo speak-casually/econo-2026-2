@@ -37,6 +37,18 @@ function fold(line: string): string {
   return out
 }
 
+// Google Calendar's add-event link, for Android phones whose calendar app does not open a downloaded .ics.
+// Google drops our alarms here and uses the person's default reminder.
+export function googleCalendarUrl(siteUrl: string, openAt: Date): string {
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: SUMMARY,
+    dates: `${icsTime(openAt)}/${icsTime(new Date(openAt.getTime() + DURATION_MS))}`,
+    details: `${formatKst(openAt)}, 함께 여는 크리스마스 선물\n${siteUrl}`,
+  })
+  return `https://calendar.google.com/calendar/render?${params}`
+}
+
 export function buildIcs(siteUrl: string, openAt: Date, now: Date): string {
   const lines = [
     'BEGIN:VCALENDAR',
@@ -51,11 +63,14 @@ export function buildIcs(siteUrl: string, openAt: Date, now: Date): string {
     `SUMMARY:${escapeText(SUMMARY)}`,
     `DESCRIPTION:${escapeText(`${formatKst(openAt)}, 함께 여는 크리스마스 선물\n${siteUrl}`)}`,
     `URL:${siteUrl}`,
-    'BEGIN:VALARM',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:${escapeText(SUMMARY)}`,
-    'TRIGGER:PT0S',
-    'END:VALARM',
+    // Ten minutes ahead to get ready, and again at the open.
+    ...['-PT10M', 'PT0S'].flatMap((trigger) => [
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${escapeText(SUMMARY)}`,
+      `TRIGGER:${trigger}`,
+      'END:VALARM',
+    ]),
     'END:VEVENT',
     'END:VCALENDAR',
   ]
