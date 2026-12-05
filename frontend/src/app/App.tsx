@@ -3,6 +3,7 @@ import { createBrowserRouter } from 'react-router'
 import { RequireAuth, RequireProfile } from '../auth/guards'
 import { AuthCallbackPage } from '../pages/AuthCallbackPage'
 import { CardEditorPage } from '../pages/CardEditorPage'
+import { CardListPage } from '../pages/CardListPage'
 import { CardViewPage } from '../pages/CardViewPage'
 import { HomePage } from '../pages/HomePage'
 import { LoginPage } from '../pages/LoginPage'
@@ -25,7 +26,7 @@ const screens: { path: string; access: Access; element: ReactNode }[] = [
   { path: '/login', access: 'public', element: <LoginPage /> },
   { path: '/auth/callback', access: 'public', element: <AuthCallbackPage /> },
   { path: '/profile/setup', access: 'auth', element: <ProfileSetupPage /> },
-  { path: '/cards', access: 'public', element: <Placeholder name="카드 목록" /> },
+  { path: '/cards', access: 'public', element: <CardListPage /> },
   { path: '/cards/new', access: 'profile', element: <CardEditorPage /> },
   { path: '/cards/:id', access: 'public', element: <CardViewPage /> },
   { path: '/cards/:id/edit', access: 'profile', element: <CardEditorPage /> },

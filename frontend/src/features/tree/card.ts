@@ -76,3 +76,7 @@ export const isDeck = (value: unknown): value is Deck => {
     deck.index < deck.ids.length
   )
 }
+
+// PostgREST or() filter for rows after (column desc, id asc) = (value, id). Quoted so timestamps parse.
+export const keysetAfter = (column: string, value: string | number, id: string): string =>
+  `${column}.lt."${value}",and(${column}.eq."${value}",id.gt.${id})`

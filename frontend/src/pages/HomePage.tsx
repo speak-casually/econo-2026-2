@@ -59,6 +59,9 @@ export function HomePage() {
       )}
       {tree.status === 'ready' && <Tree cards={tree.cards} />}
       <HangCardButton />
+      <Link to="/cards" className="w-full rounded-lg border py-3 text-center font-semibold">
+        전체 보기
+      </Link>
     </main>
   )
 }
