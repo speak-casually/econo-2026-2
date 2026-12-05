@@ -13,7 +13,9 @@ create table public.draws (
 alter table public.draws enable row level security;
 revoke all on public.draws from anon, authenticated;
 -- 정책이 authenticated에만 있으므로 비로그인은 에러가 아니라 0행을 받는다.
-grant select on public.draws to anon, authenticated;
+-- seed는 열지 않는다. 시드가 있으면 _draw_group과 같은 계산으로 누가 누구에게 보냈는지 개봉 전에 알 수 있다.
+-- assigned_box_ids도 운영자용(draw_undo)이라 열지 않는다.
+grant select (group_id, undelivered_box_ids, executed_at) on public.draws to anon, authenticated;
 create policy "draws: members read" on public.draws
   for select to authenticated using (public.is_group_member(group_id));
 

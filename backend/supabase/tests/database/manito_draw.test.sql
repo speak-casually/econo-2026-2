@@ -1,6 +1,6 @@
 -- BE-10 마니또 추첨: 자기 자신·지정 선물 상대는 피하고, 받은 수가 적은 멤버부터 준다
 begin;
-select plan(21);
+select plan(23);
 
 -- 사용자 1~30. 일반 그룹 예시는 1~5(민지·서준·하은·지호·유나), 4명 그룹은 6~9(A·B·C·D), 2명 그룹은 10~11, 분산 그룹은 12~15. 30은 그룹 1의 외부인.
 insert into auth.users (id, email)
@@ -163,6 +163,8 @@ select is((select array_agg(back_at order by s)
 set local role authenticated;
 select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', pg_temp.u(5)), true);
 select is((select count(*)::int from public.draws where group_id = pg_temp.g(1)), 1, 'member reads draw');
+select throws_ok($$select seed from public.draws$$, '42501', null, 'member cannot read seed');
+select throws_ok($$select assigned_box_ids from public.draws$$, '42501', null, 'member cannot read assigned_box_ids');
 select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', pg_temp.u(30)), true);
 select is((select count(*)::int from public.draws where group_id = pg_temp.g(1)), 0, 'outsider reads no draw');
 set local role anon;
