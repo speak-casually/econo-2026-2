@@ -12,14 +12,14 @@ type CopyNote = 'copied' | 'copy_failed' | null
 
 // Opens as a modal as soon as it mounts; any way of closing it (나중에 할게요, Esc, backdrop) calls onClose.
 export function InviteSheet({
+  title,
   code,
   groupName,
-  title,
   onClose,
 }: {
+  title: string
   code: string
   groupName: string
-  title: string
   onClose(): void
 }) {
   const url = inviteUrl(location.origin, code)
@@ -55,7 +55,7 @@ export function InviteSheet({
       onClose={onClose}
       // A click on the backdrop lands on the dialog element itself.
       onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-      className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-black/40"
+      className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-backdrop"
     >
       <div className="flex flex-col gap-4 px-4 pt-6 pb-8">
         <div className="text-center">

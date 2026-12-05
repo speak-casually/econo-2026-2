@@ -1,0 +1,72 @@
+import { expect, test, vi } from 'vitest'
+import { supabase } from '../../lib/supabase'
+import { fetchSentBoxes, findMySentBox, homeActions, houseAction, isUndelivered, myGroupsTarget, type SentBox } from './home'
+
+vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
+
+test('fetchSentBoxes skips a box whose outside RLS hides', async () => {
+  const data = [
+    { box_id: 'seen', gift_boxes: { group_id: 'g1', kind: 'manito', recipient_id: null } },
+    { box_id: 'hidden', gift_boxes: null },
+  ]
+  const chain = { select: () => chain, eq: () => chain, then: (f: (v: unknown) => unknown) => f({ data, error: null }) }
+  vi.mocked(supabase.from).mockReturnValue(chain as never)
+  expect(await fetchSentBoxes('me')).toEqual([{ id: 'seen', groupId: 'g1', kind: 'manito', recipientId: null }])
+})
+
+const sent: SentBox[] = [
+  { id: 'to-b-in-g2', groupId: 'g2', kind: 'designated', recipientId: 'b' },
+  { id: 'manito-g1', groupId: 'g1', kind: 'manito', recipientId: 'b' },
+  { id: 'to-c-in-g1', groupId: 'g1', kind: 'designated', recipientId: 'c' },
+]
+
+test('findMySentBox finds the designated box to that person in that group', () =>
+  expect(findMySentBox(sent, 'g1', 'c')).toBe('to-c-in-g1'))
+
+test('findMySentBox skips a box to the same person in another group', () =>
+  expect(findMySentBox(sent, 'g1', 'b')).toBeNull())
+
+test('findMySentBox skips my manito box even after the draw gave it a recipient', () =>
+  expect(findMySentBox([sent[1]], 'g1', 'b')).toBeNull())
+
+test('isUndelivered', () => {
+  expect(isUndelivered(null, 'box')).toBe(false)
+  expect(isUndelivered({ undeliveredBoxIds: [] }, 'box')).toBe(false)
+  expect(isUndelivered({ undeliveredBoxIds: ['other'] }, 'box')).toBe(false)
+  expect(isUndelivered({ undeliveredBoxIds: ['box'] }, 'box')).toBe(true)
+  expect(isUndelivered({ undeliveredBoxIds: ['box'] }, null)).toBe(false)
+})
+
+test('before the deadline: send a new manito gift, or edit mine, and invite', () => {
+  expect(homeActions('gifting', 'g1', null)).toEqual([
+    { kind: 'link', label: '🎁 마니또 선물 보내기', to: '/groups/g1/gifts/new' },
+    { kind: 'invite' },
+  ])
+  expect(homeActions('gifting', 'g1', 'm1')).toEqual([
+    { kind: 'link', label: '🎁 마니또 선물 수정하기', to: '/groups/g1/gifts/m1/edit' },
+    { kind: 'invite' },
+  ])
+})
+
+test('after the deadline the gift and invite buttons go away; after open_at only 선물 열기', () => {
+  expect(homeActions('waiting', 'g1', 'm1')).toEqual([])
+  expect(homeActions('opened', 'g1', 'm1')).toEqual([{ kind: 'link', label: '선물 열기', to: '/groups/g1/open' }])
+})
+
+test('house button', () => {
+  expect(houseAction('gifting', 'g1', 'b', 'me', null)).toEqual({ label: '선물 상자 만들기', to: '/groups/g1/gifts/new?to=b' })
+  expect(houseAction('gifting', 'g1', 'b', 'me', 'x1')).toEqual({
+    label: '이미 선물을 놓았어요 · 수정하기',
+    to: '/groups/g1/gifts/x1/edit',
+  })
+  expect(houseAction('gifting', 'g1', 'me', 'me', null)).toBeNull()
+  expect(houseAction('waiting', 'g1', 'b', 'me', null)).toBeNull()
+  expect(houseAction('opened', 'g1', 'b', 'me', 'x1')).toBeNull()
+})
+
+test('내 그룹 goes to login, group create, the only group, or the my page', () => {
+  expect(myGroupsTarget(null)).toBe('/login')
+  expect(myGroupsTarget([])).toBe('/groups/new')
+  expect(myGroupsTarget([{ id: 'g1', name: 'A' }])).toBe('/groups/g1')
+  expect(myGroupsTarget([{ id: 'g1', name: 'A' }, { id: 'g2', name: 'B' }])).toBe('/me')
+})

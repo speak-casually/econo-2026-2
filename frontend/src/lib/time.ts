@@ -60,3 +60,21 @@ export const msUntilNextKstDay = (now: Date): number => DAY_MS - ((now.getTime()
 
 // Likes (and later thank-you replies) close at react_deadline_at; the like RLS uses the same `now() < deadline`.
 export const reactionsClosed = (now: Date, reactDeadlineAt: Date): boolean => now >= reactDeadlineAt
+
+// D-n before Christmas, D-DAY on it, null after.
+export function dDayLabel(now: Date): string | null {
+  const d = dDayKst(now)
+  return d > 0 ? `D-${d}` : d === 0 ? 'D-DAY' : null
+}
+
+// gifting: groups and gifts can change. waiting: past the deadline, boxes still locked. opened: open_at has passed.
+export type Phase = 'gifting' | 'waiting' | 'opened'
+
+export type PhaseTimes = Pick<AppConfig, 'deadlineAt' | 'openAt'>
+
+export const phaseAt = ({ deadlineAt, openAt }: PhaseTimes, now: Date): Phase =>
+  now >= openAt ? 'opened' : now >= deadlineAt ? 'waiting' : 'gifting'
+
+// When phaseAt next changes, null once opened.
+export const nextPhaseChange = ({ deadlineAt, openAt }: PhaseTimes, now: Date): Date | null =>
+  now < deadlineAt ? deadlineAt : now < openAt ? openAt : null

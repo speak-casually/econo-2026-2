@@ -5,7 +5,7 @@ import { Avatar } from '../features/tree/Avatar'
 import { countVisibleCards, fetchMyCard, fetchRandomCards, type TreeCard } from '../features/tree/api'
 import { sparkleLevel, TREE, TREE_CARD_LIMIT, type SparkleLevel } from '../features/tree/tree'
 import { supabase } from '../lib/supabase'
-import { dDayKst, msUntilNextKstDay } from '../lib/time'
+import { dDayLabel, msUntilNextKstDay } from '../lib/time'
 
 // count is null when only the count query failed; the tree still shows without the chip.
 type TreeLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; cards: TreeCard[]; count: number | null }
@@ -67,14 +67,14 @@ export function HomePage() {
 }
 
 function Chip({ count }: { count: number }) {
-  const [d, setD] = useState(() => dDayKst(new Date()))
+  const [now, setNow] = useState(() => new Date())
   useEffect(() => {
-    const timer = setTimeout(() => setD(dDayKst(new Date())), msUntilNextKstDay(new Date()))
+    const timer = setTimeout(() => setNow(new Date()), msUntilNextKstDay(now))
     return () => clearTimeout(timer)
-  }, [d])
-  const dLabel = d > 0 ? `D-${d}` : d === 0 ? 'D-DAY' : null
+  }, [now])
+  const dLabel = dDayLabel(now)
   return (
-    <p className="rounded-full bg-accent px-4 py-1.5 text-sm text-accent-foreground">
+    <p className="chip">
       지금까지 걸린 마음 {count}개{dLabel && ` · ${dLabel}`}
     </p>
   )

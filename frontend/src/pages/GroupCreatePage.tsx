@@ -14,7 +14,7 @@ import { InviteSheet } from '../features/group/InviteSheet'
 import { countChars } from '../lib/text'
 import { raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
-import { fetchAppConfig, formatKst } from '../lib/time'
+import { fetchAppConfig, formatKst, phaseAt } from '../lib/time'
 
 type Load = { status: 'loading' | 'error' | 'closed' } | { status: 'open'; openAt: Date }
 
@@ -33,7 +33,7 @@ export function GroupCreatePage() {
     fetchAppConfig().then(
       (config) =>
         !stale &&
-        setLoad(new Date() >= config.deadlineAt ? { status: 'closed' } : { status: 'open', openAt: config.openAt }),
+        setLoad(phaseAt(config, new Date()) === 'gifting' ? { status: 'open', openAt: config.openAt } : { status: 'closed' }),
       (e) => {
         console.error('app config load failed', e)
         if (!stale) setLoad({ status: 'error' })
@@ -186,9 +186,9 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
 
       {submit.status === 'created' && (
         <InviteSheet
+          title="🎉 그룹이 만들어졌어요!"
           code={submit.group.inviteCode}
           groupName={submit.name}
-          title="🎉 그룹이 만들어졌어요!"
           onClose={() => navigate(`/groups/${submit.group.groupId}`, { replace: true })}
         />
       )}

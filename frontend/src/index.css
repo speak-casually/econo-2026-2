@@ -32,6 +32,8 @@
   --color-like: var(--color-red-600);
   --color-danger: var(--color-red-600);
   --color-notice: var(--color-yellow-50);
+  /* Dims the page behind a bottom sheet. */
+  --color-backdrop: rgb(0 0 0 / 40%);
   /* Secondary text, lightest to darkest. */
   --color-faint: var(--color-gray-400);
   --color-muted: var(--color-gray-500);
@@ -45,6 +47,10 @@
   --shadow-sparkle-3: 0 0 20px var(--color-sparkle-3);
   /* Kakao's brand yellow, fixed by Kakao's design guide. */
   --color-kakao: #fee500;
+}
+
+@utility chip {
+  @apply rounded-full bg-accent px-4 py-1.5 text-sm text-accent-foreground;
 }
 
 @utility btn-primary {

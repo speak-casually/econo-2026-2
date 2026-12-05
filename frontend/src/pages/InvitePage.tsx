@@ -15,7 +15,7 @@ import {
 } from '../features/group/group'
 import { raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
-import { fetchAppConfig, formatKst } from '../lib/time'
+import { fetchAppConfig, formatKst, phaseAt } from '../lib/time'
 
 type Landing =
   | { status: 'loading' }
@@ -30,7 +30,7 @@ async function loadLanding(code: string): Promise<Landing> {
   const [config, invite] = await Promise.all([fetchAppConfig(), fetchInvite(code)])
   if (!invite) return { status: 'not_found' }
   if (invite.groupId) return { status: 'member', groupId: invite.groupId }
-  return { status: 'ready', invite, closed: new Date() >= config.deadlineAt, openAt: config.openAt }
+  return { status: 'ready', invite, closed: phaseAt(config, new Date()) !== 'gifting', openAt: config.openAt }
 }
 
 const LOADING = <p className="px-4 py-16 text-center text-muted">초대장을 불러오는 중이에요</p>

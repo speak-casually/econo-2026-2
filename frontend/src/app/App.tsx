@@ -6,6 +6,7 @@ import { CardEditorPage } from '../pages/CardEditorPage'
 import { CardListPage } from '../pages/CardListPage'
 import { CardViewPage } from '../pages/CardViewPage'
 import { GroupCreatePage } from '../pages/GroupCreatePage'
+import { GroupHomePage, HousePage } from '../pages/GroupHomePage'
 import { HomePage } from '../pages/HomePage'
 import { InvitePage } from '../pages/InvitePage'
 import { LoginPage } from '../pages/LoginPage'
@@ -34,8 +35,8 @@ const screens: { path: string; access: Access; element: ReactNode }[] = [
   { path: '/cards/:id/edit', access: 'profile', element: <CardEditorPage /> },
   { path: '/groups/new', access: 'profile', element: <GroupCreatePage /> },
   { path: '/g/:code', access: 'public', element: <InvitePage /> },
-  { path: '/groups/:groupId', access: 'profile', element: <Placeholder name="그룹 홈" /> },
-  { path: '/groups/:groupId/members/:userId', access: 'profile', element: <Placeholder name="집 내부" /> },
+  { path: '/groups/:groupId', access: 'profile', element: <GroupHomePage /> },
+  { path: '/groups/:groupId/members/:userId', access: 'profile', element: <HousePage /> },
   { path: '/groups/:groupId/gifts/new', access: 'profile', element: <Placeholder name="선물상자 꾸미기" /> },
   { path: '/groups/:groupId/gifts/:boxId/edit', access: 'profile', element: <Placeholder name="선물상자 꾸미기" /> },
   { path: '/groups/:groupId/open', access: 'profile', element: <Placeholder name="개봉" /> },
