@@ -29,20 +29,32 @@
   /* App frame width, shared by the layout and the bottom sheets. */
   --container-app: 480px;
 
+  /* Pretendard for everything; Do Hyeon, a poster face, only for the wordmark and the D-day chip. */
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --font-display: "Do Hyeon", var(--font-sans);
+
+  /* The palette: wrapping paper. Snow behind everything, spruce ink for text and outlines, ribbon red for the one
+     thing to do next, pine for the tree, foil gold for what is lit. */
+  --color-snow: #eef2fb;
+  --color-ink: #17332b;
+  --color-ribbon: #ef3e4a;
+  --color-pine: #1e7550;
+  --color-foil: #ffc63d;
+
   /* Colors by role. Components use only these names, so the design's palette goes here. */
-  --color-primary: var(--color-red-600);
+  --color-primary: var(--color-ribbon);
   --color-primary-foreground: var(--color-white);
-  --color-primary-soft: var(--color-red-50);
-  --color-primary-line: var(--color-red-200);
-  --color-accent: var(--color-green-800);
+  --color-primary-soft: #fde8ea;
+  --color-primary-line: #f8b4ba;
+  --color-accent: var(--color-pine);
   --color-accent-foreground: var(--color-white);
-  --color-tree: var(--color-green-700);
+  --color-tree: var(--color-pine);
   --color-surface: var(--color-white);
-  --color-field: var(--color-gray-50);
+  --color-field: var(--color-white);
   --color-line: var(--color-gray-300);
-  --color-avatar: var(--color-red-100);
-  --color-avatar-foreground: var(--color-red-700);
-  --color-like: var(--color-red-600);
+  --color-avatar: var(--color-foil);
+  --color-avatar-foreground: var(--color-ink);
+  --color-like: var(--color-ribbon);
   --color-danger: var(--color-red-600);
   --color-notice: var(--color-yellow-50);
   /* Dims the page behind a bottom sheet. */
@@ -51,7 +63,7 @@
   --color-faint: var(--color-gray-400);
   --color-muted: var(--color-gray-500);
   --color-subtle: var(--color-gray-600);
-  --color-strong: var(--color-gray-700);
+  --color-strong: var(--color-ink);
   /* Glow on cards with many likes, one per sparkleLevel. */
   --color-sparkle-1: var(--color-yellow-200);
   --color-sparkle-2: var(--color-yellow-300);
@@ -82,10 +94,35 @@
   --color-kakao: #fee500;
 }
 
+@layer base {
+  html {
+    @apply bg-snow;
+  }
+  body {
+    @apply bg-snow font-sans text-ink antialiased;
+    word-break: keep-all;
+  }
+  h1,
+  h2 {
+    letter-spacing: -0.02em;
+  }
+}
+
+/* A sticker: inked outline and a hard drop that the press pushes flat. Only for the one action to take and the
+   chip that counts down, so the page has one loud thing. */
+@utility sticker {
+  @apply border-2 border-ink shadow-[0_3px_0_var(--color-ink)] transition-[translate,box-shadow] duration-75 active:translate-y-[3px] active:shadow-none disabled:translate-y-0 disabled:shadow-none;
+}
+
+/* Every other button: a white paper tag with an inked edge. */
+@utility btn {
+  @apply rounded-full border-2 border-ink bg-white text-center font-semibold disabled:opacity-50;
+}
+
 @utility chip {
-  @apply rounded-full bg-accent px-4 py-1.5 text-sm text-accent-foreground;
+  @apply sticker rounded-full bg-foil px-4 py-1 font-display text-base text-ink;
 }
 
 @utility btn-primary {
-  @apply rounded-lg bg-primary py-3 text-center font-semibold text-primary-foreground disabled:opacity-50;
+  @apply sticker rounded-full bg-primary py-3 text-center font-bold text-primary-foreground disabled:opacity-50;
 }

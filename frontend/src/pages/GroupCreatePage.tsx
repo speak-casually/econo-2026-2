@@ -71,7 +71,7 @@ export function GroupCreatePage() {
       return (
         <main className="flex flex-col items-center gap-4 px-4 py-16">
           <p>그룹 만들기가 마감됐어요</p>
-          <Link to="/" className="rounded-lg border px-4 py-2">
+          <Link to="/" className="btn px-4 py-2">
             홈으로
           </Link>
         </main>

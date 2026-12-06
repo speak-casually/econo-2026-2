@@ -49,7 +49,7 @@ export function RecordSheet({ draft, edit, onClose }: { draft: GiftDraft; edit(n
             <p className="truncate font-semibold">{music.meta?.title ?? '넣어 둔 노래'}</p>
             {music.meta && <p className="truncate text-sm text-subtle">{music.meta.author}</p>}
           </div>
-          <button type="button" onClick={() => setMusic(null)} className="shrink-0 rounded-lg border px-3 py-1.5 text-sm">
+          <button type="button" onClick={() => setMusic(null)} className="shrink-0 btn px-3 py-1.5 text-sm">
             빼기
           </button>
         </div>
@@ -73,7 +73,7 @@ export function RecordSheet({ draft, edit, onClose }: { draft: GiftDraft; edit(n
             placeholder="YouTube 링크 붙여넣기"
             className="min-w-0 flex-1 rounded-lg border px-3 py-2"
           />
-          <button type="submit" disabled={lookup.status === 'checking' || !url.trim()} className="shrink-0 rounded-lg border px-4 py-2 disabled:opacity-50">
+          <button type="submit" disabled={lookup.status === 'checking' || !url.trim()} className="shrink-0 btn px-4 py-2 disabled:opacity-50">
             {lookup.status === 'checking' ? '확인 중…' : '확인'}
           </button>
         </form>
@@ -118,7 +118,7 @@ export function RecordSheet({ draft, edit, onClose }: { draft: GiftDraft; edit(n
         </>
       )}
       <div className="flex gap-2">
-        <button type="button" onClick={onClose} className="rounded-lg border px-4 py-3">
+        <button type="button" onClick={onClose} className="btn px-4 py-3">
           취소
         </button>
         <button type="button" onClick={save} disabled={!music} className="flex-1 btn-primary">

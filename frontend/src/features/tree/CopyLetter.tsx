@@ -19,7 +19,7 @@ export function CopyLetter({ letter, children }: { letter: string; children?: Re
   return (
     <div className="flex flex-col items-center gap-1">
       <div className="flex gap-2">
-        <button type="button" onClick={copy} className="rounded-lg border px-4 py-2">
+        <button type="button" onClick={copy} className="btn px-4 py-2">
           편지 복사
         </button>
         {children}

@@ -29,6 +29,13 @@ const STAR_ART: Record<string, string> = {
   'star-red': 'fill-gift-red',
 }
 
+// Bottom tier first so each upper tier overlaps the one below, each with a scalloped hem.
+const TIERS = [
+  'M50 56 L98 104 Q92 110 86 104 Q80 110 74 104 Q68 110 62 104 Q56 110 50 104 Q44 110 38 104 Q32 110 26 104 Q20 110 14 104 Q8 110 2 104 Z',
+  'M50 34 L92 80 Q85 86 78 80 Q71 86 64 80 Q57 86 50 80 Q43 86 36 80 Q29 86 22 80 Q15 86 8 80 Z',
+  'M50 12 L84 54 Q78.3 60 72.7 54 Q67 60 61.3 54 Q55.7 60 50 54 Q44.3 60 38.7 54 Q33 60 27.3 54 Q21.7 60 16 54 Z',
+]
+
 const STAR_PATH = "M50 0 L53.5 8 L62 8.5 L55.5 14 L57.5 22 L50 17.5 L42.5 22 L44.5 14 L38 8.5 L46.5 8 Z"
 
 // A decorated tree, as a member made it. Ids this build does not know are skipped, so a newer catalog never breaks
@@ -38,8 +45,11 @@ export function HouseTree({ decor, size }: { decor: TreeDecor; size: number }) {
   const star = decor.star && Object.hasOwn(STAR_ART, decor.star) ? STAR_ART[decor.star] : undefined
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width={size} height={(size * H) / W} aria-hidden="true" className="overflow-visible">
-      <rect x="44" y="100" width="12" height="16" rx="2" className="fill-gift-brown" />
-      <path d="M50 12 L84 54 H16 Z M50 34 L92 80 H8 Z M50 56 L98 104 H2 Z" className="fill-tree" />
+      <ellipse cx="50" cy="116" rx="34" ry="4" className="fill-white stroke-ink" strokeWidth="2" />
+      <rect x="44" y="100" width="12" height="16" rx="2" className="fill-gift-brown stroke-ink" strokeWidth="2" />
+      {TIERS.map((d) => (
+        <path key={d} d={d} className="fill-tree stroke-ink" strokeWidth="2" strokeLinejoin="round" />
+      ))}
       {decor.ornaments.map((o, i) =>
         Object.hasOwn(ORNAMENT_ART, o.id) ? (
           <g key={i} transform={`translate(${o.x * W} ${o.y * H})`}>
@@ -47,7 +57,7 @@ export function HouseTree({ decor, size }: { decor: TreeDecor; size: number }) {
           </g>
         ) : null,
       )}
-      {star && <path d={STAR_PATH} className={star} />}
+      {star && <path d={STAR_PATH} className={`${star} stroke-ink`} strokeWidth="1.5" strokeLinejoin="round" />}
     </svg>
   )
 }

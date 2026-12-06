@@ -18,12 +18,9 @@ const ROWS: Slot[] = Array.from({ length: 10 }, (_, row) =>
 // Stepping by 23 (coprime with 55) visits every slot once and spreads a few cards over the whole tree.
 const SLOTS: Slot[] = ROWS.map((_, i) => ROWS[(i * 23) % ROWS.length])
 
-// The tree's look in one place. For an illustration, set art to absolute inset-0 classes with an arbitrary
-// background-image url for the file plus bg-contain bg-no-repeat, set aspect to the image's ratio,
-// and retune the slots, which are percent positions of the ornaments inside the aspect box.
+// The tree's box and where cards hang in it, as percents of the box. TreeArt draws the tree to fit these.
 export const TREE = {
   aspect: 'aspect-[3/4]',
-  art: 'absolute inset-x-0 top-[4%] bottom-[6%] bg-tree [clip-path:polygon(50%_0,100%_100%,0_100%)]',
   slots: SLOTS,
 }
 

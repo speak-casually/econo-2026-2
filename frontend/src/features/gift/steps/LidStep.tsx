@@ -28,7 +28,7 @@ export function LidStep({ draft, rotY, onRotate }: Pick<StepProps, 'draft' | 'ro
           setClosed(false)
           setRound((n) => n + 1)
         }}
-        className="self-center rounded-lg border px-4 py-2 text-sm"
+        className="self-center btn px-4 py-2 text-sm"
       >
         다시 보기
       </button>

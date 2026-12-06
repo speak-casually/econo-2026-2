@@ -152,7 +152,7 @@ export function PhotoSheet({
         </div>
       )}
       <div className="flex gap-2">
-        <button type="button" onClick={cancel} className="rounded-lg border px-4 py-3">
+        <button type="button" onClick={cancel} className="btn px-4 py-3">
           취소
         </button>
         <button

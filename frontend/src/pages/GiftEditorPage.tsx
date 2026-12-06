@@ -164,7 +164,7 @@ function GiftEditorView({ load }: { load: GiftLoad }) {
       return (
         <main className="flex flex-col items-center gap-4 px-4 py-16">
           <p>{load.message}</p>
-          <Link to={load.back} className="rounded-lg border px-4 py-2">
+          <Link to={load.back} className="btn px-4 py-2">
             그룹 홈으로
           </Link>
         </main>

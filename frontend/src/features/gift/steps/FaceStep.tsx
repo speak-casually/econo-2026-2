@@ -98,7 +98,7 @@ export function FaceStep({ draft, edit, rotY, onRotate, retry }: StepProps & { r
         <p role="status" className="flex items-center gap-2 text-sm text-muted">
           {STATUS_NOTE[drawing.status]}
           {drawing.status === 'failed' && (
-            <button type="button" onClick={retry} className="rounded-lg border px-3 py-1">
+            <button type="button" onClick={retry} className="btn px-3 py-1">
               다시 올리기
             </button>
           )}

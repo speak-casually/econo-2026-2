@@ -79,7 +79,7 @@ function InviteLanding({ code }: { code: string }) {
               setLanding({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
-            className="rounded-lg border px-4 py-2"
+            className="btn px-4 py-2"
           >
             다시 시도
           </button>
@@ -89,7 +89,7 @@ function InviteLanding({ code }: { code: string }) {
       return (
         <main className="flex flex-col items-center gap-4 px-4 py-16">
           <p>초대 링크를 찾을 수 없어요</p>
-          <Link to="/" className="rounded-lg border px-4 py-2">
+          <Link to="/" className="btn px-4 py-2">
             홈으로
           </Link>
         </main>

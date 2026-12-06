@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { closeNudge, fetchNudgeState, isNudgeClosed, nudgeBanner, type NudgeBanner } from '../features/nudge/nudge'
-import { Avatar } from '../features/tree/Avatar'
 import { countVisibleCards, fetchMyCard, fetchRandomCards, type TreeCard } from '../features/tree/api'
+import { cardTemplate } from '../features/tree/card'
+import { TreeArt } from '../features/tree/TreeArt'
 import { sparkleLevel, TREE, TREE_CARD_LIMIT, type SparkleLevel } from '../features/tree/tree'
 import { supabase } from '../lib/supabase'
 import { dDayLabel, msUntilNextKstDay } from '../lib/time'
@@ -54,14 +55,14 @@ export function HomePage() {
       {tree.status === 'error' && (
         <div className={`flex ${TREE.aspect} w-full flex-col items-center justify-center gap-3`}>
           <p>트리를 불러오지 못했어요</p>
-          <button type="button" onClick={retry} className="rounded-lg border px-4 py-2">
+          <button type="button" onClick={retry} className="btn px-4 py-2">
             다시 시도
           </button>
         </div>
       )}
       {tree.status === 'ready' && <Tree cards={tree.cards} />}
       <HangCardButton />
-      <Link to="/cards" className="w-full rounded-lg border py-3 text-center font-semibold">
+      <Link to="/cards" className="w-full btn py-3 text-center font-semibold">
         전체 보기
       </Link>
     </main>
@@ -131,12 +132,21 @@ function Chip({ count }: { count: number }) {
   )
 }
 
+// Each card hangs a little askew, the same way every visit.
+const SWAY = [-7, 4, -3, 8, -5, 2, 6, -8, 3, -2]
+
+// The front of a hanging card, shrunk to a tag: its picture or emoji.
+function TagFace({ template }: { template: string }) {
+  const { emoji, image } = cardTemplate(template)
+  return image ? <img src={image} alt="" className="size-full object-cover" /> : <span aria-hidden="true">{emoji}</span>
+}
+
 function Tree({ cards }: { cards: TreeCard[] }) {
   if (cards.length === 0)
     return <p className={`flex ${TREE.aspect} w-full items-center justify-center text-center text-subtle`}>아직 걸린 카드가 없어요. 첫 카드를 걸어 보세요</p>
   return (
     <div className={`relative ${TREE.aspect} w-full`}>
-      <div className={TREE.art} />
+      <TreeArt />
       {cards.slice(0, TREE.slots.length).map((card, i) => {
         const sparkle = sparkleLevel(card.likeCount)
         return (
@@ -145,10 +155,17 @@ function Tree({ cards }: { cards: TreeCard[] }) {
           to={`/cards/${card.id}`}
           aria-label={`${card.author.nickname}의 카드`}
           data-sparkle={sparkle}
-          style={{ left: `${TREE.slots[i].x}%`, top: `${TREE.slots[i].y}%` }}
-          className={`absolute size-8 -translate-x-1/2 text-sm -translate-y-1/2 overflow-hidden rounded-full bg-avatar ${SPARKLE_CLASS[sparkle]}`}
+          style={{ left: `${TREE.slots[i].x}%`, top: `${TREE.slots[i].y}%`, rotate: `${SWAY[i % SWAY.length]}deg` }}
+          className="absolute flex -translate-x-1/2 origin-top flex-col items-center"
         >
-          <Avatar author={card.author} />
+          {/* A gold hook on a branch and the thread the card hangs from. */}
+          <span className="size-1.5 rounded-full bg-foil ring-1 ring-ink" />
+          <span className="h-2 w-px bg-ink" />
+          <span
+            className={`flex h-7 w-9 items-center justify-center overflow-hidden rounded-sm border-2 border-ink bg-white text-sm leading-none ${SPARKLE_CLASS[sparkle]}`}
+          >
+            <TagFace template={card.template} />
+          </span>
         </Link>
         )
       })}

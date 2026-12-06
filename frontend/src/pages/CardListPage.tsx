@@ -50,7 +50,7 @@ export function CardListPage() {
         <h1 className="text-xl font-semibold">전체 카드</h1>
         {count !== null && <p className="text-sm text-subtle">공개 트리에 걸린 마음 {count}개</p>}
       </div>
-      <div role="tablist" className="grid grid-cols-3 rounded-lg border p-1">
+      <div role="tablist" className="grid grid-cols-3 rounded-full border-2 border-ink bg-white p-1 font-semibold">
         {(Object.keys(SORTS) as CardSort[]).map((s) => (
           <button
             key={s}
@@ -68,7 +68,7 @@ export function CardListPage() {
                 { replace: true },
               )
             }
-            className={`rounded-md py-2 text-sm ${sort === s ? 'bg-accent text-accent-foreground' : ''}`}
+            className={`rounded-full py-2 text-sm ${sort === s ? 'bg-ink text-snow' : 'text-subtle'}`}
           >
             {SORTS[s].label}
           </button>
@@ -156,7 +156,7 @@ function CardList({ sort }: { sort: CardSort }) {
       {list.status === 'error' && (
         <div className="flex flex-col items-center gap-3 py-16">
           <p>카드를 불러오지 못했어요</p>
-          <button type="button" onClick={reload} className="rounded-lg border px-4 py-2">
+          <button type="button" onClick={reload} className="btn px-4 py-2">
             다시 시도
           </button>
         </div>
@@ -167,7 +167,7 @@ function CardList({ sort }: { sort: CardSort }) {
       {list.status === 'ready' && list.cards.length > 0 && (
         <>
           {pageSize === null && (
-            <button type="button" onClick={reload} className="self-end rounded-lg border px-3 py-1.5 text-sm">
+            <button type="button" onClick={reload} className="self-end btn px-3 py-1.5 text-sm">
               다시 섞기
             </button>
           )}
@@ -196,7 +196,7 @@ function CardList({ sort }: { sort: CardSort }) {
           {list.more === 'error' && (
             <div className="flex flex-col items-center gap-2">
               <p className="text-sm">더 불러오지 못했어요</p>
-              <button type="button" onClick={loadMore} className="rounded-lg border px-4 py-2">
+              <button type="button" onClick={loadMore} className="btn px-4 py-2">
                 다시 시도
               </button>
             </div>

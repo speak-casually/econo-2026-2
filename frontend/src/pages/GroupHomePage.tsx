@@ -177,7 +177,7 @@ export function GroupLoader<T>({ load, children }: { load(): Promise<T | null>; 
       return (
         <main className="flex flex-col items-center gap-4 px-4 py-16">
           <p>이 그룹의 멤버가 아니에요</p>
-          <Link to="/" className="rounded-lg border px-4 py-2">
+          <Link to="/" className="btn px-4 py-2">
             홈으로
           </Link>
         </main>
@@ -267,7 +267,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
         <GroupPlaza group={group} me={me} boxes={plaza.boxes} trees={plaza.trees} />
       )}
 
-      <div className="sticky bottom-0 flex items-end gap-2 bg-surface py-4">
+      <div className="sticky bottom-0 flex items-end gap-2 bg-snow py-4">
         <div className="flex flex-1 flex-col gap-2">
           {actions.map((a) =>
             a.kind === 'link' ? (
@@ -281,7 +281,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
                   key="invite"
                   type="button"
                   onClick={() => setSheet('invite')}
-                  className="rounded-lg border py-3 font-semibold"
+                  className="btn py-3 font-semibold"
                 >
                   초대하기
                 </button>
@@ -326,7 +326,7 @@ function NotifyBanner({ openAt, me, onChange }: { openAt: Date; me: string; onCh
     <div role="status" className="flex flex-col gap-2 rounded-lg bg-notice p-3 text-center text-sm">
       <p className="break-keep">12/25 알림을 받을 곳이 없어요. 캘린더에 추가해 두세요</p>
       <CalendarButton openAt={openAt} />
-      <button type="button" onClick={pickChannel} className="rounded-lg border bg-surface py-2 font-semibold">
+      <button type="button" onClick={pickChannel} className="btn bg-surface py-2 font-semibold">
         알림 받을 곳 정하기
       </button>
     </div>
@@ -384,7 +384,7 @@ function MemberSheet({ group, me, onClose }: { group: Group; me: string; onClose
           ))}
         </ul>
         <form method="dialog">
-          <button type="submit" className="w-full rounded-lg border py-2 text-sm">
+          <button type="submit" className="w-full btn py-2 text-sm">
             닫기
           </button>
         </form>
@@ -404,7 +404,7 @@ export function HouseView({ house, me }: { house: House; me: string }) {
     return (
       <main className="flex flex-col items-center gap-4 px-4 py-16">
         <p>이 그룹에 없는 멤버예요</p>
-        <Link to={home} className="rounded-lg border px-4 py-2">
+        <Link to={home} className="btn px-4 py-2">
           그룹 홈으로
         </Link>
       </main>

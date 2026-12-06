@@ -15,7 +15,7 @@ export function AuthCallbackPage() {
     return (
       <main className="flex min-h-[60svh] flex-col items-center justify-center gap-4 p-6">
         <p role="alert">카카오 로그인을 마치지 못했어요. 이전 로그인은 그대로예요</p>
-        <Link to={postLoginPath(profile, returnTo)} replace className="rounded-lg border px-4 py-2">
+        <Link to={postLoginPath(profile, returnTo)} replace className="btn px-4 py-2">
           계속하기
         </Link>
       </main>

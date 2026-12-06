@@ -147,7 +147,7 @@ function NothingReceived({ groupId, sentTo }: { groupId: string; sentTo: Member[
           <Link
             key={m.userId}
             to={`/groups/${groupId}/members/${m.userId}`}
-            className="rounded-lg border py-3 font-semibold"
+            className="btn py-3 font-semibold"
           >
             {m.nickname}님에게 보낸 선물 보기
           </Link>
@@ -357,7 +357,7 @@ function Reply({ boxId }: { boxId: string }) {
             setState({ status: 'loading' })
             setAttempt((n) => n + 1)
           }}
-          className="shrink-0 rounded-lg border px-3 py-1"
+          className="shrink-0 btn px-3 py-1"
         >
           다시 시도
         </button>

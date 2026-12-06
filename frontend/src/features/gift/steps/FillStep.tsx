@@ -74,10 +74,10 @@ export function FillStep({
       {items.length === 0 && <p className="text-center text-sm text-muted">아직 비어 있어요. 아래에서 물품을 추가해 보세요.</p>}
       {pick && (
         <div className="flex items-center justify-center gap-2" role="group" aria-label={`${pick.label} 다루기`}>
-          <button type="button" onClick={() => change(pick.key)} className="min-h-11 rounded-lg border px-4 text-sm">
+          <button type="button" onClick={() => change(pick.key)} className="min-h-11 btn px-4 text-sm">
             고치기
           </button>
-          <button type="button" onClick={() => takeOut(pick.key)} className="min-h-11 rounded-lg border px-4 text-sm">
+          <button type="button" onClick={() => takeOut(pick.key)} className="min-h-11 btn px-4 text-sm">
             빼기
           </button>
         </div>

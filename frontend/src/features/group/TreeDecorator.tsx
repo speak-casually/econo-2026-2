@@ -85,7 +85,7 @@ export function TreeDecorator({ groupId, initial, onSaved }: { groupId: string; 
           change(removeOrnament(decor, picked))
           setChosen(null)
         }}
-        className="min-h-11 rounded-lg border px-3 py-2 text-sm disabled:opacity-40"
+        className="min-h-11 btn px-3 py-2 text-sm disabled:opacity-40"
       >
         {picked === null ? '빼기' : `${ornamentLabel(decor.ornaments[picked].id)} 빼기`}
       </button>

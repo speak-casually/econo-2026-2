@@ -313,12 +313,12 @@ export function GiftForm({
           {!failure && gate && <p className="text-center text-sm text-muted">{DRAFT_PROBLEM_MESSAGE[gate]}</p>}
           <div className="flex gap-2">
             {mode.kind === 'entry' && (
-              <button type="button" onClick={mode.cancel} disabled={busy} className="rounded-lg border px-4 py-3 disabled:opacity-50">
+              <button type="button" onClick={mode.cancel} disabled={busy} className="btn px-4 py-3 disabled:opacity-50">
                 취소
               </button>
             )}
             {step !== FIRST_STEP && (
-              <button type="button" onClick={() => go(stepBefore(step))} disabled={busy} className="rounded-lg border px-4 py-3 disabled:opacity-50">
+              <button type="button" onClick={() => go(stepBefore(step))} disabled={busy} className="btn px-4 py-3 disabled:opacity-50">
                 이전
               </button>
             )}

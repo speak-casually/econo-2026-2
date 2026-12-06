@@ -8,7 +8,7 @@ export function AuthPending() {
       {error ? (
         <>
           <p role="alert">정보를 불러오지 못했어요</p>
-          <button type="button" onClick={refreshProfile} className="rounded-lg border px-4 py-2">
+          <button type="button" onClick={refreshProfile} className="btn px-4 py-2">
             다시 시도
           </button>
         </>

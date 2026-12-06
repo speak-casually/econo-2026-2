@@ -121,7 +121,7 @@ export function LetterSheet({ draft, edit, onClose }: { draft: GiftDraft; edit(n
             setDrawing(null)
             setWipes((n) => n + 1)
           }}
-          className="min-h-11 rounded-lg border px-3 text-sm disabled:opacity-50"
+          className="min-h-11 btn px-3 text-sm disabled:opacity-50"
         >
           그림 지우기
         </button>
@@ -131,7 +131,7 @@ export function LetterSheet({ draft, edit, onClose }: { draft: GiftDraft; edit(n
       </div>
       {problem && text !== '' && <p className="text-sm text-danger">{problem}</p>}
       <div className="flex gap-2">
-        <button type="button" onClick={cancel} className="rounded-lg border px-4 py-3">
+        <button type="button" onClick={cancel} className="btn px-4 py-3">
           취소
         </button>
         <button type="button" onClick={save} disabled={!!problem} className="flex-1 btn-primary">
