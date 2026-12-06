@@ -35,7 +35,7 @@
 | [BE-15](BE-15-card-images.md) | 직접 그리기 이미지 저장소 | 3 이후 | P1 | BE-03 |
 | [BE-16](BE-16-kakao-message-consent.md) | 카카오 메시지 동의 연결 | 2 (11/30) | P0 | BE-01, BE-04 |
 | [BE-17](BE-17-gift-box-flow.md) | 선물상자 만들기 6단계 저장 | 3 이후 | P0 | BE-07, BE-08, BE-11 |
-| [BE-18](BE-18-gift-realtime.md) | 그룹 광장 실시간 | 3 이후 | P0 | BE-17 |
+| [BE-18](BE-18-gift-realtime.md) | 그룹 광장 실시간·트리 꾸미기 | 3 이후 | P0 | BE-17 |
 
 1주차 작업(BE-00~05)의 단계별 실행 순서는 [1주차 계획](../../docs/superpowers/plans/2026-11-25-week1-foundation-public-tree.md)에 있다(B0~B5와 같은 작업).
 
@@ -74,6 +74,8 @@ RPC는 규칙 위반 시 `raise exception '<코드>'`(errcode `P0001`)를 낸다
 | `empty_contents` | 편지·사진·음반 모두 없음 | "편지, 사진, 음반 중 하나는 넣어 주세요" |
 | `invalid_photo_path` | 본인 폴더가 아닌 사진·면 그림·편지지 그림 경로, 문자열이 아닌 경로 | "사진을 다시 올려 주세요" |
 | `invalid_gift_box` | 상자(`GiftBoxInput`)가 객체가 아니거나 색·리본·스티커·크기·면·위치·배치 형식이 틀림 | "상자를 다시 꾸며 주세요" |
+| `invalid_tree` | 그룹 트리가 객체가 아니거나 별·장식(id·x·y, 0~1, 30개 이하) 형식이 틀림 | "트리를 다시 꾸며 주세요" |
+| `tree_locked` | 선물 개봉(`open_at`) 후 그룹 트리 저장 | "이제 트리를 바꿀 수 없어요" |
 | `not_sender` | 남의 선물 수정·삭제 | "내가 보낸 선물만 고칠 수 있어요" |
 | `manito_box_locked` | 모두 마니또 그룹의 마니또 선물 삭제 | "모두 마니또 선물은 지울 수 없어요" |
 | `not_recipient` | 내가 받지 않은 상자 열기·신고(없는 상자 포함) | "내 선물이 아니에요" |
@@ -105,6 +107,7 @@ RPC를 거치지 않고 `supabase.from(...)`이나 `supabase.storage`로 바로 
 | `group_members` | 같은 그룹 멤버 | - | 없음(`create_group`, `join_group`) | [BE-02](BE-02-gift-lock-rls.md), [BE-06](BE-06-groups-invite.md) |
 | `gift_boxes` (겉) | 같은 그룹 멤버. **보낸 사람 열 없음** | - | 없음(`place_gift` 등) | [BE-02](BE-02-gift-lock-rls.md) |
 | `gift_box_contents` (속) | 보낸 사람: 항상. 받는 사람: 개봉 후. 그 밖: 끝까지 0행 | 받는 사람은 `now() >= open_at` | 없음(`place_gift` 등) | [BE-02](BE-02-gift-lock-rls.md), [BE-07](BE-07-gift-write.md) |
+| `group_trees` | 같은 그룹 멤버 | 저장은 `open_at` 전 | 없음(`save_group_tree`) | [BE-18](BE-18-gift-realtime.md) |
 | `draws` | 같은 그룹 멤버 | 추첨 전에는 행 없음 | 없음 | [BE-10](BE-10-manito-draw.md) |
 | `gift_replies` (P2) | 받은 사람, 보낸 사람 | 쓰기는 개봉 후 `react_deadline_at` 전 | 받은 사람이 상자당 1번 추가 | [BE-11](BE-11-open-reply.md) |
 | Storage `avatars` (공개) | 누구나 | - | 본인 폴더(`{user_id}/`)에 올리기·지우기 | [BE-01](BE-01-foundation.md) |

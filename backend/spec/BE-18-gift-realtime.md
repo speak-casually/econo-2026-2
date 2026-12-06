@@ -1,4 +1,4 @@
-# BE-18 그룹 광장 실시간
+# BE-18 그룹 광장 실시간·트리 꾸미기
 
 - 주차: 3주차 이후 · 우선순위: P0
 - 근거: 그룹 광장 기획(같은 비공개 그룹 멤버는 같은 광장을 보고, 상자가 쌓이는 것을 실시간으로 본다)
@@ -14,6 +14,16 @@
 - `gift_box_contents`(속)는 발행하지 않는다.
 - `spot_x`·`spot_y`(BE-17)는 받는 사람 집이 아니라 **그룹 광장 가운데 트리 아래 영역**(크기 고정)에 대한 비율이다. 열과 검사는 그대로다.
 - 지우기 이벤트는 그룹 필터가 걸리지 않아 모든 구독자에게 가므로 화면은 구독하지 않는다. 지워진 상자는 다음 추가·수정 이벤트나 화면 복귀 때 다시 읽으며 사라진다.
+
+## 트리 꾸미기 저장
+
+- `group_trees(group_id, user_id, star, ornaments, updated_at)`: 멤버마다 그룹별 트리 하나. 같은 그룹 멤버가 읽고(RLS), 쓰기는 `save_group_tree`만. `supabase_realtime`에 발행한다.
+- `save_group_tree(p_group_id, p_tree)`: 본인 행을 덮어쓴다. 입력 `{ star: string|null, ornaments: [{ id: string, x: 0~1, y: 0~1 }] }`, 장식은 30개까지.
+- 에러: `not_authenticated`, `not_member`, `tree_locked`(`now() >= open_at`), `invalid_tree`(형식·범위·키 위반), `rate_limited`(저장 분당 10회).
+
+```ts
+await supabase.rpc('save_group_tree', { p_group_id: groupId, p_tree: { star: 'gold', ornaments: [{ id: 'o1', x: 0.2, y: 0.8 }] } })
+```
 
 ## 인터페이스
 
@@ -31,6 +41,9 @@ supabase.channel(`plaza:${groupId}`)
 
 `backend/supabase/tests/database/gift_realtime.test.sql`:
 - [x] `gift_boxes`는 발행되고 `gift_box_contents`는 발행되지 않는다.
+
+`backend/supabase/tests/database/group_trees.test.sql`:
+- [x] 멤버 저장·같은 그룹 읽기·다른 그룹 0행, 직접 쓰기 `42501`, `invalid_tree` 표, 재저장 한 행, `tree_locked`, 발행 확인.
 
 직접 확인:
 - [ ] 같은 그룹 두 계정을 띄워 한쪽이 선물을 놓으면 다른 쪽 광장에 새로 고침 없이 나타난다.
