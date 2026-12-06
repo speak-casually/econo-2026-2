@@ -1,6 +1,6 @@
 -- BE-18 그룹 트리 꾸미기 저장
 begin;
-select plan(12);
+select plan(14);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local'),
@@ -19,6 +19,8 @@ insert into public.group_members (group_id, user_id) values
 
 select ok(exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'group_trees'),
           'group_trees is published');
+-- DELETE 이벤트는 기본키만 싣고 RLS 없이 모든 구독자에게 간다: 기본키에 그룹·사람이 들어 있으면 멤버십이 샌다.
+select col_is_pk('public', 'group_trees', 'id', 'primary key is a bare id, so DELETE events carry no membership');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
@@ -50,7 +52,9 @@ insert into bad values
   ('{"ornaments":[{"id":"","x":0.5,"y":0.5}]}'),
   ('{"ornaments":[{"id":"a","x":1.2,"y":0.5}]}'),
   ('{"ornaments":[{"id":"a","x":0.5}]}'),
-  ('{"ornaments":[{"id":"a","x":0.5,"y":0.5,"z":1}]}');
+  ('{"ornaments":[{"id":"a","x":0.5,"y":0.5,"z":1}]}'),
+  (jsonb_build_object('star', repeat('s', 41))),
+  (jsonb_build_object('ornaments', jsonb_build_array(jsonb_build_object('id', repeat('i', 41), 'x', 0.5, 'y', 0.5))));
 create temp table bad_result (n int);
 grant all on bad_result to authenticated;
 do $$
@@ -64,12 +68,18 @@ begin
     end;
   end loop;
 end $$;
-select is((select count(*)::int from bad_result), 8, 'all bad trees raise invalid_tree');
+select is((select count(*)::int from bad_result), 10, 'all bad trees raise invalid_tree');
 
 select public.save_group_tree('20000000-0000-0000-0000-000000000001', '{"star":null,"ornaments":[]}');
 select is((select (star is null)::text || count(*) from public.group_trees where user_id = '00000000-0000-0000-0000-00000000000a' group by star), 'true1', 'second save keeps one row, last value');
 
 reset role;
+delete from public.group_members
+ where group_id = '20000000-0000-0000-0000-000000000001' and user_id = '00000000-0000-0000-0000-00000000000a';
+select is((select count(*)::int from public.group_trees where user_id = '00000000-0000-0000-0000-00000000000a'), 0,
+  'leaving the group deletes the tree');
+insert into public.group_members (group_id, user_id) values
+  ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a');
 update public.app_config set open_at = now() - interval '1 second';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);

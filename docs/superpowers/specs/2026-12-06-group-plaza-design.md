@@ -80,13 +80,15 @@
 alter publication supabase_realtime add table public.gift_boxes;
 
 create table public.group_trees (
-  group_id   uuid not null references public.groups (id) on delete cascade,
-  user_id    uuid not null references public.profiles (id) on delete cascade,
-  star       text,                                     -- 별 id, 없으면 null
+  id         uuid primary key default gen_random_uuid(),  -- DELETE 이벤트가 멤버십을 싣지 않게(아래)
+  group_id   uuid not null,
+  user_id    uuid not null,
+  star       text check (length(star) <= 40),          -- 별 id, 없으면 null
   ornaments  jsonb not null default '[]'                -- [{ "id": "ball-red", "x": 0.4, "y": 0.6 }], 최대 30개, x·y 0~1
              check (jsonb_typeof(ornaments) = 'array' and jsonb_array_length(ornaments) <= 30),
   updated_at timestamptz not null default now(),
-  primary key (group_id, user_id)
+  unique (group_id, user_id),
+  foreign key (group_id, user_id) references public.group_members (group_id, user_id) on delete cascade
 );
 -- 읽기: 같은 그룹 멤버. 쓰기: RPC save_group_tree(p_group_id, p_tree jsonb)만, 본인 행, 멤버여야 하고 open_at 전.
 -- 형식 오류 invalid_tree, 멤버 아님 not_member, 개봉 시각 이후 tree_locked.
@@ -94,8 +96,9 @@ alter publication supabase_realtime add table public.group_trees;
 ```
 
 - 행이 없으면 꾸미지 않은 트리다.
-- 오너먼트 각 원소는 `id` 문자열, `x`·`y` 0~1 숫자만 받는다(RPC가 검사, 그 밖은 `invalid_tree`). id 목록은 DB가 검사하지 않는다(디자이너가 정함, FE가 모르는 id는 그리지 않음).
-- 그룹에서 나가거나 계정이 지워지면 cascade로 지워진다.
+- 오너먼트 각 원소는 `id` 문자열(1~40자), `x`·`y` 0~1 숫자만 받는다(RPC가 검사, 그 밖은 `invalid_tree`). id 목록은 DB가 검사하지 않는다(디자이너가 정함, FE가 모르는 id는 그리지 않음).
+- 멤버 행을 가리키므로 그룹에서 나가거나 그룹·계정이 지워지면 cascade로 지워진다.
+- 기본키는 따로 둔 `id`다. Realtime은 DELETE 이벤트에 RLS를 걸지 못하고 기본키를 실어 모든 구독자에게 보내므로, `(group_id, user_id)`가 기본키면 그룹 밖 사람이 멤버십을 알게 된다(12/6 적대 리뷰에서 재현).
 
 ## 빌더에게 맡기는 것
 
