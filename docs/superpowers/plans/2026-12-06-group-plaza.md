@@ -25,7 +25,7 @@
 - `spot` 0~1은 광장 가운데 트리 아래 영역(크기 고정) 기준.
 - 상자 DELETE 이벤트는 구독하지 않는다.
 - 움직임 줄이기 설정이면 연출 없이 바로 보인다.
-- 새 의존성 금지. 커밋 메시지는 영어 type 접두사 + 한국어 제목·본문, 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- 새 의존성 금지. 테스트 환경에 DOM·testing-library가 없다: 컴포넌트는 `react-dom/server`의 `renderToStaticMarkup` + `MemoryRouter`로 마크업을 검사하고(기존 `GroupHomePage.test.tsx` 방식), 상호작용 로직은 순수 함수나 일반 함수로 빼서 테스트한다. 커밋 메시지는 영어 type 접두사 + 한국어 제목·본문, 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus
 
@@ -127,17 +127,19 @@
 - Create: `frontend/src/features/group/usePlazaLive.ts`, `frontend/src/features/group/usePlazaLive.test.ts`
 
 **Interfaces:**
-- Produces: `usePlazaLive(groupId: string, refresh: () => void, delayMs = 300): void`
+- Produces:
+  - `startPlazaLive(groupId: string, refresh: () => void, delayMs = 300): () => void` — 구독을 시작하고 정리 함수를 돌려준다(테스트 대상).
+  - `usePlazaLive(groupId: string, refresh: () => void, delayMs = 300): void` — `useEffect`로 `startPlazaLive`를 부르고 정리하는 얇은 훅. `refresh`는 `useEffectEvent`로 감싸 groupId만 의존.
   - 채널 `plaza:${groupId}` 하나에 `postgres_changes` INSERT·UPDATE `gift_boxes`(`filter: group_id=eq.${groupId}`)와 `*` `group_trees`(같은 필터). DELETE 구독 없음.
   - 이벤트가 오면 `delayMs` 안의 이벤트를 묶어 `refresh` 한 번.
   - `document.visibilitychange`로 visible이 되면 `refresh` 한 번(지운 상자 반영).
   - 언마운트·groupId 변경 시 `supabase.removeChannel`, 리스너 제거, 대기 타이머 취소.
 
-- [ ] **Step 1: 실패하는 테스트** (`vi.mock('../../lib/supabase')`로 `channel().on().subscribe()` 체인과 `removeChannel` 가짜, `@testing-library/react`의 `renderHook`, fake timers)
+- [ ] **Step 1: 실패하는 테스트** (`startPlazaLive` 대상. `vi.mock('../../lib/supabase')`로 `channel().on().subscribe()` 체인과 `removeChannel` 가짜, `vi.stubGlobal('document', …)`로 `addEventListener`/`removeEventListener`/`visibilityState` 가짜, fake timers)
   - 이벤트 3개를 100ms 안에 → 300ms 뒤 `refresh` 1회.
   - `on` 호출에 DELETE가 없다, 필터가 `group_id=eq.g1`.
-  - groupId g1→g2 rerender → g1 채널 `removeChannel` 1회, 새 채널 `plaza:g2`.
-  - unmount → `removeChannel`, 이후 이벤트에 `refresh` 없음.
+  - 정리 함수 호출 → `removeChannel` 1회, 리스너 제거, 이후 이벤트·대기 타이머에 `refresh` 없음.
+  - `startPlazaLive('g1')` 정리 후 `startPlazaLive('g2')` → 채널 이름 `plaza:g2`.
   - `visibilitychange`(visible) → `refresh` 1회.
 - [ ] **Step 2:** `npx vitest run src/features/group/usePlazaLive.test.ts` → FAIL
 - [ ] **Step 3: 구현**
@@ -160,7 +162,7 @@
   - `PlazaPile({ boxes, mine, label }: { boxes: readonly BoxLook[]; mine?: { art: BoxArt; spot: Spot; onMove(s: Spot): void }; label?: string })` — FE-19 `GiftFloor`와 같은 계약(바닥 영역 0~1 = 트리 아래 영역). `splitPile`로 최근 40개만 `GiftBox3D`, `stackLifts`로 위로 올림, `buried>0`이면 `moundScale` 크기의 더미 그림. `boxes` 중 처음 보는 id는 위에서 떨어지는 연출(`motion-safe:`).
   - `GroupPlaza({ group, me, boxes, trees }: { group: Group; me: string; boxes: readonly BoxLook[]; trees: ReadonlyMap<string, TreeDecor> })` — 그림 층(눈 바닥, 소나무 경계 링, 장식: 눈사람·가로등·사탕 지팡이·얼음 연못·노점), 가운데 큰 트리, 그 아래 `PlazaPile`(`label="트리 아래 쌓인 선물 상자들"`), `houseSlots(members.length)` 자리에 집 `Link`(`/groups/:id/members/:userId`, 라벨 "{닉네임}님의 집"/"내 집", 옆에 `HouseTree` 작게). 멤버가 많으면 광장이 세로로 길어진다(가로세로 비 = 멤버 수에 따라).
 
-- [ ] **Step 1: 실패하는 테스트** (`GroupPlaza.test.tsx`, MemoryRouter)
+- [ ] **Step 1: 실패하는 테스트** (`GroupPlaza.test.tsx`, `renderToStaticMarkup` + MemoryRouter, 개수는 마크업에서 `data-testid` 출현 횟수로)
   - 멤버 3명 → 집 링크 3개, 내 것은 이름 "내 집", 나머지 "{닉네임}님의 집", href 확인.
   - 혼자(멤버 1명) → 링크 1개("내 집").
   - 상자 45개 → `GiftBox3D` 렌더 40개(테스트 id `data-testid="plaza-box"`), 더미 요소 1개(`data-testid="plaza-mound"`), 화면 텍스트에 숫자 `45`·`40`·`5`가 없다.
@@ -182,7 +184,7 @@
 - Produces: `fetchGroupBoxes(groupId: string): Promise<BoxLook[]>` — 그룹 모든 `gift_boxes`(받는 사람 조건 없음), `created_at` 오름차순, `fetchReceivedBoxes`와 같은 매핑. `GroupHome`에 `boxes: BoxLook[]`, `trees: Map<string, TreeDecor>` 추가.
 - Consumes: `GroupPlaza` (Task 5), `usePlazaLive` (Task 4), `fetchGroupTrees` (Task 3)
 
-- [ ] **Step 1: 실패하는 테스트** — `fetchGroupBoxes`가 `recipient_id` 필터 없이 `group_id`와 `created_at` 정렬로 조회(home.test의 supabase 모의 방식); `GroupHomeView`가 `GroupPlaza`를 렌더하고 기존 D-day 칩, 캘린더, 마니또 버튼, 초대·멤버 목록 버튼이 그대로 있다; 실시간 `refresh`가 오면 `fetchGroupBoxes`·`fetchGroupTrees`를 다시 불러 상태를 바꾼다.
+- [ ] **Step 1: 실패하는 테스트** — `fetchGroupBoxes`가 `recipient_id` 필터 없이 `group_id`와 `created_at` 정렬로 조회(home.test의 supabase 모의 방식); `GroupHomeView`가 `GroupPlaza`를 렌더하고 기존 D-day 칩, 캘린더, 마니또 버튼, 초대·멤버 목록 버튼이 그대로 있다; (다시 읽기 연결은 Task 8의 두 브라우저 확인으로 검증).
 - [ ] **Step 2:** `npx vitest run src/pages src/features/group` → 새 테스트 FAIL
 - [ ] **Step 3: 구현** — 기존 멤버 아바타 그리드를 `GroupPlaza`로 교체. 멤버 목록 시트 버튼(F7-04b 최소 경로)은 남긴다. 트리 로드 실패는 빈 트리로(광장을 막지 않음).
 - [ ] **Step 4:** → PASS
@@ -203,7 +205,7 @@
   - 큰 트리 위에 오너먼트 팔레트(8개 버튼)와 별 3개. 팔레트를 누르면 트리 가운데에 추가, `Draggable`로 트리 영역 안에서 끌거나 방향키로 옮김, 고른 오너먼트 "빼기" 버튼. 30개면 팔레트 비활성 + "오너먼트는 30개까지 달 수 있어요". "저장" 버튼(요청 중 비활성) → `saveGroupTree`, 실패면 `TREE_FAILURE_MESSAGE`. `locked`면 보기만 + "개봉 시각이 지나 트리를 더 꾸밀 수 없어요".
 
 - [ ] **Step 1: 실패하는 테스트**
-  - `TreeDecorator`: 오너먼트 버튼 클릭 → 트리 위 항목 1개; 30개 상태에서 팔레트 disabled와 안내 문구; 저장 → `saveGroupTree(groupId, 현재 트리)` 1회; `tree_locked` 실패 → 문구 표시; `locked` → 저장 버튼 없음.
+  - `TreeDecorator` 마크업: `initial`에 오너먼트 30개면 팔레트 버튼이 `disabled`이고 "오너먼트는 30개까지 달 수 있어요"; `locked`면 저장 버튼 없이 "개봉 시각이 지나 트리를 더 꾸밀 수 없어요"; 평소엔 팔레트 8개와 별 3개, "저장" 버튼. 추가·이동·빼기 로직은 Task 3 모델 함수로 이미 검증.
   - `HouseView`: 내 집이면 "트리 꾸미기" 버튼, 받은 상자 그림 없음; 남의 집 마감 전 미발송이면 "선물 상자 만들기" 링크, 발송했으면 "이미 선물을 놓았어요 · 수정하기"(기존 `houseAction`).
   - `PlaceStep`: 이웃 상자로 그룹 전체 상자를 받고, 문구 "광장 가운데 트리 아래에 놓여요. 끌어서 놓거나 방향키로 옮겨요."
 - [ ] **Step 2:** `npx vitest run src` → 새 테스트 FAIL
