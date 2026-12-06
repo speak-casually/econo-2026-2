@@ -12,8 +12,8 @@
 
 - `gift_boxes`를 Supabase Realtime 발행(`supabase_realtime`)에 넣는다. 받는 쪽 권한으로 RLS를 거쳐 보내므로 같은 그룹 멤버만 그 그룹의 상자 변화를 받는다.
 - `gift_box_contents`(속)는 발행하지 않는다.
-- `spot_x`·`spot_y`(BE-17)는 받는 사람 집이 아니라 **그룹 광장**에 대한 비율이다. 열과 검사는 그대로다.
-- 지우기 이벤트는 기본 replica identity라 `id`만 담고 필터가 걸리지 않는다. 화면은 지우기 이벤트를 받으면 그룹 상자를 다시 읽는다.
+- `spot_x`·`spot_y`(BE-17)는 받는 사람 집이 아니라 **그룹 광장 가운데 트리 아래 영역**(크기 고정)에 대한 비율이다. 열과 검사는 그대로다.
+- 지우기 이벤트는 그룹 필터가 걸리지 않아 모든 구독자에게 가므로 화면은 구독하지 않는다. 지워진 상자는 다음 추가·수정 이벤트나 화면 복귀 때 다시 읽으며 사라진다.
 
 ## 인터페이스
 
@@ -25,7 +25,6 @@ alter publication supabase_realtime add table public.gift_boxes;
 supabase.channel(`plaza:${groupId}`)
   .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'gift_boxes', filter: `group_id=eq.${groupId}` }, …)
   .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'gift_boxes', filter: `group_id=eq.${groupId}` }, …)
-  .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'gift_boxes' }, …)
 ```
 
 ## 완료 조건
