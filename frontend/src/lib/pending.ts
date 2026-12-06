@@ -32,6 +32,11 @@ export type PendingRpcs = {
       layout: unknown
     }
   }
+  // FE-20 / group plaza
+  save_group_tree: {
+    args: { p_group_id: string; p_tree: { star: string | null; ornaments: { id: string; x: number; y: number }[] } }
+    returns: null
+  }
 }
 
 // Row types.
@@ -47,6 +52,8 @@ export type PendingTables = {
   }
   // BE-11
   gift_replies: { box_id: string; message: string; created_at: string }
+  // FE-20 / group plaza
+  group_trees: { group_id: string; user_id: string; star: string | null; ornaments: unknown; updated_at: string }
 }
 
 // What the client may insert into a pending table; a table missing here is read-only.
