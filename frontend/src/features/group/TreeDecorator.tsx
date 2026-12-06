@@ -13,39 +13,21 @@ import {
   treeFailure,
   type TreeDecor,
 } from './houseTree'
-import { HouseTree } from './HouseTree'
+import { DecorPicture, HouseTree } from './HouseTree'
 
 const SIZE = 240
 const ornamentLabel = (id: string) => ORNAMENTS.find((o) => o.id === id)?.label ?? '오너먼트'
 
 // My tree in this group, decorated in place and saved in one go. A palette button hangs the ornament in the middle
 // of the tree; a hung one is dragged or moved with the arrow keys, and the chosen one can be taken off. HouseTree
-// draws the ornaments, and each gets a clear handle over it. Once locked the tree is only shown.
-export function TreeDecorator({
-  groupId,
-  initial,
-  locked,
-  onSaved,
-}: {
-  groupId: string
-  initial: TreeDecor
-  locked: boolean
-  onSaved(t: TreeDecor): void
-}) {
+// draws the ornaments, and each gets a clear handle over it. The caller shows it only before open_at.
+export function TreeDecorator({ groupId, initial, onSaved }: { groupId: string; initial: TreeDecor; onSaved(t: TreeDecor): void }) {
   const [decor, setDecor] = useState(initial)
   const [chosen, setChosen] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const area = useRef<HTMLDivElement>(null)
   const full = decor.ornaments.length >= ORNAMENT_MAX
-
-  if (locked)
-    return (
-      <div className="flex flex-col items-center gap-3">
-        <HouseTree decor={decor} size={SIZE} />
-        <p className="text-sm text-subtle">개봉 시각이 지나 트리를 더 꾸밀 수 없어요</p>
-      </div>
-    )
 
   const change = (next: TreeDecor) => {
     setDecor(next)
@@ -111,8 +93,9 @@ export function TreeDecorator({
               change(addOrnament(decor, o.id, { x: 0.5, y: 0.55 }))
               setChosen(decor.ornaments.length)
             }}
-            className="rounded-full border px-3 py-2 text-sm disabled:opacity-40"
+            className="flex items-center gap-1 rounded-full border px-3 py-2 text-sm disabled:opacity-40"
           >
+            <DecorPicture kind="ornament" id={o.id} />
             {o.label}
           </button>
         ))}
@@ -126,8 +109,9 @@ export function TreeDecorator({
             type="button"
             aria-pressed={decor.star === s.id}
             onClick={() => change(setStar(decor, decor.star === s.id ? null : s.id))}
-            className="rounded-full border px-3 py-2 text-sm aria-pressed:border-primary aria-pressed:font-semibold"
+            className="flex items-center gap-1 rounded-full border px-3 py-2 text-sm aria-pressed:border-primary aria-pressed:font-semibold"
           >
+            <DecorPicture kind="star" id={s.id} />
             {s.label}
           </button>
         ))}

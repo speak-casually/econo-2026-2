@@ -417,11 +417,10 @@ export function HouseView({ house, me }: { house: House; me: string }) {
       </Link>
       <h1 className="text-xl font-bold">{mine ? '내 집' : `${owner.nickname}님의 집`}</h1>
       {/* Every box lies under the plaza tree, so a house shows only its owner's tree. */}
-      {decorating ? (
+      {decorating && phase !== 'opened' ? (
         <TreeDecorator
           groupId={group.id}
           initial={tree}
-          locked={phase === 'opened'}
           onSaved={(saved) => {
             setTree(saved)
             setDecorating(false)
@@ -432,7 +431,8 @@ export function HouseView({ house, me }: { house: House; me: string }) {
           <HouseTree decor={tree} size={200} />
         </span>
       )}
-      {mine && !decorating && (
+      {mine && phase === 'opened' && <p className="text-sm text-subtle">개봉 시각이 지나 트리를 더 꾸밀 수 없어요</p>}
+      {mine && phase !== 'opened' && !decorating && (
         <button type="button" onClick={() => setDecorating(true)} className="w-full btn-primary">
           트리 꾸미기
         </button>

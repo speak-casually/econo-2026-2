@@ -125,6 +125,13 @@ test('my house shows my tree and 트리 꾸미기, and no boxes', () => {
   expect(markup).not.toContain('선물 상자 만들기')
 })
 
+test('after the open my house shows the tree and the lock line, with no 트리 꾸미기', () => {
+  const shown = text(<HouseView house={house(me, null, 'opened')} me="me" />)
+  expect(html(<HouseView house={house(me, null, 'opened')} me="me" />)).toContain('fill-tree')
+  expect(shown).toContain('개봉 시각이 지나 트리를 더 꾸밀 수 없어요')
+  expect(shown).not.toContain('트리 꾸미기')
+})
+
 test('a friend’s house shows their tree and a link to make a box, or to edit the one I sent', () => {
   const unsent = html(<HouseView house={house(friend)} me="me" />)
   expect(text(<HouseView house={house(friend)} me="me" />)).toContain('산타님의 집')

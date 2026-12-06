@@ -3,8 +3,7 @@ import { expect, test } from 'vitest'
 import { EMPTY_TREE, ORNAMENT_MAX, ORNAMENTS, STARS, type TreeDecor } from './houseTree'
 import { TreeDecorator } from './TreeDecorator'
 
-const render = (initial: TreeDecor, locked = false) =>
-  renderToStaticMarkup(<TreeDecorator groupId="g1" initial={initial} locked={locked} onSaved={() => {}} />)
+const render = (initial: TreeDecor) => renderToStaticMarkup(<TreeDecorator groupId="g1" initial={initial} onSaved={() => {}} />)
 
 const buttons = (html: string) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)]
 const paletteButtons = (html: string) => buttons(html).filter((m) => ORNAMENTS.some((o) => m[1].includes(o.label)))
@@ -27,10 +26,8 @@ test('a full tree shuts the palette and says why', () => {
   expect(visibleText(html)).toContain('오너먼트는 30개까지 달 수 있어요')
 })
 
-test('a locked tree is only shown, with no save button', () => {
-  const html = render({ star: 'star-gold', ornaments: [{ id: 'bell', x: 0.5, y: 0.5 }] }, true)
-  expect(visibleText(html)).toContain('개봉 시각이 지나 트리를 더 꾸밀 수 없어요')
-  expect(buttons(html).some((m) => m[1] === '저장')).toBe(false)
-  expect(paletteButtons(html)).toHaveLength(0)
-  expect(html).not.toContain('role="button"')
+test('each palette and star button carries the picture the tree draws for it', () => {
+  const html = render(EMPTY_TREE)
+  for (const o of ORNAMENTS) expect(paletteButtons(html).find((m) => m[1].includes(o.label))?.[1]).toContain(`data-ornament="${o.id}"`)
+  for (const s of STARS) expect(starButtons(html).find((m) => m[1].includes(s.label))?.[1]).toContain(`data-star="${s.id}"`)
 })

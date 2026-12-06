@@ -26,6 +26,8 @@ const STAR_ART: Record<string, string> = {
   'star-red': 'fill-gift-red',
 }
 
+const STAR_PATH = "M50 0 L53.5 8 L62 8.5 L55.5 14 L57.5 22 L50 17.5 L42.5 22 L44.5 14 L38 8.5 L46.5 8 Z"
+
 // A decorated tree, as a member made it. Ids this build does not know are skipped, so a newer catalog never breaks
 // an older screen. Decorative: whoever places it names it.
 export function HouseTree({ decor, size }: { decor: TreeDecor; size: number }) {
@@ -41,7 +43,20 @@ export function HouseTree({ decor, size }: { decor: TreeDecor; size: number }) {
           </g>
         ) : null,
       )}
-      {star && <path d="M50 0 L53.5 8 L62 8.5 L55.5 14 L57.5 22 L50 17.5 L42.5 22 L44.5 14 L38 8.5 L46.5 8 Z" className={star} />}
+      {star && <path d={STAR_PATH} className={star} />}
+    </svg>
+  )
+}
+
+// One ornament or star as the tree draws it, small, for the buttons that hang it. Decorative.
+export function DecorPicture({ kind, id }: { kind: 'ornament' | 'star'; id: string }) {
+  return kind === 'ornament' ? (
+    <svg data-ornament={id} viewBox="-6 -6 12 12" width="20" height="20" aria-hidden="true">
+      {ORNAMENT_ART[id]}
+    </svg>
+  ) : (
+    <svg data-star={id} viewBox="37 -1 26 24" width="20" height="20" aria-hidden="true">
+      <path d={STAR_PATH} className={STAR_ART[id]} />
     </svg>
   )
 }
