@@ -414,9 +414,6 @@ export function HouseView({ house, me }: { house: House; me: string }) {
   const action = houseAction(phase, group.id, owner.userId, me, house.sentBoxId)
   return (
     <main className="flex flex-col items-center gap-4 px-4 pb-8">
-      <Link to={home} className="self-start text-sm text-subtle">
-        ‹ {group.name}
-      </Link>
       <h1 className="text-xl font-bold">{mine ? '내 집' : `${owner.nickname}님의 집`}</h1>
       {/* Every box lies under the plaza tree, so a house shows only its owner's tree. */}
       {decorating && tree && phase !== 'opened' ? (

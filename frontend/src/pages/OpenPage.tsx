@@ -88,9 +88,6 @@ export function OpenView({ data, onUnlock }: { data: OpenData; onUnlock?(): void
   const { group } = data
   return (
     <main className="flex flex-col gap-4 px-4 pb-8">
-      <Link to={`/groups/${group.id}`} className="self-start text-sm text-subtle">
-        ‹ 그룹 홈
-      </Link>
       <h1 className="text-center text-xl font-bold">{group.name} · 받은 선물</h1>
       {data.undelivered && (
         <p role="status" className="rounded-lg bg-notice p-3 text-center text-sm">

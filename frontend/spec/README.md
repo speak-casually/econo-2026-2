@@ -38,6 +38,7 @@
 | [FE-18](FE-18-notify-channel.md) | 알림 받을 곳 | 시트 | 2 (12/1) | P0 | FE-02, FE-05, BE-01, BE-16 |
 | [FE-19](FE-19-gift-box-flow.md) | 선물상자 만들기 6단계 | ⑧, ⑦, ⑨ | 3 (12/6~) | P1 | FE-10, FE-09, FE-11, BE-17 |
 | [FE-20](FE-20-group-plaza.md) | 그룹 광장·트리 꾸미기 | ⑦, ⑦-E, ⑧ | 3 (12/6~) | P1 | FE-19, BE-18 |
+| [FE-21](FE-21-navigation.md) | 화면 이동(뒤로·두 공간 탭·마이) | 모든 화면 상단 | 3 (12/6~) | P1 | FE-20 |
 
 1주차 작업(FE-01~06)의 단계별 실행 순서는 [1주차 계획](../../docs/superpowers/plans/2026-11-25-week1-foundation-public-tree.md)에 있다(F1~F6와 같은 작업).
 

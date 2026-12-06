@@ -308,12 +308,6 @@ function CardDetail({ card }: { card: TreeCard }) {
 
   return (
     <main className="flex flex-col gap-4 px-4 pb-8">
-      <div className="flex justify-end">
-        <Link to="/" aria-label="닫기" className="px-2 text-2xl leading-none">
-          ✕
-        </Link>
-      </div>
-
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => move(-1)} disabled={busy} aria-label="이전 카드" className={ARROW}>
           ‹

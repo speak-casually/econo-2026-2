@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/auth'
 import { FEATURES } from '../../config'
 import { countChars } from '../../lib/text'
@@ -233,12 +233,8 @@ export function GiftForm({
 
   return (
     <main className="flex flex-col gap-5 px-4 pb-8">
-      {mode.kind === 'entry' ? (
+      {mode.kind === 'entry' && (
         <p className="rounded-lg bg-notice p-3 text-sm">이 선물은 그룹 안 누군가에게 랜덤으로 가요. 다 만들면 그룹에 들어가요</p>
-      ) : (
-        <Link to={done} className="self-start text-sm text-subtle">
-          ‹ {recipient && sentTo === 'designated' ? `${recipient.nickname}님의 집` : mode.groupName}
-        </Link>
       )}
 
       <h1 className="text-xl font-bold">선물상자 꾸미기</h1>

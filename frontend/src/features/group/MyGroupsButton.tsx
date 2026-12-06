@@ -4,7 +4,7 @@ import { useAuth } from '../../auth/auth'
 import { fetchMyGroups, myGroupsTarget } from './home'
 
 // Counts my groups on tap, so a group made or joined a moment ago is never missed.
-export function MyGroupsButton() {
+export function MyGroupsButton({ current, className }: { current: boolean; className: string }) {
   const { session, loading } = useAuth()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
@@ -30,9 +30,10 @@ export function MyGroupsButton() {
       type="button"
       onClick={go}
       disabled={loading || busy}
-      className="h-8 shrink-0 rounded-full border px-3 text-sm disabled:opacity-50"
+      aria-current={current ? 'page' : undefined}
+      className={className}
     >
-      {failed ? '다시 시도' : '내 그룹'}
+      {failed ? '다시 시도' : '비공개 그룹'}
       {failed && (
         <span role="alert" className="sr-only">
           내 그룹을 불러오지 못했어요

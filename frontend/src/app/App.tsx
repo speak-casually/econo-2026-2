@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { createBrowserRouter } from 'react-router'
+import type { Params, RouteObject } from 'react-router'
 import { RequireAuth, RequireProfile } from '../auth/guards'
 import { AuthCallbackPage } from '../pages/AuthCallbackPage'
 import { CardEditorPage } from '../pages/CardEditorPage'
@@ -27,35 +27,46 @@ const guard: Record<Access, (element: ReactNode) => ReactNode> = {
   profile: (element) => <RequireProfile>{element}</RequireProfile>,
 }
 
+// Where the header's back button leads: the screen above, not browser history, so a page opened from a shared
+// link still has a way into the app. Screens without one are the home and the sign-in steps.
+export type Up = (params: Params, search: URLSearchParams) => string
+
+const group = (p: Params) => `/groups/${p.groupId}`
+
 // Every route from frontend/spec/README.md; each FE task swaps its placeholder for the real screen.
-const screens: { path: string; access: Access; element: ReactNode }[] = [
+const screens: { path: string; access: Access; element: ReactNode; up?: Up }[] = [
   { path: '/', access: 'public', element: <HomePage /> },
-  { path: '/login', access: 'public', element: <LoginPage /> },
+  { path: '/login', access: 'public', element: <LoginPage />, up: () => '/' },
   { path: '/auth/callback', access: 'public', element: <AuthCallbackPage /> },
   { path: '/auth/kakao-consent', access: 'auth', element: <KakaoConsentCallbackPage /> },
   { path: '/profile/setup', access: 'auth', element: <ProfileSetupPage /> },
-  { path: '/cards', access: 'public', element: <CardListPage /> },
-  { path: '/cards/new', access: 'profile', element: <CardEditorPage /> },
-  { path: '/cards/:id', access: 'public', element: <CardViewPage /> },
-  { path: '/cards/:id/edit', access: 'profile', element: <CardEditorPage /> },
-  { path: '/groups/new', access: 'profile', element: <GroupCreatePage /> },
-  { path: '/g/:code', access: 'public', element: <InvitePage /> },
-  { path: '/groups/:groupId', access: 'profile', element: <GroupHomePage /> },
-  { path: '/groups/:groupId/members/:userId', access: 'profile', element: <HousePage /> },
-  { path: '/groups/:groupId/gifts/new', access: 'profile', element: <GiftEditorPage /> },
-  { path: '/groups/:groupId/gifts/:boxId/edit', access: 'profile', element: <GiftEditorPage /> },
-  { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage /> },
-  { path: '/me', access: 'profile', element: <MyPage /> },
-  { path: '/credits', access: 'public', element: <CarolCreditsPage /> },
-  { path: '/admin', access: 'profile', element: <Placeholder name="관리 화면" /> },
+  { path: '/cards', access: 'public', element: <CardListPage />, up: () => '/' },
+  { path: '/cards/new', access: 'profile', element: <CardEditorPage />, up: () => '/' },
+  { path: '/cards/:id', access: 'public', element: <CardViewPage />, up: () => '/cards' },
+  { path: '/cards/:id/edit', access: 'profile', element: <CardEditorPage />, up: (p) => `/cards/${p.id}` },
+  { path: '/groups/new', access: 'profile', element: <GroupCreatePage />, up: () => '/me' },
+  { path: '/g/:code', access: 'public', element: <InvitePage />, up: () => '/' },
+  { path: '/groups/:groupId', access: 'profile', element: <GroupHomePage />, up: () => '/me' },
+  { path: '/groups/:groupId/members/:userId', access: 'profile', element: <HousePage />, up: group },
+  {
+    path: '/groups/:groupId/gifts/new',
+    access: 'profile',
+    element: <GiftEditorPage />,
+    up: (p, q) => (q.get('to') ? `${group(p)}/members/${q.get('to')}` : group(p)),
+  },
+  { path: '/groups/:groupId/gifts/:boxId/edit', access: 'profile', element: <GiftEditorPage />, up: group },
+  { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage />, up: group },
+  { path: '/me', access: 'profile', element: <MyPage />, up: () => '/' },
+  { path: '/credits', access: 'public', element: <CarolCreditsPage />, up: () => '/me' },
+  { path: '/admin', access: 'profile', element: <Placeholder name="관리 화면" />, up: () => '/' },
 ]
 
-export const router = createBrowserRouter([
+export const routes: RouteObject[] = [
   {
     element: <Layout />,
     children: [
-      ...screens.map(({ path, access, element }) => ({ path, element: guard[access](element) })),
+      ...screens.map(({ path, access, element, up }) => ({ path, element: guard[access](element), handle: { up } })),
       { path: '*', element: <NotFound /> },
     ],
   },
-])
+]
