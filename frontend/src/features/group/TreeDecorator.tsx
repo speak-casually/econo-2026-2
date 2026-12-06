@@ -28,6 +28,7 @@ export function TreeDecorator({ groupId, initial, onSaved }: { groupId: string; 
   const [error, setError] = useState<string | null>(null)
   const area = useRef<HTMLDivElement>(null)
   const full = decor.ornaments.length >= ORNAMENT_MAX
+  const picked = chosen !== null && chosen < decor.ornaments.length ? chosen : null
 
   const change = (next: TreeDecor) => {
     setDecor(next)
@@ -63,25 +64,30 @@ export function TreeDecorator({ groupId, initial, onSaved }: { groupId: string; 
             }}
             onTap={() => setChosen(i)}
             label={`${ornamentLabel(o.id)}. 끌거나 방향키로 옮겨요`}
-            className={`size-7 -translate-1/2 rounded-full focus-visible:outline-2 focus-visible:outline-primary ${chosen === i ? 'outline-2 outline-primary' : ''}`}
+            // A 44px hit box around a 28px ring; the chosen one sits on top where close ornaments overlap.
+            className="group grid size-11 -translate-1/2 place-items-center outline-none"
+            style={chosen === i ? { zIndex: 1 } : undefined}
           >
-            {null}
+            <span
+              className={`size-7 rounded-full group-focus-visible:outline-2 group-focus-visible:outline-primary ${chosen === i ? 'outline-2 outline-primary' : ''}`}
+            />
           </Draggable>
         ))}
       </div>
 
-      {chosen !== null && chosen < decor.ornaments.length && (
-        <button
-          type="button"
-          onClick={() => {
-            change(removeOrnament(decor, chosen))
-            setChosen(null)
-          }}
-          className="rounded-lg border px-3 py-2 text-sm"
-        >
-          {ornamentLabel(decor.ornaments[chosen].id)} 빼기
-        </button>
-      )}
+      {/* Always there, so the layout does not jump when an ornament is picked. */}
+      <button
+        type="button"
+        disabled={picked === null}
+        onClick={() => {
+          if (picked === null) return
+          change(removeOrnament(decor, picked))
+          setChosen(null)
+        }}
+        className="min-h-11 rounded-lg border px-3 py-2 text-sm disabled:opacity-40"
+      >
+        {picked === null ? '빼기' : `${ornamentLabel(decor.ornaments[picked].id)} 빼기`}
+      </button>
 
       <div className="flex flex-wrap justify-center gap-2" aria-label="오너먼트 달기" role="group">
         {ORNAMENTS.map((o) => (
@@ -93,7 +99,7 @@ export function TreeDecorator({ groupId, initial, onSaved }: { groupId: string; 
               change(addOrnament(decor, o.id, { x: 0.5, y: 0.55 }))
               setChosen(decor.ornaments.length)
             }}
-            className="flex items-center gap-1 rounded-full border px-3 py-2 text-sm disabled:opacity-40"
+            className="flex min-h-11 items-center gap-1 rounded-full border px-3 py-2 text-sm disabled:opacity-40"
           >
             <DecorPicture kind="ornament" id={o.id} />
             {o.label}
@@ -109,7 +115,7 @@ export function TreeDecorator({ groupId, initial, onSaved }: { groupId: string; 
             type="button"
             aria-pressed={decor.star === s.id}
             onClick={() => change(setStar(decor, decor.star === s.id ? null : s.id))}
-            className="flex items-center gap-1 rounded-full border px-3 py-2 text-sm aria-pressed:border-primary aria-pressed:font-semibold"
+            className="flex min-h-11 items-center gap-1 rounded-full border px-3 py-2 text-sm aria-pressed:border-primary aria-pressed:font-semibold"
           >
             <DecorPicture kind="star" id={s.id} />
             {s.label}

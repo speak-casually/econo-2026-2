@@ -31,3 +31,12 @@ test('each palette and star button carries the picture the tree draws for it', (
   for (const o of ORNAMENTS) expect(paletteButtons(html).find((m) => m[1].includes(o.label))?.[1]).toContain(`data-ornament="${o.id}"`)
   for (const s of STARS) expect(starButtons(html).find((m) => m[1].includes(s.label))?.[1]).toContain(`data-star="${s.id}"`)
 })
+
+test('every control has a 44px hit area: palette, stars, 빼기 and the ornament handles', () => {
+  const html = render({ star: null, ornaments: [{ id: 'bell', x: 0.5, y: 0.5 }, { id: 'candy', x: 0.52, y: 0.5 }] })
+  for (const m of [...paletteButtons(html), ...starButtons(html)]) expect(m[0]).toContain('min-h-11')
+  expect(buttons(html).find((m) => m[1] === '빼기')?.[0]).toContain('min-h-11')
+  const handles = [...html.matchAll(/<div role="button"[^>]*>/g)].map((m) => m[0])
+  expect(handles).toHaveLength(2)
+  for (const h of handles) expect(h).toContain('size-11')
+})
