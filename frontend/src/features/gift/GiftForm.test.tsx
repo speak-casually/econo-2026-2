@@ -93,10 +93,10 @@ test('what is in the box lies in the tray as buttons that can be dragged or move
   expect(text(markup)).not.toContain('아직 비어 있어요')
 })
 
-test('step 6 sets the box under the plaza tree among every box in the group', () => {
+test('step 6 sets the box around the plaza tree among every box in the group', () => {
   const look = (id: string) => ({ id, boxColor: 'red', ribbonColor: 'gold', stickers: [], size: DEFAULT_SIZE, faces: {}, spot: null })
   const markup = renderToStaticMarkup(<PlaceStep {...stepProps} neighbors={[look('a'), look('b'), look('c')]} />)
   expect(markup.match(/data-testid="plaza-box"/g)).toHaveLength(3)
   expect(markup).toContain('fill-tree')
-  expect(text(markup)).toContain('광장 가운데 트리 아래에 놓여요. 끌어서 놓거나 방향키로 옮겨요.')
+  expect(text(markup)).toContain('광장 가운데 트리 둘레에 놓여요. 끌어서 놓거나 방향키로 옮겨요.')
 })

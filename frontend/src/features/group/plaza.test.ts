@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SIZE, SPOT_BOUNDS } from '../gift/boxShape'
-import { moundScale, plazaLayout, pileSpots, splitPile, stackLifts } from './plaza'
+import { moundScale, plazaLayout, pileSpots, splitPile, stackLifts, TREE_SHARE, TRUNK } from './plaza'
 
 describe('splitPile', () => {
   it('최근 40개만 남기고 나머지 수를 센다', () => {
@@ -72,7 +72,7 @@ describe('plazaLayout', () => {
 })
 
 describe('pileSpots', () => {
-  it('자리 없는 상자 40개는 모두 다른 자리, 경계 안, 항상 같다', () => {
+  it('자리 없는 상자 40개는 모두 다른 자리, 경계 안, 트리 뒤에 숨지 않고, 항상 같다', () => {
     const boxes = Array.from({ length: 40 }, () => ({ spot: null }))
     const spots = pileSpots(boxes)
     expect(new Set(spots.map((s) => `${s.x},${s.y}`)).size).toBe(40)
@@ -81,6 +81,8 @@ describe('pileSpots', () => {
       expect(s.x).toBeLessThanOrEqual(SPOT_BOUNDS.x[1])
       expect(s.y).toBeGreaterThanOrEqual(SPOT_BOUNDS.y[0])
       expect(s.y).toBeLessThanOrEqual(SPOT_BOUNDS.y[1])
+      // 밑동보다 뒤라면 트리 폭 밖에 있다.
+      if (s.y <= TRUNK.y) expect(Math.abs(s.x - 0.5)).toBeGreaterThan(TREE_SHARE / 2)
     }
     expect(pileSpots(boxes)).toEqual(spots)
   })

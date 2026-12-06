@@ -1,7 +1,6 @@
 import { Link } from 'react-router'
-import { useWidth } from '../../lib/useWidth'
 import type { BoxLook, Group } from './home'
-import { BIG_TREE, EMPTY_TREE, type TreeDecor } from './houseTree'
+import { EMPTY_TREE, type TreeDecor } from './houseTree'
 import { HouseTree } from './HouseTree'
 import { plazaLayout, type PlazaLayout } from './plaza'
 import { PlazaPile } from './PlazaPile'
@@ -22,23 +21,14 @@ export function GroupPlaza({
   boxes: readonly BoxLook[]
   trees: ReadonlyMap<string, TreeDecor>
 }) {
-  const [plaza, width] = useWidth<HTMLDivElement>(375)
   const layout = plazaLayout(group.members.length)
   const slots = layout.houses
-  const tree = width * 0.26
 
   return (
-    <div ref={plaza} className="relative w-full overflow-hidden rounded-2xl bg-plaza-snow" style={{ aspectRatio: `1 / ${layout.tall}` }}>
+    <div className="relative w-full overflow-hidden rounded-3xl border-2 border-ink bg-plaza-snow" style={{ aspectRatio: `1 / ${layout.tall}` }}>
       <Scenery layout={layout} />
-      <div
-        className="absolute left-1/2 flex w-[40%] -translate-1/2 flex-col items-center"
-        style={{ top: `${layout.treeY * 100}%` }}
-      >
-        <HouseTree decor={BIG_TREE} size={tree} />
-        {/* The pile starts where the trunk meets the snow (the drawing's last 4 of 120 units are below it). */}
-        <div className="w-full" style={{ marginTop: -tree * 0.04 }}>
-          <PlazaPile boxes={boxes} label="트리 아래 쌓인 선물 상자들" />
-        </div>
+      <div className="absolute left-1/2 flex w-[56%] -translate-1/2 flex-col" style={{ top: `${layout.treeY * 100}%` }}>
+        <PlazaPile boxes={boxes} label="트리 아래 쌓인 선물 상자들" />
       </div>
       {group.members.map((m, i) => {
         const mine = m.userId === me

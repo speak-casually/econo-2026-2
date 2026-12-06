@@ -4,14 +4,17 @@ import { clampSpot, type Spot } from '../gift/boxShape'
 import type { BoxArt } from '../gift/gift'
 import { Draggable } from '../gift/Draggable'
 import { GiftBox3D } from '../gift/GiftBox3D'
-import { moundScale, pileSpots, splitPile, stackLifts } from './plaza'
+import { BIG_TREE } from './houseTree'
+import { HouseTree } from './HouseTree'
+import { moundScale, pileSpots, splitPile, stackLifts, TREE_SHARE, TRUNK } from './plaza'
 
 // px on screen per unit of box size, per px of pile width. A default box then covers about a fifth of the pile's
 // width, a little less than stackLifts reaches, so boxes stay small enough to leave the tree above them in view.
 const PILE_SCALE = 0.0011
 
-// The ground under the plaza's big tree. Its spots are fractions of this area, which keeps one size whatever the
-// group's size. Boxes stand at their spot, or where the pile lays them out, in the order given; one that lands on
+// The plaza's big tree and the ground around it. Spots are fractions of the ground, which keeps one size whatever
+// the group's size. The tree stands at TRUNK, so boxes behind that line sit behind it and the rest in front, and it
+// rises above the ground by the margin on top. Boxes stand at their spot, or where the pile lays them out, in the order given; one that lands on
 // an earlier box sits on top of it. Only the newest stand in 3D, the older ones fold into a mound that grows but
 // is never counted. A box this screen has not seen before drops in. With mine the sender's own box can be dragged,
 // or moved with the arrow keys; the area is then a group of controls instead of one picture. Mine stands where the
@@ -28,6 +31,7 @@ export function PlazaPile({
 }) {
   const [area, width] = useWidth<HTMLDivElement>(180)
   const scale = width * PILE_SCALE
+  const tree = width * TREE_SHARE
   const pile = mine ? withMine(boxes, mine) : boxes
   // Spots come from the whole pile, so a box keeps its place when older ones fold into the mound.
   const all = pileSpots(pile)
@@ -61,7 +65,15 @@ export function PlazaPile({
       aria-label={label}
       aria-hidden={label || mine ? undefined : true}
       className="relative isolate aspect-[2/1] w-full"
+      style={{ marginTop: tree * 1.2 - TRUNK.y * (width / 2) }}
     >
+      {/* The drawing's last 4 of 120 units are snow under the trunk. */}
+      <div
+        className="absolute -translate-x-1/2"
+        style={{ top: `calc(${TRUNK.y * 100}% - ${tree * (116 / 100)}px)`, left: `${TRUNK.x * 100}%`, zIndex: TRUNK.y * 100 }}
+      >
+        <HouseTree decor={BIG_TREE} size={tree} />
+      </div>
       {buried > 0 && <Mound scale={moundScale(buried)} />}
       {shown.map((b, i) =>
         b.id === MINE ? null : (
@@ -118,15 +130,15 @@ const MOUND_PARCELS: readonly [number, number, string][] = [
   [5, 26, 'fill-gift-red'], [23, 26, 'fill-gift-cream'], [41, 26, 'fill-gift-green'], [59, 26, 'fill-gift-gold'], [77, 26, 'fill-gift-pink'],
 ]
 
-// Older boxes as one heap of parcels standing on the back edge of the area, behind the 3D boxes, tall enough to
-// show over the back row. It grows from under half the area's width to three quarters.
+// Older boxes as one heap of parcels just behind the trunk, under the tree and the 3D boxes. It grows from under
+// half the ground's width to three quarters, so it shows on both sides of the tree.
 function Mound({ scale }: { scale: number }) {
   return (
     <svg
       data-testid="plaza-mound"
       viewBox="0 0 100 40"
-      className="absolute bottom-[125%] left-1/2 -translate-x-1/2"
-      style={{ width: `${45 + 30 * scale}%` }}
+      className="absolute left-1/2 -translate-x-1/2 -translate-y-full"
+      style={{ width: `${45 + 30 * scale}%`, top: `${(TRUNK.y - 0.05) * 100}%` }}
       aria-hidden="true"
     >
       <ellipse cx="50" cy="38" rx="48" ry="2" className="fill-black/10" />

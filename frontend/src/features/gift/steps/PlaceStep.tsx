@@ -1,6 +1,3 @@
-import { useWidth } from '../../../lib/useWidth'
-import { BIG_TREE } from '../../group/houseTree'
-import { HouseTree } from '../../group/HouseTree'
 import { PlazaPile } from '../../group/PlazaPile'
 import { draftArt } from '../gift'
 import type { BoxArt } from '../gift'
@@ -16,23 +13,17 @@ export function PlaceStep({
   neighbors,
   mineId,
 }: StepProps & { neighbors: readonly (BoxArt & { id: string; spot: Spot | null })[]; mineId?: string }) {
-  // The tree stands over the pile in the plaza's proportions: 0.65 of the pile's width.
-  const [area, width] = useWidth<HTMLDivElement>(300)
-  const tree = width * 0.65
   return (
     <>
-      <div ref={area} className="flex flex-col items-center rounded-2xl bg-plaza-snow px-[8%] pt-6 pb-2">
-        <HouseTree decor={BIG_TREE} size={tree} />
-        <div className="w-full" style={{ marginTop: -tree * 0.04 }}>
-          <PlazaPile
-            boxes={neighbors}
-            mine={{ id: mineId, art: draftArt(draft), spot: draft.spot, onMove: (spot) => edit({ spot }) }}
-          />
-        </div>
+      <div className="rounded-2xl bg-plaza-snow px-[8%] pt-4 pb-2">
+        <PlazaPile
+          boxes={neighbors}
+          mine={{ id: mineId, art: draftArt(draft), spot: draft.spot, onMove: (spot) => edit({ spot }) }}
+        />
       </div>
-      <p className="text-sm text-subtle">광장 가운데 트리 아래에 놓여요. 끌어서 놓거나 방향키로 옮겨요.</p>
+      <p className="text-sm text-subtle">광장 가운데 트리 둘레에 놓여요. 끌어서 놓거나 방향키로 옮겨요.</p>
       {draft.spot && (
-        <button type="button" onClick={() => edit({ spot: null })} className="self-start rounded-lg border px-3 py-2 text-sm">
+        <button type="button" onClick={() => edit({ spot: null })} className="self-start btn px-3 py-2 text-sm">
           자리를 정하지 않고 알아서 놓기
         </button>
       )}

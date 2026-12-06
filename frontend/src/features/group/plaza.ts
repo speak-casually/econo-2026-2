@@ -36,14 +36,23 @@ export function stackLifts(boxes: readonly { spot: Spot; size: BoxSize }[]): num
   return lifts
 }
 
-// 자리 없는 상자가 차례로 쓰는 자리: 트리 아래 영역 앞쪽 가운데에서 해바라기 씨처럼(황금각) 퍼져 나간다.
-// 60곳이 모두 달라서 40개가 같은 자리에 탑을 쌓지 않는다. 60개를 넘으면 처음부터 다시 쓴다.
-const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
-const AUTO_SPOTS: readonly Spot[] = Array.from({ length: 60 }, (_, k) => {
-  const r = Math.sqrt((k + 0.5) / 60)
-  const a = k * GOLDEN_ANGLE + Math.PI / 2
-  return clampSpot({ x: 0.5 + 0.4 * r * Math.cos(a), y: 0.6 + 0.33 * r * Math.sin(a) })
-})
+// 트리 밑동이 땅에 닿는 곳(바닥 좌표). 트리는 이 줄보다 뒤(위)에 놓인 상자를 가리고, 앞(아래) 상자는 트리 앞에 선다.
+export const TRUNK: Spot = { x: 0.5, y: 0.4 }
+// 트리 폭, 바닥 폭 대비. 맨 아래 가지가 이 폭의 거의 전부다.
+export const TREE_SHARE = 0.5
+
+// 자리 없는 상자가 차례로 쓰는 자리: 트리를 빙 두르는 타원 두 바퀴(49곳). 뒤쪽은 트리에 가리는 가운데를 비워
+// 두고, 앞쪽은 상자 윗면이 밑동보다 낮게 머무를 만큼 내려 둔다. 바깥 바퀴부터, 한 바퀴 안에서는 13칸씩 건너뛰어
+// 몇 개만 있어도 트리 둘레에 고루 퍼진다. 다 쓰면 처음부터 다시 써서 그 위에 쌓인다.
+function ring(rx: number, front: number, back: number, offset: number): Spot[] {
+  const spots = Array.from({ length: 36 }, (_, k) => {
+    const sin = Math.sin(((k + offset) / 36) * 2 * Math.PI)
+    const cos = Math.cos(((k + offset) / 36) * 2 * Math.PI)
+    return { x: 0.5 + rx * cos, y: TRUNK.y + (sin > 0 ? front : back) * sin }
+  }).filter((s) => s.y > TRUNK.y || Math.abs(s.x - 0.5) > TREE_SHARE / 2 + 0.06)
+  return spots.map((_, k) => clampSpot(spots[(k * 13) % spots.length]))
+}
+const AUTO_SPOTS: readonly Spot[] = [...ring(0.42, 0.47, 0.2, 0), ...ring(0.34, 0.55, 0.14, 0.5)]
 
 // 상자마다 자리 하나, 주어진 순서대로. 자리가 있으면 그대로, 없으면 다음 자동 자리.
 export function pileSpots(boxes: readonly { spot: Spot | null }[]): Spot[] {
