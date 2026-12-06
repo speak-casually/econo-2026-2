@@ -35,6 +35,7 @@
 | [BE-15](BE-15-card-images.md) | 직접 그리기 이미지 저장소 | 3 이후 | P1 | BE-03 |
 | [BE-16](BE-16-kakao-message-consent.md) | 카카오 메시지 동의 연결 | 2 (11/30) | P0 | BE-01, BE-04 |
 | [BE-17](BE-17-gift-box-flow.md) | 선물상자 만들기 6단계 저장 | 3 이후 | P0 | BE-07, BE-08, BE-11 |
+| [BE-18](BE-18-gift-realtime.md) | 그룹 광장 실시간 | 3 이후 | P0 | BE-17 |
 
 1주차 작업(BE-00~05)의 단계별 실행 순서는 [1주차 계획](../../docs/superpowers/plans/2026-11-25-week1-foundation-public-tree.md)에 있다(B0~B5와 같은 작업).
 
@@ -179,7 +180,7 @@ supabase.storage.from('gift-photos').createSignedUrl(path, 3600)
 |---|---|---|
 | `size` | `{w:150, d:120, h:100}` | 세 값 모두 정수, 각 80~200 |
 | `faces` | `{}` | 키는 `front`·`right`·`back`·`left`·`top` 중 일부, 값은 `gift-faces` 경로 `<내 user id>/<파일명>` |
-| `spot` | `null`(자동 배치) | `x`·`y` 모두 숫자, 각 0~1 |
+| `spot` | `null`(자동 배치, 그룹 광장 기준 비율) | `x`·`y` 모두 숫자, 각 0~1 |
 | `letter_drawing_path` | `null` | `gift-photos` 경로 `<내 user id>/<파일명>`. 편지지 그림만으로는 내용이 되지 않는다 |
 | `layout` | `null` | 객체, 8KB 이하. 안쪽 모양은 프론트가 정한다 |
 

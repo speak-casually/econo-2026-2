@@ -17,7 +17,7 @@
 **겉 열** (`gift_boxes`)
 - `size_w`·`size_d`·`size_h` `smallint not null`, 기본 150·120·100, 각 80~200.
 - `faces jsonb not null default '{}'` 객체. 키는 `front`·`right`·`back`·`left`·`top` 중 일부, 값은 문자열.
-- `spot_x`·`spot_y` `real`, 0~1. 둘 다 null(자동 배치)이거나 둘 다 값.
+- `spot_x`·`spot_y` `real`, 0~1. 그룹 광장에 대한 비율이다([BE-18](BE-18-gift-realtime.md)). 둘 다 null(자동 배치)이거나 둘 다 값.
 
 **속 열** (`gift_box_contents`)
 - `letter_drawing_path text` 비어 있을 수 있다.
