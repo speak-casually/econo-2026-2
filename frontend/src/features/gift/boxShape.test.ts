@@ -10,7 +10,6 @@ import {
   parseFaces,
   parseSize,
   parseSpot,
-  resolveSpots,
   spotFrom,
 } from './boxShape'
 
@@ -45,16 +44,6 @@ test('a spot is clamped into the floor band; one half alone, or no numbers, mean
   expect(parseSpot(null)).toBeNull()
   expect(spotFrom(0.4, null)).toBeNull()
   expect(spotFrom(0.4, 0.6)).toEqual({ x: 0.4, y: 0.6 })
-})
-
-test('boxes without a spot take the auto places in order and leave placed ones alone', () => {
-  const placed = { spot: { x: 0.5, y: 0.5 } }
-  const spots = resolveSpots([{ spot: null }, placed, { spot: null }])
-  expect(spots[1]).toEqual({ x: 0.5, y: 0.5 })
-  expect(spots[0]).not.toEqual(spots[2])
-  expect(resolveSpots([{ spot: null }, { spot: null }])).toEqual([spots[0], spots[2]])
-  // More boxes than places wrap around instead of failing.
-  expect(resolveSpots(Array.from({ length: 20 }, () => ({ spot: null })))).toHaveLength(20)
 })
 
 test('the box is built from ten body faces and six lid faces, and its drawings go on the five outer ones', () => {

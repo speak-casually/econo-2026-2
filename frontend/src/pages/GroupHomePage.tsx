@@ -6,7 +6,6 @@ import {
   fetchGroupBoxes,
   fetchGroup,
   fetchMyGroups,
-  fetchReceivedBoxes,
   fetchSentBoxes,
   findMyManitoBox,
   findMySentBox,
@@ -20,9 +19,10 @@ import {
   type GroupSummary,
   type Member,
 } from '../features/group/home'
-import { GiftFloor } from '../features/gift/GiftFloor'
 import { GroupPlaza } from '../features/group/GroupPlaza'
-import { fetchGroupTrees, type TreeDecor } from '../features/group/houseTree'
+import { EMPTY_TREE, fetchGroupTrees, type TreeDecor } from '../features/group/houseTree'
+import { HouseTree } from '../features/group/HouseTree'
+import { TreeDecorator } from '../features/group/TreeDecorator'
 import { usePlazaLive } from '../features/group/usePlazaLive'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { CalendarButton } from '../features/notify/CalendarButton'
@@ -46,7 +46,7 @@ export type House = {
   group: Group
   // null when the user in the URL is not in this group.
   owner: Member | null
-  boxes: BoxLook[]
+  tree: TreeDecor
   sentBoxId: string | null
   deadlineAt: Date
   openAt: Date
@@ -90,13 +90,18 @@ export async function loadGroupHome(groupId: string, me: string): Promise<GroupH
 }
 
 async function loadHouse(groupId: string, userId: string, me: string): Promise<House | null> {
-  const [config, group, sent] = await Promise.all([fetchAppConfig(), fetchGroup(groupId), fetchSentBoxes(me)])
+  const [config, group, sent, trees] = await Promise.all([
+    fetchAppConfig(),
+    fetchGroup(groupId),
+    fetchSentBoxes(me),
+    loadTrees(groupId),
+  ])
   if (!group) return null
   const owner = group.members.find((m) => m.userId === userId) ?? null
   return {
     group,
     owner,
-    boxes: owner ? await fetchReceivedBoxes(groupId, userId) : [],
+    tree: trees.get(userId) ?? EMPTY_TREE,
     sentBoxId: findMySentBox(sent, groupId, userId),
     deadlineAt: config.deadlineAt,
     openAt: config.openAt,
@@ -389,6 +394,8 @@ function MemberSheet({ group, me, onClose }: { group: Group; me: string; onClose
 export function HouseView({ house, me }: { house: House; me: string }) {
   const { group, owner } = house
   const phase = usePhase(house)
+  const [tree, setTree] = useState(house.tree)
+  const [decorating, setDecorating] = useState(false)
   const home = `/groups/${group.id}`
 
   if (!owner)
@@ -401,17 +408,36 @@ export function HouseView({ house, me }: { house: House; me: string }) {
       </main>
     )
 
+  const mine = owner.userId === me
   const action = houseAction(phase, group.id, owner.userId, me, house.sentBoxId)
   return (
     <main className="flex flex-col items-center gap-4 px-4 pb-8">
       <Link to={home} className="self-start text-sm text-subtle">
         ‹ {group.name}
       </Link>
-      <h1 className="text-xl font-bold">{owner.userId === me ? '내 집' : `${owner.nickname}님의 집`}</h1>
-      {/* One picture for the whole floor, so a screen reader does not count the boxes either. */}
-      <GiftFloor boxes={house.boxes} label={house.boxes.length > 0 ? '트리 아래 놓인 선물 상자들' : undefined} />
-      {house.boxes.length === 0 && <p className="text-subtle">아직 놓인 선물이 없어요</p>}
-      {phase !== 'opened' && <p className="text-sm text-subtle">보낸 사람·속은 {formatKst(house.openAt)}까지 잠겨 있어요</p>}
+      <h1 className="text-xl font-bold">{mine ? '내 집' : `${owner.nickname}님의 집`}</h1>
+      {/* Every box lies under the plaza tree, so a house shows only its owner's tree. */}
+      {decorating ? (
+        <TreeDecorator
+          groupId={group.id}
+          initial={tree}
+          locked={phase === 'opened'}
+          onSaved={(saved) => {
+            setTree(saved)
+            setDecorating(false)
+          }}
+        />
+      ) : (
+        <span role="img" aria-label={mine ? '내 트리' : `${owner.nickname}님의 트리`}>
+          <HouseTree decor={tree} size={200} />
+        </span>
+      )}
+      {mine && !decorating && (
+        <button type="button" onClick={() => setDecorating(true)} className="w-full btn-primary">
+          트리 꾸미기
+        </button>
+      )}
+      {!mine && phase !== 'opened' && <p className="text-sm text-subtle">보낸 사람·속은 {formatKst(house.openAt)}까지 잠겨 있어요</p>}
       {action && (
         <Link to={action.to} className="w-full btn-primary">
           {action.label}

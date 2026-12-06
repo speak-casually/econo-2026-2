@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { DEFAULT_SIZE } from '../features/gift/boxShape'
 import { NotifySheetContext } from '../features/notify/notify'
 import { googleCalendarUrl } from '../features/notify/calendar'
 import type { Phase } from '../lib/time'
@@ -75,38 +74,6 @@ test('with a friend the map shows each house, mine as 내 집', () => {
   expect(shown).not.toContain('아직 아무도 없어요')
 })
 
-test('a house draws each box in its own colors, with no count', () => {
-  const look = (id: string, boxColor: string, ribbonColor: string) => ({
-    id,
-    boxColor,
-    ribbonColor,
-    stickers: [],
-    size: DEFAULT_SIZE,
-    faces: {},
-    spot: null,
-    openedAt: null,
-  })
-  const house = {
-    group: home({ members: [me, friend] }).group,
-    owner: friend,
-    boxes: [look('a', 'green', 'silver'), look('b', 'navy', 'white'), look('c', 'red', 'gold'), look('d', 'pink', 'gold')],
-    sentBoxId: null,
-    // Fixed times with no 4 in them: the lock copy shows the deadline, and a clock time like 18:42 would match.
-    deadlineAt: new Date('2099-12-20T12:00:00+09:00'),
-    openAt: new Date('2099-12-25T12:25:00+09:00'),
-  }
-  const markup = renderToStaticMarkup(
-    <MemoryRouter>
-      <HouseView house={house} me="me" />
-    </MemoryRouter>,
-  )
-  expect(text(<HouseView house={house} me="me" />)).toContain('산타님의 집')
-  for (const swatch of ['bg-gift-green', 'bg-gift-silver', 'bg-gift-navy', 'bg-gift-white', 'bg-gift-pink']) {
-    expect(markup).toContain(swatch)
-  }
-  expect(text(<HouseView house={house} me="me" />)).not.toMatch(/4/)
-})
-
 test('with nowhere to send the 12/25 notice, the banner offers the calendar and the notify sheet', () => {
   // openAt here is not ICS_OPEN_AT, so the calendar link is a data: file built for location.origin.
   const sheet = { open: async () => true, closes: 0 }
@@ -141,44 +108,34 @@ test('the Google Calendar link uses the open time the button was given', () => {
   expect(html(<GroupHomeView home={h} me="me" />)).toContain(`href="${href}"`)
 })
 
-test('a box stands on the floor at the spot its sender picked, and one with no spot still gets a place', () => {
-  const look = (id: string, spot: { x: number; y: number } | null) => ({
-    id,
-    boxColor: 'red',
-    ribbonColor: 'gold',
-    stickers: [],
-    size: DEFAULT_SIZE,
-    faces: {},
-    spot,
-    openedAt: null,
-  })
-  const house = {
-    group: home({ members: [me, friend] }).group,
-    owner: friend,
-    boxes: [look('a', { x: 0.62, y: 0.8 }), look('b', null)],
-    sentBoxId: null,
-    deadlineAt: new Date('2099-12-20T12:00:00+09:00'),
-    openAt: new Date('2099-12-25T12:25:00+09:00'),
-  }
-  const markup = html(<HouseView house={house} me="me" />)
-  expect(markup).toContain('left:62%;top:80%')
-  const places = [...markup.matchAll(/left:([\d.]+)%;top:([\d.]+)%;z-index/g)]
-  expect(places).toHaveLength(2)
-  expect(places[0][0]).not.toEqual(places[1][0])
-  expect(markup).toContain('aria-label="트리 아래 놓인 선물 상자들"')
+const house = (owner: typeof me, sentBoxId: string | null = null, phase: Phase = 'gifting') => ({
+  group: home({ members: [me, friend] }).group,
+  owner,
+  tree: { star: 'star-gold', ornaments: [{ id: 'bell', x: 0.5, y: 0.5 }] },
+  sentBoxId,
+  ...at(phase),
 })
 
-test('a house with no boxes shows the empty line and no picture label', () => {
-  const house = {
-    group: home({ members: [me, friend] }).group,
-    owner: friend,
-    boxes: [],
-    sentBoxId: null,
-    deadlineAt: new Date('2099-12-20T12:00:00+09:00'),
-    openAt: new Date('2099-12-25T12:25:00+09:00'),
-  }
-  expect(html(<HouseView house={house} me="me" />)).not.toContain('트리 아래 놓인 선물 상자들')
-  expect(text(<HouseView house={house} me="me" />)).toContain('아직 놓인 선물이 없어요')
+test('my house shows my tree and 트리 꾸미기, and no boxes', () => {
+  const markup = html(<HouseView house={house(me)} me="me" />)
+  expect(text(<HouseView house={house(me)} me="me" />)).toContain('내 집')
+  expect(markup).toMatch(/<button[^>]*>트리 꾸미기<\/button>/)
+  expect(markup).toContain('fill-tree')
+  expect(markup).not.toContain('트리 아래 놓인 선물 상자들')
+  expect(markup).not.toContain('선물 상자 만들기')
+})
+
+test('a friend’s house shows their tree and a link to make a box, or to edit the one I sent', () => {
+  const unsent = html(<HouseView house={house(friend)} me="me" />)
+  expect(text(<HouseView house={house(friend)} me="me" />)).toContain('산타님의 집')
+  expect(unsent).toContain('fill-tree')
+  expect(unsent).toContain('href="/groups/g1/gifts/new?to=f"')
+  expect(unsent).toContain('선물 상자 만들기')
+  expect(unsent).not.toContain('트리 꾸미기')
+  const sent = html(<HouseView house={house(friend, 'b1')} me="me" />)
+  expect(sent).toContain('href="/groups/g1/gifts/b1/edit"')
+  expect(sent).toContain('이미 선물을 놓았어요 · 수정하기')
+  expect(html(<HouseView house={house(friend, null, 'waiting')} me="me" />)).not.toContain('선물 상자 만들기')
 })
 
 test('with a friend the home shows the plaza, keeping the member list and manito buttons', () => {

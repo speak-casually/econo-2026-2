@@ -1,28 +1,35 @@
+import { useWidth } from '../../../lib/useWidth'
+import { BIG_TREE } from '../../group/houseTree'
+import { HouseTree } from '../../group/HouseTree'
+import { PlazaPile } from '../../group/PlazaPile'
 import { DEFAULT_SPOT } from '../boxShape'
 import { draftArt } from '../gift'
-import { GiftFloor } from '../GiftFloor'
 import type { BoxArt } from '../gift'
 import type { Spot } from '../boxShape'
 import type { StepProps } from './types'
 
-// owner is the name of the house whose floor this is, null for a manito box and for the all-manito entry, which
-// have no house yet. neighbors are the boxes already standing there.
+// The plaza's tree and the ground under it, where every box in the group lies. neighbors are the group's boxes
+// already there; the entry box, made before there is a group, gets an empty pile.
 export function PlaceStep({
   draft,
   edit,
-  owner,
   neighbors,
-}: StepProps & { owner: string | null; neighbors: readonly (BoxArt & { id: string; spot: Spot | null })[] }) {
+}: StepProps & { neighbors: readonly (BoxArt & { id: string; spot: Spot | null })[] }) {
+  // The tree stands over the pile in the plaza's proportions: 0.65 of the pile's width.
+  const [area, width] = useWidth<HTMLDivElement>(300)
+  const tree = width * 0.65
   return (
     <>
-      <GiftFloor
-        boxes={neighbors}
-        mine={{ art: draftArt(draft), spot: draft.spot ?? DEFAULT_SPOT, onMove: (spot) => edit({ spot }) }}
-      />
-      <p className="text-sm text-subtle">
-        {owner ? `${owner}님의 집 트리 옆이에요. ` : '마니또 선물은 받을 친구가 정해진 뒤 그 집에 놓여요. '}
-        바닥(아래쪽 띠) 안에서만 놓을 수 있어요. 끌어서 놓거나 방향키로 옮겨요.
-      </p>
+      <div ref={area} className="flex flex-col items-center rounded-2xl bg-plaza-snow px-[8%] pt-6 pb-2">
+        <HouseTree decor={BIG_TREE} size={tree} />
+        <div className="w-full" style={{ marginTop: -tree * 0.04 }}>
+          <PlazaPile
+            boxes={neighbors}
+            mine={{ art: draftArt(draft), spot: draft.spot ?? DEFAULT_SPOT, onMove: (spot) => edit({ spot }) }}
+          />
+        </div>
+      </div>
+      <p className="text-sm text-subtle">광장 가운데 트리 아래에 놓여요. 끌어서 놓거나 방향키로 옮겨요.</p>
       {draft.spot && (
         <button type="button" onClick={() => edit({ spot: null })} className="self-start rounded-lg border px-3 py-2 text-sm">
           자리를 정하지 않고 알아서 놓기

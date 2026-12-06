@@ -4,7 +4,7 @@ import { fetchMyGift, giftFaceUrl, lookupYoutube, signGiftPhotos } from '../feat
 import { parseFaces } from '../features/gift/boxShape'
 import { draftFrom, emptyDraft, isGiftBoxInput, type GiftBoxInput, type GiftKind, type GiftMusic } from '../features/gift/gift'
 import { GiftForm, type CarriedGift, type EditorMode } from '../features/gift/GiftForm'
-import { fetchGroup, fetchReceivedBoxes, fetchSentBoxes, findMyManitoBox, findMySentBox, type BoxLook } from '../features/group/home'
+import { fetchGroup, fetchGroupBoxes, fetchSentBoxes, findMyManitoBox, findMySentBox, type BoxLook } from '../features/group/home'
 import { fetchNotifySettings, notifyPrompt } from '../features/notify/notify'
 import { fetchMyCard } from '../features/tree/api'
 import { fetchAppConfig, phaseAt } from '../lib/time'
@@ -34,12 +34,13 @@ async function previewsFor(boxes: (GiftBoxInput | null)[]): Promise<ReadonlyMap<
   return new Map([...signed, ...faces])
 }
 
-// The boxes already on a house floor. Without them the floor is just empty; it must not block the editor.
-const loadNeighbors = (groupId: string, ownerId: string, except?: string): Promise<BoxLook[]> =>
-  fetchReceivedBoxes(groupId, ownerId).then(
+// The boxes already under the plaza tree, but the one being edited. Without them the pile is just empty; it must
+// not block the editor.
+const loadNeighbors = (groupId: string, except?: string): Promise<BoxLook[]> =>
+  fetchGroupBoxes(groupId).then(
     (boxes) => boxes.filter((b) => b.id !== except),
     (e: unknown) => {
-      console.error('house boxes load failed', e)
+      console.error('plaza boxes load failed', e)
       return []
     },
   )
@@ -73,7 +74,7 @@ async function loadNewGift(groupId: string, to: string | null, me: string, carri
   if (to !== null && !recipient) return { status: 'unavailable', message: '받을 수 없는 사람이에요', back: home }
   const existing = to === null ? myManitoBoxId : findMySentBox(sent, groupId, to)
   if (existing) return { status: 'redirect', to: `${home}/gifts/${existing}/edit` }
-  const neighbors = recipient ? await loadNeighbors(groupId, recipient.userId) : []
+  const neighbors = await loadNeighbors(groupId)
   return {
     status: 'ready',
     mode: {
@@ -107,7 +108,7 @@ async function loadEditGift(groupId: string, boxId: string, me: string, carried:
   const [previews, musicMeta, neighbors] = await Promise.all([
     previewsFor([gift.box, carried]),
     videoId ? lookupMeta(videoId) : null,
-    gift.kind === 'designated' && gift.recipientId ? loadNeighbors(groupId, gift.recipientId, boxId) : [],
+    loadNeighbors(groupId, boxId),
   ])
   return {
     status: 'ready',

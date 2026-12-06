@@ -1,19 +1,10 @@
 import { Link } from 'react-router'
 import { useWidth } from '../../lib/useWidth'
 import type { BoxLook, Group } from './home'
-import { EMPTY_TREE, type TreeDecor } from './houseTree'
+import { BIG_TREE, EMPTY_TREE, type TreeDecor } from './houseTree'
 import { HouseTree } from './HouseTree'
 import { houseSlots } from './plaza'
 import { PlazaPile } from './PlazaPile'
-
-// The group's tree in the middle: a gold star and a string of lights, the same for every group.
-const BIG_TREE: TreeDecor = {
-  star: 'star-gold',
-  ornaments: [
-    [0.42, 0.3], [0.58, 0.36], [0.34, 0.5], [0.5, 0.55], [0.66, 0.5],
-    [0.26, 0.72], [0.42, 0.78], [0.58, 0.8], [0.74, 0.74],
-  ].map(([x, y]) => ({ id: 'light', x, y })),
-}
 
 const ROOFS = ['fill-gift-green', 'fill-gift-navy', 'fill-gift-brown', 'fill-gift-pink', 'fill-gift-mint', 'fill-gift-gold']
 

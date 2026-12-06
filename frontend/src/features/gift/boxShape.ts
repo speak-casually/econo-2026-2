@@ -77,26 +77,8 @@ export const spotFrom = (x: unknown, y: unknown): Spot | null => (isNumber(x) &&
 
 export const parseSpot = (json: unknown): Spot | null => (isRecord(json) ? spotFrom(json.x, json.y) : null)
 
-// Where the box in step 6 starts, and the spots boxes without one take in turn: beside the trunk first.
+// Where the box in step 6 starts: on the ground in front of the plaza tree, a little to the right.
 export const DEFAULT_SPOT: Spot = { x: 0.62, y: 0.8 }
-
-const AUTO_SPOTS: readonly Spot[] = [
-  { x: 0.22, y: 0.55 },
-  { x: 0.78, y: 0.55 },
-  { x: 0.34, y: 0.9 },
-  { x: 0.66, y: 0.9 },
-  { x: 0.1, y: 0.9 },
-  { x: 0.9, y: 0.9 },
-  { x: 0.3, y: 0.25 },
-  { x: 0.7, y: 0.25 },
-]
-
-// One spot per box, in the order given. Boxes without a spot take the next free place, so the same pile always
-// lays out the same way; more than eight wrap around and overlap.
-export function resolveSpots(boxes: readonly { spot: Spot | null }[]): Spot[] {
-  let auto = 0
-  return boxes.map((b) => b.spot ?? AUTO_SPOTS[auto++ % AUTO_SPOTS.length])
-}
 
 // ---- 3D geometry -----------------------------------------------------------------------------------------
 

@@ -42,8 +42,8 @@ import { canEnter, FIRST_STEP, LAST_STEP, stepAfter, stepBefore, stepIndex, STEP
 // new and edit save through BE-07's RPCs and return to the group. entry is the all-manito box made before
 // create_group or join_group: submit runs that call with the box and moves on, and throws to keep the user here.
 // The entry box is kept in the browser under draftKey until it goes through or the deadline refuses it (F8-10);
-// the caller asks for the notify channel once its own screens are done. neighbors are the boxes already standing
-// on the recipient's floor, for the last step.
+// the caller asks for the notify channel once its own screens are done. neighbors are every box already under
+// the group's plaza tree, for the last step.
 // ponytail: the caller shows entry mode as a step in its own state, so the browser back button leaves that page
 // instead of returning to its form; push a history entry for the step if testers trip on it.
 export type EditorMode =
@@ -142,8 +142,6 @@ export function GiftForm({
   const groupHome = mode.kind === 'entry' ? '' : `/groups/${mode.groupId}`
   const sentTo = mode.kind === 'edit' ? mode.giftKind : kind
   const done = recipient && sentTo === 'designated' ? `${groupHome}/members/${recipient.userId}` : groupHome
-  // A manito box has no house to stand in yet, so its floor is empty.
-  const floorOwner = mode.kind !== 'entry' && sentTo === 'designated' ? recipient : null
 
   function edit(next: Partial<GiftDraft>) {
     setDraft((d) => ({ ...d, ...next }))
@@ -302,7 +300,7 @@ export function GiftForm({
             {step === 'faces' && <FaceStep {...stepProps} retry={() => void uploadDrawings(draft)} />}
             {step === 'fill' && <FillStep draft={draft} edit={edit} userId={userId} allowPhotos={allowPhotos} />}
             {step === 'lid' && <LidStep {...stepProps} />}
-            {step === 'place' && <PlaceStep {...stepProps} owner={floorOwner?.nickname ?? null} neighbors={floorOwner && mode.kind !== 'entry' ? mode.neighbors : []} />}
+            {step === 'place' && <PlaceStep {...stepProps} neighbors={mode.kind === 'entry' ? [] : mode.neighbors} />}
           </div>
 
           {step === 'fill' && <p className="text-center text-xs text-faint">결제 기능은 없어요 · 기프티콘은 사진으로만 전할 수 있어요</p>}

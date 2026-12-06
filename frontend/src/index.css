@@ -70,9 +70,8 @@
   --color-gift-kraft: #d9b28c;
   --color-gift-brown: #7a4e2d;
   --color-gift-cream: #fbe7a1;
-  /* The room a box stands in beside the tree: its wall and its floor. */
+  /* The room a box is turned in while it is made. */
   --color-room: var(--color-sky-50);
-  --color-floor: var(--color-amber-100);
   /* The group plaza: snow, its shadows and paths, the pines around it and the frozen pond. */
   --color-plaza-snow: var(--color-slate-50);
   --color-plaza-snow-shade: var(--color-slate-200);
