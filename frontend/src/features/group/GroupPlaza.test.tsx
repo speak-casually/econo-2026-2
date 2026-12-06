@@ -74,3 +74,10 @@ test('every ornament and star in the catalog has a drawing', () => {
   for (const { id } of ORNAMENTS) expect(tree({ star: null, ornaments: [{ id, x: 0.5, y: 0.5 }] })).not.toBe(bare)
   for (const { id } of STARS) expect(tree({ star: id, ornaments: [] })).not.toBe(bare)
 })
+
+test('a tree with ids that name inherited object keys draws without them instead of crashing', () => {
+  const decor = { star: '__proto__', ornaments: ['__proto__', 'constructor', 'toString'].map((id) => ({ id, x: 0.5, y: 0.5 })) }
+  const html = renderToStaticMarkup(<HouseTree decor={decor} size={100} />)
+  expect(html).toContain('fill-tree')
+  expect(html).not.toContain('translate(')
+})

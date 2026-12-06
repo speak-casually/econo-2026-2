@@ -34,13 +34,14 @@ const STAR_PATH = "M50 0 L53.5 8 L62 8.5 L55.5 14 L57.5 22 L50 17.5 L42.5 22 L44
 // A decorated tree, as a member made it. Ids this build does not know are skipped, so a newer catalog never breaks
 // an older screen. Decorative: whoever places it names it.
 export function HouseTree({ decor, size }: { decor: TreeDecor; size: number }) {
-  const star = decor.star ? STAR_ART[decor.star] : undefined
+  // Own keys only: an id like __proto__ comes from another member's tree and must not reach React.
+  const star = decor.star && Object.hasOwn(STAR_ART, decor.star) ? STAR_ART[decor.star] : undefined
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width={size} height={(size * H) / W} aria-hidden="true" className="overflow-visible">
       <rect x="44" y="100" width="12" height="16" rx="2" className="fill-gift-brown" />
       <path d="M50 12 L84 54 H16 Z M50 34 L92 80 H8 Z M50 56 L98 104 H2 Z" className="fill-tree" />
       {decor.ornaments.map((o, i) =>
-        ORNAMENT_ART[o.id] ? (
+        Object.hasOwn(ORNAMENT_ART, o.id) ? (
           <g key={i} transform={`translate(${o.x * W} ${o.y * H})`}>
             {ORNAMENT_ART[o.id]}
           </g>

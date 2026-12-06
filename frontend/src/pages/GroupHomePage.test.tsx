@@ -125,6 +125,13 @@ test('my house shows my tree and 트리 꾸미기, and no boxes', () => {
   expect(markup).not.toContain('선물 상자 만들기')
 })
 
+test('a tree that failed to load shows a reload line and no 트리 꾸미기, so an empty tree is never saved over it', () => {
+  const failed = { ...house(me), tree: null }
+  const shown = text(<HouseView house={failed} me="me" />)
+  expect(shown).toContain('트리를 불러오지 못했어요')
+  expect(shown).not.toContain('트리 꾸미기')
+})
+
 test('after the open my house shows the tree and the lock line, with no 트리 꾸미기', () => {
   const shown = text(<HouseView house={house(me, null, 'opened')} me="me" />)
   expect(html(<HouseView house={house(me, null, 'opened')} me="me" />)).toContain('fill-tree')

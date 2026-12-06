@@ -3,14 +3,14 @@ import { useWidth } from '../../lib/useWidth'
 import type { BoxLook, Group } from './home'
 import { BIG_TREE, EMPTY_TREE, type TreeDecor } from './houseTree'
 import { HouseTree } from './HouseTree'
-import { houseSlots } from './plaza'
+import { plazaLayout, type PlazaLayout } from './plaza'
 import { PlazaPile } from './PlazaPile'
 
 const ROOFS = ['fill-gift-green', 'fill-gift-navy', 'fill-gift-brown', 'fill-gift-pink', 'fill-gift-mint', 'fill-gift-gold']
 
 // A snowy square ringed by pines, with the group's tree in the middle, every box in the group piled under it, and a
-// house for each member around them. Past eight houses the second ring opens and the square grows taller so thirty
-// still fit with room to tap. Nothing here counts boxes or tells whose they are.
+// house for each member around them: beside the tree first, then in rows above and below, the square growing taller
+// so thirty still fit with room to tap. Nothing here counts boxes or tells whose they are.
 export function GroupPlaza({
   group,
   me,
@@ -23,14 +23,17 @@ export function GroupPlaza({
   trees: ReadonlyMap<string, TreeDecor>
 }) {
   const [plaza, width] = useWidth<HTMLDivElement>(375)
-  const tall = 1 + Math.max(0, group.members.length - 8) * 0.02
-  const slots = houseSlots(group.members.length)
+  const layout = plazaLayout(group.members.length)
+  const slots = layout.houses
   const tree = width * 0.26
 
   return (
-    <div ref={plaza} className="relative w-full overflow-hidden rounded-2xl bg-plaza-snow" style={{ aspectRatio: `1 / ${tall}` }}>
-      <Scenery tall={tall} />
-      <div className="absolute top-[54%] left-1/2 flex w-[40%] -translate-1/2 flex-col items-center">
+    <div ref={plaza} className="relative w-full overflow-hidden rounded-2xl bg-plaza-snow" style={{ aspectRatio: `1 / ${layout.tall}` }}>
+      <Scenery layout={layout} />
+      <div
+        className="absolute left-1/2 flex w-[40%] -translate-1/2 flex-col items-center"
+        style={{ top: `${layout.treeY * 100}%` }}
+      >
         <HouseTree decor={BIG_TREE} size={tree} />
         {/* The pile starts where the trunk meets the snow (the drawing's last 4 of 120 units are below it). */}
         <div className="w-full" style={{ marginTop: -tree * 0.04 }}>
@@ -84,30 +87,31 @@ function pineRing(tall: number): [number, number, number][] {
   return out
 }
 
-// The ground, the pines and the bits of Christmas in the corners, outside the house rings. Decorative.
-function Scenery({ tall }: { tall: number }) {
-  const h = 100 * tall
-  const cy = 0.52 * h
+// Bits of Christmas for the cells no house took, farthest first.
+const DECOR = [Snowman, Stall, Pond, Lamp, Cane, Lamp, Cane]
+
+// The ground, the pines, the paths round the tree and the bits of Christmas in the empty cells. Decorative.
+function Scenery({ layout }: { layout: PlazaLayout }) {
+  const h = 100 * layout.tall
+  const cy = layout.treeY * h
+  const spare = [...layout.free].reverse().slice(0, DECOR.length)
   return (
     <svg viewBox={`0 0 100 ${h}`} className="absolute inset-0 size-full" aria-hidden="true">
-      <ellipse cx="50" cy={cy} rx="42" ry={0.45 * h} className="fill-none stroke-plaza-path" strokeWidth="5" />
-      <ellipse cx="50" cy={cy} rx="30" ry={0.3 * h} className="fill-none stroke-plaza-path" strokeWidth="4" />
+      <ellipse cx="50" cy={cy} rx="40" ry={h / 2 - 12} className="fill-none stroke-plaza-path" strokeWidth="5" />
+      <ellipse cx="50" cy={cy} rx="28" ry="32" className="fill-none stroke-plaza-path" strokeWidth="4" />
       <ellipse cx="50" cy={cy + 6} rx="22" ry="12" className="fill-plaza-snow-shade" />
       {[
-        [30, 30], [70, 34], [22, 60], [80, 64], [36, 86], [64, 90], [50, 20], [12, 44], [88, 46],
+        [30, 0.3], [70, 0.34], [22, 0.6], [80, 0.64], [36, 0.86], [64, 0.9], [50, 0.2], [12, 0.44], [88, 0.46],
       ].map(([x, y]) => (
-        <circle key={`${x}-${y}`} cx={x} cy={(y / 100) * h} r="0.6" className="fill-white" />
+        <circle key={`${x}-${y}`} cx={x} cy={y * h} r="0.6" className="fill-white" />
       ))}
-      {pineRing(tall).map(([x, y, s], i) => (
+      {pineRing(layout.tall).map(([x, y, s], i) => (
         <Pine key={i} x={x} y={y} s={s} />
       ))}
-      <Snowman x={13} y={0.21 * h} />
-      <Lamp x={22} y={0.17 * h} />
-      <Stall x={86} y={0.2 * h} />
-      <Pond x={15} y={0.9 * h} />
-      <Lamp x={80} y={0.9 * h} />
-      <Cane x={88} y={0.92 * h} />
-      <Cane x={26} y={0.93 * h} />
+      {spare.map((s, i) => {
+        const Decor = DECOR[i]
+        return <Decor key={i} x={s.x * 100} y={s.y * h + 5} />
+      })}
     </svg>
   )
 }

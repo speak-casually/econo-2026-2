@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SIZE, SPOT_BOUNDS } from '../gift/boxShape'
-import { houseSlots, moundScale, pileSpots, splitPile, stackLifts } from './plaza'
+import { moundScale, plazaLayout, pileSpots, splitPile, stackLifts } from './plaza'
 
 describe('splitPile', () => {
   it('최근 40개만 남기고 나머지 수를 센다', () => {
@@ -40,21 +40,34 @@ describe('stackLifts', () => {
   })
 })
 
-describe('houseSlots', () => {
-  it.each([1, 2, 8, 30])('%i채: 경계 안, 트리 밖, 서로 떨어져 있고 항상 같다', (n) => {
-    const slots = houseSlots(n)
-    expect(slots).toHaveLength(n)
-    expect(houseSlots(n)).toEqual(slots)
-    for (const s of slots) {
-      expect(s.x).toBeGreaterThanOrEqual(0.08)
-      expect(s.x).toBeLessThanOrEqual(0.92)
-      expect(s.y).toBeGreaterThanOrEqual(0.06)
-      expect(s.y).toBeLessThanOrEqual(0.97)
-      expect(Math.abs(s.x - 0.5) < 0.2 && Math.abs(s.y - 0.45) < 0.2).toBe(false)
+describe('plazaLayout', () => {
+  // 375px 화면의 광장 폭(좌우 여백 16px씩)과 이름표까지 넣은 집 한 채의 터치 영역.
+  const W = 343
+  const HOUSE = { w: 64, h: 44 }
+  it.each(Array.from({ length: 30 }, (_, i) => i + 1))('%i채: 광장 안, 트리 띠 밖, 터치 영역이 서로 겹치지 않는다', (n) => {
+    const { tall, treeY, houses } = plazaLayout(n)
+    const H = W * tall
+    expect(houses).toHaveLength(n)
+    const box = (s: { x: number; y: number }) => ({ l: s.x * W - HOUSE.w / 2, r: s.x * W + HOUSE.w / 2, t: s.y * H - HOUSE.h / 2, b: s.y * H + HOUSE.h / 2 })
+    for (const s of houses) {
+      const { l, r, t, b } = box(s)
+      expect(l).toBeGreaterThanOrEqual(0)
+      expect(r).toBeLessThanOrEqual(W)
+      expect(t).toBeGreaterThanOrEqual(0)
+      expect(b).toBeLessThanOrEqual(H)
+      // 트리와 상자 더미(폭 40%, 높이는 폭의 0.5쯤)가 서는 곳
+      expect(Math.abs(s.x - 0.5) * W < 0.2 * W + HOUSE.w / 2 && Math.abs(s.y - treeY) * H < 0.25 * W).toBe(false)
     }
     for (let i = 0; i < n; i++)
-      for (let j = i + 1; j < n; j++)
-        expect(Math.hypot(slots[i].x - slots[j].x, slots[i].y - slots[j].y)).toBeGreaterThanOrEqual(0.12)
+      for (let j = i + 1; j < n; j++) {
+        const a = box(houses[i])
+        const c = box(houses[j])
+        expect(a.r <= c.l || c.r <= a.l || a.b <= c.t || c.b <= a.t).toBe(true)
+      }
+  })
+  it('집이 없는 칸이 남아 장식을 놓을 수 있고, 배치는 항상 같다', () => {
+    expect(plazaLayout(1).free.length).toBeGreaterThan(0)
+    expect(plazaLayout(30)).toEqual(plazaLayout(30))
   })
 })
 

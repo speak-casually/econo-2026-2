@@ -51,22 +51,40 @@ export function pileSpots(boxes: readonly { spot: Spot | null }[]): Spot[] {
   return boxes.map((b) => b.spot ?? AUTO_SPOTS[auto++ % AUTO_SPOTS.length])
 }
 
-// 트리(0.5, 0.45) 둘레의 타원 링 두 겹. 안쪽 링부터 채운다.
-// 링 중심을 아래로 0.07 내려 아래쪽 여백(0.97까지)을 쓰고, 30채가 경계 안에 들도록 반지름을 정했다.
-const RINGS = [
-  { count: 8, rx: 0.3, ry: 0.3 },
-  { count: 22, rx: 0.42, ry: 0.45 },
-]
+// 광장 배치. 가운데 띠(폭 대비 0.6 높이)에 트리가 서고 그 양옆에 네 줄씩 집이 한 채, 띠 위·아래로 네 채씩 줄을
+// 번갈아 더한다. 칸은 가로 0.24, 세로 0.15(375px 화면에서 약 82 x 51px)라 이름표까지 넣은 집(64 x 44px)이 30채까지
+// 서로 겹치지 않는다. 링으로 두르면 폭이 좁아 옆쪽에서 두 겹이 겹친다(12/6 검증). 위·아래 줄은 최소 한 줄씩 두고,
+// 집이 없는 칸에는 장식을 놓는다.
+const SIDE_X = [0.13, 0.87]
+const SIDE_ROWS = [1, 2, 0, 3]
+const ROW_X = [0.38, 0.62, 0.14, 0.86]
+const ROW = 0.15
+const BAND = 4 * ROW
+const MARGIN = 0.1
 
-export function houseSlots(n: number): Spot[] {
-  const slots: Spot[] = []
-  for (const { count, rx, ry } of RINGS) {
-    for (let i = 0; i < count && slots.length < n; i++) {
-      // 타원은 위·아래가 납작해 같은 각도 간격이면 거기서 이웃이 가장 붙으므로, 그쪽 간격을 살짝 늘린다.
-      const t = (2 * Math.PI * i) / count
-      const a = t + 0.03 * Math.sin(2 * t) - Math.PI / 2
-      slots.push({ x: 0.5 + rx * Math.cos(a), y: 0.52 + ry * Math.sin(a) })
-    }
+export type PlazaLayout = {
+  // 높이 / 폭
+  tall: number
+  // 트리 띠 가운데, 높이 대비
+  treeY: number
+  // 멤버 순서대로 집 자리, 그리고 집이 없는 칸. 둘 다 폭·높이 대비 0~1.
+  houses: Spot[]
+  free: Spot[]
+}
+
+export function plazaLayout(n: number): PlazaLayout {
+  const rows = Math.max(2, Math.ceil(Math.max(0, n - 2 * SIDE_ROWS.length) / ROW_X.length))
+  const above = Math.ceil(rows / 2)
+  const tall = 2 * MARGIN + BAND + rows * ROW
+  const bandTop = MARGIN + above * ROW
+  // 폭 단위 좌표. 가까운 칸부터: 트리 옆, 그다음 띠에 가까운 줄부터 위·아래 번갈아.
+  const cells: { x: number; y: number }[] = []
+  for (const r of SIDE_ROWS) for (const x of SIDE_X) cells.push({ x, y: bandTop + (r + 0.5) * ROW })
+  for (let k = 0; k < rows; k++) {
+    const step = Math.floor(k / 2) + 0.5
+    const y = k % 2 === 0 ? bandTop - step * ROW : bandTop + BAND + step * ROW
+    for (const x of ROW_X) cells.push({ x, y })
   }
-  return slots
+  const spots = cells.map((c) => ({ x: c.x, y: c.y / tall }))
+  return { tall, treeY: (bandTop + BAND / 2) / tall, houses: spots.slice(0, n), free: spots.slice(n) }
 }

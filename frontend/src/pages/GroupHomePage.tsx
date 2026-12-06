@@ -46,17 +46,18 @@ export type House = {
   group: Group
   // null when the user in the URL is not in this group.
   owner: Member | null
-  tree: TreeDecor
+  // null when the trees could not be read: an empty tree here could be saved over the real one.
+  tree: TreeDecor | null
   sentBoxId: string | null
   deadlineAt: Date
   openAt: Date
 }
 
-// A tree that fails to load is an empty tree; it must not block the plaza.
-const loadTrees = (groupId: string) =>
+// Trees that fail to load must not block the plaza; null tells the caller they are unknown, not empty.
+const loadTrees = (groupId: string): Promise<Map<string, TreeDecor> | null> =>
   fetchGroupTrees(groupId).catch((e) => {
     console.error('group trees load failed', e)
-    return new Map<string, TreeDecor>()
+    return null
   })
 
 // Both loaders return null when I am not a member of the group.
@@ -85,7 +86,7 @@ export async function loadGroupHome(groupId: string, me: string): Promise<GroupH
     openAt: config.openAt,
     notifyFallback,
     boxes,
-    trees,
+    trees: trees ?? new Map(),
   }
 }
 
@@ -101,7 +102,7 @@ async function loadHouse(groupId: string, userId: string, me: string): Promise<H
   return {
     group,
     owner,
-    tree: trees.get(userId) ?? EMPTY_TREE,
+    tree: trees && (trees.get(userId) ?? EMPTY_TREE),
     sentBoxId: findMySentBox(sent, groupId, userId),
     deadlineAt: config.deadlineAt,
     openAt: config.openAt,
@@ -220,7 +221,8 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const [plaza, setPlaza] = useState({ boxes: home.boxes, trees: home.trees })
   usePlazaLive(group.id, () => {
     Promise.all([fetchGroupBoxes(group.id), loadTrees(group.id)]).then(
-      ([boxes, trees]) => setPlaza({ boxes, trees }),
+      // A failed tree read keeps the trees on screen instead of stripping every house.
+      ([boxes, trees]) => setPlaza((p) => ({ boxes, trees: trees ?? p.trees })),
       (e) => console.error('plaza refresh failed', e),
     )
   })
@@ -417,7 +419,7 @@ export function HouseView({ house, me }: { house: House; me: string }) {
       </Link>
       <h1 className="text-xl font-bold">{mine ? '내 집' : `${owner.nickname}님의 집`}</h1>
       {/* Every box lies under the plaza tree, so a house shows only its owner's tree. */}
-      {decorating && phase !== 'opened' ? (
+      {decorating && tree && phase !== 'opened' ? (
         <TreeDecorator
           groupId={group.id}
           initial={tree}
@@ -428,11 +430,12 @@ export function HouseView({ house, me }: { house: House; me: string }) {
         />
       ) : (
         <span role="img" aria-label={mine ? '내 트리' : `${owner.nickname}님의 트리`}>
-          <HouseTree decor={tree} size={200} />
+          <HouseTree decor={tree ?? EMPTY_TREE} size={200} />
         </span>
       )}
       {mine && phase === 'opened' && <p className="text-sm text-subtle">개봉 시각이 지나 트리를 더 꾸밀 수 없어요</p>}
-      {mine && phase !== 'opened' && !decorating && (
+      {!tree && <p className="text-sm text-subtle">트리를 불러오지 못했어요. 새로 고침해 주세요</p>}
+      {mine && tree && phase !== 'opened' && !decorating && (
         <button type="button" onClick={() => setDecorating(true)} className="w-full btn-primary">
           트리 꾸미기
         </button>
