@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Draggable } from '../gift/Draggable'
 import {
   addOrnament,
+  nextOrnamentSpot,
   moveOrnament,
   ORNAMENT_MAX,
   ORNAMENTS,
@@ -96,7 +97,7 @@ export function TreeDecorator({ groupId, initial, onSaved }: { groupId: string; 
             type="button"
             disabled={full}
             onClick={() => {
-              change(addOrnament(decor, o.id, { x: 0.5, y: 0.55 }))
+              change(addOrnament(decor, o.id, nextOrnamentSpot(decor)))
               setChosen(decor.ornaments.length)
             }}
             className="flex min-h-11 items-center gap-1 rounded-full border px-3 py-2 text-sm disabled:opacity-40"

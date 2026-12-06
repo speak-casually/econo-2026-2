@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addOrnament, EMPTY_TREE, ORNAMENT_MAX, parseTree, treeFailure } from './houseTree'
+import { addOrnament, EMPTY_TREE, nextOrnamentSpot, ORNAMENT_MAX, parseTree, treeFailure } from './houseTree'
 
 describe('parseTree', () => {
   it('null gives the empty tree', () => expect(parseTree(null)).toEqual(EMPTY_TREE))
@@ -25,5 +25,13 @@ describe('treeFailure', () => {
   it('falls back to failed', () => {
     expect(treeFailure({ code: 'P0001', message: 'nope' })).toBe('failed')
     expect(treeFailure({ code: 'P0001', message: 'toString' })).toBe('failed')
+  })
+})
+
+describe('nextOrnamentSpot', () => {
+  it('puts ornaments added in a row on different spots', () => {
+    let t = EMPTY_TREE
+    for (let i = 0; i < 3; i++) t = addOrnament(t, 'ball-red', nextOrnamentSpot(t))
+    expect(new Set(t.ornaments.map((o) => `${o.x},${o.y}`)).size).toBe(3)
   })
 })

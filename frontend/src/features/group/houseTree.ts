@@ -29,13 +29,18 @@ export const STARS: readonly { id: string; label: string }[] = [
 export const ORNAMENT_MAX = 30
 
 // The tree in the middle of every plaza: a gold star and a string of lights, the same for every group.
+const TREE_SPOTS: readonly { x: number; y: number }[] = [
+  [0.42, 0.3], [0.58, 0.36], [0.34, 0.5], [0.5, 0.55], [0.66, 0.5],
+  [0.26, 0.72], [0.42, 0.78], [0.58, 0.8], [0.74, 0.74],
+].map(([x, y]) => ({ x, y }))
+
 export const BIG_TREE: TreeDecor = {
   star: 'star-gold',
-  ornaments: [
-    [0.42, 0.3], [0.58, 0.36], [0.34, 0.5], [0.5, 0.55], [0.66, 0.5],
-    [0.26, 0.72], [0.42, 0.78], [0.58, 0.8], [0.74, 0.74],
-  ].map(([x, y]) => ({ id: 'light', x, y })),
+  ornaments: TREE_SPOTS.map((at) => ({ id: 'light', ...at })),
 }
+
+// A new ornament lands on the next free-looking spot so several added in a row do not hide each other.
+export const nextOrnamentSpot = (t: TreeDecor): { x: number; y: number } => TREE_SPOTS[t.ornaments.length % TREE_SPOTS.length]
 
 const clamp01 = (n: number): number => Math.min(1, Math.max(0, n))
 

@@ -12,7 +12,10 @@ const ORNAMENT_ART: Record<string, ReactNode> = {
   bell: <path d="M-4 3 Q-4 -5 0 -5 Q4 -5 4 3 Z M-1.5 3 a1.5 1.5 0 0 0 3 0" className="fill-gift-gold stroke-black/20" />,
   candy: <path d="M1.5 6 V-2 a2.5 2.5 0 0 0 -5 0" className="fill-none stroke-gift-red" strokeWidth="2.2" strokeLinecap="round" />,
   snowflake: (
-    <path d="M0 -5 V5 M-4.3 -2.5 L4.3 2.5 M-4.3 2.5 L4.3 -2.5" className="stroke-white" strokeWidth="1.4" strokeLinecap="round" />
+    <g strokeLinecap="round">
+      <path d="M0 -5 V5 M-4.3 -2.5 L4.3 2.5 M-4.3 2.5 L4.3 -2.5" className="stroke-slate-400" strokeWidth="2.6" />
+      <path d="M0 -5 V5 M-4.3 -2.5 L4.3 2.5 M-4.3 2.5 L4.3 -2.5" className="stroke-white" strokeWidth="1.4" />
+    </g>
   ),
   gingerbread: (
     <path d="M0 -6 a2.2 2.2 0 1 1 0.01 0 Z M-2 -2 H2 L5 0 L2 1 L3.5 6 H1 L0 3 L-1 6 H-3.5 L-2 1 L-5 0 Z" className="fill-gift-brown" />
