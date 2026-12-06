@@ -29,6 +29,8 @@ const home = (over: Partial<GroupHome['group']> = {}, phase: Phase = 'gifting'):
   draw: null,
   ...at(phase),
   notifyFallback: null,
+  boxes: [],
+  trees: new Map(),
 })
 
 const html = (ui: React.ReactNode) => renderToStaticMarkup(<MemoryRouter>{ui}</MemoryRouter>)
@@ -177,4 +179,11 @@ test('a house with no boxes shows the empty line and no picture label', () => {
   }
   expect(html(<HouseView house={house} me="me" />)).not.toContain('트리 아래 놓인 선물 상자들')
   expect(text(<HouseView house={house} me="me" />)).toContain('아직 놓인 선물이 없어요')
+})
+
+test('with a friend the home shows the plaza, keeping the member list and manito buttons', () => {
+  const shown = html(<GroupHomeView home={home({ members: [me, friend] })} me="me" />)
+  expect(shown).toContain('aria-label="트리 아래 쌓인 선물 상자들"')
+  expect(shown).toContain('목록 보기')
+  expect(shown).toContain('마니또 선물')
 })

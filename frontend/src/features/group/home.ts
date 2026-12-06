@@ -23,7 +23,6 @@ export type Draw = { undeliveredBoxIds: string[] }
 // The group home map's look in one place. The designer's Santa or fairy version replaces these classes,
 // or replaces the grid in GroupHomePage when the map stops being a grid.
 export const GROUP_MAP = {
-  grid: 'grid grid-cols-3 gap-x-2 gap-y-6 py-4',
   house: 'text-5xl',
 }
 
@@ -141,24 +140,49 @@ export async function fetchSentBoxes(userId: string): Promise<SentBox[]> {
 // spot is null until its sender picks a place; the house then lays it out.
 export type BoxLook = BoxArt & { id: string; spot: Spot | null; openedAt: string | null }
 
+const BOX_COLUMNS = 'id, box_color, ribbon_color, stickers, opened_at, size_w, size_d, size_h, faces, spot_x, spot_y'
+
+type BoxRow = {
+  id: string
+  box_color: string
+  ribbon_color: string
+  stickers: unknown
+  opened_at: string | null
+  size_w: number
+  size_d: number
+  size_h: number
+  faces: unknown
+  spot_x: number | null
+  spot_y: number | null
+}
+
+const boxLook = (b: BoxRow): BoxLook => ({
+  id: b.id,
+  boxColor: b.box_color,
+  ribbonColor: b.ribbon_color,
+  stickers: parseStickers(b.stickers),
+  size: parseSize({ w: b.size_w, d: b.size_d, h: b.size_h }),
+  faces: giftFaceUrls(parseFaces(b.faces)),
+  spot: spotFrom(b.spot_x, b.spot_y),
+  openedAt: b.opened_at,
+})
+
 export async function fetchReceivedBoxes(groupId: string, recipientId: string): Promise<BoxLook[]> {
   const { data, error } = await supabase
     .from('gift_boxes')
-    .select('id, box_color, ribbon_color, stickers, opened_at, size_w, size_d, size_h, faces, spot_x, spot_y')
+    .select(BOX_COLUMNS)
     .eq('group_id', groupId)
     .eq('recipient_id', recipientId)
     .order('created_at')
   if (error) throw error
-  return data.map((b) => ({
-    id: b.id,
-    boxColor: b.box_color,
-    ribbonColor: b.ribbon_color,
-    stickers: parseStickers(b.stickers),
-    size: parseSize({ w: b.size_w, d: b.size_d, h: b.size_h }),
-    faces: giftFaceUrls(parseFaces(b.faces)),
-    spot: spotFrom(b.spot_x, b.spot_y),
-    openedAt: b.opened_at,
-  }))
+  return data.map(boxLook)
+}
+
+// Every box in the group, whoever it is for: the plaza piles them all under one tree.
+export async function fetchGroupBoxes(groupId: string): Promise<BoxLook[]> {
+  const { data, error } = await supabase.from('gift_boxes').select(BOX_COLUMNS).eq('group_id', groupId).order('created_at')
+  if (error) throw error
+  return data.map(boxLook)
 }
 
 export async function fetchDraw(groupId: string): Promise<Draw | null> {

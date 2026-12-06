@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import {
   fetchDraw,
+  fetchGroupBoxes,
   fetchGroup,
   fetchMyGroups,
   fetchReceivedBoxes,
@@ -20,6 +21,9 @@ import {
   type Member,
 } from '../features/group/home'
 import { GiftFloor } from '../features/gift/GiftFloor'
+import { GroupPlaza } from '../features/group/GroupPlaza'
+import { fetchGroupTrees, type TreeDecor } from '../features/group/houseTree'
+import { usePlazaLive } from '../features/group/usePlazaLive'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { CalendarButton } from '../features/notify/CalendarButton'
 import { fetchNotifyFallback, useNotifySheet, type NotifyFallback } from '../features/notify/notify'
@@ -34,6 +38,8 @@ export type GroupHome = {
   deadlineAt: Date
   openAt: Date
   notifyFallback: NotifyFallback
+  boxes: BoxLook[]
+  trees: Map<string, TreeDecor>
 }
 
 export type House = {
@@ -46,9 +52,16 @@ export type House = {
   openAt: Date
 }
 
+// A tree that fails to load is an empty tree; it must not block the plaza.
+const loadTrees = (groupId: string) =>
+  fetchGroupTrees(groupId).catch((e) => {
+    console.error('group trees load failed', e)
+    return new Map<string, TreeDecor>()
+  })
+
 // Both loaders return null when I am not a member of the group.
 export async function loadGroupHome(groupId: string, me: string): Promise<GroupHome | null> {
-  const [config, group, myGroups, sent, draw, notifyFallback] = await Promise.all([
+  const [config, group, myGroups, sent, draw, notifyFallback, boxes, trees] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
     fetchMyGroups(me),
@@ -59,6 +72,8 @@ export async function loadGroupHome(groupId: string, me: string): Promise<GroupH
       console.error('notify fallback load failed', e)
       return null
     }),
+    fetchGroupBoxes(groupId),
+    loadTrees(groupId),
   ])
   if (!group) return null
   return {
@@ -69,6 +84,8 @@ export async function loadGroupHome(groupId: string, me: string): Promise<GroupH
     deadlineAt: config.deadlineAt,
     openAt: config.openAt,
     notifyFallback,
+    boxes,
+    trees,
   }
 }
 
@@ -194,6 +211,14 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const canInvite = actions.some((a) => a.kind === 'invite')
   const solo = group.members.length <= 1
   const [notifyFallback, setNotifyFallback] = useState(home.notifyFallback)
+  // The plaza mounts with boxes already loaded, so only boxes that arrive later drop in.
+  const [plaza, setPlaza] = useState({ boxes: home.boxes, trees: home.trees })
+  usePlazaLive(group.id, () => {
+    Promise.all([fetchGroupBoxes(group.id), loadTrees(group.id)]).then(
+      ([boxes, trees]) => setPlaza({ boxes, trees }),
+      (e) => console.error('plaza refresh failed', e),
+    )
+  })
   // A calendar event is no help once the boxes are open.
   const fallback = phase === 'opened' ? null : notifyFallback
 
@@ -232,20 +257,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
           )}
         </section>
       ) : (
-        <ul className={GROUP_MAP.grid}>
-          {group.members.map((m) => (
-            <li key={m.userId}>
-              <Link to={`/groups/${group.id}/members/${m.userId}`} className="flex min-h-11 flex-col items-center gap-1">
-                <span className={GROUP_MAP.house} aria-hidden>
-                  🏠
-                </span>
-                <span className={`w-full truncate text-center text-sm ${m.userId === me ? 'font-semibold text-primary' : ''}`}>
-                  {m.userId === me ? '내 집' : m.nickname}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <GroupPlaza group={group} me={me} boxes={plaza.boxes} trees={plaza.trees} />
       )}
 
       <div className="sticky bottom-0 flex items-end gap-2 bg-surface py-4">

@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { fetchSentBoxes, findMySentBox, homeActions, houseAction, isUndelivered, myGroupsTarget, sentToMembers, type SentBox } from './home'
+import { fetchGroupBoxes, fetchSentBoxes, findMySentBox, homeActions, houseAction, isUndelivered, myGroupsTarget, sentToMembers, type SentBox } from './home'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
 
@@ -12,6 +12,16 @@ test('fetchSentBoxes skips a box whose outside RLS hides', async () => {
   const chain = { select: () => chain, eq: () => chain, then: (f: (v: unknown) => unknown) => f({ data, error: null }) }
   vi.mocked(supabase.from).mockReturnValue(chain as never)
   expect(await fetchSentBoxes('me')).toEqual([{ id: 'seen', groupId: 'g1', kind: 'manito', recipientId: null }])
+})
+
+test('fetchGroupBoxes reads every box of the group by created_at, with no recipient filter', async () => {
+  const eq = vi.fn(() => chain)
+  const order = vi.fn(() => ({ then: (f: (v: unknown) => unknown) => f({ data: [], error: null }) }))
+  const chain = { select: () => chain, eq, order }
+  vi.mocked(supabase.from).mockReturnValue(chain as never)
+  expect(await fetchGroupBoxes('g1')).toEqual([])
+  expect(eq.mock.calls).toEqual([['group_id', 'g1']])
+  expect(order).toHaveBeenCalledWith('created_at')
 })
 
 const sent: SentBox[] = [
