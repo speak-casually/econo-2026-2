@@ -3,15 +3,21 @@
 const KAUTH = "https://kauth.kakao.com";
 const KAPI = "https://kapi.kakao.com";
 const MEMO_TEXT_LIMIT = 200;
+// 카카오가 응답하지 않으면 플랫폼 제한 시간까지 기다리지 않는다. 발송은 5명씩 묶어 기다리므로 한 명이 멈추면 뒤가 모두 멈춘다.
+const TIMEOUT_MS = 10_000;
 
 async function failWith(what: string, res: Response): Promise<never> {
   throw new Error(`${what} failed: ${res.status} ${await res.text()}`);
 }
 
 // 응답의 refresh_token은 만료 1개월 미만일 때만 온다. 없으면 null이고, 호출한 쪽이 기존 값을 계속 쓴다.
-export async function refreshKakaoToken(refreshToken: string): Promise<{ accessToken: string; refreshToken: string | null }> {
+export async function refreshKakaoToken(
+  refreshToken: string,
+  timeoutMs = TIMEOUT_MS,
+): Promise<{ accessToken: string; refreshToken: string | null }> {
   const res = await fetch(`${KAUTH}/oauth/token`, {
     method: "POST",
+    signal: AbortSignal.timeout(timeoutMs),
     body: new URLSearchParams({
       grant_type: "refresh_token",
       client_id: Deno.env.get("KAKAO_REST_API_KEY") ?? "",
@@ -24,16 +30,22 @@ export async function refreshKakaoToken(refreshToken: string): Promise<{ accessT
   return { accessToken: body.access_token, refreshToken: body.refresh_token ?? null };
 }
 
-export async function fetchKakaoUserId(accessToken: string): Promise<string> {
-  const res = await fetch(`${KAPI}/v2/user/me`, { headers: { Authorization: `Bearer ${accessToken}` } });
+export async function fetchKakaoUserId(accessToken: string, timeoutMs = TIMEOUT_MS): Promise<string> {
+  const res = await fetch(`${KAPI}/v2/user/me`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
   if (!res.ok) await failWith("kakao user/me", res);
   const body = await res.json();
   return String(body.id);
 }
 
-export async function hasTalkMessageScope(accessToken: string): Promise<boolean> {
+export async function hasTalkMessageScope(accessToken: string, timeoutMs = TIMEOUT_MS): Promise<boolean> {
   const url = `${KAPI}/v2/user/scopes?scopes=${encodeURIComponent('["talk_message"]')}`;
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
   if (!res.ok) await failWith("kakao user/scopes", res);
   const body = await res.json();
   return body.scopes?.[0]?.agreed === true;
@@ -49,9 +61,10 @@ export function buildMemoTemplate(text: string, url: string): string {
   });
 }
 
-export async function sendKakaoMemo(accessToken: string, templateJson: string): Promise<void> {
+export async function sendKakaoMemo(accessToken: string, templateJson: string, timeoutMs = TIMEOUT_MS): Promise<void> {
   const res = await fetch(`${KAPI}/v2/api/talk/memo/default/send`, {
     method: "POST",
+    signal: AbortSignal.timeout(timeoutMs),
     headers: { Authorization: `Bearer ${accessToken}` },
     body: new URLSearchParams({ template_object: templateJson }),
   });
