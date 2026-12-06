@@ -300,7 +300,11 @@ export function GiftForm({
             {step === 'faces' && <FaceStep {...stepProps} retry={() => void uploadDrawings(draft)} />}
             {step === 'fill' && <FillStep draft={draft} edit={edit} userId={userId} allowPhotos={allowPhotos} />}
             {step === 'lid' && <LidStep {...stepProps} />}
-            {step === 'place' && <PlaceStep {...stepProps} neighbors={mode.kind === 'entry' ? [] : mode.neighbors} />}
+            {step === 'place' && <PlaceStep
+                {...stepProps}
+                neighbors={mode.kind === 'entry' ? [] : mode.neighbors}
+                mineId={mode.kind === 'edit' ? mode.boxId : undefined}
+              />}
           </div>
 
           {step === 'fill' && <p className="text-center text-xs text-faint">결제 기능은 없어요 · 기프티콘은 사진으로만 전할 수 있어요</p>}

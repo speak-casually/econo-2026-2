@@ -14,24 +14,30 @@ const PILE_SCALE = 0.0011
 // group's size. Boxes stand at their spot, or where the pile lays them out, in the order given; one that lands on
 // an earlier box sits on top of it. Only the newest stand in 3D, the older ones fold into a mound that grows but
 // is never counted. A box this screen has not seen before drops in. With mine the sender's own box can be dragged,
-// or moved with the arrow keys; the area is then a group of controls instead of one picture.
+// or moved with the arrow keys; the area is then a group of controls instead of one picture. Mine stands where the
+// plaza will draw it: in place of its own box when id names one in boxes, otherwise last, and at the pile's next
+// free spot while it has none.
 export function PlazaPile({
   boxes,
   mine,
   label,
 }: {
   boxes: readonly (BoxArt & { id: string; spot: Spot | null })[]
-  mine?: { art: BoxArt; spot: Spot; onMove(spot: Spot): void }
+  mine?: { id?: string; art: BoxArt; spot: Spot | null; onMove(spot: Spot): void }
   label?: string
 }) {
   const [area, width] = useWidth<HTMLDivElement>(180)
   const scale = width * PILE_SCALE
+  const pile = mine ? withMine(boxes, mine) : boxes
   // Spots come from the whole pile, so a box keeps its place when older ones fold into the mound.
-  const all = pileSpots(boxes)
-  const { shown, buried } = splitPile(boxes)
+  const all = pileSpots(pile)
+  const { shown, buried } = splitPile(pile)
   const spots = all.slice(buried)
-  const standing = shown.map((b, i) => ({ spot: spots[i], size: b.size }))
-  const lifts = stackLifts(mine ? [...standing, { spot: mine.spot, size: mine.art.size }] : standing)
+  const lifts = stackLifts(shown.map((b, i) => ({ spot: spots[i], size: b.size })))
+  const mineAt = pile.findIndex((b) => b.id === MINE)
+  // A box old enough to sit in the mound still has to be movable here; it stands on the ground.
+  const mineSpot = all[mineAt]
+  const mineLift = mineAt >= buried ? lifts[mineAt - buried] : 0
 
   // A box is new when it was not in the last list; the first list is all old, so a pile that loads does not rain
   // down. Kept until the list changes again, so a box does not fall twice.
@@ -57,28 +63,31 @@ export function PlazaPile({
       className="relative isolate aspect-[2/1] w-full"
     >
       {buried > 0 && <Mound scale={moundScale(buried)} />}
-      {shown.map((b, i) => (
-        <div
-          key={b.id}
-          data-testid="plaza-box"
-          className="absolute -translate-x-1/2 -translate-y-full"
-          style={{ left: `${spots[i].x * 100}%`, ...place(spots[i], lifts[i]) }}
-        >
-          <div className={seen.fresh.has(b.id) ? 'motion-safe:animate-plaza-drop' : undefined}>
-            {lifts[i] === 0 && <Ground />}
-            <GiftBox3D art={b} scale={scale} rotY={-30} />
+      {shown.map((b, i) =>
+        b.id === MINE ? null : (
+          <div
+            key={b.id}
+            data-testid="plaza-box"
+            aria-hidden="true"
+            className="absolute -translate-x-1/2 -translate-y-full"
+            style={{ left: `${spots[i].x * 100}%`, ...place(spots[i], lifts[i]) }}
+          >
+            <div className={seen.fresh.has(b.id) ? 'motion-safe:animate-plaza-drop' : undefined}>
+              {lifts[i] === 0 && <Ground />}
+              <GiftBox3D art={b} scale={scale} rotY={-30} />
+            </div>
           </div>
-        </div>
-      ))}
+        ),
+      )}
       {mine && (
         <Draggable
           area={area}
-          x={mine.spot.x}
-          y={mine.spot.y}
+          x={mineSpot.x}
+          y={mineSpot.y}
           onMove={(x, y) => mine.onMove(clampSpot({ x, y }))}
           label="내가 꾸민 선물상자. 끌거나 방향키로 옮겨요"
           className="-translate-x-1/2 -translate-y-full rounded-lg focus-visible:outline-2 focus-visible:outline-primary"
-          style={{ ...place(mine.spot, lifts[lifts.length - 1]), zIndex: 1000 }}
+          style={{ ...place(mineSpot, mineLift), zIndex: 1000 }}
         >
           <Ground />
           <GiftBox3D art={mine.art} scale={scale} rotY={-30} />
@@ -86,6 +95,18 @@ export function PlazaPile({
       )}
     </div>
   )
+}
+
+const MINE = 'mine'
+
+// The pile with the box being placed in its plaza order: in place of its stored self when editing, else newest.
+function withMine(
+  boxes: readonly (BoxArt & { id: string; spot: Spot | null })[],
+  mine: { id?: string; art: BoxArt; spot: Spot | null },
+): (BoxArt & { id: string; spot: Spot | null })[] {
+  const box = { ...mine.art, id: MINE, spot: mine.spot }
+  const at = mine.id === undefined ? -1 : boxes.findIndex((b) => b.id === mine.id)
+  return at < 0 ? [...boxes, box] : boxes.map((b, i) => (i === at ? box : b))
 }
 
 const Ground = () => <span className="absolute inset-x-[12%] bottom-0 h-2 rounded-full bg-black/15" />

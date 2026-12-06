@@ -36,9 +36,8 @@ async function previewsFor(boxes: (GiftBoxInput | null)[]): Promise<ReadonlyMap<
 
 // The boxes already under the plaza tree, but the one being edited. Without them the pile is just empty; it must
 // not block the editor.
-const loadNeighbors = (groupId: string, except?: string): Promise<BoxLook[]> =>
-  fetchGroupBoxes(groupId).then(
-    (boxes) => boxes.filter((b) => b.id !== except),
+const loadNeighbors = (groupId: string): Promise<BoxLook[]> =>
+  fetchGroupBoxes(groupId).catch(
     (e: unknown) => {
       console.error('plaza boxes load failed', e)
       return []
@@ -108,7 +107,7 @@ async function loadEditGift(groupId: string, boxId: string, me: string, carried:
   const [previews, musicMeta, neighbors] = await Promise.all([
     previewsFor([gift.box, carried]),
     videoId ? lookupMeta(videoId) : null,
-    loadNeighbors(groupId, boxId),
+    loadNeighbors(groupId),
   ])
   return {
     status: 'ready',

@@ -2,19 +2,20 @@ import { useWidth } from '../../../lib/useWidth'
 import { BIG_TREE } from '../../group/houseTree'
 import { HouseTree } from '../../group/HouseTree'
 import { PlazaPile } from '../../group/PlazaPile'
-import { DEFAULT_SPOT } from '../boxShape'
 import { draftArt } from '../gift'
 import type { BoxArt } from '../gift'
 import type { Spot } from '../boxShape'
 import type { StepProps } from './types'
 
 // The plaza's tree and the ground under it, where every box in the group lies. neighbors are the group's boxes
-// already there; the entry box, made before there is a group, gets an empty pile.
+// already there, mine among them when editing (mineId); the entry box, made before there is a group, gets an empty
+// pile.
 export function PlaceStep({
   draft,
   edit,
   neighbors,
-}: StepProps & { neighbors: readonly (BoxArt & { id: string; spot: Spot | null })[] }) {
+  mineId,
+}: StepProps & { neighbors: readonly (BoxArt & { id: string; spot: Spot | null })[]; mineId?: string }) {
   // The tree stands over the pile in the plaza's proportions: 0.65 of the pile's width.
   const [area, width] = useWidth<HTMLDivElement>(300)
   const tree = width * 0.65
@@ -25,7 +26,7 @@ export function PlaceStep({
         <div className="w-full" style={{ marginTop: -tree * 0.04 }}>
           <PlazaPile
             boxes={neighbors}
-            mine={{ art: draftArt(draft), spot: draft.spot ?? DEFAULT_SPOT, onMove: (spot) => edit({ spot }) }}
+            mine={{ id: mineId, art: draftArt(draft), spot: draft.spot, onMove: (spot) => edit({ spot }) }}
           />
         </div>
       </div>
