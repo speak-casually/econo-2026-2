@@ -22,9 +22,16 @@ export async function uploadAvatar(userId: string, jpeg: Blob): Promise<string> 
   return path
 }
 
-// After deadline_at a trigger refuses a nickname change (BE-01).
-export const profileSaveFailure = (e: unknown): 'deadline_passed' | 'failed' =>
-  raisedMessage(e) === 'deadline_passed' ? 'deadline_passed' : 'failed'
+export const NICKNAME_RESERVED_MESSAGE = '쓸 수 없는 닉네임이에요'
+
+// After deadline_at a trigger refuses a nickname change (BE-01); another refuses the admin-reset nickname (BE-13).
+export function profileSaveFailure(e: unknown): 'deadline_passed' | 'nickname_reserved' | 'failed' {
+  const code = raisedMessage(e)
+  return code === 'deadline_passed' || code === 'nickname_reserved' ? code : 'failed'
+}
+
+// complete_profile and the avatar upload refuse everyone but admins until service_open_at (BE-01).
+export const signupClosed = (now: Date, serviceOpenAt: Date, isAdmin: boolean): boolean => !isAdmin && now < serviceOpenAt
 
 // RLS hides rows I may not update, so single() turns an update that matched nothing into an error.
 export async function updateProfile(userId: string, nickname: string, avatarPath: string | null): Promise<void> {

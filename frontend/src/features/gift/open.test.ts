@@ -32,3 +32,9 @@ test('a second reply says 이미 답장했어요', () => {
   expect(replyFailureMessage({ code: '23505', message: 'duplicate key value' })).toBe('이미 답장했어요')
   expect(replyFailureMessage({ code: 'PGRST205', message: 'missing' })).toBe('요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요')
 })
+
+test('a reply the react deadline policy refused says replies are closed', () => {
+  expect(replyFailureMessage({ code: '42501', message: 'new row violates row-level security policy for table "gift_replies"' })).toBe(
+    '답장은 마감됐어요',
+  )
+})

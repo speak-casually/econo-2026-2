@@ -29,7 +29,7 @@ import {
 import { Avatar } from '../features/tree/Avatar'
 import { formatCountdown, useCountdown, type Countdown } from '../lib/countdown'
 import { countChars } from '../lib/text'
-import { fetchAppConfig, formatKst } from '../lib/time'
+import { fetchAppConfig, formatKst, reactionsClosed } from '../lib/time'
 import { GroupLoader } from './GroupHomePage'
 
 export type OpenData = {
@@ -294,6 +294,7 @@ function PhotoZoom({ url, onClose }: { url: string; onClose(): void }) {
 type ReplyState =
   | { status: 'loading' }
   | { status: 'error' }
+  | { status: 'closed' }
   | { status: 'writing'; sending: boolean; error: string | null }
   | { status: 'sent'; message: string }
 
@@ -306,8 +307,12 @@ function Reply({ boxId }: { boxId: string }) {
   useEffect(() => {
     let stale = false
     const writing: ReplyState = { status: 'writing', sending: false, error: null }
-    fetchReply(boxId).then(
-      (message) => !stale && setState(message === null ? writing : { status: 'sent', message }),
+    Promise.all([fetchReply(boxId), fetchAppConfig()]).then(
+      ([message, config]) => {
+        if (stale) return
+        if (message !== null) return setState({ status: 'sent', message })
+        setState(reactionsClosed(new Date(), config.reactDeadlineAt) ? { status: 'closed' } : writing)
+      },
       (e: unknown) => {
         console.error('reply load failed', e)
         if (!stale) setState({ status: 'error' })
@@ -318,7 +323,8 @@ function Reply({ boxId }: { boxId: string }) {
     }
   }, [boxId, attempt])
 
-  if (state.status === 'loading') return null
+  // Past react_deadline_at the insert is refused, so no form is offered.
+  if (state.status === 'loading' || state.status === 'closed') return null
   // Not a blank form: sending would then fail as "already replied" when a reply exists.
   if (state.status === 'error')
     return (
