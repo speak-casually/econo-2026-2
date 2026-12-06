@@ -34,13 +34,15 @@ export function GroupPlaza({
   const [plaza, width] = useWidth<HTMLDivElement>(375)
   const tall = 1 + Math.max(0, group.members.length - 8) * 0.02
   const slots = houseSlots(group.members.length)
+  const tree = width * 0.26
 
   return (
     <div ref={plaza} className="relative w-full overflow-hidden rounded-2xl bg-plaza-snow" style={{ aspectRatio: `1 / ${tall}` }}>
       <Scenery tall={tall} />
-      <div className="absolute top-[52%] left-1/2 flex w-[44%] -translate-1/2 flex-col items-center">
-        <HouseTree decor={BIG_TREE} size={width * 0.26} />
-        <div className="w-full" style={{ marginTop: -width * 0.066 }}>
+      <div className="absolute top-[54%] left-1/2 flex w-[40%] -translate-1/2 flex-col items-center">
+        <HouseTree decor={BIG_TREE} size={tree} />
+        {/* The pile starts where the trunk meets the snow (the drawing's last 4 of 120 units are below it). */}
+        <div className="w-full" style={{ marginTop: -tree * 0.04 }}>
           <PlazaPile boxes={boxes} label="트리 아래 쌓인 선물 상자들" />
         </div>
       </div>

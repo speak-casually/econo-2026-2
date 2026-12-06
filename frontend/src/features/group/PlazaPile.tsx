@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { useWidth } from '../../lib/useWidth'
-import { clampSpot, resolveSpots, type Spot } from '../gift/boxShape'
+import { clampSpot, type Spot } from '../gift/boxShape'
 import type { BoxArt } from '../gift/gift'
 import { Draggable } from '../gift/Draggable'
 import { GiftBox3D } from '../gift/GiftBox3D'
-import { moundScale, splitPile, stackLifts } from './plaza'
+import { moundScale, pileSpots, splitPile, stackLifts } from './plaza'
 
-// px on screen per unit of box size, per px of pile width. A default box then covers about a quarter of the pile's
-// width, the same reach stackLifts uses, so a box is lifted exactly when it is drawn over another.
-const PILE_SCALE = 0.0013
+// px on screen per unit of box size, per px of pile width. A default box then covers about a fifth of the pile's
+// width, a little less than stackLifts reaches, so boxes stay small enough to leave the tree above them in view.
+const PILE_SCALE = 0.0011
 
 // The ground under the plaza's big tree. Its spots are fractions of this area, which keeps one size whatever the
 // group's size. Boxes stand at their spot, or where the pile lays them out, in the order given; one that lands on
@@ -27,7 +27,7 @@ export function PlazaPile({
   const [area, width] = useWidth<HTMLDivElement>(180)
   const scale = width * PILE_SCALE
   // Spots come from the whole pile, so a box keeps its place when older ones fold into the mound.
-  const all = resolveSpots(boxes)
+  const all = pileSpots(boxes)
   const { shown, buried } = splitPile(boxes)
   const spots = all.slice(buried)
   const standing = shown.map((b, i) => ({ spot: spots[i], size: b.size }))
@@ -90,25 +90,31 @@ export function PlazaPile({
 
 const Ground = () => <span className="absolute inset-x-[12%] bottom-0 h-2 rounded-full bg-black/15" />
 
-// Older boxes as one heap of flat parcels behind the tree's trunk, from a small heap to the whole width.
+// Three rows of parcels, back to front, in a 100 x 40 drawing.
+const MOUND_PARCELS: readonly [number, number, string][] = [
+  [32, 3, 'fill-gift-gold'], [50, 3, 'fill-gift-red'],
+  [14, 14, 'fill-gift-green'], [32, 14, 'fill-gift-pink'], [50, 14, 'fill-gift-navy'], [68, 14, 'fill-gift-mint'],
+  [5, 26, 'fill-gift-red'], [23, 26, 'fill-gift-cream'], [41, 26, 'fill-gift-green'], [59, 26, 'fill-gift-gold'], [77, 26, 'fill-gift-pink'],
+]
+
+// Older boxes as one heap of parcels standing on the back edge of the area, behind the 3D boxes, tall enough to
+// show over the back row. It grows from under half the area's width to three quarters.
 function Mound({ scale }: { scale: number }) {
   return (
     <svg
       data-testid="plaza-mound"
-      viewBox="0 0 100 50"
-      className="absolute bottom-[65%] left-1/2 -translate-x-1/2"
-      style={{ width: `${40 + 55 * scale}%` }}
+      viewBox="0 0 100 40"
+      className="absolute bottom-[125%] left-1/2 -translate-x-1/2"
+      style={{ width: `${45 + 30 * scale}%` }}
       aria-hidden="true"
     >
-      <ellipse cx="50" cy="44" rx="48" ry="6" className="fill-black/10" />
-      <path d="M4 44 Q20 8 50 6 Q80 8 96 44 Z" className="fill-plaza-snow-shade" />
-      <rect x="14" y="28" width="18" height="14" rx="1.5" className="fill-gift-red" />
-      <rect x="30" y="18" width="16" height="13" rx="1.5" className="fill-gift-green" />
-      <rect x="44" y="9" width="14" height="12" rx="1.5" className="fill-gift-gold" />
-      <rect x="54" y="22" width="18" height="15" rx="1.5" className="fill-gift-navy" />
-      <rect x="68" y="30" width="17" height="12" rx="1.5" className="fill-gift-pink" />
-      <rect x="34" y="31" width="20" height="12" rx="1.5" className="fill-gift-cream" />
-      <path d="M23 28 V42 M38 18 V31 M51 9 V21 M63 22 V37 M76.5 30 V42 M44 31 V43" className="stroke-white/80" strokeWidth="2" />
+      <ellipse cx="50" cy="38" rx="48" ry="2" className="fill-black/10" />
+      {MOUND_PARCELS.map(([x, y, fill]) => (
+        <g key={`${x}-${y}`}>
+          <rect x={x} y={y} width="17" height="12" rx="1.5" className={fill} />
+          <path d={`M${x + 8.5} ${y} v12`} className="stroke-white/80" strokeWidth="2" />
+        </g>
+      ))}
     </svg>
   )
 }

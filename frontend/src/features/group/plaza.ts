@@ -1,4 +1,4 @@
-import type { BoxSize, Spot } from '../gift/boxShape'
+import { clampSpot, type BoxSize, type Spot } from '../gift/boxShape'
 
 // 광장에 3D로 세우는 상자는 가장 최근 것만, 나머지는 선물 더미 언덕으로 접는다.
 export const PILE_RECENT = 40
@@ -19,16 +19,36 @@ export function stackLifts(boxes: readonly { spot: Spot; size: BoxSize }[]): num
   const lifts: number[] = []
   boxes.forEach((b, i) => {
     let lift = 0
+    let tallest = 0
     for (let j = 0; j < i; j++) {
       const o = boxes[j]
       const overlaps =
         Math.abs(b.spot.x - o.spot.x) < ((b.size.w + o.size.w) / 2) * OVERLAP_K &&
         Math.abs(b.spot.y - o.spot.y) < ((b.size.d + o.size.d) / 2) * OVERLAP_K
-      if (overlaps) lift = Math.max(lift, lifts[j] + o.size.h)
+      if (overlaps) {
+        lift = Math.max(lift, lifts[j] + o.size.h)
+        tallest = Math.max(tallest, o.size.h)
+      }
     }
-    lifts.push(lift)
+    // 세 층까지만 쌓는다. 그 위로 오는 상자는 세 번째 층에 걸쳐 겹쳐 보인다.
+    lifts.push(Math.min(lift, 2 * tallest))
   })
   return lifts
+}
+
+// 자리 없는 상자가 차례로 쓰는 자리: 트리 아래 영역 앞쪽 가운데에서 해바라기 씨처럼(황금각) 퍼져 나간다.
+// 60곳이 모두 달라서 40개가 같은 자리에 탑을 쌓지 않는다. 60개를 넘으면 처음부터 다시 쓴다.
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
+const AUTO_SPOTS: readonly Spot[] = Array.from({ length: 60 }, (_, k) => {
+  const r = Math.sqrt((k + 0.5) / 60)
+  const a = k * GOLDEN_ANGLE + Math.PI / 2
+  return clampSpot({ x: 0.5 + 0.4 * r * Math.cos(a), y: 0.6 + 0.33 * r * Math.sin(a) })
+})
+
+// 상자마다 자리 하나, 주어진 순서대로. 자리가 있으면 그대로, 없으면 다음 자동 자리.
+export function pileSpots(boxes: readonly { spot: Spot | null }[]): Spot[] {
+  let auto = 0
+  return boxes.map((b) => b.spot ?? AUTO_SPOTS[auto++ % AUTO_SPOTS.length])
 }
 
 // 트리(0.5, 0.45) 둘레의 타원 링 두 겹. 안쪽 링부터 채운다.
