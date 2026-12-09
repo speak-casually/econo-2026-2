@@ -7,6 +7,7 @@ import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 import {
   AVATAR_MAX_EDGE,
   NICKNAME_MAX,
+  NICKNAME_RESERVED_MESSAGE,
   profileSaveFailure,
   updateProfile,
   uploadAvatar,
@@ -17,11 +18,12 @@ import { AvatarField, NicknameField } from './ProfileFields'
 // keep: the saved photo stays. new: path is set once uploaded, so a retry does not upload the same photo twice.
 type PhotoEdit = { kind: 'keep' } | { kind: 'default' } | { kind: 'new'; blob: Blob; url: string; path: string | null }
 
-type Submit = 'idle' | 'saving' | 'photo_failed' | 'deadline_passed' | 'failed'
+type Submit = 'idle' | 'saving' | 'photo_failed' | 'deadline_passed' | 'nickname_reserved' | 'failed'
 
 const SUBMIT_MESSAGE: Partial<Record<Submit, string>> = {
   photo_failed: '사진을 올리지 못했어요. 다시 시도하거나 기본 이미지로 바꿔 주세요',
   deadline_passed: '마감됐어요',
+  nickname_reserved: NICKNAME_RESERVED_MESSAGE,
   failed: SAVE_FAILURE_MESSAGE.failed,
 }
 

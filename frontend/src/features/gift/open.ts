@@ -1,4 +1,4 @@
-import { isUniqueViolation, raisedMessage } from '../../lib/errors'
+import { isPermissionDenied, isUniqueViolation, raisedMessage } from '../../lib/errors'
 import { countChars } from '../../lib/text'
 import { formatKst } from '../../lib/time'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
@@ -49,5 +49,8 @@ export function validateReply(raw: string): ReplyProblem | null {
   return countChars(message) > REPLY_MAX ? 'too_long' : null
 }
 
+export const REPLY_CLOSED_MESSAGE = '답장은 마감됐어요'
+
+// The insert policy refuses a reply from react_deadline_at on (BE-11); the page may have been open across it.
 export const replyFailureMessage = (e: unknown): string =>
-  isUniqueViolation(e) ? '이미 답장했어요' : SAVE_FAILURE_MESSAGE.failed
+  isUniqueViolation(e) ? '이미 답장했어요' : isPermissionDenied(e) ? REPLY_CLOSED_MESSAGE : SAVE_FAILURE_MESSAGE.failed

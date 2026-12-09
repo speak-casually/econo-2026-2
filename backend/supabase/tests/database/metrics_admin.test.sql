@@ -1,6 +1,6 @@
 -- BE-13 지표와 관리자 기능: 관리자만, 지표 분자·분모, 신고 묶음, 카드 숨김, 프로필 초기화
 begin;
-select plan(51);
+select plan(53);
 
 -- 개발 DB에 남은 데이터가 지표에 섞이지 않게 비운다(롤백되므로 안전하다)
 delete from public.groups;
@@ -168,6 +168,11 @@ select throws_ok($$ update public.profiles set nickname = '숨김 사용자' whe
 reset role;
 select throws_ok($$ insert into public.profiles (id, nickname) values (gen_random_uuid(), '숨김 사용자') $$,
                  'P0001', 'nickname_reserved', 'reserved nickname rejected on insert too');
+-- 앞뒤 공백을 붙여도 화면에서는 같은 이름으로 보이므로 막는다 (전각 공백·탭 포함)
+select throws_ok($$ insert into public.profiles (id, nickname) values (gen_random_uuid(), ' 숨김 사용자 ') $$,
+                 'P0001', 'nickname_reserved', 'reserved nickname with leading/trailing spaces rejected');
+select throws_ok($$ insert into public.profiles (id, nickname) values (gen_random_uuid(), E'\u3000숨김 사용자\t') $$,
+                 'P0001', 'nickname_reserved', 'reserved nickname with full-width space and tab rejected');
 
 -- 대시보드 SQL 편집기(postgres, SET ROLE 없음, JWT 없음)에서도 부를 수 있다
 select set_config('request.jwt.claims', '', true);

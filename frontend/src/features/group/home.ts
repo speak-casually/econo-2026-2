@@ -144,7 +144,8 @@ export async function fetchReceivedBoxes(groupId: string, recipientId: string): 
     .select('id, box_color, ribbon_color, stickers, opened_at')
     .eq('group_id', groupId)
     .eq('recipient_id', recipientId)
-    .order('created_at')
+    // created_at is not readable: it equals the sender's joined_at in an all-manito group (BE-02).
+    .order('id')
   if (error) throw error
   return data.map((b) => ({
     id: b.id,

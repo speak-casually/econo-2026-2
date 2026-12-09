@@ -47,3 +47,7 @@ test('a nickname change the deadline trigger refused is told apart from other fa
   expect(profileSaveFailure({ code: 'XX000', message: 'deadline_passed' })).toBe('failed')
   expect(profileSaveFailure(new Error('boom'))).toBe('failed')
 })
+
+test('the reserved nickname is told apart so the user is not asked to retry', () => {
+  expect(profileSaveFailure({ code: 'P0001', message: 'nickname_reserved' })).toBe('nickname_reserved')
+})
