@@ -75,7 +75,7 @@ test('house button', () => {
   expect(houseAction('gifting', 'g1', 'b', 'me', null)).toEqual({ label: '선물 상자 만들기', to: '/groups/g1/gifts/new?to=b' })
   expect(houseAction('gifting', 'g1', 'b', 'me', 'x1')).toEqual({
     label: '이미 선물을 놓았어요 · 수정하기',
-    to: '/groups/g1/gifts/x1/edit',
+    to: '/groups/g1/gifts/x1/edit?to=b',
   })
   expect(houseAction('gifting', 'g1', 'me', 'me', null)).toBeNull()
   expect(houseAction('waiting', 'g1', 'b', 'me', null)).toBeNull()
@@ -83,8 +83,8 @@ test('house button', () => {
 })
 
 test('내 그룹 goes to login, group create, the only group, or the my page', () => {
-  expect(myGroupsTarget(null)).toBe('/login')
-  expect(myGroupsTarget([])).toBe('/groups/new')
-  expect(myGroupsTarget([{ id: 'g1', name: 'A' }])).toBe('/groups/g1')
-  expect(myGroupsTarget([{ id: 'g1', name: 'A' }, { id: 'g2', name: 'B' }])).toBe('/me')
+  expect(myGroupsTarget(null, '/cards/c1?x=1')).toBe('/login?returnTo=%2Fcards%2Fc1%3Fx%3D1')
+  expect(myGroupsTarget([], '/')).toBe('/groups/new')
+  expect(myGroupsTarget([{ id: 'g1', name: 'A' }], '/')).toBe('/groups/g1')
+  expect(myGroupsTarget([{ id: 'g1', name: 'A' }, { id: 'g2', name: 'B' }], '/')).toBe('/me')
 })

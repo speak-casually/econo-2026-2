@@ -11,7 +11,7 @@
 ## 화면과 동작
 
 - 상단 첫 줄: 왼쪽 "‹"(뒤로), 제목 "🎄 Christmas Gift For You"(누르면 `/`), 로그인했으면 "마이"(누르면 `/me`), 캐럴 버튼.
-- "‹"는 브라우저 기록이 아니라 아래 표의 위 화면으로 간다. 홈과 로그인 콜백·프로필 설정에는 없다.
+- "‹"는 브라우저 기록이 아니라 아래 표의 위 화면으로 간다. 홈과 로그인 콜백·프로필 설정에는 없다. 없는 주소(404)에서는 `/`로 간다.
 
   | 화면 | 위 화면 |
   |---|---|
@@ -19,12 +19,14 @@
   | `/cards/:id` | `/cards` |
   | `/cards/:id/edit` | `/cards/:id` |
   | `/groups/new`, `/groups/:groupId` | `/me` |
-  | `/groups/:groupId/members/:userId`, `/groups/:groupId/gifts/:boxId/edit`, `/groups/:groupId/open` | `/groups/:groupId` |
-  | `/groups/:groupId/gifts/new?to=:userId` | `/groups/:groupId/members/:userId` (`to`가 없으면 `/groups/:groupId`) |
+  | `/groups/:groupId/members/:userId`, `/groups/:groupId/open` | `/groups/:groupId` |
+  | `/groups/:groupId/gifts/new?to=:userId`, `/groups/:groupId/gifts/:boxId/edit?to=:userId` | `/groups/:groupId/members/:userId` (`to`가 없으면 `/groups/:groupId`) |
   | `/credits` | `/me` |
 
-- 상단 둘째 줄: 두 칸 탭 "공개 트리"(`/`)와 "비공개 그룹". "비공개 그룹"은 누를 때 내 그룹을 세어 0개면 `/groups/new`, 1개면 그 그룹, 여럿이면 `/me`로 간다(이전 "내 그룹" 버튼과 같다). 불러오지 못하면 "다시 시도"로 바뀐다.
-- 지금 화면이 속한 공간의 탭이 켜진다: `/`, `/cards…`는 공개 트리, `/groups…`, `/g/…`는 비공개 그룹. 마이페이지·로그인은 둘 다 꺼진다.
+- 상단 둘째 줄: 두 칸 탭 "공개 트리"(`/`)와 "비공개 그룹". "비공개 그룹"은 누를 때 내 그룹을 세어 0개면 `/groups/new`, 1개면 그 그룹, 여럿이면 `/me`로 간다(이전 "내 그룹" 버튼과 같다). 로그인하지 않았으면 `/login?returnTo=지금 화면`으로 가서, 로그인 뒤 지금 화면으로 돌아온다. 불러오지 못하면 "다시 시도"로 바뀐다.
+- 지금 화면이 속한 공간의 탭이 켜진다: `/`, `/cards`, `/cards/…`는 공개 트리, `/groups/…`, `/g/…`는 비공개 그룹(첫 경로 조각이 정확히 같을 때만, `/cardsXYZ`는 아니다). 마이페이지·로그인은 둘 다 꺼진다. 켜진 탭은 `aria-current="true"`이고, "공개 트리"는 `/`에 있을 때만 `aria-current="page"`다.
+- 받는 사람 집에서 연 선물 수정 링크에는 `?to=받는 사람`이 붙어, "‹"(취소)와 저장이 같은 집으로 간다. `to`는 주소에 넣을 때 인코딩한다.
+- "‹", "마이", 두 탭은 누르는 영역이 44px 이상이다.
 - 화면마다 있던 작은 "‹ 그룹 홈", "‹ 그룹 이름", "‹ ○○님의 집" 링크와 카드 보기의 "✕"는 상단 "‹"로 대신한다.
 
 ## 직접 확인
