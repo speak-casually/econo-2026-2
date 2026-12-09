@@ -11,8 +11,8 @@
 **Spec:** `docs/superpowers/specs/2026-12-06-group-plaza-design.md` (브랜치 `feat/be-18-gift-realtime`)
 
 **Worktrees:**
-- BE: `/home/jin0jjangjjang/econo-2026-2/.claude/worktrees/be-18` (브랜치 `feat/be-18-gift-realtime`, BE-17 위)
-- FE: `/home/jin0jjangjjang/econo-2026-2/.claude/worktrees/fe-20` (브랜치 `feat/fe-20-group-plaza`, FE-19 위). FE 브랜치에는 BE-18 마이그레이션이 없으므로 새 테이블·RPC는 `src/lib/pending.ts`의 Pending 타입으로 다룬다(기존 패턴).
+- BE: `.claude/worktrees/be-18` (브랜치 `feat/be-18-gift-realtime`, BE-17 위)
+- FE: `.claude/worktrees/fe-20` (브랜치 `feat/fe-20-group-plaza`, FE-19 위). FE 브랜치에는 BE-18 마이그레이션이 없으므로 새 테이블·RPC는 `src/lib/pending.ts`의 Pending 타입으로 다룬다(기존 패턴).
 
 ## Global Constraints
 
