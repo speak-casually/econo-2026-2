@@ -141,7 +141,7 @@ function TagFace({ template }: { template: string }) {
   return image ? <img src={image} alt="" className="size-full object-cover" /> : <span aria-hidden="true">{emoji}</span>
 }
 
-function Tree({ cards }: { cards: TreeCard[] }) {
+export function Tree({ cards }: { cards: TreeCard[] }) {
   if (cards.length === 0)
     return <p className={`flex ${TREE.aspect} w-full items-center justify-center text-center text-subtle`}>아직 걸린 카드가 없어요. 첫 카드를 걸어 보세요</p>
   return (
