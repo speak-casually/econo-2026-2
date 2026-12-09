@@ -1,6 +1,6 @@
 -- BE-18 그룹 트리 꾸미기 저장
 begin;
-select plan(14);
+select plan(19);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local'),
@@ -19,8 +19,10 @@ insert into public.group_members (group_id, user_id) values
 
 select ok(exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'group_trees'),
           'group_trees is published');
--- DELETE 이벤트는 기본키만 싣고 RLS 없이 모든 구독자에게 간다: 기본키에 그룹·사람이 들어 있으면 멤버십이 샌다.
+-- DELETE 이벤트는 기본키만 싣고 RLS 없이 필터 없는 구독자 모두에게 간다: 기본키에 그룹·사람이 들어 있으면 멤버십이 샌다.
 select col_is_pk('public', 'group_trees', 'id', 'primary key is a bare id, so DELETE events carry no membership');
+select table_privs_are('public', 'group_trees', 'authenticated', array['SELECT'], 'authenticated may only select');
+select table_privs_are('public', 'group_trees', 'anon', array['SELECT'], 'anon may only select');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
@@ -40,7 +42,8 @@ select throws_ok($$select public.save_group_tree('20000000-0000-0000-0000-000000
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select throws_ok($$insert into public.group_trees (group_id, user_id) values ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a')$$,
   '42501', null, 'direct insert denied');
-select lives_ok($$update public.group_trees set star = 'x'$$, 'direct update touches no rows');
+select throws_ok($$truncate public.group_trees$$, '42501', null, 'truncate denied');
+select throws_ok($$update public.group_trees set star = 'x'$$, '42501', null, 'direct update denied');
 select is((select star from public.group_trees where user_id = '00000000-0000-0000-0000-00000000000a'), 'gold', 'direct update changed nothing');
 
 -- invalid_tree 표 구동
@@ -54,7 +57,9 @@ insert into bad values
   ('{"ornaments":[{"id":"a","x":0.5}]}'),
   ('{"ornaments":[{"id":"a","x":0.5,"y":0.5,"z":1}]}'),
   (jsonb_build_object('star', repeat('s', 41))),
-  (jsonb_build_object('ornaments', jsonb_build_array(jsonb_build_object('id', repeat('i', 41), 'x', 0.5, 'y', 0.5))));
+  (jsonb_build_object('ornaments', jsonb_build_array(jsonb_build_object('id', repeat('i', 41), 'x', 0.5, 'y', 0.5)))),
+  ('{"star":""}'), ('{"star":"   "}'), ('{"star":"gold","extra":1}'), ('{"star":"Gold!"}'),
+  ('{"ornaments":[{"id":"a b","x":0.5,"y":0.5}]}');
 create temp table bad_result (n int);
 grant all on bad_result to authenticated;
 do $$
@@ -68,10 +73,21 @@ begin
     end;
   end loop;
 end $$;
-select is((select count(*)::int from bad_result), 10, 'all bad trees raise invalid_tree');
+select is((select count(*)::int from bad_result), 15, 'all bad trees raise invalid_tree');
 
 select public.save_group_tree('20000000-0000-0000-0000-000000000001', '{"star":null,"ornaments":[]}');
 select is((select (star is null)::text || count(*) from public.group_trees where user_id = '00000000-0000-0000-0000-00000000000a' group by star), 'true1', 'second save keeps one row, last value');
+
+-- 트리 저장 횟수는 선물 저장(place_gift·update_gift)과 따로 센다. 위에서 2번 저장했다.
+do $$ begin
+  for i in 1..8 loop
+    perform public.save_group_tree('20000000-0000-0000-0000-000000000001', '{"star":"star-gold"}');
+  end loop;
+end $$;
+select throws_ok($$select public.save_group_tree('20000000-0000-0000-0000-000000000001', '{}')$$,
+  'P0001', 'rate_limited', '11th tree save in a minute is limited');
+select lives_ok($$select public.place_gift('20000000-0000-0000-0000-000000000001', 'designated', '00000000-0000-0000-0000-00000000000b',
+  '{"box_color":"red","ribbon_color":"none","letter":"트리와 따로"}')$$, 'tree saves do not use up the gift save limit');
 
 reset role;
 delete from public.group_members
