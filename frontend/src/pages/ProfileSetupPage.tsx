@@ -9,18 +9,21 @@ import {
   PHOTO_FAILED_MESSAGE,
   profileSaveFailure,
   removeAvatar,
-  signupClosed,
   uploadAvatar,
   validateNickname,
 } from '../features/profile/profile'
 import { AvatarField, NicknameField } from '../features/profile/ProfileFields'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
+import { useCountdown } from '../lib/countdown'
 import { resizeImage } from '../lib/image'
 import { safeReturnTo } from '../lib/returnTo'
 import { fetchAppConfig } from '../lib/time'
 
 // path is set once uploaded, so a retry after a failed save does not upload the same photo twice.
 type Photo = { blob: Blob; url: string; path: string | null }
+
+// Stand-in target while the open time loads or cannot be read: already passed, so the form shows.
+const OPEN_UNKNOWN = new Date(0)
 
 type Submit =
   | { status: 'idle' }
@@ -46,27 +49,30 @@ export function ProfileSetupPage() {
   useEffect(() => (photoUrl ? () => URL.revokeObjectURL(photoUrl) : undefined), [photoUrl])
 
   const isAdmin = session?.user.app_metadata.role === 'admin'
-  // null until the open time is known. If it cannot be read the form shows; the server refuses a save before the open.
-  const [closed, setClosed] = useState<boolean | null>(null)
+  // complete_profile and the avatar upload refuse everyone but admins until service_open_at (BE-01).
+  // undefined until the open time is known. If it cannot be read the form shows; the server refuses a save before the open.
+  const [openAt, setOpenAt] = useState<Date | undefined>()
   useEffect(() => {
     let stale = false
     fetchAppConfig().then(
-      (config) => !stale && setClosed(signupClosed(new Date(), config.serviceOpenAt, isAdmin)),
+      (config) => !stale && setOpenAt(config.serviceOpenAt),
       (e: unknown) => {
         console.error('app config load failed', e)
-        if (!stale) setClosed(false)
+        if (!stale) setOpenAt(OPEN_UNKNOWN)
       },
     )
     return () => {
       stale = true
     }
-  }, [isAdmin])
+  }, [])
+  // Ticks while closed, so a page left open past the open time shows the form without a reload.
+  const opened = useCountdown(openAt ?? OPEN_UNKNOWN).done
 
   // RequireAuth guarantees a session; a finished profile has nothing to set up.
   if (!session) return null
   if (profile) return <Navigate to={returnTo} replace />
-  if (closed === null) return null
-  if (closed)
+  if (!openAt) return null
+  if (!isAdmin && !opened)
     return (
       <main className="flex flex-col items-center gap-4 px-4 py-16 text-center">
         <h1 className="text-xl font-semibold">12/21에 열려요</h1>

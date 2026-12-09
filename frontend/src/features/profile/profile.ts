@@ -30,9 +30,6 @@ export function profileSaveFailure(e: unknown): 'deadline_passed' | 'nickname_re
   return code === 'deadline_passed' || code === 'nickname_reserved' ? code : 'failed'
 }
 
-// complete_profile and the avatar upload refuse everyone but admins until service_open_at (BE-01).
-export const signupClosed = (now: Date, serviceOpenAt: Date, isAdmin: boolean): boolean => !isAdmin && now < serviceOpenAt
-
 // RLS hides rows I may not update, so single() turns an update that matched nothing into an error.
 export async function updateProfile(userId: string, nickname: string, avatarPath: string | null): Promise<void> {
   const { error } = await supabase

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { profileSaveFailure, removeAvatar, signupClosed, validateNickname } from './profile'
+import { profileSaveFailure, removeAvatar, validateNickname } from './profile'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), storage: { from: vi.fn() } } }))
 
@@ -50,12 +50,4 @@ test('a nickname change the deadline trigger refused is told apart from other fa
 
 test('the reserved nickname is told apart so the user is not asked to retry', () => {
   expect(profileSaveFailure({ code: 'P0001', message: 'nickname_reserved' })).toBe('nickname_reserved')
-})
-
-test('profile setup is closed to everyone but admins until the service opens', () => {
-  const openAt = new Date('2026-12-21T00:00:00+09:00')
-  const before = new Date(openAt.getTime() - 1)
-  expect(signupClosed(before, openAt, false)).toBe(true)
-  expect(signupClosed(before, openAt, true)).toBe(false)
-  expect(signupClosed(openAt, openAt, false)).toBe(false)
 })
