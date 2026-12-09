@@ -1,6 +1,6 @@
 -- BE-17 선물상자 만들기 6단계: 크기·면 그림·위치(겉), 편지지 그림·배치(속)
 begin;
-select plan(27);
+select plan(34);
 
 -- a 보내는 사람, b 받는 사람, c 같은 그룹
 insert into auth.users (id, email) values
@@ -37,13 +37,19 @@ insert into bad values
   ('size 79', '{"size":{"w":79,"d":120,"h":100}}', null, '23514'),
   ('size 201', '{"size":{"w":150,"d":201,"h":100}}', null, '23514'),
   ('size huge', '{"size":{"w":150,"d":120,"h":99999}}', null, '23514'),
+  ('size int overflow', '{"size":{"w":3000000000,"d":120,"h":100}}', null, '23514'),
+  ('size negative overflow', '{"size":{"w":150,"d":-3e9,"h":100}}', null, '23514'),
+  ('size 1e400', '{"size":{"w":150,"d":120,"h":1e400}}', null, '23514'),
   ('size non-integer', '{"size":{"w":150.5,"d":120,"h":100}}', 'invalid_gift_box', 'P0001'),
   ('size missing key', '{"size":{"w":150,"d":120}}', 'invalid_gift_box', 'P0001'),
   ('size string', '{"size":"big"}', 'invalid_gift_box', 'P0001'),
-  ('faces bad key', '{"faces":{"bottom":"00000000-0000-0000-0000-00000000000a/f.png"}}', 'invalid_gift_box', 'P0001'),
+  ('faces bad key', '{"faces":{"bottom":"11111111-1111-4111-8111-111111111111.png"}}', 'invalid_gift_box', 'P0001'),
   ('faces non-string', '{"faces":{"front":5}}', 'invalid_gift_box', 'P0001'),
   ('faces array', '{"faces":["x"]}', 'invalid_gift_box', 'P0001'),
   ('faces other folder', '{"faces":{"front":"00000000-0000-0000-0000-00000000000b/f.png"}}', 'invalid_photo_path', 'P0001'),
+  ('faces own folder', '{"faces":{"front":"00000000-0000-0000-0000-00000000000a/11111111-1111-4111-8111-111111111111.png"}}', 'invalid_photo_path', 'P0001'),
+  ('faces not png', '{"faces":{"front":"11111111-1111-4111-8111-111111111111.jpg"}}', 'invalid_photo_path', 'P0001'),
+  ('faces not uuid', '{"faces":{"front":"f.png"}}', 'invalid_photo_path', 'P0001'),
   ('faces dot-dot', '{"faces":{"top":"00000000-0000-0000-0000-00000000000a/../x.png"}}', 'invalid_photo_path', 'P0001'),
   ('spot half null', '{"spot":{"x":0.5,"y":null}}', 'invalid_gift_box', 'P0001'),
   ('spot missing y', '{"spot":{"x":0.5}}', 'invalid_gift_box', 'P0001'),
@@ -53,7 +59,7 @@ insert into bad values
   ('layout array', '{"layout":[1]}', 'invalid_gift_box', 'P0001'),
   ('layout string', '{"layout":"x"}', 'invalid_gift_box', 'P0001'),
   ('layout over 8KB', jsonb_build_object('layout', jsonb_build_object('pad', (select string_agg(md5(i::text), '') from generate_series(1, 400) i))), null, '23514');
-select is((select count(*)::int from bad), 19, 'bad cases prepared');
+select is((select count(*)::int from bad), 25, 'bad cases prepared');
 
 do $$
 declare r record;
@@ -77,18 +83,29 @@ select is((select count(*)::int from public.gift_boxes where recipient_id = '000
 select lives_ok($$ select public.update_gift(current_setting('test.box')::uuid,
   '{"box_color":"blue","ribbon_color":"gold","letter":"편지",
     "size":{"w":200,"d":80,"h":90},
-    "faces":{"front":"00000000-0000-0000-0000-00000000000a/f1.png","top":"00000000-0000-0000-0000-00000000000a/f2.png"},
+    "faces":{"front":"11111111-1111-4111-8111-111111111111.png","top":"22222222-2222-4222-8222-222222222222.png"},
     "spot":{"x":0.62,"y":0.9},
     "letter_drawing_path":"00000000-0000-0000-0000-00000000000a/l.png",
     "layout":{"letter":{"paper":"snow","x":0.3},"photos":[],"record":null}}') $$, 'update stores new fields');
 select is((select (size_w, size_d, size_h, spot_x, spot_y)::text from public.gift_boxes where id = current_setting('test.box')::uuid),
           '(200,80,90,0.62,0.9)', 'size and spot stored');
 select is((select faces from public.gift_boxes where id = current_setting('test.box')::uuid),
-          '{"front":"00000000-0000-0000-0000-00000000000a/f1.png","top":"00000000-0000-0000-0000-00000000000a/f2.png"}'::jsonb, 'faces stored');
+          '{"front":"11111111-1111-4111-8111-111111111111.png","top":"22222222-2222-4222-8222-222222222222.png"}'::jsonb, 'faces stored');
+-- 같은 그룹 c가 겉을 읽어도 면 그림 경로에서 보낸 사람을 알 수 없다
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
+select is((select faces ->> 'front' from public.gift_boxes where id = current_setting('test.box')::uuid),
+          '11111111-1111-4111-8111-111111111111.png', 'other member reads faces without sender id');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select is((select layout -> 'letter' ->> 'paper' from public.gift_box_contents where box_id = current_setting('test.box')::uuid), 'snow', 'layout stored');
 select throws_ok($$ select public.place_gift('20000000-0000-0000-0000-000000000001', 'manito', null,
   '{"box_color":"red","ribbon_color":"gold","letter_drawing_path":"00000000-0000-0000-0000-00000000000a/l.png"}') $$,
   'P0001', 'empty_contents', 'letter drawing alone is not contents');
+
+-- 범위 안의 아주 작은 spot은 real로 저장된다
+select lives_ok($$ select public.update_gift(current_setting('test.box')::uuid,
+  '{"box_color":"blue","ribbon_color":"gold","letter":"작은 값","spot":{"x":1e-50,"y":0.123456789}}') $$, 'tiny spot accepted');
+select is((select (spot_x, spot_y)::text from public.gift_boxes where id = current_setting('test.box')::uuid),
+          '(0,0.1235)', 'spot rounded to 4 decimals');
 
 -- 경계값과 null 생략 ---------------------------------------------------------------------
 select lives_ok($$ select public.update_gift(current_setting('test.box')::uuid,
@@ -100,7 +117,7 @@ select is((select (size_w, size_d, spot_x, spot_y, faces)::text from public.gift
 -- 수정에서 생략하면 기본값으로 -------------------------------------------------------------
 select public.update_gift(current_setting('test.box')::uuid,
   '{"box_color":"blue","ribbon_color":"gold","letter":"처음 상태",
-    "size":{"w":200,"d":80,"h":90},"faces":{"front":"00000000-0000-0000-0000-00000000000a/f1.png"},"spot":{"x":0.1,"y":0.2},
+    "size":{"w":200,"d":80,"h":90},"faces":{"front":"11111111-1111-4111-8111-111111111111.png"},"spot":{"x":0.1,"y":0.2},
     "letter_drawing_path":"00000000-0000-0000-0000-00000000000a/l.png","layout":{"a":1}}');
 select public.update_gift(current_setting('test.box')::uuid, '{"box_color":"blue","ribbon_color":"gold","letter":"생략"}');
 select is((select (size_w, size_d, size_h, faces, spot_x, spot_y)::text from public.gift_boxes where id = current_setting('test.box')::uuid),
@@ -111,7 +128,7 @@ select is((select (letter_drawing_path, layout)::text from public.gift_box_conte
 -- 모두 마니또 입장(_insert_gift_box 직접) 경로도 같은 검사를 쓴다
 reset role;
 select throws_ok($$ select public._insert_gift_box('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'manito', null,
-  '{"box_color":"red","ribbon_color":"gold","letter":"입장","faces":{"front":"00000000-0000-0000-0000-00000000000c/f.png"}}') $$,
+  '{"box_color":"red","ribbon_color":"gold","letter":"입장","faces":{"front":"00000000-0000-0000-0000-00000000000c/11111111-1111-4111-8111-111111111111.png"}}') $$,
   'P0001', 'invalid_photo_path', 'internal insert validates faces too');
 select lives_ok($$ select public._insert_gift_box('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'manito', null,
   '{"box_color":"red","ribbon_color":"gold","letter":"입장","size":{"w":100,"d":100,"h":100},"spot":{"x":0.5,"y":0.5}}') $$,
@@ -125,12 +142,25 @@ select public.update_gift(current_setting('test.box')::uuid,
     "letter_drawing_path":"00000000-0000-0000-0000-00000000000a/l.png","layout":{"letter":{"paper":"line"}}}');
 
 -- 저장소: 면 그림(gift-faces) ----------------------------------------------------------------
-select lives_ok($$ insert into storage.objects (bucket_id, name, owner_id)
-                   values ('gift-faces', '00000000-0000-0000-0000-00000000000a/f1.png', '00000000-0000-0000-0000-00000000000a') $$,
-  'upload face to own folder');
+select lives_ok($$ insert into storage.objects (bucket_id, name, owner_id, metadata)
+                   values ('gift-faces', '11111111-1111-4111-8111-111111111111.png', '00000000-0000-0000-0000-00000000000a', '{"mimetype":"image/png","size":1048576}') $$,
+  'upload face at bucket root');
 select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id)
-                    values ('gift-faces', '00000000-0000-0000-0000-00000000000b/f1.png', '00000000-0000-0000-0000-00000000000a') $$,
-  '42501', null, 'upload face to other folder denied');
+                    values ('gift-faces', '00000000-0000-0000-0000-00000000000a/22222222-2222-4222-8222-222222222222.png', '00000000-0000-0000-0000-00000000000a') $$,
+  '42501', null, 'upload face into a folder denied');
+select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id)
+                    values ('gift-faces', '22222222-2222-4222-8222-222222222222.png', '00000000-0000-0000-0000-00000000000b') $$,
+  '42501', null, 'upload face as someone else denied');
+-- 다른 버킷에서 복사해 온 행(메타데이터가 그대로 온다)도 png·1MB여야 한다
+select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id, metadata)
+                    values ('gift-faces', '22222222-2222-4222-8222-222222222222.png', '00000000-0000-0000-0000-00000000000a', '{"mimetype":"image/jpeg","size":5000000}') $$,
+  '42501', null, 'copied jpeg 5MB face denied');
+select throws_ok($$ update storage.objects set metadata = '{"mimetype":"image/jpeg","size":100}'
+                     where bucket_id = 'gift-faces' and name = '11111111-1111-4111-8111-111111111111.png' $$,
+  '42501', null, 'face replaced with non-png denied');
+select throws_ok($$ update storage.objects set name = '00000000-0000-0000-0000-00000000000a/11111111-1111-4111-8111-111111111111.png'
+                     where bucket_id = 'gift-faces' and name = '11111111-1111-4111-8111-111111111111.png' $$,
+  '42501', null, 'face moved into a folder denied');
 reset role;
 select is((select (public, file_size_limit, allowed_mime_types)::text from storage.buckets where id = 'gift-faces'),
           '(t,1048576,{image/png})', 'gift-faces is public, 1MB, png');
@@ -159,7 +189,7 @@ select is((select count(*)::int from storage.objects where bucket_id = 'gift-pho
 -- 마감 후 면 그림 올리기 거부 ---------------------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id)
-                    values ('gift-faces', '00000000-0000-0000-0000-00000000000a/late.png', '00000000-0000-0000-0000-00000000000a') $$,
+                    values ('gift-faces', '33333333-3333-4333-8333-333333333333.png', '00000000-0000-0000-0000-00000000000a') $$,
   '42501', null, 'face upload rejected after deadline');
 
 select * from finish();
