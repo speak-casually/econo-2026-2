@@ -203,13 +203,13 @@ test('an entry box is kept per invite code and once for group create, and comes 
   storeEntryDraft(entryDraftKey('u1', 'ab12cd34'), draft)
   storeEntryDraft(entryDraftKey('u1', null), { ...draft, letter: '만들기' })
 
-  expect(loadEntryDraft(entryDraftKey('u1', 'ab12cd34'))).toEqual(draft)
-  expect(loadEntryDraft(entryDraftKey('u1', null))?.letter).toBe('만들기')
-  expect(loadEntryDraft(entryDraftKey('u1', 'zz99zz99'))).toBeNull()
+  expect(loadEntryDraft(entryDraftKey('u1', 'ab12cd34'), String)).toEqual(draft)
+  expect(loadEntryDraft(entryDraftKey('u1', null), String)?.letter).toBe('만들기')
+  expect(loadEntryDraft(entryDraftKey('u1', 'zz99zz99'), String)).toBeNull()
 
   forgetEntryDraft(entryDraftKey('u1', 'ab12cd34'))
-  expect(loadEntryDraft(entryDraftKey('u1', 'ab12cd34'))).toBeNull()
-  expect(loadEntryDraft(entryDraftKey('u1', null))).not.toBeNull()
+  expect(loadEntryDraft(entryDraftKey('u1', 'ab12cd34'), String)).toBeNull()
+  expect(loadEntryDraft(entryDraftKey('u1', null), String)).not.toBeNull()
 })
 
 test('an entry box is kept per user: another account in the same browser starts fresh, and sign-out drops them all', () => {
@@ -219,8 +219,8 @@ test('an entry box is kept per user: another account in the same browser starts 
   storeEntryDraft(entryDraftKey('u1', null), { ...emptyDraft(), letter: 'A의 만들기' })
   storage.entries.set('other', 'kept')
 
-  expect(loadEntryDraft(entryDraftKey('u2', 'ab12cd34'))).toBeNull()
-  expect(loadEntryDraft(entryDraftKey('u2', null))).toBeNull()
+  expect(loadEntryDraft(entryDraftKey('u2', 'ab12cd34'), String)).toBeNull()
+  expect(loadEntryDraft(entryDraftKey('u2', null), String)).toBeNull()
 
   forgetAllEntryDrafts()
   expect([...storage.entries.keys()]).toEqual(['other'])
@@ -230,9 +230,9 @@ test('a stored entry box in another shape, or storage that throws, gives a fresh
   const storage = memoryStorage()
   vi.stubGlobal('localStorage', storage)
   storage.entries.set(entryDraftKey('u1', null), '{"box":{"box_color":1}}')
-  expect(loadEntryDraft(entryDraftKey('u1', null))).toBeNull()
+  expect(loadEntryDraft(entryDraftKey('u1', null), String)).toBeNull()
   storage.entries.set(entryDraftKey('u1', null), 'not json')
-  expect(loadEntryDraft(entryDraftKey('u1', null))).toBeNull()
+  expect(loadEntryDraft(entryDraftKey('u1', null), String)).toBeNull()
 
   vi.stubGlobal('localStorage', {
     getItem() {
@@ -246,7 +246,7 @@ test('a stored entry box in another shape, or storage that throws, gives a fresh
     },
   })
   expect(() => storeEntryDraft(entryDraftKey('u1', null), emptyDraft())).not.toThrow()
-  expect(loadEntryDraft(entryDraftKey('u1', null))).toBeNull()
+  expect(loadEntryDraft(entryDraftKey('u1', null), String)).toBeNull()
   expect(() => forgetEntryDraft(entryDraftKey('u1', null))).not.toThrow()
 })
 
@@ -367,6 +367,10 @@ test('starting uploads takes every unsent drawing, failed ones again, once', () 
   expect(started.draft.letterDrawing?.status).toBe('uploading')
   // Sent already: nothing left to send the second time.
   expect(startUploads(started.draft).todo).toEqual([])
+  // Moving between steps sends the faces only; the letter's drawing waits for the save.
+  const faces = startUploads(d, false)
+  expect(faces.todo.map((t) => t.id).sort()).toEqual(['front', 'top'])
+  expect(faces.draft.letterDrawing?.status).toBe('pending')
 })
 
 test('finished uploads fill in their paths, failures can be retried, and a drawing redrawn meanwhile is not overwritten', () => {
@@ -422,8 +426,17 @@ test('an entry box with drawings keeps only the uploaded ones across a reload', 
     spot: { x: 0.3, y: 0.5 },
   })
   storeEntryDraft(entryDraftKey('u1', null), d)
-  const back = loadEntryDraft(entryDraftKey('u1', null))
+  const back = loadEntryDraft(entryDraftKey('u1', null), String)
   expect(Object.keys(back?.faces ?? {})).toEqual(['front'])
   expect(back?.size).toEqual({ w: 100, d: 100, h: 100 })
   expect(back?.spot).toEqual({ x: 0.3, y: 0.5 })
+})
+
+test('an entry box reloaded from storage still shows its face drawings', () => {
+  vi.stubGlobal('localStorage', memoryStorage())
+  const key = entryDraftKey('u1', null)
+  storeEntryDraft(key, { ...emptyDraft(), letter: '편지', faces: { front: { status: 'ready', path: 'f.png', url: 'https://x/f.png' } } })
+  const loaded = loadEntryDraft(key, (path) => `https://files/gift-faces/${path}`)
+  expect(loaded && draftArt(loaded).faces).toEqual({ front: 'https://files/gift-faces/f.png' })
+  expect(loaded && toGiftBoxInput(loaded).faces).toEqual({ front: 'f.png' })
 })

@@ -6,7 +6,7 @@ import { countChars } from '../../lib/text'
 import type { BoxLook, Member } from '../group/home'
 import { useNotifySheet, type NotifyPrompt } from '../notify/notify'
 import { CopyLetter } from '../tree/CopyLetter'
-import { deleteGift, placeGift, updateGift, uploadGiftDrawing } from './api'
+import { deleteGift, giftFaceUrl, placeGift, updateGift, uploadGiftDrawing } from './api'
 import { forgetDrawing } from './drawings'
 import {
   applyUploads,
@@ -37,7 +37,7 @@ import { LidStep } from './steps/LidStep'
 import { PlaceStep } from './steps/PlaceStep'
 import { SizeStep } from './steps/SizeStep'
 import { TemplateStep } from './steps/TemplateStep'
-import { canEnter, FIRST_STEP, LAST_STEP, stepAfter, stepBefore, stepIndex, STEPS, stepProblem, type StepId } from './wizard'
+import { canEnter, enterStep, FIRST_STEP, LAST_STEP, stepAfter, stepBefore, stepIndex, STEPS, stepProblem, type StepId } from './wizard'
 
 // new and edit save through BE-07's RPCs and return to the group. entry is the all-manito box made before
 // create_group or join_group: submit runs that call with the box and moves on, and throws to keep the user here.
@@ -102,7 +102,7 @@ export function GiftForm({
   const location = useLocation()
   const openNotifySheet = useNotifySheet()
   const userId = useAuth().session?.user.id ?? ''
-  const [draft, setDraft] = useState(() => (mode.kind === 'entry' && loadEntryDraft(mode.draftKey)) || initial)
+  const [draft, setDraft] = useState(() => (mode.kind === 'entry' && loadEntryDraft(mode.draftKey, giftFaceUrl)) || initial)
   const [kind, setKind] = useState(initialKind)
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
   // The save was started on the last step, so a box that comes back from Kakao's consent screen lands there.
@@ -152,10 +152,11 @@ export function GiftForm({
 
   // Sends every drawing not yet stored, a failed one again, and resolves to the draft with their paths, or null if
   // any would not go. A drawing is marked uploading at once so the screen shows it, and so a second call skips it.
-  async function uploadDrawings(current: GiftDraft): Promise<GiftDraft | null> {
-    const { todo } = startUploads(current)
+  // withLetter false keeps the letter's drawing back until the save.
+  async function uploadDrawings(current: GiftDraft, withLetter = true): Promise<GiftDraft | null> {
+    const { todo } = startUploads(current, withLetter)
     if (todo.length === 0) return current
-    setDraft((d) => startUploads(d).draft)
+    setDraft((d) => startUploads(d, withLetter).draft)
     const results = await Promise.all(
       todo.map(async ({ id, slot }) => {
         try {
@@ -167,15 +168,16 @@ export function GiftForm({
       }),
     )
     setDraft((d) => applyUploads(d, results))
-    return results.every((r) => r.path) ? applyUploads(startUploads(current).draft, results) : null
+    return results.every((r) => r.path) ? applyUploads(startUploads(current, withLetter).draft, results) : null
   }
 
   function go(next: StepId) {
     if (next === step || !canEnter(next, draft)) return
     setStep(next)
+    setDraft((d) => enterStep(next, d))
     setSubmit({ status: 'idle' })
-    // Drawings go up when their step is left, so a failure shows before the last button is pressed.
-    void uploadDrawings(draft)
+    // Face drawings go up when their step is left, so a failure shows before the last button is pressed.
+    void uploadDrawings(draft, false)
   }
 
   async function save() {
@@ -299,7 +301,7 @@ export function GiftForm({
           <div inert={busy} className="flex flex-col gap-4">
             {step === 'template' && <TemplateStep {...stepProps} />}
             {step === 'size' && <SizeStep {...stepProps} />}
-            {step === 'faces' && <FaceStep {...stepProps} retry={() => void uploadDrawings(draft)} />}
+            {step === 'faces' && <FaceStep {...stepProps} retry={() => void uploadDrawings(draft, false)} />}
             {step === 'fill' && <FillStep draft={draft} edit={edit} userId={userId} allowPhotos={allowPhotos} />}
             {step === 'lid' && <LidStep {...stepProps} />}
             {step === 'place' && <PlaceStep {...stepProps} owner={floorOwner?.nickname ?? null} neighbors={floorOwner && mode.kind !== 'entry' ? mode.neighbors : []} />}

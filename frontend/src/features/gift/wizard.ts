@@ -1,3 +1,4 @@
+import { DEFAULT_SPOT } from './boxShape'
 import { draftProblem, type DraftProblem, type GiftDraft } from './gift'
 
 // The six steps of making a box, in order. The form holds one step id and everything else follows from this table.
@@ -36,3 +37,8 @@ export function stepAfter(step: StepId, draft: GiftDraft): StepId {
   if (stepProblem(step, draft)) return step
   return STEPS[Math.min(STEPS.length - 1, stepIndex(step) + 1)].id
 }
+
+// Step 6 shows a box with no spot at DEFAULT_SPOT, so entering it puts the box there: it lands where it was seen,
+// not on a free spot the house would pick.
+export const enterStep = (step: StepId, draft: GiftDraft): GiftDraft =>
+  step === 'place' && !draft.spot ? { ...draft, spot: DEFAULT_SPOT } : draft

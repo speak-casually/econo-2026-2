@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { draftFrom, emptyDraft, type GiftBoxInput, type GiftDraft, type GiftPhoto } from './gift'
-import { canEnter, FIRST_STEP, LAST_STEP, reachableStep, stepAfter, stepBefore, stepIndex, STEPS, stepProblem } from './wizard'
+import { DEFAULT_SPOT } from './boxShape'
+import { canEnter, enterStep, FIRST_STEP, LAST_STEP, reachableStep, stepAfter, stepBefore, stepIndex, STEPS, stepProblem } from './wizard'
 
 const letter = (): GiftDraft => ({ ...emptyDraft(), letter: '메리 크리스마스' })
 
@@ -65,4 +66,11 @@ test('a stored box with something inside starts out able to reach every step', (
     youtube_id: null,
   }
   expect(reachableStep(draftFrom(stored))).toBe('place')
+})
+
+test('a box with no spot gets the spot step 6 shows it at, so it lands where it was seen', () => {
+  expect(enterStep('place', letter()).spot).toEqual(DEFAULT_SPOT)
+  const moved = { ...letter(), spot: { x: 0.3, y: 0.9 } }
+  expect(enterStep('place', moved)).toBe(moved)
+  expect(enterStep('lid', letter()).spot).toBeNull()
 })
