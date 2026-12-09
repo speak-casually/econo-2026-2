@@ -15,23 +15,31 @@ export const moundScale = (buried: number): number => Math.min(1, Math.sqrt(buri
 // 트리 아래 영역 폭(약 600px)에 맞춰, 기본 상자(150x120)는 같은 자리면 겹치고 0.3 떨어지면 안 겹친다.
 const OVERLAP_K = 0.0017
 
+// 세 층까지만 쌓는다(0, 1, 2층). 그 위로 오는 상자는 세 번째 층과 같은 높이에 겹쳐 보인다.
+const TOP_LAYER = 2
+
 export function stackLifts(boxes: readonly { spot: Spot; size: BoxSize }[]): number[] {
   const lifts: number[] = []
+  const layers: number[] = []
   boxes.forEach((b, i) => {
     let lift = 0
-    let tallest = 0
+    let layer = 0
     for (let j = 0; j < i; j++) {
       const o = boxes[j]
       const overlaps =
         Math.abs(b.spot.x - o.spot.x) < ((b.size.w + o.size.w) / 2) * OVERLAP_K &&
         Math.abs(b.spot.y - o.spot.y) < ((b.size.d + o.size.d) / 2) * OVERLAP_K
-      if (overlaps) {
+      if (!overlaps) continue
+      if (layers[j] < TOP_LAYER) {
+        layer = Math.max(layer, layers[j] + 1)
         lift = Math.max(lift, lifts[j] + o.size.h)
-        tallest = Math.max(tallest, o.size.h)
+      } else {
+        layer = TOP_LAYER
+        lift = Math.max(lift, lifts[j])
       }
     }
-    // 세 층까지만 쌓는다. 그 위로 오는 상자는 세 번째 층에 걸쳐 겹쳐 보인다.
-    lifts.push(Math.min(lift, 2 * tallest))
+    lifts.push(lift)
+    layers.push(layer)
   })
   return lifts
 }
