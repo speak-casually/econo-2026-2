@@ -109,7 +109,7 @@ RPC를 거치지 않고 `supabase.from(...)`이나 `supabase.storage`로 바로 
 | Storage `avatars` (공개) | 누구나 | - | 본인 폴더(`{user_id}/`)에 올리기·지우기 | [BE-01](BE-01-foundation.md) |
 | Storage `card-images` (공개, P1) | 누구나 | 올리기는 걸기 마감 전 | 본인 폴더에 올리기. 지우기는 언제든 | [BE-15](BE-15-card-images.md) |
 | Storage `gift-photos` (비공개) | 올린 본인, 개봉 후 받는 사람(사진·편지지 그림) | 올리기·바꾸기·지우기는 마감 전 | 본인 폴더에 올리기·바꾸기·지우기 | [BE-07](BE-07-gift-write.md), [BE-17](BE-17-gift-box-flow.md) |
-| Storage `gift-faces` (공개) | 누구나(경로는 멤버만 아는 `gift_boxes.faces`에 있다) | 올리기·바꾸기·지우기는 마감 전 | 본인 폴더에 올리기·바꾸기·지우기 | [BE-17](BE-17-gift-box-flow.md) |
+| Storage `gift-faces` (공개) | 누구나(경로는 멤버만 아는 `gift_boxes.faces`에 있다) | 올리기·바꾸기·지우기는 마감 전 | 최상위 `{uuid}.png`, 본인이 올린 객체(`owner_id`)만 올리기·바꾸기·지우기 | [BE-17](BE-17-gift-box-flow.md) |
 
 클라이언트가 접근하지 않는 테이블: `banned_words`, `kakao_tokens`, `notification_logs`.
 
@@ -164,7 +164,7 @@ supabase.storage.from('gift-photos').createSignedUrl(path, 3600)
   "youtube_id": "E8gmARGvPlI",
 
   "size": { "w": 150, "d": 120, "h": 100 },
-  "faces": { "front": "<내 user id>/<uuid>.png" },
+  "faces": { "front": "<uuid>.png" },
   "spot": { "x": 0.62, "y": 0.9 },
   "letter_drawing_path": "<내 user id>/<uuid>.png",
   "layout": { "letter": {}, "photos": [], "record": null }
@@ -178,9 +178,9 @@ supabase.storage.from('gift-photos').createSignedUrl(path, 3600)
 | 필드 | 기본값 | 규칙 |
 |---|---|---|
 | `size` | `{w:150, d:120, h:100}` | 세 값 모두 정수, 각 80~200 |
-| `faces` | `{}` | 키는 `front`·`right`·`back`·`left`·`top` 중 일부, 값은 `gift-faces` 경로 `<내 user id>/<파일명>` |
+| `faces` | `{}` | 키는 `front`·`right`·`back`·`left`·`top` 중 일부, 값은 `gift-faces` 경로 `<uuid>.png`(폴더 없음. 보낸 사람이 드러나지 않게) |
 | `spot` | `null`(자동 배치) | `x`·`y` 모두 숫자, 각 0~1 |
 | `letter_drawing_path` | `null` | `gift-photos` 경로 `<내 user id>/<파일명>`. 편지지 그림만으로는 내용이 되지 않는다 |
 | `layout` | `null` | 객체, 8KB 이하. 안쪽 모양은 프론트가 정한다 |
 
-형식 에러: 상자가 객체가 아니거나 `box_color`·`ribbon_color`가 문자열이 아니면(`null` 포함), `stickers`가 배열도 `null`도 아니면 `invalid_gift_box`. `stickers`·`photo_paths`의 `null`은 `[]`로 본다. `size`·`faces`(객체, 면 이름 키, 문자열 값)·`spot`(둘 다 숫자)·`layout`(객체)의 형식이 틀리면 `invalid_gift_box`. 사진·`faces` 값·`letter_drawing_path`가 문자열이 아니거나 본인 폴더 한 단계가 아니면 `invalid_photo_path`. 범위(크기 80~200, `spot` 0~1, `layout` 8KB)는 `23514`. 길이·개수(편지 1000자, 사진 5장, 스티커 20개)와 YouTube id 형식도 테이블 제약이 `23514`로 막는다.
+형식 에러: 상자가 객체가 아니거나 `box_color`·`ribbon_color`가 문자열이 아니면(`null` 포함), `stickers`가 배열도 `null`도 아니면 `invalid_gift_box`. `stickers`·`photo_paths`의 `null`은 `[]`로 본다. `size`·`faces`(객체, 면 이름 키, 문자열 값)·`spot`(둘 다 숫자)·`layout`(객체)의 형식이 틀리면 `invalid_gift_box`. 사진·`letter_drawing_path`가 문자열이 아니거나 본인 폴더 한 단계가 아니면, `faces` 값이 `<uuid>.png`가 아니면 `invalid_photo_path`. 범위(크기 80~200, `spot` 0~1, `layout` 8KB)는 `23514`. 길이·개수(편지 1000자, 사진 5장, 스티커 20개)와 YouTube id 형식도 테이블 제약이 `23514`로 막는다.
