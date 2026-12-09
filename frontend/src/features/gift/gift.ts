@@ -365,8 +365,11 @@ type Unsent = Extract<GiftDrawing, { blob: Blob }>
 
 // What to send now: every drawing drawn and not yet stored, a failed one again. They are marked uploading in the
 // draft that comes back so the screen shows it and a second call does not send them twice.
-export function startUploads(draft: GiftDraft): { draft: GiftDraft; todo: { id: DrawingId; slot: Unsent }[] } {
-  const todo = drawingsOf(draft).flatMap(({ id, slot }) => (slot.status === 'pending' || slot.status === 'failed' ? [{ id, slot }] : []))
+// withLetter false leaves the letter's drawing for the save; moving between steps sends the faces only.
+export function startUploads(draft: GiftDraft, withLetter = true): { draft: GiftDraft; todo: { id: DrawingId; slot: Unsent }[] } {
+  const todo = drawingsOf(draft).flatMap(({ id, slot }) =>
+    (slot.status === 'pending' || slot.status === 'failed') && (withLetter || id !== 'letter') ? [{ id, slot }] : [],
+  )
   return { todo, draft: todo.reduce((d, { id, slot }) => withDrawing(d, id, { ...slot, status: 'uploading' }), draft) }
 }
 
@@ -473,10 +476,13 @@ export function storeEntryDraft(key: string, draft: GiftDraft): void {
   }
 }
 
-export function loadEntryDraft(key: string): GiftDraft | null {
+// faceUrl shows a stored face drawing (they are public), so the faces drawn before the reload still show.
+export function loadEntryDraft(key: string, faceUrl: (path: string) => string): GiftDraft | null {
   try {
     const entry = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<StoredEntry> | null
-    return isGiftBoxInput(entry?.box) && isMusicMeta(entry.musicMeta) ? draftFrom(entry.box, new Map(), entry.musicMeta) : null
+    if (!isGiftBoxInput(entry?.box) || !isMusicMeta(entry.musicMeta)) return null
+    const faces = Object.values(parseFaces(entry.box.faces)).map((path) => [path, faceUrl(path)] as const)
+    return draftFrom(entry.box, new Map(faces), entry.musicMeta)
   } catch {
     return null
   }

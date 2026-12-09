@@ -21,20 +21,22 @@ export type OpenedGift = {
 
 // An opened gift as the draft its sender laid out, so the tray draws as packed. A gift with no stored layout still
 // comes out whole: letter, photos and song each lie in a free place. previews maps the signed photo and letter
-// drawing paths to URLs; the box's own look is the one on the received list.
+// drawing paths to URLs; the box's own look is the one on the received list, whose faces are URLs already.
 export const openedDraft = (gift: OpenedGift, art: BoxArt, previews: ReadonlyMap<string, string>, songTitle: string | null): GiftDraft =>
   draftFrom(
     {
       box_color: art.boxColor,
       ribbon_color: art.ribbonColor,
       stickers: art.stickers,
+      size: art.size,
+      faces: art.faces,
       letter: gift.letter,
       photo_paths: gift.photoPaths,
       youtube_id: gift.youtubeId,
       letter_drawing_path: gift.letterDrawingPath,
       layout: gift.layout,
     },
-    previews,
+    new Map([...previews, ...Object.values(art.faces).map((url) => [url, url] as const)]),
     songTitle ? { title: songTitle, author: '' } : null,
   )
 

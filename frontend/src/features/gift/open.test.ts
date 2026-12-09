@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { DEFAULT_SIZE } from './boxShape'
-import type { BoxArt } from './gift'
+import { draftArt, type BoxArt } from './gift'
 import { parseLayout } from './layout'
 import { carolOnPlayerState, openedDraft, openFailure, openTitle, replyFailureMessage, validateReply, type OpenedGift } from './open'
 
@@ -81,4 +81,11 @@ test('a stored layout puts things where the sender laid them, the photo frame an
     ['plain', 1],
   ])
   expect(draft.record).toEqual({ color: '#F4A7B9', title: '캐럴', at: { x: 0.45, y: 0.7, r: -3 } })
+})
+
+test('the opened tray keeps the box size and face drawings the sender chose', () => {
+  const art: BoxArt = { ...ART, size: { w: 200, d: 80, h: 80 }, faces: { top: 'https://files/gift-faces/t.png' } }
+  const draft = openedDraft(GIFT, art, new Map(), null)
+  expect(draft.size).toEqual({ w: 200, d: 80, h: 80 })
+  expect(draftArt(draft).faces).toEqual({ top: 'https://files/gift-faces/t.png' })
 })
