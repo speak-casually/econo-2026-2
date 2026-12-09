@@ -41,10 +41,11 @@ export async function uploadGiftPhoto(userId: string, jpeg: Blob): Promise<strin
   return path
 }
 
-// A drawing goes up as a PNG. A face drawing is public by its unguessable path, like a card image; the letter's
-// is in the private photo bucket and is signed like a photo.
+// A drawing goes up as a PNG. A face drawing is public by its unguessable path, like a card image, and sits at the
+// bucket root: the storage owner, not a folder, says whose it is (BE-17). The letter's is in the private photo
+// bucket under my folder and is signed like a photo.
 export async function uploadGiftDrawing(userId: string, id: DrawingId, png: Blob): Promise<string> {
-  const path = `${userId}/${crypto.randomUUID()}.png`
+  const path = id === 'letter' ? `${userId}/${crypto.randomUUID()}.png` : `${crypto.randomUUID()}.png`
   const { error } = await supabase.storage
     .from(id === 'letter' ? 'gift-photos' : 'gift-faces')
     .upload(path, png, { contentType: 'image/png' })
