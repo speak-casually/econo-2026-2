@@ -79,8 +79,8 @@ const oneOf = <T extends string>(options: readonly { id: T }[], value: unknown, 
   options.find((o) => o.id === value)?.id ?? fallback
 
 export const parsePlacement = (json: Record<string, unknown>, fallback: Placement): Placement => ({
-  x: num(json.x, 0, 1, fallback.x),
-  y: num(json.y, 0, 1, fallback.y),
+  x: num(json.x, ...TRAY_BOUNDS.x, fallback.x),
+  y: num(json.y, ...TRAY_BOUNDS.y, fallback.y),
   r: num(json.r, -TILT_MAX, TILT_MAX, fallback.r),
 })
 

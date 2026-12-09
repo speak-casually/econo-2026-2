@@ -147,7 +147,7 @@ test('a friend’s house shows their tree and a link to make a box, or to edit t
   expect(unsent).toContain('선물 상자 만들기')
   expect(unsent).not.toContain('트리 꾸미기')
   const sent = html(<HouseView house={house(friend, 'b1')} me="me" />)
-  expect(sent).toContain('href="/groups/g1/gifts/b1/edit"')
+  expect(sent).toContain('href="/groups/g1/gifts/b1/edit?to=f"')
   expect(sent).toContain('이미 선물을 놓았어요 · 수정하기')
   expect(html(<HouseView house={house(friend, null, 'waiting')} me="me" />)).not.toContain('선물 상자 만들기')
 })

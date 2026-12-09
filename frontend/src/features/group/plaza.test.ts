@@ -38,6 +38,11 @@ describe('stackLifts', () => {
     const lifts = stackLifts(Array.from({ length: 10 }, () => box(0.5, 0.5)))
     expect(Math.max(...lifts)).toBeLessThanOrEqual(200)
   })
+  it('층은 높이가 아니라 개수로 센다: 높은 상자 위로 낮은 상자 다섯 개도 세 층', () => {
+    const lifts = stackLifts([box(0.5, 0.5, 200), ...Array.from({ length: 5 }, () => box(0.5, 0.5, 80))])
+    expect(lifts).toEqual([0, 200, 280, 280, 280, 280])
+    expect(new Set(lifts).size).toBe(3)
+  })
 })
 
 describe('plazaLayout', () => {

@@ -72,7 +72,7 @@ async function loadNewGift(groupId: string, to: string | null, me: string, carri
   const recipient = to === null ? null : (group.members.find((m) => m.userId === to && m.userId !== me) ?? null)
   if (to !== null && !recipient) return { status: 'unavailable', message: '받을 수 없는 사람이에요', back: home }
   const existing = to === null ? myManitoBoxId : findMySentBox(sent, groupId, to)
-  if (existing) return { status: 'redirect', to: `${home}/gifts/${existing}/edit` }
+  if (existing) return { status: 'redirect', to: `${home}/gifts/${existing}/edit${to === null ? '' : `?to=${to}`}` }
   const neighbors = await loadNeighbors(groupId)
   return {
     status: 'ready',

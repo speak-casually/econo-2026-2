@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parseLayout, RECORD_COLORS, RECORD_TITLE_MAX } from './layout'
+import { parseLayout, RECORD_COLORS, RECORD_TITLE_MAX, TRAY_BOUNDS } from './layout'
 
 test('anything that is not an object is no layout, so the box draws the old way', () => {
   for (const v of [null, undefined, 'x', 3, [], true]) expect(parseLayout(v)).toBeNull()
@@ -47,7 +47,7 @@ test('malformed photo groups are dropped and the good ones kept', () => {
 
 test('positions are clamped to the tray and tilts to 45 degrees; missing ones take a default', () => {
   const parsed = parseLayout({ letter: { x: 5, y: -2, r: 400 }, record: { x: 'left' } })
-  expect(parsed?.letter).toMatchObject({ x: 1, y: 0, r: 45 })
+  expect(parsed?.letter).toMatchObject({ x: TRAY_BOUNDS.x[1], y: TRAY_BOUNDS.y[0], r: 45 })
   const record = parsed?.record
   expect(record && Number.isFinite(record.x) && Number.isFinite(record.y) && Number.isFinite(record.r)).toBe(true)
 })
@@ -55,4 +55,8 @@ test('positions are clamped to the tray and tilts to 45 degrees; missing ones ta
 test('a record title is cut to 20 characters by code point', () => {
   const title = parseLayout({ record: { title: `  ${'🎄'.repeat(30)}  ` } })?.record?.title
   expect(Array.from(title ?? '')).toHaveLength(RECORD_TITLE_MAX)
+})
+
+test('a stored position at the tray edge is pulled inside the bounds a drag allows', () => {
+  expect(parseLayout({ letter: { x: 0.01, y: 0.99, r: 0 } })?.letter).toMatchObject({ x: 0.12, y: 0.85 })
 })

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/auth'
 import { fetchMyGroups, myGroupsTarget } from './home'
 
@@ -7,15 +7,16 @@ import { fetchMyGroups, myGroupsTarget } from './home'
 export function MyGroupsButton({ current, className }: { current: boolean; className: string }) {
   const { session, loading } = useAuth()
   const navigate = useNavigate()
+  const { pathname, search } = useLocation()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
   async function go() {
-    if (!session) return navigate(myGroupsTarget(null))
+    if (!session) return navigate(myGroupsTarget(null, pathname + search))
     setBusy(true)
     setFailed(false)
     try {
-      navigate(myGroupsTarget(await fetchMyGroups(session.user.id)))
+      navigate(myGroupsTarget(await fetchMyGroups(session.user.id), pathname + search))
     } catch (e) {
       console.error('my groups load failed', e)
       // Stay on this screen; the label turns into a retry.
@@ -30,7 +31,7 @@ export function MyGroupsButton({ current, className }: { current: boolean; class
       type="button"
       onClick={go}
       disabled={loading || busy}
-      aria-current={current ? 'page' : undefined}
+      aria-current={current ? 'true' : undefined}
       className={className}
     >
       {failed ? '다시 시도' : '비공개 그룹'}

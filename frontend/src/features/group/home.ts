@@ -68,13 +68,13 @@ export function houseAction(
 ): { label: string; to: string } | null {
   if (ownerId === me || phase !== 'gifting') return null
   return sentBoxId
-    ? { label: '이미 선물을 놓았어요 · 수정하기', to: `/groups/${groupId}/gifts/${sentBoxId}/edit` }
+    ? { label: '이미 선물을 놓았어요 · 수정하기', to: `/groups/${groupId}/gifts/${sentBoxId}/edit?to=${ownerId}` }
     : { label: '선물 상자 만들기', to: `/groups/${groupId}/gifts/new?to=${ownerId}` }
 }
 
-// myGroups is null when signed out.
-export function myGroupsTarget(myGroups: GroupSummary[] | null): string {
-  if (!myGroups) return '/login'
+// myGroups is null when signed out; sign-in then comes back to here.
+export function myGroupsTarget(myGroups: GroupSummary[] | null, here: string): string {
+  if (!myGroups) return `/login?returnTo=${encodeURIComponent(here)}`
   if (myGroups.length === 0) return '/groups/new'
   if (myGroups.length === 1) return `/groups/${myGroups[0].id}`
   return '/me'

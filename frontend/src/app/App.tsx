@@ -32,6 +32,11 @@ const guard: Record<Access, (element: ReactNode) => ReactNode> = {
 export type Up = (params: Params, search: URLSearchParams) => string
 
 const group = (p: Params) => `/groups/${p.groupId}`
+// The recipient's house when ?to= names one, where saving the box lands too. Encoded so ?to=../.. stays in the group.
+const recipientHouse: Up = (p, q) => {
+  const to = q.get('to')
+  return to ? `${group(p)}/members/${encodeURIComponent(to)}` : group(p)
+}
 
 // Every route from frontend/spec/README.md; each FE task swaps its placeholder for the real screen.
 const screens: { path: string; access: Access; element: ReactNode; up?: Up }[] = [
@@ -48,13 +53,8 @@ const screens: { path: string; access: Access; element: ReactNode; up?: Up }[] =
   { path: '/g/:code', access: 'public', element: <InvitePage />, up: () => '/' },
   { path: '/groups/:groupId', access: 'profile', element: <GroupHomePage />, up: () => '/me' },
   { path: '/groups/:groupId/members/:userId', access: 'profile', element: <HousePage />, up: group },
-  {
-    path: '/groups/:groupId/gifts/new',
-    access: 'profile',
-    element: <GiftEditorPage />,
-    up: (p, q) => (q.get('to') ? `${group(p)}/members/${q.get('to')}` : group(p)),
-  },
-  { path: '/groups/:groupId/gifts/:boxId/edit', access: 'profile', element: <GiftEditorPage />, up: group },
+  { path: '/groups/:groupId/gifts/new', access: 'profile', element: <GiftEditorPage />, up: recipientHouse },
+  { path: '/groups/:groupId/gifts/:boxId/edit', access: 'profile', element: <GiftEditorPage />, up: recipientHouse },
   { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage />, up: group },
   { path: '/me', access: 'profile', element: <MyPage />, up: () => '/' },
   { path: '/credits', access: 'public', element: <CarolCreditsPage />, up: () => '/me' },
@@ -66,7 +66,7 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       ...screens.map(({ path, access, element, up }) => ({ path, element: guard[access](element), handle: { up } })),
-      { path: '*', element: <NotFound /> },
+      { path: '*', element: <NotFound />, handle: { up: () => '/' } },
     ],
   },
 ]
