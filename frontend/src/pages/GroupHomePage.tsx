@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import {
@@ -219,10 +219,15 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const [notifyFallback, setNotifyFallback] = useState(home.notifyFallback)
   // The plaza mounts with boxes already loaded, so only boxes that arrive later drop in.
   const [plaza, setPlaza] = useState({ boxes: home.boxes, trees: home.trees })
+  // Only the latest refresh is applied, so a slow older response cannot overwrite a newer one.
+  const refreshSeq = useRef(0)
   usePlazaLive(group.id, () => {
+    const seq = ++refreshSeq.current
     Promise.all([fetchGroupBoxes(group.id), loadTrees(group.id)]).then(
       // A failed tree read keeps the trees on screen instead of stripping every house.
-      ([boxes, trees]) => setPlaza((p) => ({ boxes, trees: trees ?? p.trees })),
+      ([boxes, trees]) => {
+        if (seq === refreshSeq.current) setPlaza((p) => ({ boxes, trees: trees ?? p.trees }))
+      },
       (e) => console.error('plaza refresh failed', e),
     )
   })
