@@ -39,3 +39,28 @@ describe('PlazaPile in step 6', () => {
     expect(places(step6)[0]).toEqual(places(plaza)[1])
   })
 })
+
+// Every z-index in drawing order: the tree first, then the boxes, then the box being placed.
+const zs = (html: string) => [...html.matchAll(/z-index:(\d+)/g)].map((m) => Number(m[1]))
+
+describe('PlazaPile depth', () => {
+  it('keeps boxes stacked behind the tree under it, and boxes in front over it', () => {
+    const back = { x: 0.5, y: 0.2 }
+    const front = { x: 0.5, y: 0.6 }
+    const boxes = [back, back, back, front, front].map((spot, i) => ({ id: `${i}`, ...art('green'), spot }))
+    const [tree, ...rest] = zs(renderToStaticMarkup(<PlazaPile boxes={boxes} label="x" />))
+    expect(rest).toHaveLength(5)
+    for (const z of rest.slice(0, 3)) expect(z).toBeLessThan(tree)
+    for (const z of rest.slice(3)) expect(z).toBeGreaterThan(tree)
+  })
+
+  it('draws the box being placed behind the tree when it stands behind it, but never right under it', () => {
+    const html = renderToStaticMarkup(
+      <PlazaPile boxes={[]} mine={{ art: art('red'), spot: { x: 0.5, y: 0.2 }, onMove: noop }} />,
+    )
+    const [tree, mine] = zs(html)
+    expect(mine).toBeLessThan(tree)
+    const [[left]] = places(html)
+    expect(Math.abs(Number(left) / 100 - 0.5)).toBeGreaterThan(0.25)
+  })
+})

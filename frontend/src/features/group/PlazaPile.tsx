@@ -6,7 +6,7 @@ import { Draggable } from '../gift/Draggable'
 import { GiftBox3D } from '../gift/GiftBox3D'
 import { BIG_TREE } from './houseTree'
 import { HouseTree } from './HouseTree'
-import { moundScale, pileSpots, splitPile, stackLifts, TREE_SHARE, TRUNK } from './plaza'
+import { clearOfTree, depth, moundScale, pileSpots, splitPile, stackLifts, TREE_SHARE, TRUNK } from './plaza'
 
 // px on screen per unit of box size, per px of pile width. A default box then covers about a fifth of the pile's
 // width, a little less than stackLifts reaches, so boxes stay small enough to leave the tree above them in view.
@@ -55,7 +55,7 @@ export function PlazaPile({
 
   const place = (spot: Spot, lift: number) => ({
     top: `calc(${spot.y * 100}% - ${lift * scale}px)`,
-    zIndex: Math.round(spot.y * 100 + lift),
+    zIndex: depth(spot, lift),
   })
 
   return (
@@ -70,7 +70,7 @@ export function PlazaPile({
       {/* The drawing's last 4 of 120 units are snow under the trunk. */}
       <div
         className="absolute -translate-x-1/2"
-        style={{ top: `calc(${TRUNK.y * 100}% - ${tree * (116 / 100)}px)`, left: `${TRUNK.x * 100}%`, zIndex: TRUNK.y * 100 }}
+        style={{ top: `calc(${TRUNK.y * 100}% - ${tree * (116 / 100)}px)`, left: `${TRUNK.x * 100}%`, zIndex: depth(TRUNK, 0) }}
       >
         <HouseTree decor={BIG_TREE} size={tree} />
       </div>
@@ -96,10 +96,10 @@ export function PlazaPile({
           area={area}
           x={mineSpot.x}
           y={mineSpot.y}
-          onMove={(x, y) => mine.onMove(clampSpot({ x, y }))}
+          onMove={(x, y) => mine.onMove(clearOfTree(clampSpot({ x, y })))}
           label="내가 꾸민 선물상자. 끌거나 방향키로 옮겨요"
           className="-translate-x-1/2 -translate-y-full rounded-lg focus-visible:outline-2 focus-visible:outline-primary"
-          style={{ ...place(mineSpot, mineLift), zIndex: 1000 }}
+          style={place(mineSpot, mineLift)}
         >
           <Ground />
           <GiftBox3D art={mine.art} scale={scale} rotY={-30} />

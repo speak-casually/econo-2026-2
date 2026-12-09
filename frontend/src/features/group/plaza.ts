@@ -41,6 +41,17 @@ export const TRUNK: Spot = { x: 0.5, y: 0.4 }
 // 트리 폭, 바닥 폭 대비. 맨 아래 가지가 이 폭의 거의 전부다.
 export const TREE_SHARE = 0.5
 
+// 밑동 뒤 트리 폭 안은 상자가 통째로 가려지는 자리라, 그곳에 놓인 자리는 가까운 옆으로 트리 폭 밖까지 민다.
+const TREE_CLEAR = TREE_SHARE / 2 + 0.06
+export function clearOfTree(s: Spot): Spot {
+  if (s.y >= TRUNK.y || Math.abs(s.x - 0.5) >= TREE_SHARE / 2) return s
+  return clampSpot({ x: s.x < 0.5 ? 0.5 - TREE_CLEAR : 0.5 + TREE_CLEAR, y: s.y })
+}
+
+// 그리는 순서(z-index). 앞뒤(y)가 늘 먼저고, 같은 줄에서만 쌓인 높이가 위에 온다. y는 소수 셋째 자리, 높이는
+// 1000px 아래라 겹치지 않는다. 트리는 depth(TRUNK, 0)이라 밑동 뒤 상자는 아무리 쌓여도 트리 뒤에 남는다.
+export const depth = (s: Spot, lift: number): number => Math.round(s.y * 1000) * 1000 + Math.round(lift)
+
 // 자리 없는 상자가 차례로 쓰는 자리: 트리를 빙 두르는 타원 두 바퀴(49곳). 뒤쪽은 트리에 가리는 가운데를 비워
 // 두고, 앞쪽은 상자 윗면이 밑동보다 낮게 머무를 만큼 내려 둔다. 바깥 바퀴부터, 한 바퀴 안에서는 13칸씩 건너뛰어
 // 몇 개만 있어도 트리 둘레에 고루 퍼진다. 다 쓰면 처음부터 다시 써서 그 위에 쌓인다.
@@ -49,15 +60,15 @@ function ring(rx: number, front: number, back: number, offset: number): Spot[] {
     const sin = Math.sin(((k + offset) / 36) * 2 * Math.PI)
     const cos = Math.cos(((k + offset) / 36) * 2 * Math.PI)
     return { x: 0.5 + rx * cos, y: TRUNK.y + (sin > 0 ? front : back) * sin }
-  }).filter((s) => s.y > TRUNK.y || Math.abs(s.x - 0.5) > TREE_SHARE / 2 + 0.06)
+  }).filter((s) => s.y > TRUNK.y || Math.abs(s.x - 0.5) > TREE_CLEAR)
   return spots.map((_, k) => clampSpot(spots[(k * 13) % spots.length]))
 }
 const AUTO_SPOTS: readonly Spot[] = [...ring(0.42, 0.47, 0.2, 0), ...ring(0.34, 0.55, 0.14, 0.5)]
 
-// 상자마다 자리 하나, 주어진 순서대로. 자리가 있으면 그대로, 없으면 다음 자동 자리.
+// 상자마다 자리 하나, 주어진 순서대로. 자리가 있으면 그대로(트리 뒤에 숨으면 옆으로 밀어), 없으면 다음 자동 자리.
 export function pileSpots(boxes: readonly { spot: Spot | null }[]): Spot[] {
   let auto = 0
-  return boxes.map((b) => b.spot ?? AUTO_SPOTS[auto++ % AUTO_SPOTS.length])
+  return boxes.map((b) => (b.spot ? clearOfTree(b.spot) : AUTO_SPOTS[auto++ % AUTO_SPOTS.length]))
 }
 
 // 광장 배치. 가운데 띠(폭 대비 0.6 높이)에 트리가 서고 그 양옆에 네 줄씩 집이 한 채, 띠 위·아래로 네 채씩 줄을

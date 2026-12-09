@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SIZE, SPOT_BOUNDS } from '../gift/boxShape'
-import { moundScale, plazaLayout, pileSpots, splitPile, stackLifts, TREE_SHARE, TRUNK } from './plaza'
+import { clearOfTree, moundScale, plazaLayout, pileSpots, splitPile, stackLifts, TREE_SHARE, TRUNK } from './plaza'
 
 describe('splitPile', () => {
   it('최근 40개만 남기고 나머지 수를 센다', () => {
@@ -88,5 +88,18 @@ describe('pileSpots', () => {
   })
   it('자리가 있으면 그대로 둔다', () => {
     expect(pileSpots([{ spot: { x: 0.2, y: 0.3 } }, { spot: null }])[0]).toEqual({ x: 0.2, y: 0.3 })
+  })
+  it('트리 뒤에 숨는 자리는 트리 폭 밖으로 옆으로 민다', () => {
+    const [left, right] = pileSpots([{ spot: { x: 0.45, y: 0.2 } }, { spot: { x: 0.55, y: 0.2 } }])
+    expect(left.y).toBe(0.2)
+    expect(left.x).toBeLessThan(0.5 - TREE_SHARE / 2)
+    expect(right.x).toBeGreaterThan(0.5 + TREE_SHARE / 2)
+  })
+})
+
+describe('clearOfTree', () => {
+  it('트리 앞이나 트리 폭 밖은 그대로 둔다', () => {
+    expect(clearOfTree({ x: 0.5, y: 0.6 })).toEqual({ x: 0.5, y: 0.6 })
+    expect(clearOfTree({ x: 0.1, y: 0.2 })).toEqual({ x: 0.1, y: 0.2 })
   })
 })
