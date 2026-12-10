@@ -2,7 +2,8 @@ import { isUniqueViolation, raisedMessage } from '../../lib/errors'
 import { countChars } from '../../lib/text'
 import { formatKst } from '../../lib/time'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
-import type { GiftKind } from './gift'
+import { draftFrom, type BoxArt, type GiftDraft, type GiftKind } from './gift'
+import type { GiftLayout } from './layout'
 
 // What open_gift returns (BE-11). The sender comes back for both kinds; only the title tells them apart.
 export type OpenedGift = {
@@ -13,7 +14,31 @@ export type OpenedGift = {
   letter: string | null
   photoPaths: string[]
   youtubeId: string | null
+  letterDrawingPath: string | null
+  // null for a box made before the six steps: it is shown the plain way.
+  layout: GiftLayout | null
 }
+
+// An opened gift as the draft its sender laid out, so the tray draws as packed. A gift with no stored layout still
+// comes out whole: letter, photos and song each lie in a free place. previews maps the signed photo and letter
+// drawing paths to URLs; the box's own look is the one on the received list, whose faces are URLs already.
+export const openedDraft = (gift: OpenedGift, art: BoxArt, previews: ReadonlyMap<string, string>, songTitle: string | null): GiftDraft =>
+  draftFrom(
+    {
+      box_color: art.boxColor,
+      ribbon_color: art.ribbonColor,
+      stickers: art.stickers,
+      size: art.size,
+      faces: art.faces,
+      letter: gift.letter,
+      photo_paths: gift.photoPaths,
+      youtube_id: gift.youtubeId,
+      letter_drawing_path: gift.letterDrawingPath,
+      layout: gift.layout,
+    },
+    new Map([...previews, ...Object.values(art.faces).map((url) => [url, url] as const)]),
+    songTitle ? { title: songTitle, author: '' } : null,
+  )
 
 export const openTitle = (kind: GiftKind, nickname: string): string =>
   kind === 'manito' ? `🎁 마니또는 ${nickname}님이었어요` : `${nickname}님의 선물`

@@ -1,11 +1,11 @@
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import {
   fetchDraw,
+  fetchGroupBoxes,
   fetchGroup,
   fetchMyGroups,
-  fetchReceivedBoxes,
   fetchSentBoxes,
   findMyManitoBox,
   findMySentBox,
@@ -19,12 +19,15 @@ import {
   type GroupSummary,
   type Member,
 } from '../features/group/home'
-import { GiftBoxArt } from '../features/gift/GiftBoxArt'
+import { GroupPlaza } from '../features/group/GroupPlaza'
+import { EMPTY_TREE, fetchGroupTrees, type TreeDecor } from '../features/group/houseTree'
+import { HouseTree } from '../features/group/HouseTree'
+import { TreeDecorator } from '../features/group/TreeDecorator'
+import { usePlazaLive } from '../features/group/usePlazaLive'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { CalendarButton } from '../features/notify/CalendarButton'
 import { fetchNotifyFallback, useNotifySheet, type NotifyFallback } from '../features/notify/notify'
 import { Avatar } from '../features/tree/Avatar'
-import { TREE } from '../features/tree/tree'
 import { dDayLabel, fetchAppConfig, formatKst, msUntilNextKstDay, nextPhaseChange, phaseAt, type Phase, type PhaseTimes } from '../lib/time'
 
 export type GroupHome = {
@@ -35,21 +38,31 @@ export type GroupHome = {
   deadlineAt: Date
   openAt: Date
   notifyFallback: NotifyFallback
+  boxes: BoxLook[]
+  trees: Map<string, TreeDecor>
 }
 
 export type House = {
   group: Group
   // null when the user in the URL is not in this group.
   owner: Member | null
-  boxes: BoxLook[]
+  // null when the trees could not be read: an empty tree here could be saved over the real one.
+  tree: TreeDecor | null
   sentBoxId: string | null
   deadlineAt: Date
   openAt: Date
 }
 
+// Trees that fail to load must not block the plaza; null tells the caller they are unknown, not empty.
+const loadTrees = (groupId: string): Promise<Map<string, TreeDecor> | null> =>
+  fetchGroupTrees(groupId).catch((e) => {
+    console.error('group trees load failed', e)
+    return null
+  })
+
 // Both loaders return null when I am not a member of the group.
 export async function loadGroupHome(groupId: string, me: string): Promise<GroupHome | null> {
-  const [config, group, myGroups, sent, draw, notifyFallback] = await Promise.all([
+  const [config, group, myGroups, sent, draw, notifyFallback, boxes, trees] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
     fetchMyGroups(me),
@@ -60,6 +73,8 @@ export async function loadGroupHome(groupId: string, me: string): Promise<GroupH
       console.error('notify fallback load failed', e)
       return null
     }),
+    fetchGroupBoxes(groupId),
+    loadTrees(groupId),
   ])
   if (!group) return null
   return {
@@ -70,17 +85,24 @@ export async function loadGroupHome(groupId: string, me: string): Promise<GroupH
     deadlineAt: config.deadlineAt,
     openAt: config.openAt,
     notifyFallback,
+    boxes,
+    trees: trees ?? new Map(),
   }
 }
 
 async function loadHouse(groupId: string, userId: string, me: string): Promise<House | null> {
-  const [config, group, sent] = await Promise.all([fetchAppConfig(), fetchGroup(groupId), fetchSentBoxes(me)])
+  const [config, group, sent, trees] = await Promise.all([
+    fetchAppConfig(),
+    fetchGroup(groupId),
+    fetchSentBoxes(me),
+    loadTrees(groupId),
+  ])
   if (!group) return null
   const owner = group.members.find((m) => m.userId === userId) ?? null
   return {
     group,
     owner,
-    boxes: owner ? await fetchReceivedBoxes(groupId, userId) : [],
+    tree: trees && (trees.get(userId) ?? EMPTY_TREE),
     sentBoxId: findMySentBox(sent, groupId, userId),
     deadlineAt: config.deadlineAt,
     openAt: config.openAt,
@@ -195,6 +217,20 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const canInvite = actions.some((a) => a.kind === 'invite')
   const solo = group.members.length <= 1
   const [notifyFallback, setNotifyFallback] = useState(home.notifyFallback)
+  // The plaza mounts with boxes already loaded, so only boxes that arrive later drop in.
+  const [plaza, setPlaza] = useState({ boxes: home.boxes, trees: home.trees })
+  // Only the latest refresh is applied, so a slow older response cannot overwrite a newer one.
+  const refreshSeq = useRef(0)
+  usePlazaLive(group.id, () => {
+    const seq = ++refreshSeq.current
+    Promise.all([fetchGroupBoxes(group.id), loadTrees(group.id)]).then(
+      // A failed tree read keeps the trees on screen instead of stripping every house.
+      ([boxes, trees]) => {
+        if (seq === refreshSeq.current) setPlaza((p) => ({ boxes, trees: trees ?? p.trees }))
+      },
+      (e) => console.error('plaza refresh failed', e),
+    )
+  })
   // A calendar event is no help once the boxes are open.
   const fallback = phase === 'opened' ? null : notifyFallback
 
@@ -233,20 +269,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
           )}
         </section>
       ) : (
-        <ul className={GROUP_MAP.grid}>
-          {group.members.map((m) => (
-            <li key={m.userId}>
-              <Link to={`/groups/${group.id}/members/${m.userId}`} className="flex min-h-11 flex-col items-center gap-1">
-                <span className={GROUP_MAP.house} aria-hidden>
-                  🏠
-                </span>
-                <span className={`w-full truncate text-center text-sm ${m.userId === me ? 'font-semibold text-primary' : ''}`}>
-                  {m.userId === me ? '내 집' : m.nickname}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <GroupPlaza group={group} me={me} boxes={plaza.boxes} trees={plaza.trees} />
       )}
 
       <div className="sticky bottom-0 flex items-end gap-2 bg-surface py-4">
@@ -378,6 +401,8 @@ function MemberSheet({ group, me, onClose }: { group: Group; me: string; onClose
 export function HouseView({ house, me }: { house: House; me: string }) {
   const { group, owner } = house
   const phase = usePhase(house)
+  const [tree, setTree] = useState(house.tree)
+  const [decorating, setDecorating] = useState(false)
   const home = `/groups/${group.id}`
 
   if (!owner)
@@ -390,29 +415,34 @@ export function HouseView({ house, me }: { house: House; me: string }) {
       </main>
     )
 
+  const mine = owner.userId === me
   const action = houseAction(phase, group.id, owner.userId, me, house.sentBoxId)
   return (
     <main className="flex flex-col items-center gap-4 px-4 pb-8">
-      <Link to={home} className="self-start text-sm text-subtle">
-        ‹ {group.name}
-      </Link>
-      <h1 className="text-xl font-bold">{owner.userId === me ? '내 집' : `${owner.nickname}님의 집`}</h1>
-      <div className={`relative ${TREE.aspect} w-1/2`}>
-        <div className={TREE.art} />
-      </div>
-      {house.boxes.length > 0 ? (
-        // One picture for the whole pile, so a screen reader does not count the boxes either.
-        <div role="img" aria-label="트리 아래 놓인 선물 상자들" className="flex flex-wrap justify-center gap-3">
-          {house.boxes.map((b) => (
-            <div key={b.id} className="w-16">
-              <GiftBoxArt boxColor={b.boxColor} ribbonColor={b.ribbonColor} stickers={b.stickers} />
-            </div>
-          ))}
-        </div>
+      <h1 className="text-xl font-bold">{mine ? '내 집' : `${owner.nickname}님의 집`}</h1>
+      {/* Every box lies under the plaza tree, so a house shows only its owner's tree. */}
+      {decorating && tree && phase !== 'opened' ? (
+        <TreeDecorator
+          groupId={group.id}
+          initial={tree}
+          onSaved={(saved) => {
+            setTree(saved)
+            setDecorating(false)
+          }}
+        />
       ) : (
-        <p className="text-subtle">아직 놓인 선물이 없어요</p>
+        <span role="img" aria-label={mine ? '내 트리' : `${owner.nickname}님의 트리`}>
+          <HouseTree decor={tree ?? EMPTY_TREE} size={200} />
+        </span>
       )}
-      {phase !== 'opened' && <p className="text-sm text-subtle">보낸 사람·속은 {formatKst(house.openAt)}까지 잠겨 있어요</p>}
+      {mine && phase === 'opened' && <p className="text-sm text-subtle">개봉 시각이 지나 트리를 더 꾸밀 수 없어요</p>}
+      {!tree && <p className="text-sm text-subtle">트리를 불러오지 못했어요. 새로 고침해 주세요</p>}
+      {mine && tree && phase !== 'opened' && !decorating && (
+        <button type="button" onClick={() => setDecorating(true)} className="w-full btn-primary">
+          트리 꾸미기
+        </button>
+      )}
+      {!mine && phase !== 'opened' && <p className="text-sm text-subtle">보낸 사람·속은 {formatKst(house.openAt)}까지 잠겨 있어요</p>}
       {action && (
         <Link to={action.to} className="w-full btn-primary">
           {action.label}

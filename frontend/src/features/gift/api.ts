@@ -2,7 +2,9 @@ import { FunctionsHttpError } from '@supabase/supabase-js'
 import { errorCode, isInvalidUuid } from '../../lib/errors'
 import { PENDING_TABLE_MISSING, pendingFrom, pendingRpc } from '../../lib/pending'
 import { supabase } from '../../lib/supabase'
-import { parseStickers, type GiftBoxInput, type GiftKind, type GiftMusic, type YoutubeFailure } from './gift'
+import { parseFaces, parseSize, spotFrom, type Faces } from './boxShape'
+import { parseStickers, type DrawingId, type GiftBoxInput, type GiftKind, type GiftMusic, type YoutubeFailure } from './gift'
+import { parseLayout } from './layout'
 import type { OpenedGift } from './open'
 
 export async function placeGift(
@@ -39,6 +41,25 @@ export async function uploadGiftPhoto(userId: string, jpeg: Blob): Promise<strin
   return path
 }
 
+// A drawing goes up as a PNG. A face drawing is public by its unguessable path, like a card image, and sits at the
+// bucket root: the storage owner, not a folder, says whose it is (BE-17). The letter's is in the private photo
+// bucket under my folder and is signed like a photo.
+export async function uploadGiftDrawing(userId: string, id: DrawingId, png: Blob): Promise<string> {
+  const path = id === 'letter' ? `${userId}/${crypto.randomUUID()}.png` : `${crypto.randomUUID()}.png`
+  const { error } = await supabase.storage
+    .from(id === 'letter' ? 'gift-photos' : 'gift-faces')
+    .upload(path, png, { contentType: 'image/png' })
+  if (error) throw error
+  return path
+}
+
+// Built from the project URL with no request, so a list of boxes costs nothing to draw.
+export const giftFaceUrl = (path: string): string => supabase.storage.from('gift-faces').getPublicUrl(path).data.publicUrl
+
+export function giftFaceUrls(faces: Faces<string>): Faces<string> {
+  return Object.fromEntries(Object.entries(faces).map(([face, path]) => [face, giftFaceUrl(path)]))
+}
+
 // Signed URLs for photos I uploaded, or, once open, photos in a box I received. A path the bucket would not sign
 // is left out.
 export async function signGiftPhotos(paths: string[]): Promise<Map<string, string>> {
@@ -54,7 +75,9 @@ export type MyGift = { id: string; groupId: string; kind: GiftKind; recipientId:
 export async function fetchMyGift(boxId: string, userId: string): Promise<MyGift | null> {
   const { data, error } = await supabase
     .from('gift_box_contents')
-    .select('box_id, letter, photo_paths, youtube_id, gift_boxes(group_id, kind, recipient_id, box_color, ribbon_color, stickers)')
+    .select(
+      'box_id, letter, photo_paths, youtube_id, letter_drawing_path, layout, gift_boxes(group_id, kind, recipient_id, box_color, ribbon_color, stickers, size_w, size_d, size_h, faces, spot_x, spot_y)',
+    )
     .eq('box_id', boxId)
     .eq('sender_id', userId)
     .maybeSingle()
@@ -75,6 +98,11 @@ export async function fetchMyGift(boxId: string, userId: string): Promise<MyGift
       letter: data.letter,
       photo_paths: data.photo_paths,
       youtube_id: data.youtube_id,
+      size: parseSize({ w: outside.size_w, d: outside.size_d, h: outside.size_h }),
+      faces: parseFaces(outside.faces),
+      spot: spotFrom(outside.spot_x, outside.spot_y),
+      letter_drawing_path: data.letter_drawing_path,
+      layout: parseLayout(data.layout),
     },
   }
 }
@@ -121,6 +149,8 @@ export async function openGift(boxId: string): Promise<OpenedGift> {
     letter: data.letter,
     photoPaths: data.photo_paths,
     youtubeId: data.youtube_id,
+    letterDrawingPath: data.letter_drawing_path,
+    layout: parseLayout(data.layout),
   }
 }
 

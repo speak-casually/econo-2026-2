@@ -1,9 +1,10 @@
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
-import { fetchMyGift, lookupYoutube, signGiftPhotos } from '../features/gift/api'
+import { fetchMyGift, giftFaceUrl, lookupYoutube, signGiftPhotos } from '../features/gift/api'
+import { parseFaces } from '../features/gift/boxShape'
 import { draftFrom, emptyDraft, isGiftBoxInput, type GiftBoxInput, type GiftKind, type GiftMusic } from '../features/gift/gift'
 import { GiftForm, type CarriedGift, type EditorMode } from '../features/gift/GiftForm'
-import { fetchGroup, fetchSentBoxes, findMyManitoBox, findMySentBox } from '../features/group/home'
+import { fetchGroup, fetchGroupBoxes, fetchSentBoxes, findMyManitoBox, findMySentBox, type BoxLook } from '../features/group/home'
 import { fetchNotifySettings, notifyPrompt } from '../features/notify/notify'
 import { fetchMyCard } from '../features/tree/api'
 import { fetchAppConfig, phaseAt } from '../lib/time'
@@ -21,12 +22,27 @@ type GiftLoad =
       readOnly: boolean
     }
 
-// Without previews the photos still show as tiles and still save; a missing bucket must not block editing.
-const signPreviews = (paths: string[]) =>
-  signGiftPhotos([...new Set(paths)]).catch((e: unknown) => {
+// What shows each stored picture of these boxes: a signed URL for a photo or a letter drawing, the public one for a
+// face. Without previews the photos still show as tiles and still save; a missing bucket must not block editing.
+async function previewsFor(boxes: (GiftBoxInput | null)[]): Promise<ReadonlyMap<string, string>> {
+  const stored = boxes.flatMap((b) => (b ? [...b.photo_paths, ...(b.letter_drawing_path ? [b.letter_drawing_path] : [])] : []))
+  const signed = await signGiftPhotos([...new Set(stored)]).catch((e: unknown) => {
     console.error('gift photo signing failed', e)
     return new Map<string, string>()
   })
+  const faces = boxes.flatMap((b) => Object.values(parseFaces(b?.faces)).map((path) => [path, giftFaceUrl(path)] as const))
+  return new Map([...signed, ...faces])
+}
+
+// The boxes already under the plaza tree, but the one being edited. Without them the pile is just empty; it must
+// not block the editor.
+const loadNeighbors = (groupId: string): Promise<BoxLook[]> =>
+  fetchGroupBoxes(groupId).catch(
+    (e: unknown) => {
+      console.error('plaza boxes load failed', e)
+      return []
+    },
+  )
 
 // The title is a nicety; a slow or failing lookup must not hold the editor.
 const lookupMeta = (videoId: string): Promise<GiftMusic['meta']> =>
@@ -38,16 +54,16 @@ const lookupMeta = (videoId: string): Promise<GiftMusic['meta']> =>
     new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
   ])
 
-// Both loaders return null when I am not a member of the group. carriedPaths are the photos of a box carried back
-// from Kakao's consent screen, signed too so the ones uploaded before the trip do not come back blank.
-async function loadNewGift(groupId: string, to: string | null, me: string, carriedPaths: string[]): Promise<GiftLoad | null> {
+// Both loaders return null when I am not a member of the group. carried is a box carried back from Kakao's
+// consent screen, previewed too so the pictures uploaded before the trip do not come back blank.
+async function loadNewGift(groupId: string, to: string | null, me: string, carried: GiftBoxInput | null): Promise<GiftLoad | null> {
   const [config, group, sent, settings, myCardId, previews] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
     fetchSentBoxes(me),
     fetchNotifySettings(me),
     fetchMyCard(me),
-    signPreviews(carriedPaths),
+    previewsFor([carried]),
   ])
   if (!group) return null
   const home = `/groups/${groupId}`
@@ -56,7 +72,8 @@ async function loadNewGift(groupId: string, to: string | null, me: string, carri
   const recipient = to === null ? null : (group.members.find((m) => m.userId === to && m.userId !== me) ?? null)
   if (to !== null && !recipient) return { status: 'unavailable', message: '받을 수 없는 사람이에요', back: home }
   const existing = to === null ? myManitoBoxId : findMySentBox(sent, groupId, to)
-  if (existing) return { status: 'redirect', to: `${home}/gifts/${existing}/edit` }
+  if (existing) return { status: 'redirect', to: `${home}/gifts/${existing}/edit${to === null ? '' : `?to=${to}`}` }
+  const neighbors = await loadNeighbors(groupId)
   return {
     status: 'ready',
     mode: {
@@ -66,6 +83,7 @@ async function loadNewGift(groupId: string, to: string | null, me: string, carri
       recipient,
       hasManito: !!myManitoBoxId,
       prompt: notifyPrompt(settings, config, !!myCardId || sent.length > 0),
+      neighbors,
     },
     stored: null,
     previews,
@@ -74,7 +92,7 @@ async function loadNewGift(groupId: string, to: string | null, me: string, carri
   }
 }
 
-async function loadEditGift(groupId: string, boxId: string, me: string, carriedPaths: string[]): Promise<GiftLoad | null> {
+async function loadEditGift(groupId: string, boxId: string, me: string, carried: GiftBoxInput | null): Promise<GiftLoad | null> {
   const [config, group, gift, settings] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
@@ -85,8 +103,12 @@ async function loadEditGift(groupId: string, boxId: string, me: string, carriedP
   if (!gift || gift.groupId !== groupId) {
     return { status: 'unavailable', message: '내가 보낸 선물만 고칠 수 있어요', back: `/groups/${groupId}` }
   }
-  const { photo_paths: paths, youtube_id: videoId } = gift.box
-  const [previews, musicMeta] = await Promise.all([signPreviews([...paths, ...carriedPaths]), videoId ? lookupMeta(videoId) : null])
+  const videoId = gift.box.youtube_id
+  const [previews, musicMeta, neighbors] = await Promise.all([
+    previewsFor([gift.box, carried]),
+    videoId ? lookupMeta(videoId) : null,
+    loadNeighbors(groupId),
+  ])
   return {
     status: 'ready',
     mode: {
@@ -99,6 +121,7 @@ async function loadEditGift(groupId: string, boxId: string, me: string, carriedP
       // An all-manito group's manito box is the price of membership (BE-08), so it can change but not go.
       deletable: !(group.allManito && gift.kind === 'manito'),
       prompt: notifyPrompt(settings, config, true),
+      neighbors,
     },
     stored: gift.box,
     previews,
@@ -120,12 +143,12 @@ export function GiftEditorPage() {
   const [params] = useSearchParams()
   const to = params.get('to')
   const me = useAuth().profile?.id
-  const carriedPaths = carriedGift(useLocation().state)?.box.photo_paths ?? []
+  const carried = carriedGift(useLocation().state)?.box ?? null
   if (!me) return null
   return (
     <GroupLoader
       key={`${groupId}:${boxId ?? `new:${to ?? ''}`}`}
-      load={() => (boxId ? loadEditGift(groupId, boxId, me, carriedPaths) : loadNewGift(groupId, to, me, carriedPaths))}
+      load={() => (boxId ? loadEditGift(groupId, boxId, me, carried) : loadNewGift(groupId, to, me, carried))}
     >
       {(load) => <GiftEditorView load={load} />}
     </GroupLoader>
