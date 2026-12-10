@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { fetchSentBoxes, findMySentBox, homeActions, houseAction, isUndelivered, myGroupsTarget, sentToMembers, type SentBox } from './home'
+import { fetchGroupBoxes, fetchSentBoxes, findMySentBox, homeActions, houseAction, isUndelivered, myGroupsTarget, sentToMembers, type SentBox } from './home'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
 
@@ -12,6 +12,16 @@ test('fetchSentBoxes skips a box whose outside RLS hides', async () => {
   const chain = { select: () => chain, eq: () => chain, then: (f: (v: unknown) => unknown) => f({ data, error: null }) }
   vi.mocked(supabase.from).mockReturnValue(chain as never)
   expect(await fetchSentBoxes('me')).toEqual([{ id: 'seen', groupId: 'g1', kind: 'manito', recipientId: null }])
+})
+
+test('fetchGroupBoxes reads every box of the group by created_at, with no recipient filter', async () => {
+  const eq = vi.fn(() => chain)
+  const order = vi.fn(() => ({ then: (f: (v: unknown) => unknown) => f({ data: [], error: null }) }))
+  const chain = { select: () => chain, eq, order }
+  vi.mocked(supabase.from).mockReturnValue(chain as never)
+  expect(await fetchGroupBoxes('g1')).toEqual([])
+  expect(eq.mock.calls).toEqual([['group_id', 'g1']])
+  expect(order).toHaveBeenCalledWith('created_at')
 })
 
 const sent: SentBox[] = [
@@ -65,7 +75,7 @@ test('house button', () => {
   expect(houseAction('gifting', 'g1', 'b', 'me', null)).toEqual({ label: '선물 상자 만들기', to: '/groups/g1/gifts/new?to=b' })
   expect(houseAction('gifting', 'g1', 'b', 'me', 'x1')).toEqual({
     label: '이미 선물을 놓았어요 · 수정하기',
-    to: '/groups/g1/gifts/x1/edit',
+    to: '/groups/g1/gifts/x1/edit?to=b',
   })
   expect(houseAction('gifting', 'g1', 'me', 'me', null)).toBeNull()
   expect(houseAction('waiting', 'g1', 'b', 'me', null)).toBeNull()
@@ -73,8 +83,8 @@ test('house button', () => {
 })
 
 test('내 그룹 goes to login, group create, the only group, or the my page', () => {
-  expect(myGroupsTarget(null)).toBe('/login')
-  expect(myGroupsTarget([])).toBe('/groups/new')
-  expect(myGroupsTarget([{ id: 'g1', name: 'A' }])).toBe('/groups/g1')
-  expect(myGroupsTarget([{ id: 'g1', name: 'A' }, { id: 'g2', name: 'B' }])).toBe('/me')
+  expect(myGroupsTarget(null, '/cards/c1?x=1')).toBe('/login?returnTo=%2Fcards%2Fc1%3Fx%3D1')
+  expect(myGroupsTarget([], '/')).toBe('/groups/new')
+  expect(myGroupsTarget([{ id: 'g1', name: 'A' }], '/')).toBe('/groups/g1')
+  expect(myGroupsTarget([{ id: 'g1', name: 'A' }, { id: 'g2', name: 'B' }], '/')).toBe('/me')
 })

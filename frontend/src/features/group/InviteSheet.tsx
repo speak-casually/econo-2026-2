@@ -70,7 +70,7 @@ export function InviteSheet({
             onFocus={(e) => e.currentTarget.select()}
             className="min-w-0 flex-1 rounded-lg border bg-field px-3 py-2 text-sm"
           />
-          <button type="button" onClick={copy} className="shrink-0 rounded-lg border px-3 text-sm">
+          <button type="button" onClick={copy} className="shrink-0 btn px-3 text-sm">
             복사
           </button>
         </div>
@@ -80,7 +80,7 @@ export function InviteSheet({
           </p>
         )}
         <div className="flex gap-2">
-          <button type="button" onClick={copy} className="flex-1 rounded-lg border py-3 text-sm">
+          <button type="button" onClick={copy} className="flex-1 btn py-3 text-sm">
             링크 복사
           </button>
           {kakao && (
@@ -92,7 +92,7 @@ export function InviteSheet({
               카카오톡
             </button>
           )}
-          <button type="button" onClick={shareMore} className="flex-1 rounded-lg border py-3 text-sm">
+          <button type="button" onClick={shareMore} className="flex-1 btn py-3 text-sm">
             더보기
           </button>
         </div>

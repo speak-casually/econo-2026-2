@@ -115,7 +115,7 @@ function CardEditor({ id, userId }: { id: string | undefined; userId: string }) 
               setLoad({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
-            className="rounded-lg border px-4 py-2"
+            className="btn px-4 py-2"
           >
             다시 시도
           </button>
@@ -125,7 +125,7 @@ function CardEditor({ id, userId }: { id: string | undefined; userId: string }) 
       return (
         <main className="flex flex-col items-center gap-4 px-4 py-16">
           <p>{SAVE_FAILURE_MESSAGE.closed}</p>
-          <Link to="/" className="rounded-lg border px-4 py-2">
+          <Link to="/" className="btn px-4 py-2">
             홈으로
           </Link>
           {load.cardId && <ClosedDelete cardId={load.cardId} />}
@@ -236,7 +236,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
     <main className="flex flex-col gap-4 px-4 pb-8">
       <CardPreview template={draft.template} letter={draft.letter} flipped={flipped} />
 
-      <div role="tablist" className="grid grid-cols-2 rounded-lg border p-1">
+      <div role="tablist" className="grid grid-cols-2 rounded-full border-2 border-ink bg-white p-1 font-semibold">
         {(['front', 'back'] as const).map((side) => (
           <button
             key={side}
@@ -244,7 +244,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
             role="tab"
             aria-selected={tab === side}
             onClick={() => showSide(side)}
-            className={`rounded-md py-2 text-sm ${tab === side ? 'bg-accent text-accent-foreground' : ''}`}
+            className={`rounded-full py-2 text-sm ${tab === side ? 'bg-ink text-snow' : 'text-subtle'}`}
           >
             {side === 'front' ? '앞면' : '뒷면(편지)'}
           </button>
@@ -302,7 +302,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
       {kept && (
         <CopyLetter letter={draft.letter}>
           {duplicate && (
-            <button type="button" onClick={goToMyCard} className="rounded-lg border px-4 py-2">
+            <button type="button" onClick={goToMyCard} className="btn px-4 py-2">
               내 카드 보기
             </button>
           )}
@@ -310,7 +310,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
       )}
 
       <div className="flex gap-2">
-        <button type="button" onClick={() => setFlipped((f) => !f)} className="rounded-lg border px-4 py-3">
+        <button type="button" onClick={() => setFlipped((f) => !f)} className="btn px-4 py-3">
           미리보기
         </button>
         <button

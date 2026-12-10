@@ -27,7 +27,15 @@ export type PendingRpcs = {
       letter: string | null
       photo_paths: string[]
       youtube_id: string | null
+      // FE-19 / BE-17
+      letter_drawing_path: string | null
+      layout: unknown
     }
+  }
+  // FE-20 / group plaza
+  save_group_tree: {
+    args: { p_group_id: string; p_tree: { star: string | null; ornaments: { id: string; x: number; y: number }[] } }
+    returns: null
   }
 }
 
@@ -44,6 +52,8 @@ export type PendingTables = {
   }
   // BE-11
   gift_replies: { box_id: string; message: string; created_at: string }
+  // FE-20 / group plaza
+  group_trees: { id: string; group_id: string; user_id: string; star: string | null; ornaments: unknown; updated_at: string }
 }
 
 // What the client may insert into a pending table; a table missing here is read-only.

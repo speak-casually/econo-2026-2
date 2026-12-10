@@ -111,7 +111,7 @@ function CardView({ id }: { id: string }) {
                 ‹
               </button>
             )}
-            <Link to="/" className="rounded-lg border px-4 py-2">
+            <Link to="/" className="btn px-4 py-2">
               홈으로
             </Link>
             {carried && (
@@ -308,12 +308,6 @@ function CardDetail({ card }: { card: TreeCard }) {
 
   return (
     <main className="flex flex-col gap-4 px-4 pb-8">
-      <div className="flex justify-end">
-        <Link to="/" aria-label="닫기" className="px-2 text-2xl leading-none">
-          ✕
-        </Link>
-      </div>
-
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => move(-1)} disabled={busy} aria-label="이전 카드" className={ARROW}>
           ‹
@@ -379,7 +373,7 @@ function CardDetail({ card }: { card: TreeCard }) {
             <Link to={`/cards/${card.id}/edit`} className="flex-1 btn-primary">
               수정하기
             </Link>
-            <button type="button" onClick={remove} disabled={busy} className="rounded-lg border px-4 py-3 disabled:opacity-50">
+            <button type="button" onClick={remove} disabled={busy} className="btn px-4 py-3 disabled:opacity-50">
               삭제
             </button>
           </div>
@@ -462,13 +456,13 @@ function AuthorSheet({ ref, card, mine }: { ref: Ref<HTMLDialogElement>; card: T
               type="button"
               onClick={profileReport.start}
               disabled={authLoading || profileReport.busy || profileReport.picking}
-              className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50"
+              className="btn px-4 py-2 text-sm disabled:opacity-50"
             >
               프로필 신고
             </button>
           )}
           <form method="dialog">
-            <button type="submit" className="rounded-lg border px-4 py-2 text-sm">닫기</button>
+            <button type="submit" className="btn px-4 py-2 text-sm">닫기</button>
           </form>
         </div>
       </div>

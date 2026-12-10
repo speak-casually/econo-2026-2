@@ -77,7 +77,7 @@ export function MyPage() {
               setLoad({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
-            className="rounded-lg border px-4 py-2"
+            className="btn px-4 py-2"
           >
             다시 시도
           </button>
@@ -115,7 +115,7 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
           <p className="truncate text-lg font-semibold">{profile.nickname}</p>
           <p className="text-sm text-subtle">카카오 로그인</p>
         </div>
-        <button type="button" onClick={() => setEditing(true)} className="shrink-0 rounded-lg border px-4 py-2 text-sm">
+        <button type="button" onClick={() => setEditing(true)} className="shrink-0 btn px-4 py-2 text-sm">
           수정
         </button>
       </section>
@@ -123,7 +123,7 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">내 카드</h2>
         {card ? (
-          <Link to={`/cards/${card.id}`} className="flex items-center gap-4 rounded-lg border p-3">
+          <Link to={`/cards/${card.id}`} className="flex items-center gap-4 rounded-2xl border-2 border-ink bg-white p-3">
             <div className="w-28 shrink-0">
               <CardPreview template={card.template} letter={card.letter} flipped={false} />
             </div>
@@ -150,7 +150,7 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
           <ul className="flex flex-col gap-2">
             {groups.map((g) => (
               <li key={g.id}>
-                <Link to={`/groups/${g.id}`} className="flex flex-col gap-0.5 rounded-lg border px-3 py-2">
+                <Link to={`/groups/${g.id}`} className="flex flex-col gap-0.5 rounded-2xl border-2 border-ink bg-white px-3 py-2">
                   <span className="truncate font-semibold">{g.name}</span>
                   <span className="text-sm text-subtle">멤버 {g.memberCount}명 · {formatKst(data.openAt)} 개봉</span>
                 </Link>
@@ -158,7 +158,7 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
             ))}
           </ul>
         )}
-        <Link to="/groups/new" className="rounded-lg border py-2 text-center">
+        <Link to="/groups/new" className="btn py-2 text-center">
           + 그룹 만들기
         </Link>
       </section>
@@ -177,7 +177,7 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
                 <button
                   type="button"
                   onClick={() => openNotifySheet({ change: true })}
-                  className="shrink-0 rounded-lg border px-4 py-2 text-sm"
+                  className="shrink-0 btn px-4 py-2 text-sm"
                 >
                   변경
                 </button>

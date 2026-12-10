@@ -152,7 +152,7 @@ export function NotifyChannelSheet({
                 setLoad({ status: 'loading' })
                 setAttempt((n) => n + 1)
               }}
-              className="rounded-lg border px-4 py-2"
+              className="btn px-4 py-2"
             >
               다시 시도
             </button>

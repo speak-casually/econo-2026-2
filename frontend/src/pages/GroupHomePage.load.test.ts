@@ -14,6 +14,13 @@ vi.mock('../features/group/home', async (importOriginal) => ({
   fetchMyGroups: async () => [],
   fetchSentBoxes: async () => [],
   fetchDraw: async () => null,
+  fetchGroupBoxes: async () => [{ id: 'b1' }],
+}))
+vi.mock('../features/group/houseTree', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/group/houseTree')>()),
+  fetchGroupTrees: async () => {
+    throw new Error('table missing')
+  },
 }))
 vi.mock('../features/notify/notify', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../features/notify/notify')>()),
@@ -27,4 +34,11 @@ test('a failed notify channel load still loads the group, with no banner so the 
   const home = await loadGroupHome('g1', 'me')
   expect(home?.group).toEqual(group)
   expect(home?.notifyFallback).toBeNull()
+})
+
+test('a failed tree load becomes empty trees and the boxes still load', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const home = await loadGroupHome('g1', 'me')
+  expect(home?.boxes).toEqual([{ id: 'b1' }])
+  expect(home?.trees.size).toBe(0)
 })

@@ -2,8 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { fetchReply, lookupYoutube, openGift, sendReply, signGiftPhotos } from '../features/gift/api'
-import { GiftBoxArt } from '../features/gift/GiftBoxArt'
+import { GiftBoxThumb } from '../features/gift/GiftBox3D'
+import { PackedGift } from '../features/gift/PackedGift'
 import {
+  openedDraft,
   openFailure,
   openFailureMessage,
   openTitle,
@@ -13,6 +15,7 @@ import {
   type OpenedGift,
   type OpenFailure,
 } from '../features/gift/open'
+import type { BoxArt } from '../features/gift/gift'
 import { YoutubePlayer } from '../features/gift/YoutubePlayer'
 import {
   fetchDraw,
@@ -85,9 +88,6 @@ export function OpenView({ data, onUnlock }: { data: OpenData; onUnlock?(): void
   const { group } = data
   return (
     <main className="flex flex-col gap-4 px-4 pb-8">
-      <Link to={`/groups/${group.id}`} className="self-start text-sm text-subtle">
-        ‹ 그룹 홈
-      </Link>
       <h1 className="text-center text-xl font-bold">{group.name} · 받은 선물</h1>
       {data.undelivered && (
         <p role="status" className="rounded-lg bg-notice p-3 text-center text-sm">
@@ -110,7 +110,7 @@ function Locked({ left, openAt, look }: { left: Countdown; openAt: Date; look: B
     <section className="flex flex-col items-center gap-3 py-8 text-center">
       {look ? (
         <div className="relative w-32">
-          <GiftBoxArt boxColor={look.boxColor} ribbonColor={look.ribbonColor} stickers={look.stickers} />
+          <GiftBoxThumb art={look} />
           <span aria-hidden className="absolute inset-0 flex items-center justify-center text-4xl">
             🔒
           </span>
@@ -147,7 +147,7 @@ function NothingReceived({ groupId, sentTo }: { groupId: string; sentTo: Member[
           <Link
             key={m.userId}
             to={`/groups/${groupId}/members/${m.userId}`}
-            className="rounded-lg border py-3 font-semibold"
+            className="btn py-3 font-semibold"
           >
             {m.nickname}님에게 보낸 선물 보기
           </Link>
@@ -189,9 +189,9 @@ function ReceivedBoxes({ initial, openAt }: { initial: BoxLook[]; openAt: Date }
 
   return (
     <>
-      <ul className="flex gap-3 overflow-x-auto py-2">
+      <ul className="flex gap-3 overflow-x-auto pt-8 pb-2">
         {boxes.map((b, i) => (
-          <li key={b.id} className="w-20 shrink-0">
+          <li key={b.id} className="w-24 shrink-0">
             <button
               type="button"
               aria-label={`선물 ${i + 1}${b.openedAt ? ', 열어 봄' : ''}`}
@@ -199,7 +199,7 @@ function ReceivedBoxes({ initial, openAt }: { initial: BoxLook[]; openAt: Date }
               onClick={() => open(b.id)}
               className={`w-full rounded-lg p-2 ${selected === b.id ? 'bg-primary-soft' : ''}`}
             >
-              <GiftBoxArt boxColor={b.boxColor} ribbonColor={b.ribbonColor} stickers={b.stickers} open={!!b.openedAt} />
+              <GiftBoxThumb art={b} lid={b.openedAt ? 'held' : 'closed'} />
             </button>
           </li>
         ))}
@@ -211,12 +211,14 @@ function ReceivedBoxes({ initial, openAt }: { initial: BoxLook[]; openAt: Date }
           {openFailureMessage(opening.failure, openAt)}
         </p>
       )}
-      {opening.status === 'opened' && <GiftContents key={opening.gift.boxId} gift={opening.gift} />}
+      {opening.status === 'opened' && (
+        <GiftContents key={opening.gift.boxId} gift={opening.gift} art={boxes.find((b) => b.id === opening.gift.boxId)} />
+      )}
     </>
   )
 }
 
-function GiftContents({ gift }: { gift: OpenedGift }) {
+export function GiftContents({ gift, art }: { gift: OpenedGift; art: BoxArt | undefined }) {
   // null while signing; a photo the bucket would not sign keeps its placeholder.
   const [photos, setPhotos] = useState<ReadonlyMap<string, string> | null>(null)
   const [songTitle, setSongTitle] = useState<string | null>(null)
@@ -224,7 +226,7 @@ function GiftContents({ gift }: { gift: OpenedGift }) {
 
   useEffect(() => {
     let stale = false
-    signGiftPhotos(gift.photoPaths).then(
+    signGiftPhotos(gift.letterDrawingPath ? [...gift.photoPaths, gift.letterDrawingPath] : gift.photoPaths).then(
       (urls) => !stale && setPhotos(urls),
       (e: unknown) => {
         console.error('gift photo signing failed', e)
@@ -249,6 +251,31 @@ function GiftContents({ gift }: { gift: OpenedGift }) {
         </span>
         <h2 className="text-lg font-bold">{openTitle(gift.kind, gift.sender.nickname)}</h2>
       </header>
+      {gift.layout && art ? (
+        <PackedGift draft={openedDraft(gift, art, photos ?? new Map(), songTitle)} songTitle={songTitle} onZoom={setZoomed} />
+      ) : (
+        <PlainContents gift={gift} photos={photos} songTitle={songTitle} onZoom={setZoomed} />
+      )}
+      <Reply boxId={gift.boxId} />
+      {zoomed && <PhotoZoom url={zoomed} onClose={() => setZoomed(null)} />}
+    </article>
+  )
+}
+
+// A gift from before the six steps, or one whose box is not at hand: the letter, the photos in a grid, the song.
+function PlainContents({
+  gift,
+  photos,
+  songTitle,
+  onZoom,
+}: {
+  gift: OpenedGift
+  photos: ReadonlyMap<string, string> | null
+  songTitle: string | null
+  onZoom(url: string): void
+}) {
+  return (
+    <>
       {gift.letter && <p className="break-words whitespace-pre-wrap">{gift.letter}</p>}
       {gift.photoPaths.length > 0 && (
         <ul className="grid grid-cols-3 gap-2">
@@ -257,7 +284,7 @@ function GiftContents({ gift }: { gift: OpenedGift }) {
             return (
               <li key={path} className="aspect-square overflow-hidden rounded-lg bg-field">
                 {url ? (
-                  <button type="button" aria-label={`사진 ${i + 1} 크게 보기`} onClick={() => setZoomed(url)} className="size-full">
+                  <button type="button" aria-label={`사진 ${i + 1} 크게 보기`} onClick={() => onZoom(url)} className="size-full">
                     <img src={url} alt="" className="size-full object-cover" />
                   </button>
                 ) : (
@@ -269,9 +296,7 @@ function GiftContents({ gift }: { gift: OpenedGift }) {
         </ul>
       )}
       {gift.youtubeId && <YoutubePlayer videoId={gift.youtubeId} title={songTitle} />}
-      <Reply boxId={gift.boxId} />
-      {zoomed && <PhotoZoom url={zoomed} onClose={() => setZoomed(null)} />}
-    </article>
+    </>
   )
 }
 
@@ -332,7 +357,7 @@ function Reply({ boxId }: { boxId: string }) {
             setState({ status: 'loading' })
             setAttempt((n) => n + 1)
           }}
-          className="shrink-0 rounded-lg border px-3 py-1"
+          className="shrink-0 btn px-3 py-1"
         >
           다시 시도
         </button>

@@ -9,7 +9,7 @@ export function CalendarButton({ openAt }: { openAt: Date }) {
   )
   return (
     <div className="flex flex-col gap-1">
-      <a href={href} download={ICS_FILE_NAME} className="rounded-lg border bg-surface py-2 text-center text-sm font-semibold">
+      <a href={href} download={ICS_FILE_NAME} className="btn py-2 text-center text-sm font-semibold">
         📅 캘린더에 추가
       </a>
       <a
