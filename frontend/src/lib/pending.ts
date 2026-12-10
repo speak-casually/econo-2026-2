@@ -27,6 +27,9 @@ export type PendingRpcs = {
       letter: string | null
       photo_paths: string[]
       youtube_id: string | null
+      // FE-19 / BE-17
+      letter_drawing_path: string | null
+      layout: unknown
     }
   }
 }

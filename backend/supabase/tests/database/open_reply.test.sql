@@ -51,7 +51,8 @@ select is(current_setting('test.first')::jsonb - 'opened_at',
           jsonb_build_object('box_id', '30000000-0000-0000-0000-000000000001', 'kind', 'designated',
                              'sender', jsonb_build_object('id', '00000000-0000-0000-0000-00000000000a', 'nickname', '에이', 'avatar_path', 'a/avatar.png'),
                              'letter', '메리 크리스마스', 'photo_paths', jsonb_build_array('00000000-0000-0000-0000-00000000000a/p.jpg'),
-                             'youtube_id', 'dQw4w9WgXcQ'),
+                             'youtube_id', 'dQw4w9WgXcQ',
+                             'letter_drawing_path', null, 'layout', null),
           'open returns contents and sender');
 select isnt(current_setting('test.first')::jsonb ->> 'opened_at', null, 'open returns opened_at');
 select is((select opened_at from public.gift_boxes where id = '30000000-0000-0000-0000-000000000001'),
