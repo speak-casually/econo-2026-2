@@ -1,7 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { run } from "./purge.ts";
 
-// 가짜 Storage·Auth. 버킷 하나(card-images)는 없다. 호출 기록을 남긴다.
+// 가짜 Storage·Auth. 버킷 둘(card-images, gift-faces)은 없다. 호출 기록을 남긴다.
 function fake(userCount: number) {
   const calls: string[] = [];
   const tree: Record<string, Record<string, { name: string; id: string | null }[]>> = {
@@ -49,9 +49,10 @@ Deno.test("--yes 없이는 아무것도 지우지 않고 개수만 센다", asyn
   assertEquals(writes(calls), []);
   assertEquals(plan.files.length, 1 + 1 + 130);
   assertEquals(plan.userIds.length, 150); // 두 페이지
-  assertEquals(plan.missingBuckets, ["card-images"]);
+  assertEquals(plan.missingBuckets, ["card-images", "gift-faces"]);
   assertEquals(logs.includes("users: 150"), true);
   assertEquals(logs.includes("card-images: bucket missing (skipped)"), true);
+  assertEquals(logs.includes("gift-faces: bucket missing (skipped)"), true);
 });
 
 Deno.test("--yes면 파일 배치와 사용자를 지운다 (파일 먼저)", async () => {
