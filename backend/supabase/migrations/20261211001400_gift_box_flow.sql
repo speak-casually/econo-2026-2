@@ -13,6 +13,9 @@ alter table public.gift_boxes
   add column spot_y real check (spot_y between 0 and 1),
   add constraint gift_boxes_spot_both_or_none check ((spot_x is null) = (spot_y is null));
 
+-- gift_boxes를 열 권한으로만 읽게 한 뒤(sender_privacy)에도 새 겉 열을 읽도록 열마다 준다. 표 전체 권한이 있으면 영향 없다.
+grant select (size_w, size_d, size_h, faces, spot_x, spot_y) on public.gift_boxes to anon, authenticated;
+
 -- 속 ---------------------------------------------------------------------------------
 alter table public.gift_box_contents
   add column letter_drawing_path text,
