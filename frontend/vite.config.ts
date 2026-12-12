@@ -1,6 +1,8 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { buildIcs, ICS_FILE_NAME, ICS_OPEN_AT } from './src/features/notify/calendar.ts'
 
@@ -22,11 +24,22 @@ function icsFile(site: string): Plugin {
   }
 }
 
+// Every character the app's own source uses, for preloadHandFonts (design/fonts.ts). Read once when Vite starts.
+function appGlyphs(dir: string): string {
+  const glyphs = new Set<string>()
+  for (const entry of readdirSync(dir, { withFileTypes: true, recursive: true })) {
+    if (!entry.isFile() || !/\.tsx?$/.test(entry.name) || entry.name.includes('.test.')) continue
+    for (const c of readFileSync(join(entry.parentPath, entry.name), 'utf8')) if (c >= ' ') glyphs.add(c)
+  }
+  return [...glyphs].sort().join('')
+}
+
 export default defineConfig(({ mode }) => {
   // '' loads every variable, so VERCEL_PROJECT_PRODUCTION_URL from the Vercel build counts too.
   const env = loadEnv(mode, process.cwd(), '')
   const vercel = env.VERCEL_PROJECT_PRODUCTION_URL
   return {
+    define: { __APP_GLYPHS__: JSON.stringify(appGlyphs('src')) },
     plugins: [react(), tailwindcss(), icsFile(env.VITE_SITE_URL || (vercel ? `https://${vercel}` : ''))],
     test: {
       // createClient throws on a missing URL, and time.ts imports the client at load.
