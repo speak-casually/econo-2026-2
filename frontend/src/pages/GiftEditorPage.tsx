@@ -1,5 +1,6 @@
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
+import { Icon } from '../design/Svg'
 import { fetchMyGift, lookupYoutube, signGiftPhotos } from '../features/gift/api'
 import { draftFrom, emptyDraft, isGiftBoxInput, type GiftBoxInput, type GiftKind, type GiftMusic } from '../features/gift/gift'
 import { GiftForm, type CarriedGift, type EditorMode } from '../features/gift/GiftForm'
@@ -66,6 +67,7 @@ async function loadNewGift(groupId: string, to: string | null, me: string, carri
       recipient,
       hasManito: !!myManitoBoxId,
       prompt: notifyPrompt(settings, config, !!myCardId || sent.length > 0),
+      deadlineAt: config.deadlineAt,
     },
     stored: null,
     previews,
@@ -99,6 +101,8 @@ async function loadEditGift(groupId: string, boxId: string, me: string, carriedP
       // An all-manito group's manito box is the price of membership (BE-08), so it can change but not go.
       deletable: !(group.allManito && gift.kind === 'manito'),
       prompt: notifyPrompt(settings, config, true),
+      deadlineAt: config.deadlineAt,
+      face: gift.box.faces?.front ?? null,
     },
     stored: gift.box,
     previews,
@@ -139,12 +143,20 @@ function GiftEditorView({ load }: { load: GiftLoad }) {
       return <Navigate to={load.to} replace />
     case 'unavailable':
       return (
-        <main className="flex flex-col items-center gap-4 px-4 py-16">
-          <p>{load.message}</p>
-          <Link to={load.back} className="rounded-lg border px-4 py-2">
+        <div className="pad grid place-content-center justify-items-center text-center" style={{ minHeight: '70%', gap: 12 }}>
+          <span
+            className="grid place-items-center"
+            style={{ width: 44, height: 44, borderRadius: '50%', background: 'rgb(255 255 255 / .06)', color: 'var(--accent)' }}
+          >
+            <Icon name="lock" style={{ width: 22 }} />
+          </span>
+          <div className="hand" style={{ fontSize: 28 }}>
+            {load.message}
+          </div>
+          <Link to={load.back} className="btn primary" style={{ marginTop: 6, padding: '0 22px' }}>
             그룹 홈으로
           </Link>
-        </main>
+        </div>
       )
     case 'ready': {
       const { mode } = load

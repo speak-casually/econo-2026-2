@@ -54,3 +54,30 @@ export const REPLY_CLOSED_MESSAGE = '답장은 마감됐어요'
 // The insert policy refuses a reply from react_deadline_at on (BE-11); the page may have been open across it.
 export const replyFailureMessage = (e: unknown): string =>
   isUniqueViolation(e) ? '이미 답장했어요' : isPermissionDenied(e) ? REPLY_CLOSED_MESSAGE : SAVE_FAILURE_MESSAGE.failed
+
+// What a tap on a report reason came to. already: this account reported the box before, now or in an earlier visit.
+export type ReportOutcome = 'reported' | 'already' | 'rate_limited' | 'not_recipient' | 'not_opened_yet'
+
+export const REPORT_MESSAGE: Record<ReportOutcome | 'failed', string> = {
+  reported: '신고했어요',
+  already: '이미 신고했어요',
+  rate_limited: '잠시 후 다시 시도해 주세요',
+  not_recipient: '내 선물이 아니에요',
+  not_opened_yet: '개봉한 뒤에 신고할 수 있어요',
+  failed: '신고하지 못했어요. 잠시 후 다시 시도해 주세요',
+}
+
+// Once a report is in, the button gives way to the note: a second one could only be refused.
+export const reportSettled = (outcome: ReportOutcome | 'failed' | null): outcome is 'reported' | 'already' =>
+  outcome === 'reported' || outcome === 'already'
+
+// The countdown in days, hours, minutes and seconds, from the whole hours useCountdown counts.
+export const countdownParts = ({ h, m, s }: { h: number; m: number; s: number }): [value: string, unit: string][] => {
+  const two = (n: number) => String(n).padStart(2, '0')
+  return [
+    [String(Math.floor(h / 24)), '일'],
+    [two(h % 24), '시간'],
+    [two(m), '분'],
+    [two(s), '초'],
+  ]
+}

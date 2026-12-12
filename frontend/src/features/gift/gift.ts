@@ -1,6 +1,7 @@
 import { raisedMessage } from '../../lib/errors'
 import { countChars } from '../../lib/text'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
+import { isStrokes, type Stroke } from './strokes'
 
 export type GiftSticker = { id: string; x: number; y: number }
 
@@ -13,57 +14,96 @@ export type GiftBoxInput = {
   letter: string | null
   photo_paths: string[]
   youtube_id: string | null
+  // BE-17: the drawing on the wrapping, a PNG in bucket gift-faces. update_gift resets it when left out.
+  faces?: { front?: string }
 }
 
 export type GiftKind = 'designated' | 'manito'
 
-export type GiftColor = { id: string; label: string; swatch: string }
+// The three things a box can hold, one tab each in the editor.
+export type InsideTab = 'letter' | 'photo' | 'music'
 
-// Placeholder look until the designer's palette and stickers arrive. Ids are stored in gift_boxes, so never
-// rename or remove one; swap only its label, swatch class (a --color-gift-* token in index.css) or emoji.
+export const PUT_MESSAGE: Record<InsideTab, string> = {
+  letter: '편지를 상자에 넣었어요',
+  photo: '사진을 상자에 넣었어요',
+  music: '음반을 상자에 넣었어요',
+}
+
+export type GiftColor = { id: string; label: string; hex: string }
+
+// Ids are stored in gift_boxes, so never rename or remove one; swap only its label, hex or art. A sticker with an
+// emoji is one the first build offered and design/art.ts does not draw: boxes saved with it keep it, new ones
+// cannot pick it.
 export const GIFT_LOOK: {
   box: readonly GiftColor[]
   ribbon: readonly GiftColor[]
-  stickers: readonly { id: string; emoji: string }[]
+  stickers: readonly { id: string; label: string; emoji?: string }[]
 } = {
   box: [
-    { id: 'red', label: '빨강', swatch: 'bg-gift-red' },
-    { id: 'green', label: '초록', swatch: 'bg-gift-green' },
-    { id: 'navy', label: '남색', swatch: 'bg-gift-navy' },
-    { id: 'pink', label: '분홍', swatch: 'bg-gift-pink' },
+    { id: 'red', label: '홀리 레드', hex: '#c63428' },
+    { id: 'green', label: '전나무 그린', hex: '#1b5e43' },
+    { id: 'navy', label: '겨울밤 네이비', hex: '#233d5a' },
+    { id: 'ochre', label: '꿀빛 오커', hex: '#c88d32' },
+    { id: 'pink', label: '멀드와인 플럼', hex: '#7a2e46' },
+    { id: 'linen', label: '눈꽃 아이보리', hex: '#ede6d6' },
   ],
   ribbon: [
-    { id: 'gold', label: '금색', swatch: 'bg-gift-gold' },
-    { id: 'silver', label: '은색', swatch: 'bg-gift-silver' },
-    { id: 'white', label: '흰색', swatch: 'bg-gift-white' },
-    { id: 'red', label: '빨강', swatch: 'bg-gift-red' },
+    { id: 'gold', label: '골드', hex: '#e6b84c' },
+    { id: 'white', label: '아이보리', hex: '#faf6ee' },
+    { id: 'red', label: '베리 레드', hex: '#d9383a' },
+    { id: 'pine', label: '포레스트', hex: '#144533' },
+    { id: 'sky', label: '윈터 블루', hex: '#5b9bd5' },
+    { id: 'silver', label: '실버', hex: '#c4cddb' },
   ],
   stickers: [
-    { id: 'star', emoji: '⭐' },
-    { id: 'snowflake', emoji: '❄️' },
-    { id: 'heart', emoji: '❤️' },
-    { id: 'bell', emoji: '🔔' },
-    { id: 'candy', emoji: '🍬' },
-    { id: 'holly', emoji: '🌿' },
+    { id: 'star', label: '별' },
+    { id: 'ribbon', label: '리본' },
+    { id: 'bell', label: '종' },
+    { id: 'holly', label: '호랑가시' },
+    { id: 'candle', label: '촛불' },
+    { id: 'mitten', label: '벙어리장갑' },
+    { id: 'candy', label: '지팡이 사탕' },
+    { id: 'wreath', label: '리스' },
+    { id: 'snowflake', label: '눈꽃', emoji: '❄️' },
+    { id: 'heart', label: '하트', emoji: '❤️' },
   ],
 }
+
+// A box and ribbon picked together; only the two colors are stored.
+export const GIFT_PRESETS: readonly { label: string; box: string; ribbon: string }[] = [
+  { label: '산타', box: 'red', ribbon: 'gold' },
+  { label: '전나무', box: 'green', ribbon: 'red' },
+  { label: '겨울밤', box: 'navy', ribbon: 'white' },
+  { label: '꿀빛', box: 'ochre', ribbon: 'pine' },
+  { label: '뱅쇼', box: 'pink', ribbon: 'gold' },
+  { label: '눈꽃', box: 'linen', ribbon: 'sky' },
+]
 
 // The columns are free text, so a box saved with a retired color still draws.
 export const giftColor = (part: 'box' | 'ribbon', id: string): GiftColor =>
   GIFT_LOOK[part].find((c) => c.id === id) ?? GIFT_LOOK[part][0]
 
+// Hex for the SVG art (design/art.ts gift()).
+export const giftHex = (part: 'box' | 'ribbon', id: string): string => giftColor(part, id).hex
+
 export const GIFT_STICKER_MAX = 20
 
-// Stickers go on fixed spots on the box front (x, y as fractions of the art), one per spot.
+// A new sticker lands on the first free spot of the box front (x, y as fractions of the art) and can be moved from there.
 export const STICKER_SLOTS: readonly { x: number; y: number }[] = Array.from({ length: GIFT_STICKER_MAX }, (_, i) => ({
-  x: Math.round((0.2 + (i % 5) * 0.15) * 100) / 100,
-  y: Math.round((0.45 + Math.floor(i / 5) * 0.15) * 100) / 100,
+  x: Math.round((0.24 + (i % 5) * 0.13) * 100) / 100,
+  y: Math.round((0.52 + Math.floor(i / 5) * 0.125) * 100) / 100,
 }))
 
 export function addSticker(stickers: GiftSticker[], id: string): GiftSticker[] {
   const slot = STICKER_SLOTS.find((s) => !stickers.some((t) => t.x === s.x && t.y === s.y))
   return stickers.length >= GIFT_STICKER_MAX || !slot ? stickers : [...stickers, { id, ...slot }]
 }
+
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
+
+// Dragged or nudged anywhere on the box; the top stays clear of the bow.
+export const moveSticker = (stickers: GiftSticker[], index: number, x: number, y: number): GiftSticker[] =>
+  stickers.map((s, i) => (i === index ? { ...s, x: clamp(x, 0.05, 0.95), y: clamp(y, 0.12, 0.95) } : s))
 
 // gift_boxes.stickers is jsonb; keep only entries of the input shape.
 export const parseStickers = (json: unknown): GiftSticker[] =>
@@ -98,6 +138,9 @@ export type GiftDraft = {
   letter: string
   photos: GiftPhoto[]
   music: GiftMusic | null
+  // face is the drawing already stored; strokes are what was drawn over it since, sent as a new PNG on save.
+  face: string | null
+  strokes: Stroke[]
 }
 
 export const emptyDraft = (): GiftDraft => ({
@@ -107,6 +150,8 @@ export const emptyDraft = (): GiftDraft => ({
   letter: '',
   photos: [],
   music: null,
+  face: null,
+  strokes: [],
 })
 
 // Keeps stored ids this build does not know, so editing only the letter does not repaint the box.
@@ -121,15 +166,19 @@ export const draftFrom = (
   letter: box.letter ?? '',
   photos: box.photo_paths.map((path) => ({ key: path, status: 'ready', path, preview: previews.get(path) ?? null })),
   music: box.youtube_id ? { videoId: box.youtube_id, meta: musicMeta } : null,
+  face: box.faces?.front ?? null,
+  strokes: [],
 })
 
-export const toGiftBoxInput = (draft: GiftDraft): GiftBoxInput => ({
+// face: the drawing as it will be stored, which differs from draft.face once new strokes are uploaded.
+export const toGiftBoxInput = (draft: GiftDraft, face: string | null = draft.face): GiftBoxInput => ({
   box_color: draft.boxColor,
   ribbon_color: draft.ribbonColor,
   stickers: draft.stickers,
   letter: draft.letter.trim() || null,
   photo_paths: draft.photos.flatMap((p) => (p.status === 'ready' ? [p.path] : [])),
   youtube_id: draft.music?.videoId ?? null,
+  faces: face ? { front: face } : {},
 })
 
 export type GiftProblem = 'empty' | 'letter_too_long' | 'too_many_photos'
@@ -169,7 +218,9 @@ export const isGiftBoxInput = (value: unknown): value is GiftBoxInput => {
     (box.letter === null || typeof box.letter === 'string') &&
     Array.isArray(box.photo_paths) &&
     box.photo_paths.every((p) => typeof p === 'string') &&
-    (box.youtube_id === null || typeof box.youtube_id === 'string')
+    (box.youtube_id === null || typeof box.youtube_id === 'string') &&
+    (box.faces === undefined ||
+      (typeof box.faces === 'object' && box.faces !== null && Object.values(box.faces).every((v) => typeof v === 'string')))
   )
 }
 
@@ -218,11 +269,12 @@ export function giftFailure(e: unknown): GiftFailure {
 
 // F8-10: the entry-mode box survives a reload or a closed tab, kept per user and invite code plus one key per user
 // for group create, so another account in the same browser never sees it. It holds no photos: entry mode has none.
+// The drawing is kept as its strokes, since nothing is uploaded until the box is sent.
 const ENTRY_PREFIX = 'giftEntry:'
 export const entryDraftKey = (userId: string, inviteCode: string | null): string =>
   inviteCode ? `${ENTRY_PREFIX}${userId}:join:${inviteCode}` : `${ENTRY_PREFIX}${userId}:create`
 
-type StoredEntry = { box: GiftBoxInput; musicMeta: GiftMusic['meta'] }
+type StoredEntry = { box: GiftBoxInput; musicMeta: GiftMusic['meta']; strokes?: Stroke[] }
 
 const isMusicMeta = (value: unknown): value is GiftMusic['meta'] => {
   const meta = value as GiftMusic['meta'] | undefined
@@ -231,7 +283,7 @@ const isMusicMeta = (value: unknown): value is GiftMusic['meta'] => {
 
 // Storage that is full or blocked only costs the box its survival across a reload.
 export function storeEntryDraft(key: string, draft: GiftDraft): void {
-  const entry: StoredEntry = { box: toGiftBoxInput(draft), musicMeta: draft.music?.meta ?? null }
+  const entry: StoredEntry = { box: toGiftBoxInput(draft), musicMeta: draft.music?.meta ?? null, strokes: draft.strokes }
   try {
     localStorage.setItem(key, JSON.stringify(entry))
   } catch (e) {
@@ -242,7 +294,8 @@ export function storeEntryDraft(key: string, draft: GiftDraft): void {
 export function loadEntryDraft(key: string): GiftDraft | null {
   try {
     const entry = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<StoredEntry> | null
-    return isGiftBoxInput(entry?.box) && isMusicMeta(entry.musicMeta) ? draftFrom(entry.box, new Map(), entry.musicMeta) : null
+    if (!isGiftBoxInput(entry?.box) || !isMusicMeta(entry.musicMeta)) return null
+    return { ...draftFrom(entry.box, new Map(), entry.musicMeta), strokes: isStrokes(entry.strokes) ? entry.strokes : [] }
   } catch {
     return null
   }
@@ -273,16 +326,3 @@ export const YOUTUBE_FAILURE_MESSAGE: Record<YoutubeFailure, string> = {
   not_playable: '재생할 수 없는 링크예요',
   failed: '링크를 확인하지 못했어요. 잠시 후 다시 시도해 주세요',
 }
-
-// Hex for the SVG art (design/art.ts gift()), which cannot read a Tailwind class. Same values as the
-// --color-gift-* tokens in index.css; an unknown stored id falls back like giftColor.
-const GIFT_HEX: Record<string, string> = {
-  red: '#c63428',
-  green: '#1b5e43',
-  navy: '#233d5a',
-  pink: '#7a2e46',
-  gold: '#e6b84c',
-  silver: '#c4cddb',
-  white: '#faf6ee',
-}
-export const giftHex = (part: 'box' | 'ribbon', id: string): string => GIFT_HEX[giftColor(part, id).id]

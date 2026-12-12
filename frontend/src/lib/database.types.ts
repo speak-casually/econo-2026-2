@@ -79,14 +79,14 @@ isOneToOne: false
                   ]
                 },"gift_box_contents": {
                   Row: {
-                    "box_id": string,"letter": string | null,"photo_paths": (string)[],"sender_id": string,"updated_at": string,"youtube_id": string | null
+                    "box_id": string,"letter": string | null,"photo_paths": (string)[],"sender_id": string,"updated_at": string,"youtube_id": string | null,"letter_drawing_path": string | null,"layout": Json | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "box_id": string,"letter"?: string | null,"photo_paths"?: (string)[],"sender_id": string,"updated_at"?: string,"youtube_id"?: string | null
+                    "box_id": string,"letter"?: string | null,"photo_paths"?: (string)[],"sender_id": string,"updated_at"?: string,"youtube_id"?: string | null,"letter_drawing_path"?: string | null,"layout"?: Json | null
                   }
                   Update: {
-                    "box_id"?: string,"letter"?: string | null,"photo_paths"?: (string)[],"sender_id"?: string,"updated_at"?: string,"youtube_id"?: string | null
+                    "box_id"?: string,"letter"?: string | null,"photo_paths"?: (string)[],"sender_id"?: string,"updated_at"?: string,"youtube_id"?: string | null,"letter_drawing_path"?: string | null,"layout"?: Json | null
                   }
                   Relationships: [
                     {
@@ -105,14 +105,14 @@ isOneToOne: false
                   ]
                 },"gift_boxes": {
                   Row: {
-                    "box_color": string,"created_at": string,"group_id": string,"id": string,"kind": string,"opened_at": string | null,"recipient_id": string | null,"ribbon_color": string,"stickers": NonNullable<Json>
+                    "box_color": string,"created_at": string,"group_id": string,"id": string,"kind": string,"opened_at": string | null,"recipient_id": string | null,"ribbon_color": string,"stickers": NonNullable<Json>,"faces": NonNullable<Json>,"size_w": number,"size_d": number,"size_h": number,"spot_x": number | null,"spot_y": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "box_color": string,"created_at"?: string,"group_id": string,"id"?: string,"kind": string,"opened_at"?: string | null,"recipient_id"?: string | null,"ribbon_color": string,"stickers"?: NonNullable<Json>
+                    "box_color": string,"created_at"?: string,"group_id": string,"id"?: string,"kind": string,"opened_at"?: string | null,"recipient_id"?: string | null,"ribbon_color": string,"stickers"?: NonNullable<Json>,"faces"?: NonNullable<Json>,"size_w"?: number,"size_d"?: number,"size_h"?: number,"spot_x"?: number | null,"spot_y"?: number | null
                   }
                   Update: {
-                    "box_color"?: string,"created_at"?: string,"group_id"?: string,"id"?: string,"kind"?: string,"opened_at"?: string | null,"recipient_id"?: string | null,"ribbon_color"?: string,"stickers"?: NonNullable<Json>
+                    "box_color"?: string,"created_at"?: string,"group_id"?: string,"id"?: string,"kind"?: string,"opened_at"?: string | null,"recipient_id"?: string | null,"ribbon_color"?: string,"stickers"?: NonNullable<Json>,"faces"?: NonNullable<Json>,"size_w"?: number,"size_d"?: number,"size_h"?: number,"spot_x"?: number | null,"spot_y"?: number | null
                   }
                   Relationships: [
                     {

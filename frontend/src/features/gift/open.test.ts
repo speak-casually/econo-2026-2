@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { carolOnPlayerState, openFailure, openTitle, replyFailureMessage, validateReply } from './open'
+import { carolOnPlayerState, countdownParts, openFailure, openTitle, replyFailureMessage, reportSettled, validateReply } from './open'
 
 test('openTitle reveals a manito sender and names a designated one', () => {
   expect(openTitle('manito', '서준')).toBe('🎁 마니또는 서준님이었어요')
@@ -37,4 +37,15 @@ test('a reply the react deadline policy refused says replies are closed', () => 
   expect(replyFailureMessage({ code: '42501', message: 'new row violates row-level security policy for table "gift_replies"' })).toBe(
     '답장은 마감됐어요',
   )
+})
+
+test('the countdown shows days apart from hours, two digits from hours down', () => {
+  expect(countdownParts({ h: 86, m: 54, s: 9 })).toEqual([['3', '일'], ['14', '시간'], ['54', '분'], ['09', '초']])
+  expect(countdownParts({ h: 0, m: 0, s: 1 })).toEqual([['0', '일'], ['00', '시간'], ['00', '분'], ['01', '초']])
+})
+
+test('the report button gives way only once a report is in, mine now or mine from before', () => {
+  expect(reportSettled('reported')).toBe(true)
+  expect(reportSettled('already')).toBe(true)
+  for (const o of ['rate_limited', 'not_recipient', 'not_opened_yet', 'failed', null] as const) expect(reportSettled(o)).toBe(false)
 })

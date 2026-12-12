@@ -1,9 +1,10 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
-import { errorCode, isInvalidUuid } from '../../lib/errors'
+import { errorCode, isInvalidUuid, isUniqueViolation, raisedMessage } from '../../lib/errors'
 import { PENDING_TABLE_MISSING, pendingFrom, pendingRpc } from '../../lib/pending'
 import { supabase } from '../../lib/supabase'
-import { parseStickers, type GiftBoxInput, type GiftKind, type GiftMusic, type YoutubeFailure } from './gift'
-import type { OpenedGift } from './open'
+import type { ReportReason } from '../tree/api'
+import { parseStickers, type GiftBoxInput, type GiftKind, type GiftMusic, type GiftSticker, type YoutubeFailure } from './gift'
+import type { OpenedGift, ReportOutcome } from './open'
 
 export async function placeGift(
   groupId: string,
@@ -39,6 +40,28 @@ export async function uploadGiftPhoto(userId: string, jpeg: Blob): Promise<strin
   return path
 }
 
+// BE-17: the drawing on the wrapping. The bucket is public; the path is known only to the group, through gift_boxes.
+export async function uploadGiftFace(userId: string, png: Blob): Promise<string> {
+  const path = `${userId}/${crypto.randomUUID()}.png`
+  const { error } = await supabase.storage.from('gift-faces').upload(path, png, { contentType: 'image/png' })
+  if (error) throw error
+  return path
+}
+
+// A drawing no box points at any more. Failing leaves a stray file, which the season-end purge takes.
+export async function removeGiftFace(path: string): Promise<void> {
+  const { error } = await supabase.storage.from('gift-faces').remove([path])
+  if (error) console.error('gift face removal failed', error)
+}
+
+export const giftFaceUrl = (path: string): string => supabase.storage.from('gift-faces').getPublicUrl(path).data.publicUrl
+
+// faces is jsonb; only front is drawn on.
+const frontFace = (faces: unknown): string | null => {
+  const front = typeof faces === 'object' && faces !== null && 'front' in faces ? faces.front : null
+  return typeof front === 'string' ? front : null
+}
+
 // Signed URLs for photos I uploaded, or, once open, photos in a box I received. A path the bucket would not sign
 // is left out.
 export async function signGiftPhotos(paths: string[]): Promise<Map<string, string>> {
@@ -54,7 +77,7 @@ export type MyGift = { id: string; groupId: string; kind: GiftKind; recipientId:
 export async function fetchMyGift(boxId: string, userId: string): Promise<MyGift | null> {
   const { data, error } = await supabase
     .from('gift_box_contents')
-    .select('box_id, letter, photo_paths, youtube_id, gift_boxes(group_id, kind, recipient_id, box_color, ribbon_color, stickers)')
+    .select('box_id, letter, photo_paths, youtube_id, gift_boxes(group_id, kind, recipient_id, box_color, ribbon_color, stickers, faces)')
     .eq('box_id', boxId)
     .eq('sender_id', userId)
     .maybeSingle()
@@ -62,6 +85,7 @@ export async function fetchMyGift(boxId: string, userId: string): Promise<MyGift
   if (error) throw error
   if (!data) return null
   const outside = data.gift_boxes
+  const face = frontFace(outside.faces)
   return {
     id: data.box_id,
     groupId: outside.group_id,
@@ -75,6 +99,7 @@ export async function fetchMyGift(boxId: string, userId: string): Promise<MyGift
       letter: data.letter,
       photo_paths: data.photo_paths,
       youtube_id: data.youtube_id,
+      faces: face ? { front: face } : {},
     },
   }
 }
@@ -108,6 +133,49 @@ export async function lookupYoutube(raw: string): Promise<{ music: GiftMusic } |
   const body: unknown = error instanceof FunctionsHttpError ? await error.context.json().catch(() => null) : null
   const reason = typeof body === 'object' && body !== null && 'error' in body ? body.error : null
   return { failure: reason === 'invalid_url' || reason === 'not_playable' ? reason : 'failed' }
+}
+
+// The outside of a box I received: all a recipient may see before opening it (BE-02). The sender stays hidden;
+// kind is part of the outside. openedAt is set once I open it.
+export type ReceivedGift = {
+  id: string
+  kind: GiftKind
+  boxColor: string
+  ribbonColor: string
+  stickers: GiftSticker[]
+  face: string | null
+  openedAt: string | null
+}
+
+export async function fetchReceivedGifts(groupId: string, recipientId: string): Promise<ReceivedGift[]> {
+  const { data, error } = await supabase
+    .from('gift_boxes')
+    .select('id, kind, box_color, ribbon_color, stickers, faces, opened_at')
+    .eq('group_id', groupId)
+    .eq('recipient_id', recipientId)
+    // created_at is not readable: it equals the sender's joined_at in an all-manito group (BE-02).
+    .order('id')
+  if (error) throw error
+  return data.map((b) => ({
+    id: b.id,
+    kind: b.kind === 'manito' ? 'manito' : 'designated',
+    boxColor: b.box_color,
+    ribbonColor: b.ribbon_color,
+    stickers: parseStickers(b.stickers),
+    face: frontFace(b.faces),
+    openedAt: b.opened_at,
+  }))
+}
+
+// BE-11: only the recipient may report a box, and only once it can be opened. Reports cannot be read back, so
+// "already reported" is known only from the insert being refused as a duplicate.
+export async function reportGift(boxId: string, reason: ReportReason): Promise<ReportOutcome> {
+  const { error } = await supabase.from('reports').insert({ target_type: 'gift', target_id: boxId, reason })
+  if (!error) return 'reported'
+  if (isUniqueViolation(error)) return 'already'
+  const raised = raisedMessage(error)
+  if (raised === 'rate_limited' || raised === 'not_recipient' || raised === 'not_opened_yet') return raised
+  throw error
 }
 
 export async function openGift(boxId: string): Promise<OpenedGift> {
