@@ -1,14 +1,15 @@
-import type { Json, Tables } from '../../lib/database.types'
+import type { Tables } from '../../lib/database.types'
 import { isUniqueViolation, raisedMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import { keysetAfter, type StoredTemplate } from './card'
+import { parseStickers, type CardSticker } from './stickers'
 
 export type TreeCard = {
   id: string
   userId: string
   template: StoredTemplate
   drawingPath: string | null
-  stickers: Json
+  stickers: CardSticker[]
   letter: string
   likeCount: number
   hidden: boolean
@@ -16,7 +17,8 @@ export type TreeCard = {
   author: { nickname: string; avatarPath: string | null }
 }
 
-export type CardInput = { template: StoredTemplate; letter: string }
+// drawing: a Blob is a new picture to upload, a string is the stored path to keep, null is no picture (the template shows).
+export type CardInput = { template: StoredTemplate; letter: string; stickers: CardSticker[]; drawing: Blob | string | null }
 
 const CARD_SELECT = '*, profiles!tree_cards_user_id_fkey(nickname, avatar_path)'
 
@@ -27,7 +29,7 @@ const toTreeCard = (row: CardRow): TreeCard => ({
   userId: row.user_id,
   template: row.template,
   drawingPath: row.drawing_path,
-  stickers: row.stickers,
+  stickers: parseStickers(row.stickers),
   letter: row.letter,
   likeCount: row.like_count,
   hidden: row.hidden,
@@ -89,32 +91,60 @@ export async function fetchMyCard(userId: string): Promise<string | null> {
   return data?.id ?? null
 }
 
-export async function createCard({ template, letter }: CardInput): Promise<string> {
-  const { data, error } = await supabase
-    .from('tree_cards')
-    .insert({ template, letter: letter.trim() })
-    .select('id')
-    .single()
-  if (error) throw error
+const cardImages = () => supabase.storage.from('card-images')
+
+// Best effort, and never a picture some card still points to: a save whose reply was lost may have stored the path.
+async function removeDrawing(path: string): Promise<void> {
+  const used = await supabase.from('tree_cards').select('id').eq('drawing_path', path).limit(1)
+  if (used.error || used.data.length > 0) return
+  const { error } = await cardImages().remove([path])
+  if (error) console.error('card image remove failed', error)
+}
+
+// FE-15: upload the new picture, write the row, then delete the picture the row no longer points to. When the row
+// is refused, the picture just uploaded goes instead. RLS turns an update of someone else's card into 0 rows with
+// no error; single() makes that an error.
+async function writeCard(userId: string, input: CardInput, previous: { id: string; drawingPath: string | null } | null): Promise<string> {
+  let drawing_path = input.drawing instanceof Blob ? null : input.drawing
+  if (input.drawing instanceof Blob) {
+    drawing_path = `${userId}/${crypto.randomUUID()}.png`
+    const { error } = await cardImages().upload(drawing_path, input.drawing, { contentType: 'image/png' })
+    if (error) throw error
+  }
+  const row = { template: input.template, letter: input.letter.trim(), stickers: input.stickers, drawing_path }
+  const cards = supabase.from('tree_cards')
+  const { data, error } = await (previous ? cards.update(row).eq('id', previous.id) : cards.insert(row)).select('id').single()
+  if (error) {
+    if (drawing_path && input.drawing instanceof Blob) await removeDrawing(drawing_path)
+    throw error
+  }
+  if (previous?.drawingPath && previous.drawingPath !== drawing_path) await removeDrawing(previous.drawingPath)
   return data.id
 }
 
-// RLS turns an update of someone else's card into 0 rows with no error; single() makes that an error.
-export async function updateCard(id: string, { template, letter }: CardInput): Promise<void> {
-  const { error } = await supabase
-    .from('tree_cards')
-    .update({ template, letter: letter.trim() })
-    .eq('id', id)
-    .select('id')
-    .single()
-  if (error) throw error
+export const createCard = (userId: string, input: CardInput): Promise<string> => writeCard(userId, input, null)
+
+export async function updateCard(card: Pick<TreeCard, 'id' | 'userId' | 'drawingPath'>, input: CardInput): Promise<void> {
+  await writeCard(card.userId, input, card)
 }
 
-// Same as updateCard: 0 rows deleted (RLS, already gone) becomes an error instead of a silent success.
+// 0 rows deleted (RLS, already gone) becomes an error instead of a silent success. The card's picture goes with it.
 export async function deleteCard(id: string): Promise<void> {
-  const { error } = await supabase.from('tree_cards').delete().eq('id', id).select('id').single()
+  const { data, error } = await supabase.from('tree_cards').delete().eq('id', id).select('id, drawing_path').single()
   if (error) throw error
+  if (data.drawing_path) await removeDrawing(data.drawing_path)
 }
+
+// The stored picture's bytes, for drawing on top of it. Not the public URL: the browser may hold that response
+// from an <img> without CORS headers, and a canvas cannot export pixels read from it.
+export async function downloadCardImage(path: string): Promise<Blob> {
+  const { data, error } = await cardImages().download(path)
+  if (error) throw error
+  return data
+}
+
+export const cardImageUrl = (path: string): string =>
+  cardImages().getPublicUrl(path).data.publicUrl
 
 export const avatarUrl = (path: string): string =>
   supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl

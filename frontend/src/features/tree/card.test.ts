@@ -18,7 +18,7 @@ test('six templates with unique ids', () => {
 })
 
 test('a stored template resolves to itself and an unknown one to the first', () => {
-  expect(cardTemplate('cookie').emoji).toBe('🍪')
+  expect(cardTemplate('cookie').id).toBe('cookie')
   expect(cardTemplate('retired')).toBe(CARD_TEMPLATES[0])
 })
 
@@ -32,6 +32,8 @@ test.each([
   [{ code: '23505', message: 'duplicate key' }, 'duplicate'],
   [{ code: 'P0001', message: 'banned_word' }, 'banned'],
   [{ code: '42501', message: 'new row violates row-level security policy' }, 'closed'],
+  [{ __isStorageError: true, status: 400, statusCode: '403', message: 'new row violates row-level security policy' }, 'closed'],
+  [{ __isStorageError: true, status: 400, statusCode: '413', message: 'too large' }, 'failed'],
   [{ code: '23514', message: 'check constraint' }, 'invalid'],
   [{ code: '08006', message: 'connection failure' }, 'failed'],
   [new TypeError('Failed to fetch'), 'failed'],
