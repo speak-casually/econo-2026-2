@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Icon } from '../../design/Svg'
+import { toast } from '../../design/toast'
 import { Sheet } from '../../design/ui'
 import { inviteUrl } from './group'
 
@@ -8,8 +10,6 @@ declare global {
     Kakao?: { isInitialized(): boolean; Share: { sendScrap(settings: { requestUrl: string }): void } }
   }
 }
-
-type CopyNote = 'copied' | 'copy_failed' | null
 
 // Opens as a modal as soon as it mounts; any way of closing it (나중에 할게요, Esc, backdrop) calls onClose.
 export function InviteSheet({
@@ -24,15 +24,19 @@ export function InviteSheet({
   onClose(): void
 }) {
   const url = inviteUrl(location.origin, code)
-  const [note, setNote] = useState<CopyNote>(null)
+  // A toast is too short for the way out of a failed copy, so that one stays in the sheet.
+  const [copyFailed, setCopyFailed] = useState(false)
   const kakao = window.Kakao?.isInitialized() ? window.Kakao.Share : null
 
   function copy() {
     Promise.resolve()
       .then(() => navigator.clipboard.writeText(url))
       .then(
-        () => setNote('copied'),
-        () => setNote('copy_failed'),
+        () => {
+          setCopyFailed(false)
+          toast('초대 링크를 복사했어요')
+        },
+        () => setCopyFailed(true),
       )
   }
 
@@ -42,54 +46,52 @@ export function InviteSheet({
     // NotAllowedError means the tap's activation is gone, so a clipboard write now would fail too.
     navigator.share({ title: groupName, url }).catch((e: unknown) => {
       const name = e instanceof DOMException ? e.name : ''
-      if (name === 'NotAllowedError') setNote('copy_failed')
+      if (name === 'NotAllowedError') setCopyFailed(true)
       else if (name !== 'AbortError') copy()
     })
   }
 
   return (
     <Sheet aria-label="초대 링크 공유" onClose={onClose}>
-      <div className="flex flex-col gap-4">
-        <div className="text-center">
-          <p className="text-lg font-semibold">{title}</p>
-          <p className="mt-1 text-sm text-subtle">초대 링크를 공유해서 친구들을 불러요</p>
-        </div>
-        <div className="flex gap-2">
-          <input
-            readOnly
-            value={url}
-            aria-label="초대 링크"
-            onFocus={(e) => e.currentTarget.select()}
-            className="min-w-0 flex-1 rounded-lg border bg-field px-3 py-2 text-sm"
-          />
-          <button type="button" onClick={copy} className="shrink-0 rounded-lg border px-3 text-sm">
-            복사
+      <h2 className="hand">{title}</h2>
+      <p className="muted small" style={{ marginTop: -6 }}>
+        초대 링크를 공유해서 친구들을 불러요 · {groupName}
+      </p>
+      <div className="row" style={{ padding: 12, borderRadius: 14, background: 'rgb(0 0 0 / .25)', border: '1px solid var(--line-strong)' }}>
+        <input
+          readOnly
+          value={url}
+          aria-label="초대 링크"
+          onFocus={(e) => e.currentTarget.select()}
+          className="grow small"
+          style={{ background: 'none', border: 0, color: 'inherit', textOverflow: 'ellipsis' }}
+        />
+        <button type="button" onClick={copy} className="btn sm">
+          <Icon name="copy" />
+          복사
+        </button>
+      </div>
+      {copyFailed && (
+        <p role="status" className="small" style={{ margin: '8px 0 0', color: 'var(--holly)' }}>
+          복사하지 못했어요. 링크를 길게 눌러 직접 복사해 주세요
+        </p>
+      )}
+      <div className="stack" style={{ marginTop: 12 }}>
+        <button type="button" onClick={copy} className="btn primary w-full">
+          <Icon name="copy" />
+          링크 복사
+        </button>
+        {kakao && (
+          <button type="button" onClick={() => kakao.sendScrap({ requestUrl: url })} className="btn kakao w-full">
+            카카오톡
           </button>
-        </div>
-        {note && (
-          <p role="status" className="text-center text-sm text-subtle">
-            {note === 'copied' ? '링크를 복사했어요' : '복사하지 못했어요. 링크를 길게 눌러 직접 복사해 주세요'}
-          </p>
         )}
-        <div className="flex gap-2">
-          <button type="button" onClick={copy} className="flex-1 rounded-lg border py-3 text-sm">
-            링크 복사
-          </button>
-          {kakao && (
-            <button
-              type="button"
-              onClick={() => kakao.sendScrap({ requestUrl: url })}
-              className="flex-1 rounded-lg bg-kakao py-3 text-sm text-black/85"
-            >
-              카카오톡
-            </button>
-          )}
-          <button type="button" onClick={shareMore} className="flex-1 rounded-lg border py-3 text-sm">
-            더보기
-          </button>
-        </div>
+        <button type="button" onClick={shareMore} className="btn w-full">
+          <Icon name="share" />
+          더보기
+        </button>
         <form method="dialog">
-          <button type="submit" className="w-full py-2 text-sm text-muted underline">
+          <button type="submit" className="btn w-full" style={{ background: 'transparent', borderColor: 'transparent', color: 'var(--muted)' }}>
             나중에 할게요
           </button>
         </form>

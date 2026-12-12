@@ -18,18 +18,15 @@ export type SentBox = { id: string; groupId: string; kind: 'designated' | 'manit
 
 export type Draw = { undeliveredBoxIds: string[] }
 
-// The group home map's look in one place. The designer's Santa or fairy version replaces these classes,
-// or replaces the grid in GroupHomePage when the map stops being a grid.
-export const GROUP_MAP = {
-  grid: 'grid grid-cols-3 gap-x-2 gap-y-6 py-4',
-  house: 'text-5xl',
-}
-
 export const findMySentBox = (sent: SentBox[], groupId: string, recipientId: string): string | null =>
   sent.find((b) => b.groupId === groupId && b.kind === 'designated' && b.recipientId === recipientId)?.id ?? null
 
 export const findMyManitoBox = (sent: SentBox[], groupId: string): string | null =>
   sent.find((b) => b.groupId === groupId && b.kind === 'manito')?.id ?? null
+
+// The houses I put a designated box at. My manito is left out: the dot has to agree with the house's own button.
+export const sentHouseIds = (sent: SentBox[], groupId: string): string[] =>
+  sent.flatMap((b) => (b.groupId === groupId && b.kind === 'designated' && b.recipientId ? [b.recipientId] : []))
 
 // Members of this group I sent a box to, my drawn manito included.
 export const sentToMembers = (sent: SentBox[], group: Group): Member[] =>
@@ -138,22 +135,41 @@ export async function fetchSentBoxes(userId: string): Promise<SentBox[]> {
 // The outside only: the sender and the contents stay locked (BE-02). openedAt is set once its recipient opens it.
 export type BoxLook = { id: string; boxColor: string; ribbonColor: string; stickers: GiftSticker[]; openedAt: string | null }
 
+const BOX_LOOK = 'id, box_color, ribbon_color, stickers, opened_at'
+
+const boxLook = (b: { id: string; box_color: string; ribbon_color: string; stickers: unknown; opened_at: string | null }): BoxLook => ({
+  id: b.id,
+  boxColor: b.box_color,
+  ribbonColor: b.ribbon_color,
+  stickers: parseStickers(b.stickers),
+  openedAt: b.opened_at,
+})
+
 export async function fetchReceivedBoxes(groupId: string, recipientId: string): Promise<BoxLook[]> {
   const { data, error } = await supabase
     .from('gift_boxes')
-    .select('id, box_color, ribbon_color, stickers, opened_at')
+    .select(BOX_LOOK)
     .eq('group_id', groupId)
     .eq('recipient_id', recipientId)
     // created_at is not readable: it equals the sender's joined_at in an all-manito group (BE-02).
     .order('id')
   if (error) throw error
-  return data.map((b) => ({
-    id: b.id,
-    boxColor: b.box_color,
-    ribbonColor: b.ribbon_color,
-    stickers: parseStickers(b.stickers),
-    openedAt: b.opened_at,
-  }))
+  return data.map(boxLook)
+}
+
+// Every box in the group that has a recipient and that I may see, by recipient, for the houses on the map.
+export async function fetchGroupBoxes(groupId: string): Promise<Record<string, BoxLook[]>> {
+  const { data, error } = await supabase
+    .from('gift_boxes')
+    .select(`recipient_id, ${BOX_LOOK}`)
+    .eq('group_id', groupId)
+    .not('recipient_id', 'is', null)
+    .order('id')
+  if (isInvalidUuid(error)) return {}
+  if (error) throw error
+  const byHouse: Record<string, BoxLook[]> = {}
+  for (const b of data) if (b.recipient_id) (byHouse[b.recipient_id] ??= []).push(boxLook(b))
+  return byHouse
 }
 
 export async function fetchDraw(groupId: string): Promise<Draw | null> {

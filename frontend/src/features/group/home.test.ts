@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { fetchSentBoxes, findMySentBox, homeActions, houseAction, isUndelivered, myGroupsTarget, sentToMembers, type SentBox } from './home'
+import { fetchGroupBoxes, fetchSentBoxes, findMySentBox, homeActions, houseAction, isUndelivered, myGroupsTarget, sentHouseIds, sentToMembers, type SentBox } from './home'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
 
@@ -12,6 +12,17 @@ test('fetchSentBoxes skips a box whose outside RLS hides', async () => {
   const chain = { select: () => chain, eq: () => chain, then: (f: (v: unknown) => unknown) => f({ data, error: null }) }
   vi.mocked(supabase.from).mockReturnValue(chain as never)
   expect(await fetchSentBoxes('me')).toEqual([{ id: 'seen', groupId: 'g1', kind: 'manito', recipientId: null }])
+})
+
+test('fetchGroupBoxes groups the box outsides by the house they sit at', async () => {
+  const row = (id: string, recipient_id: string) => ({ id, recipient_id, box_color: 'red', ribbon_color: 'gold', stickers: [], opened_at: null })
+  const data = [row('1', 'a'), row('2', 'b'), row('3', 'a')]
+  const chain = { select: () => chain, eq: () => chain, not: () => chain, order: () => chain, then: (f: (v: unknown) => unknown) => f({ data, error: null }) }
+  vi.mocked(supabase.from).mockReturnValue(chain as never)
+  const byHouse = await fetchGroupBoxes('g1')
+  expect(Object.keys(byHouse)).toEqual(['a', 'b'])
+  expect(byHouse.a.map((b) => b.id)).toEqual(['1', '3'])
+  expect(byHouse.b[0]).toEqual({ id: '2', boxColor: 'red', ribbonColor: 'gold', stickers: [], openedAt: null })
 })
 
 const sent: SentBox[] = [
@@ -28,6 +39,9 @@ test('findMySentBox skips a box to the same person in another group', () =>
 
 test('findMySentBox skips my manito box even after the draw gave it a recipient', () =>
   expect(findMySentBox([sent[1]], 'g1', 'b')).toBeNull())
+
+test('sentHouseIds lists the houses in this group I put a designated box at, never my manito', () =>
+  expect(sentHouseIds(sent, 'g1')).toEqual(['c']))
 
 test('sentToMembers lists who got my boxes in this group, the drawn manito included, in member order', () => {
   const member = (userId: string) => ({ userId, nickname: userId, avatarPath: null })

@@ -1,36 +1,48 @@
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { AppBarExtra, useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
+import { Art, Icon } from '../design/Svg'
+import { toast } from '../design/toast'
+import { Sheet } from '../design/ui'
+import { giftHex } from '../features/gift/gift'
 import {
   fetchDraw,
   fetchGroup,
+  fetchGroupBoxes,
   fetchMyGroups,
   fetchReceivedBoxes,
   fetchSentBoxes,
   findMyManitoBox,
   findMySentBox,
-  GROUP_MAP,
   homeActions,
   houseAction,
   isUndelivered,
+  sentHouseIds,
   type BoxLook,
   type Draw,
   type Group,
   type GroupSummary,
   type Member,
 } from '../features/group/home'
-import { GiftBoxArt } from '../features/gift/GiftBoxArt'
 import { InviteSheet } from '../features/group/InviteSheet'
+import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
+import { room, soloHouse, type Villager } from '../features/group/village'
+import { VillageMap } from '../features/group/VillageMap'
 import { CalendarButton } from '../features/notify/CalendarButton'
 import { fetchNotifyFallback, useNotifySheet, type NotifyFallback } from '../features/notify/notify'
+import { report, REPORT_REASONS, type ReportReason, type ReportResult } from '../features/tree/api'
 import { Avatar } from '../features/tree/Avatar'
-import { TREE } from '../features/tree/tree'
+import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
 import { dDayLabel, fetchAppConfig, formatKst, msUntilNextKstDay, nextPhaseChange, phaseAt, type Phase, type PhaseTimes } from '../lib/time'
 
 export type GroupHome = {
   group: Group
   myGroups: GroupSummary[]
   myManitoBoxId: string | null
+  // Box outsides by the member they sit in front of, and the members I put a designated box at.
+  boxes: Record<string, BoxLook[]>
+  sentTo: string[]
   draw: Draw | null
   deadlineAt: Date
   openAt: Date
@@ -49,11 +61,12 @@ export type House = {
 
 // Both loaders return null when I am not a member of the group.
 export async function loadGroupHome(groupId: string, me: string): Promise<GroupHome | null> {
-  const [config, group, myGroups, sent, draw, notifyFallback] = await Promise.all([
+  const [config, group, myGroups, sent, boxes, draw, notifyFallback] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
     fetchMyGroups(me),
     fetchSentBoxes(me),
+    fetchGroupBoxes(groupId),
     fetchDraw(groupId),
     // The banner is a hint, so failing to read the channel leaves the calendar button and still loads the group.
     fetchNotifyFallback(me).catch((e): NotifyFallback => {
@@ -66,6 +79,8 @@ export async function loadGroupHome(groupId: string, me: string): Promise<GroupH
     group,
     myGroups,
     myManitoBoxId: findMyManitoBox(sent, groupId),
+    boxes,
+    sentTo: sentHouseIds(sent, groupId),
     draw,
     deadlineAt: config.deadlineAt,
     openAt: config.openAt,
@@ -134,31 +149,29 @@ export function GroupLoader<T>({ load, children }: { load(): Promise<T | null>; 
 
   switch (state.status) {
     case 'loading':
-      return <p className="px-4 py-16 text-center text-muted">불러오는 중이에요</p>
+      return <Loading>불러오는 중이에요</Loading>
     case 'error':
       return (
-        <main className="flex flex-col items-center gap-3 px-4 py-16">
-          <p>그룹을 불러오지 못했어요</p>
+        <StopView icon="info" title="그룹을 불러오지 못했어요">
           <button
             type="button"
             onClick={() => {
               setState({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
-            className="rounded-lg border px-4 py-2"
+            {...STOP_ACTION}
           >
             다시 시도
           </button>
-        </main>
+        </StopView>
       )
     case 'not_member':
       return (
-        <main className="flex flex-col items-center gap-4 px-4 py-16">
-          <p>이 그룹의 멤버가 아니에요</p>
-          <Link to="/" className="rounded-lg border px-4 py-2">
+        <StopView title="이 그룹의 멤버가 아니에요" text="초대 링크로 들어온 멤버만 이 그룹을 볼 수 있어요">
+          <Link to="/" {...STOP_ACTION}>
             홈으로
           </Link>
-        </main>
+        </StopView>
       )
     case 'ready':
       return children(state.data)
@@ -178,12 +191,17 @@ function usePhase(times: PhaseTimes): Phase {
   return phaseAt(times, now)
 }
 
-type Sheet = 'invite' | 'members' | null
+type OpenSheet = 'invite' | 'members' | null
+
+const houseHref = (groupId: string, userId: string) => `/groups/${groupId}/members/${userId}`
+const boxHex = (b: BoxLook) => ({ box: giftHex('box', b.boxColor), ribbon: giftHex('ribbon', b.ribbonColor) })
+const SENT_LEGEND = '내가 선물을 놓은 집'
+const CENTER_NOTE = { className: 'muted small', style: { textAlign: 'center', margin: 0 } } as const
 
 export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const { group } = home
   const phase = usePhase(home)
-  const [sheet, setSheet] = useState<Sheet>(null)
+  const [sheet, setSheet] = useState<OpenSheet>(null)
   // Recomputed at KST midnight so D-n moves on while the page stays open, as the home chip does.
   const [today, setToday] = useState(() => new Date())
   useEffect(() => {
@@ -197,99 +215,123 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const [notifyFallback, setNotifyFallback] = useState(home.notifyFallback)
   // A calendar event is no help once the boxes are open.
   const fallback = phase === 'opened' ? null : notifyFallback
+  const villagers = useMemo(
+    (): Villager[] =>
+      group.members.map((m) => ({
+        nickname: m.nickname,
+        isMe: m.userId === me,
+        sentByMe: home.sentTo.includes(m.userId),
+        href: houseHref(group.id, m.userId),
+        boxes: (home.boxes[m.userId] ?? []).map(boxHex),
+      })),
+    [group, home.boxes, home.sentTo, me],
+  )
 
   return (
-    <main className="flex flex-col gap-4 px-4">
-      <div className="flex flex-col items-center gap-2">
+    <>
+      <AppBarExtra>
+        <Link className="iconbtn" to="/groups/new" aria-label="그룹 만들기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </Link>
+      </AppBarExtra>
+      <div className="pad stack gh">
         <GroupSwitcher current={group.id} groups={home.myGroups} />
-        <p className="chip">{[dLabel, `${formatKst(home.openAt)} 개봉`].filter(Boolean).join(' · ')}</p>
-      </div>
-
-      {fallback === 'banner' && <NotifyBanner openAt={home.openAt} me={me} onChange={setNotifyFallback} />}
-      {phase !== 'opened' && fallback !== 'banner' && <CalendarButton openAt={home.openAt} />}
-
-      {isUndelivered(home.draw, home.myManitoBoxId) && (
-        <p role="status" className="rounded-lg bg-notice p-3 text-center text-sm">
-          받을 사람이 없어 전달되지 않았어요
-        </p>
-      )}
-
-      {solo ? (
-        <section className="flex flex-col items-center gap-4 py-12 text-center">
-          <span className={GROUP_MAP.house} aria-hidden>
-            🏠
-          </span>
-          <p>
-            {!canInvite
-              ? '아무도 참여하지 않아 주고받은 선물이 없어요'
-              : group.allManito
-                ? '친구를 초대해야 내 마니또 선물이 전달돼요'
-                : '아직 아무도 없어요. 친구를 초대해야 선물을 주고받을 수 있어요'}
-          </p>
-          {canInvite && (
-            <button type="button" onClick={() => setSheet('invite')} className="w-full btn-primary">
-              초대하기
-            </button>
-          )}
-        </section>
-      ) : (
-        <ul className={GROUP_MAP.grid}>
-          {group.members.map((m) => (
-            <li key={m.userId}>
-              <Link to={`/groups/${group.id}/members/${m.userId}`} className="flex min-h-11 flex-col items-center gap-1">
-                <span className={GROUP_MAP.house} aria-hidden>
-                  🏠
-                </span>
-                <span className={`w-full truncate text-center text-sm ${m.userId === me ? 'font-semibold text-primary' : ''}`}>
-                  {m.userId === me ? '내 집' : m.nickname}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="sticky bottom-0 flex items-end gap-2 bg-surface py-4">
-        <div className="flex flex-1 flex-col gap-2">
-          {actions.map((a) =>
-            a.kind === 'link' ? (
-              <Link key={a.to} to={a.to} className="btn-primary">
-                {a.label}
-              </Link>
-            ) : (
-              // In the empty state the invite button sits in the message instead.
-              !solo && (
-                <button
-                  key="invite"
-                  type="button"
-                  onClick={() => setSheet('invite')}
-                  className="rounded-lg border py-3 font-semibold"
-                >
-                  초대하기
-                </button>
-              )
-            ),
-          )}
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <span className="chip gold tnum">{[dLabel, `${formatKst(home.openAt)} 개봉`].filter(Boolean).join(' · ')}</span>
+          {group.allManito && <span className="chip">모두 마니또</span>}
         </div>
-        <button
-          type="button"
-          onClick={() => setSheet('members')}
-          className="min-h-12 shrink-0 rounded-full border bg-surface px-4 text-sm font-semibold"
-        >
+        <div>
+          <h1 className="ghtitle hand">
+            {group.name}
+            <svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M3 8 C 40 3, 70 11, 105 6 S 170 3, 197 7" filter="url(#crayon)" />
+            </svg>
+          </h1>
+          <div className="muted tnum" style={{ marginTop: 6 }}>
+            멤버 {group.members.length}명{phase === 'gifting' && !solo && ' · 집을 눌러 선물 상자를 놓아 보세요'}
+          </div>
+        </div>
+
+        {isUndelivered(home.draw, home.myManitoBoxId) && (
+          <div className="notice warn" role="status">
+            <Icon name="info" />
+            <span>받을 사람이 없어 전달되지 않았어요</span>
+          </div>
+        )}
+
+        {fallback === 'banner' && <NotifyBanner openAt={home.openAt} me={me} onChange={setNotifyFallback} />}
+        {phase !== 'opened' && fallback !== 'banner' && <CalendarButton openAt={home.openAt} />}
+
+        {solo ? (
+          <div className="vsolo">
+            <div className="vsolo-house">
+              <Art html={soloHouse()} />
+            </div>
+            <div className="pen" style={{ fontSize: 22, lineHeight: 1.3 }}>
+              {!canInvite ? (
+                '아무도 참여하지 않아 주고받은 선물이 없어요'
+              ) : group.allManito ? (
+                '친구를 초대해야 내 마니또 선물이 전달돼요'
+              ) : (
+                <>
+                  아직 아무도 없어요.
+                  <br />
+                  친구를 초대해야 선물을 주고받을 수 있어요
+                </>
+              )}
+            </div>
+            {canInvite && (
+              <button type="button" onClick={() => setSheet('invite')} className="btn primary">
+                초대하기
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="legend">
+              <span>
+                <i style={{ background: 'var(--accent)' }} />
+                {SENT_LEGEND}
+              </span>
+            </div>
+            <VillageMap name={group.name} villagers={villagers} onInvite={canInvite ? () => setSheet('invite') : null} />
+            <p {...CENTER_NOTE} style={{ ...CENTER_NOTE.style, marginTop: -4 }}>
+              집 앞 상자는 겉모습만 보여요
+            </p>
+          </>
+        )}
+
+        {phase === 'waiting' && <p {...CENTER_NOTE}>선물 놓기가 마감됐어요 · {formatKst(home.openAt)}에 함께 열어요</p>}
+        {actions.map((a) =>
+          a.kind === 'link' ? (
+            <Link key={a.to} to={a.to} className="btn primary w-full">
+              {a.label}
+            </Link>
+          ) : (
+            // In the empty state the invite button sits in the message instead.
+            !solo && (
+              <button key="invite" type="button" onClick={() => setSheet('invite')} className="btn w-full">
+                초대하기
+              </button>
+            )
+          ),
+        )}
+      </div>
+      {/* Always in reach: a house on a map that pans is hard to hit (FE-09). */}
+      <div className="ghdock">
+        <button type="button" onClick={() => setSheet('members')} className="btn w-full">
+          <Icon name="list" />
           목록 보기
         </button>
       </div>
 
       {sheet === 'invite' && (
-        <InviteSheet
-          title="친구를 초대해요"
-          code={group.inviteCode}
-          groupName={group.name}
-          onClose={() => setSheet(null)}
-        />
+        <InviteSheet title="친구를 초대해요" code={group.inviteCode} groupName={group.name} onClose={() => setSheet(null)} />
       )}
-      {sheet === 'members' && <MemberSheet group={group} me={me} onClose={() => setSheet(null)} />}
-    </main>
+      {sheet === 'members' && <MemberSheet group={group} me={me} sentTo={home.sentTo} onClose={() => setSheet(null)} />}
+    </>
   )
 }
 
@@ -305,119 +347,173 @@ function NotifyBanner({ openAt, me, onChange }: { openAt: Date; me: string; onCh
     }
   }
   return (
-    <div role="status" className="flex flex-col gap-2 rounded-lg bg-notice p-3 text-center text-sm">
-      <p className="break-keep">12/25 알림을 받을 곳이 없어요. 캘린더에 추가해 두세요</p>
-      <CalendarButton openAt={openAt} />
-      <button type="button" onClick={pickChannel} className="rounded-lg border bg-surface py-2 font-semibold">
-        알림 받을 곳 정하기
-      </button>
+    <div className="notice warn" role="status">
+      <Icon name="bell" />
+      <div className="grow stack" style={{ gap: 8 }}>
+        <span>12/25 알림을 받을 곳이 없어요. 캘린더에 추가해 두세요</span>
+        <CalendarButton openAt={openAt} />
+        <button type="button" onClick={pickChannel} className="btn sm">
+          알림 받을 곳 정하기
+        </button>
+      </div>
     </div>
   )
 }
 
+// Nothing to switch between with one group; its name is the title below.
 function GroupSwitcher({ current, groups }: { current: string; groups: GroupSummary[] }) {
   const navigate = useNavigate()
+  if (groups.length < 2) return null
   return (
-    <h1 className="relative text-xl font-bold">
-      <select
-        aria-label="내 그룹 전환"
-        value={current}
-        onChange={(e) => navigate(`/groups/${e.target.value}`)}
-        className="max-w-full appearance-none bg-transparent pr-6 text-center"
-      >
-        {groups.map((g) => (
-          <option key={g.id} value={g.id}>
-            {g.name}
-          </option>
-        ))}
-      </select>
-      <span aria-hidden className="pointer-events-none absolute top-1/2 right-0 -translate-y-1/2 text-base">
-        ▾
-      </span>
-    </h1>
+    <div className="ghpills" role="group" aria-label="내 그룹 전환">
+      {groups.map((g) => (
+        <button key={g.id} type="button" className="chip" aria-pressed={g.id === current} onClick={() => navigate(`/groups/${g.id}`)}>
+          {g.name}
+        </button>
+      ))}
+    </div>
   )
 }
 
-function MemberSheet({ group, me, onClose }: { group: Group; me: string; onClose(): void }) {
+function MemberSheet({ group, me, sentTo, onClose }: { group: Group; me: string; sentTo: string[]; onClose(): void }) {
   return (
-    <dialog
-      ref={(dialog) => {
-        if (dialog && !dialog.open) dialog.showModal()
-      }}
-      aria-label="멤버 목록"
-      onClose={onClose}
-      // A click on the backdrop lands on the dialog element itself.
-      onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-      className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-backdrop"
-    >
-      <div className="flex flex-col gap-2 px-4 pt-6 pb-8">
-        <p className="text-center text-lg font-semibold">멤버</p>
-        <ul className="flex flex-col">
-          {group.members.map((m) => (
-            <li key={m.userId}>
-              <Link to={`/groups/${group.id}/members/${m.userId}`} className="flex min-h-12 items-center gap-3 py-2">
-                <span className="size-10 shrink-0 overflow-hidden rounded-full bg-avatar">
-                  <Avatar author={m} />
-                </span>
-                <span className="truncate">{m.nickname}</span>
-                {m.userId === me && <span className="shrink-0 text-sm text-muted">내 집</span>}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <form method="dialog">
-          <button type="submit" className="w-full rounded-lg border py-2 text-sm">
-            닫기
-          </button>
-        </form>
+    <Sheet aria-label="멤버 목록" onClose={onClose}>
+      <h2 className="hand">멤버 목록</h2>
+      <div className="legend" style={{ margin: '-4px 0 6px' }}>
+        <span>
+          <i style={{ background: 'var(--accent)' }} />
+          {SENT_LEGEND}
+        </span>
       </div>
-    </dialog>
+      {group.members.map((m) => (
+        <Link key={m.userId} to={houseHref(group.id, m.userId)} className="listrow">
+          <div className="avatar" style={{ overflow: 'hidden' }}>
+            <Avatar author={m} />
+          </div>
+          <span className="grow">
+            {m.nickname}
+            {m.userId === me && (
+              <>
+                {' '}
+                <span className="chip gold" style={{ height: 20, padding: '0 6px' }}>
+                  내 집
+                </span>
+              </>
+            )}
+          </span>
+          {sentTo.includes(m.userId) && <i className="vdot" role="img" aria-label={SENT_LEGEND} />}
+          <Icon name="right" />
+        </Link>
+      ))}
+    </Sheet>
   )
 }
 
 export function HouseView({ house, me }: { house: House; me: string }) {
   const { group, owner } = house
   const phase = usePhase(house)
-  const home = `/groups/${group.id}`
+  const mine = owner?.userId === me
+  useAppBarTitle(owner && (mine ? '내 집' : `${owner.nickname}님의 집`))
 
   if (!owner)
     return (
-      <main className="flex flex-col items-center gap-4 px-4 py-16">
-        <p>이 그룹에 없는 멤버예요</p>
-        <Link to={home} className="rounded-lg border px-4 py-2">
+      <StopView icon="info" title="이 그룹에 없는 멤버예요">
+        <Link to={`/groups/${group.id}`} {...STOP_ACTION}>
           그룹 홈으로
         </Link>
-      </main>
+      </StopView>
     )
 
   const action = houseAction(phase, group.id, owner.userId, me, house.sentBoxId)
+  // One picture for the whole pile, so a screen reader does not count the boxes either.
+  const label = house.boxes.length > 0 ? ({ role: 'img', 'aria-label': '트리 아래 놓인 선물 상자들' } as const) : ({ 'aria-hidden': true } as const)
   return (
-    <main className="flex flex-col items-center gap-4 px-4 pb-8">
-      <Link to={home} className="self-start text-sm text-subtle">
-        ‹ {group.name}
-      </Link>
-      <h1 className="text-xl font-bold">{owner.userId === me ? '내 집' : `${owner.nickname}님의 집`}</h1>
-      <div className={`relative ${TREE.aspect} w-1/2`}>
-        <div className={TREE.art} />
+    <>
+      <div className="room">
+        <Art html={room(house.boxes.map(boxHex))} {...label} />
       </div>
-      {house.boxes.length > 0 ? (
-        // One picture for the whole pile, so a screen reader does not count the boxes either.
-        <div role="img" aria-label="트리 아래 놓인 선물 상자들" className="flex flex-wrap justify-center gap-3">
-          {house.boxes.map((b) => (
-            <div key={b.id} className="w-16">
-              <GiftBoxArt boxColor={b.boxColor} ribbonColor={b.ribbonColor} stickers={b.stickers} />
-            </div>
-          ))}
+      <div className="pad stack">
+        <div className="pen" style={{ fontSize: 26 }}>
+          {mine ? '내 트리 아래' : `${owner.nickname}님의 트리 아래`}
         </div>
-      ) : (
-        <p className="text-subtle">아직 놓인 선물이 없어요</p>
+        {house.boxes.length === 0 && (
+          <p className="muted" style={{ margin: 0 }}>
+            아직 놓인 선물이 없어요
+          </p>
+        )}
+        {phase !== 'opened' && (
+          <div className="notice">
+            <Icon name="lock" />
+            <span>
+              보낸 사람·속은{' '}
+              <b className="tnum" style={{ color: 'var(--ink)' }}>
+                {formatKst(house.openAt)}
+              </b>
+              까지 잠겨 있어요
+            </span>
+          </div>
+        )}
+        {phase === 'waiting' && !mine && <p {...CENTER_NOTE}>선물 놓기가 마감됐어요</p>}
+        {action && (
+          <Link to={action.to} className={house.sentBoxId ? 'btn w-full' : 'btn primary w-full'}>
+            {action.label}
+          </Link>
+        )}
+        {!mine && <ProfileReport userId={owner.userId} />}
+      </div>
+    </>
+  )
+}
+
+const REPORT_NOTICE: Record<ReportResult, string> = {
+  ok: '신고했어요',
+  already: '이미 신고했어요',
+  rate_limited: '잠시 후 다시 시도해 주세요',
+  missing: '프로필을 찾을 수 없어요',
+}
+
+// The reasons open under the button and a tap sends at once, as on the card view.
+function ProfileReport({ userId }: { userId: string }) {
+  const [picking, setPicking] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function send(reason: ReportReason) {
+    setPicking(false)
+    setBusy(true)
+    try {
+      toast(REPORT_NOTICE[await report('profile', userId, reason)])
+    } catch (e) {
+      console.error('report failed', e)
+      toast(SAVE_FAILURE_MESSAGE.failed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setPicking(true)}
+        disabled={busy || picking}
+        className="btn w-full"
+        style={{ background: 'transparent', borderColor: 'transparent', color: 'var(--muted)' }}
+      >
+        <Icon name="flag" />
+        프로필 신고
+      </button>
+      {picking && (
+        <div className="reasons" role="group" aria-label="신고 사유">
+          {REPORT_REASONS.map(({ id, label }) => (
+            <button key={id} type="button" onClick={() => send(id)} className="btn sm">
+              {label}
+            </button>
+          ))}
+          <button type="button" onClick={() => setPicking(false)} className="btn sm" style={{ background: 'transparent' }}>
+            취소
+          </button>
+        </div>
       )}
-      {phase !== 'opened' && <p className="text-sm text-subtle">보낸 사람·속은 {formatKst(house.openAt)}까지 잠겨 있어요</p>}
-      {action && (
-        <Link to={action.to} className="w-full btn-primary">
-          {action.label}
-        </Link>
-      )}
-    </main>
+    </>
   )
 }

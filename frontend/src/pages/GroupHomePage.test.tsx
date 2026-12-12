@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { NotifySheetContext } from '../features/notify/notify'
 import { googleCalendarUrl } from '../features/notify/calendar'
+import { giftHex } from '../features/gift/gift'
 import type { Phase } from '../lib/time'
 import { GroupHomeView, HouseView, type GroupHome } from './GroupHomePage'
 
@@ -25,6 +26,8 @@ const home = (over: Partial<GroupHome['group']> = {}, phase: Phase = 'gifting'):
   group: { id: 'g1', name: '우리 동아리', inviteCode: 'ab12cd34', allManito: false, members: [me], ...over },
   myGroups: [{ id: 'g1', name: '우리 동아리' }],
   myManitoBoxId: null,
+  boxes: {},
+  sentTo: [],
   draw: null,
   ...at(phase),
   notifyFallback: null,
@@ -88,11 +91,71 @@ test('a house draws each box in its own colors, with no count', () => {
       <HouseView house={house} me="me" />
     </MemoryRouter>,
   )
-  expect(text(<HouseView house={house} me="me" />)).toContain('산타님의 집')
-  for (const swatch of ['bg-gift-green', 'bg-gift-silver', 'bg-gift-navy', 'bg-gift-white', 'bg-gift-pink']) {
-    expect(markup).toContain(swatch)
+  expect(text(<HouseView house={house} me="me" />)).toContain('산타님의 트리 아래')
+  for (const hex of [giftHex('box', 'green'), giftHex('ribbon', 'silver'), giftHex('box', 'navy'), giftHex('ribbon', 'white'), giftHex('box', 'pink')]) {
+    expect(markup).toContain(`fill="${hex}"`)
   }
   expect(text(<HouseView house={house} me="me" />)).not.toMatch(/4/)
+})
+
+const houseOf = (phase: Phase, over: Partial<Parameters<typeof HouseView>[0]['house']> = {}) => ({
+  group: home({ members: [me, friend] }).group,
+  owner: friend,
+  boxes: [],
+  sentBoxId: null,
+  ...at(phase),
+  ...over,
+})
+
+test("a friend's house offers a gift and a profile report before the deadline, and only the report after it", () => {
+  const before = text(<HouseView house={houseOf('gifting')} me="me" />)
+  expect(before).toContain('선물 상자 만들기')
+  expect(before).toContain('프로필 신고')
+  expect(before).toContain('까지 잠겨 있어요')
+  const after = text(<HouseView house={houseOf('waiting')} me="me" />)
+  expect(after).not.toContain('선물 상자 만들기')
+  expect(after).toContain('선물 놓기가 마감됐어요')
+  expect(after).toContain('프로필 신고')
+  expect(text(<HouseView house={houseOf('opened')} me="me" />)).not.toContain('잠겨 있어요')
+})
+
+test('my own house has no gift button and no report', () => {
+  const shown = text(<HouseView house={houseOf('gifting', { owner: me })} me="me" />)
+  expect(shown).toContain('내 트리 아래')
+  expect(shown).not.toContain('선물 상자 만들기')
+  expect(shown).not.toContain('프로필 신고')
+})
+
+test('the map draws at most two boxes at a house and marks the house I gave to, with no number of gifts', () => {
+  const look = (id: string) => ({ id, boxColor: 'pink', ribbonColor: 'silver', stickers: [], openedAt: null })
+  const empty = { ...home({ members: [me, friend] }), sentTo: ['f'] }
+  const h = { ...empty, boxes: { f: [look('a'), look('b'), look('c')] } }
+  const markup = html(<GroupHomeView home={h} me="me" />)
+  expect(markup.split(`fill="${giftHex('box', 'pink')}"`).length - 1).toBe(2 * 2)
+  expect(markup).toContain('산타의 집, 내가 선물을 놓은 집')
+  // The words on the screen are the same with three boxes as with none.
+  expect(text(<GroupHomeView home={h} me="me" />)).toBe(text(<GroupHomeView home={empty} me="me" />))
+})
+
+test('the group switcher shows only with a second group, and marks the current one', () => {
+  expect(html(<GroupHomeView home={home()} me="me" />)).not.toContain('내 그룹 전환')
+  const two = { ...home(), myGroups: [{ id: 'g1', name: '우리 동아리' }, { id: 'g2', name: '단짝들' }] }
+  const markup = html(<GroupHomeView home={two} me="me" />)
+  expect(markup).toContain('aria-pressed="true">우리 동아리')
+  expect(markup).toContain('aria-pressed="false">단짝들')
+})
+
+test('after the open the home offers 선물 열기 and drops the deadline note', () => {
+  const shown = text(<GroupHomeView home={home({ members: [me, friend] }, 'opened')} me="me" />)
+  expect(shown).toContain('선물 열기')
+  expect(shown).not.toContain('마감됐어요')
+  expect(text(<GroupHomeView home={home({ members: [me, friend] }, 'waiting')} me="me" />)).toContain('선물 놓기가 마감됐어요')
+})
+
+test('an undelivered manito box shows the notice once the draw ran', () => {
+  const h = { ...home({ members: [me, friend] }, 'waiting'), myManitoBoxId: 'm1', draw: { undeliveredBoxIds: ['m1'] } }
+  expect(text(<GroupHomeView home={h} me="me" />)).toContain('받을 사람이 없어 전달되지 않았어요')
+  expect(text(<GroupHomeView home={{ ...h, draw: null }} me="me" />)).not.toContain('전달되지 않았어요')
 })
 
 test('with nowhere to send the 12/25 notice, the banner offers the calendar and the notify sheet', () => {

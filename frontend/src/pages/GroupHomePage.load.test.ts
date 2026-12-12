@@ -13,6 +13,7 @@ vi.mock('../features/group/home', async (importOriginal) => ({
   fetchGroup: async () => group,
   fetchMyGroups: async () => [],
   fetchSentBoxes: async () => [],
+  fetchGroupBoxes: async () => ({}),
   fetchDraw: async () => null,
 }))
 vi.mock('../features/notify/notify', async (importOriginal) => ({
