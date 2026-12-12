@@ -107,7 +107,8 @@ main.view { flex: 1; overflow: auto; position: relative; scrollbar-width: thin; 
 .btn.primary:hover { background: #f6d185; }
 .btn.danger { color: var(--holly); }
 .btn.kakao { background: var(--kakao); color: var(--on-kakao); border-color: transparent; }
-.btn.block { width: 100%; }
+/* Tailwind's `block` utility would otherwise turn the flex button into display:block and lose the centring. */
+.btn.block { width: 100%; display: inline-flex !important; }
 .btn.sm { height: 34px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 .chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 99px;
