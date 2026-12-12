@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useBlocker, useNavigate } from 'react-router'
+import { Sheet } from '../../design/ui'
 import { fetchAppConfig, formatKst } from '../../lib/time'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 import {
@@ -126,19 +127,8 @@ export function NotifyChannelSheet({
   }
 
   return (
-    <dialog
-      ref={(dialog) => {
-        if (dialog && !dialog.open) dialog.showModal()
-      }}
-      aria-labelledby="notify-sheet-title"
-      onCancel={(e) => required && e.preventDefault()}
-      // Chromium may skip cancel on a repeated Escape and close anyway; the required sheet opens itself again.
-      onClose={(e) => (required ? e.currentTarget.showModal() : onDone(false))}
-      // A click on the backdrop lands on the dialog element itself.
-      onClick={(e) => !required && e.target === e.currentTarget && e.currentTarget.close()}
-      className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-backdrop"
-    >
-      <div className="flex flex-col gap-4 px-4 pt-6 pb-8">
+    <Sheet aria-labelledby="notify-sheet-title" locked={required} onClose={() => onDone(false)}>
+      <div className="flex flex-col gap-4">
         <p id="notify-sheet-title" className="text-center text-lg font-semibold">
           {load.status === 'ready' && `${formatKst(load.openAt)}에 `}선물이 열리면 어디로 알려 드릴까요?
         </p>
@@ -239,6 +229,6 @@ export function NotifyChannelSheet({
           </form>
         )}
       </div>
-    </dialog>
+    </Sheet>
   )
 }

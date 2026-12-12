@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Sheet } from '../../design/ui'
 import { inviteUrl } from './group'
 
 declare global {
@@ -47,17 +48,8 @@ export function InviteSheet({
   }
 
   return (
-    <dialog
-      ref={(dialog) => {
-        if (dialog && !dialog.open) dialog.showModal()
-      }}
-      aria-label="초대 링크 공유"
-      onClose={onClose}
-      // A click on the backdrop lands on the dialog element itself.
-      onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-      className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-backdrop"
-    >
-      <div className="flex flex-col gap-4 px-4 pt-6 pb-8">
+    <Sheet aria-label="초대 링크 공유" onClose={onClose}>
+      <div className="flex flex-col gap-4">
         <div className="text-center">
           <p className="text-lg font-semibold">{title}</p>
           <p className="mt-1 text-sm text-subtle">초대 링크를 공유해서 친구들을 불러요</p>
@@ -102,6 +94,6 @@ export function InviteSheet({
           </button>
         </form>
       </div>
-    </dialog>
+    </Sheet>
   )
 }

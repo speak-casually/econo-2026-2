@@ -1,0 +1,35 @@
+import { expect, test } from 'vitest'
+import { chromeFor } from './chrome'
+
+test('a fixed path wins over a parameter in the same place', () => {
+  expect(chromeFor('/cards/new')).toMatchObject({ title: '카드 꾸미기', tab: null })
+  expect(chromeFor('/cards/abc')).toMatchObject({ title: '카드 보기', tab: 'cards' })
+  expect(chromeFor('/groups/new')).toMatchObject({ title: '그룹 만들기', back: '/me' })
+  expect(chromeFor('/groups/g1')).toMatchObject({ title: '그룹', tab: 'groups' })
+})
+
+test('back leads to the parent with this address filled in', () => {
+  expect(chromeFor('/groups/g1/members/u2').back).toBe('/groups/g1')
+  expect(chromeFor('/groups/g1/gifts/b3/edit').back).toBe('/groups/g1')
+  expect(chromeFor('/groups/g1/open').back).toBe('/groups/g1')
+  expect(chromeFor('/cards/c9/edit').back).toBe('/cards/c9')
+  expect(chromeFor('/credits').back).toBe('/me')
+})
+
+test('top-level screens have no back button', () => {
+  for (const path of ['/', '/cards', '/me', '/login', '/groups/g1', '/g/ab12cd34']) expect(chromeFor(path).back).toBeUndefined()
+})
+
+test('the tab bar is hidden where a screen is a task of its own', () => {
+  for (const path of ['/login', '/auth/callback', '/profile/setup', '/cards/new', '/g/ab12cd34', '/groups/g1/gifts/new', '/admin'])
+    expect(chromeFor(path).tab).toBeNull()
+})
+
+test('an unknown address gets the bare 404 chrome', () => {
+  expect(chromeFor('/nope/at/all')).toEqual({ title: '', tab: null, back: undefined })
+})
+
+test('only the admin dashboard is wide', () => {
+  expect(chromeFor('/admin').wide).toBe(true)
+  expect(chromeFor('/me').wide).toBeUndefined()
+})

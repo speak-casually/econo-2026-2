@@ -273,3 +273,16 @@ export const YOUTUBE_FAILURE_MESSAGE: Record<YoutubeFailure, string> = {
   not_playable: '재생할 수 없는 링크예요',
   failed: '링크를 확인하지 못했어요. 잠시 후 다시 시도해 주세요',
 }
+
+// Hex for the SVG art (design/art.ts gift()), which cannot read a Tailwind class. Same values as the
+// --color-gift-* tokens in index.css; an unknown stored id falls back like giftColor.
+const GIFT_HEX: Record<string, string> = {
+  red: '#c63428',
+  green: '#1b5e43',
+  navy: '#233d5a',
+  pink: '#7a2e46',
+  gold: '#e6b84c',
+  silver: '#c4cddb',
+  white: '#faf6ee',
+}
+export const giftHex = (part: 'box' | 'ribbon', id: string): string => GIFT_HEX[giftColor(part, id).id]

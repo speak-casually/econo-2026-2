@@ -1,23 +1,83 @@
-import { Link, Outlet } from 'react-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, Outlet, useLocation } from 'react-router'
+import { defs, forest } from '../design/art'
+import { Art, Icon, Snow } from '../design/Svg'
+import { Toaster } from '../design/ui'
 import { CarolButton } from '../features/carol/CarolButton'
 import { MyGroupsButton } from '../features/group/MyGroupsButton'
 import { NotifySheetProvider } from '../features/notify/NotifySheetProvider'
+import { AppBarContext, chromeFor } from './chrome'
 
+const PAGE_FOREST = forest({ seed: 5, W: 1600, G: 360 })
+
+// The shell of every screen: the evening scene behind, then the app bar, the screen and the tab bar in the phone
+// frame. What the bars show for a route comes from chrome.ts.
 export function Layout() {
+  const { pathname } = useLocation()
+  const chrome = chromeFor(pathname)
+  const [title, setTitle] = useState<string | null>(null)
+  const [extra, setExtra] = useState<HTMLElement | null>(null)
+  const bar = useMemo(() => ({ setTitle, extra }), [extra])
+
+  const view = useRef<HTMLElement>(null)
+  useEffect(() => {
+    // Newer browsers return a promise from scrollTo, which an effect must not return.
+    view.current?.scrollTo(0, 0)
+  }, [pathname])
+
+  const tab = (name: typeof chrome.tab) => (chrome.tab === name ? 'page' : undefined)
+
   return (
-    <div className="mx-auto min-h-svh max-w-app">
-      <header className="flex items-center justify-between gap-2 px-4 py-3">
-        <Link to="/" className="truncate font-semibold">
-          🎄 Christmas Gift For You
-        </Link>
-        <div className="flex shrink-0 items-center gap-2">
-          <MyGroupsButton />
-          <CarolButton />
+    <AppBarContext value={bar}>
+      <div id="scene" aria-hidden="true">
+        <div className="moon" />
+        <Snow density={0.9} speed={0.8} />
+        <svg className="forest" viewBox="0 0 1600 420" preserveAspectRatio="xMidYMax slice">
+          <Art html={PAGE_FOREST} />
+        </svg>
+      </div>
+      {/* The crayon filters and the glow every piece of art refers to by id. Mounted once, here. */}
+      <Art html={defs} />
+
+      <div className="stage">
+        <div className={chrome.wide ? 'shell wide' : 'shell'} id="shell">
+          <header className="appbar">
+            {chrome.back && (
+              <Link className="iconbtn" to={chrome.back} aria-label="뒤로">
+                <Icon name="back" />
+              </Link>
+            )}
+            <div className="t hand">{title ?? chrome.title}</div>
+            <span ref={setExtra} className="contents" />
+            <CarolButton />
+          </header>
+
+          <main className="view" ref={view} tabIndex={-1}>
+            <NotifySheetProvider>
+              <Outlet />
+            </NotifySheetProvider>
+          </main>
+
+          {chrome.tab && (
+            <nav className="tabbar" aria-label="하단 탭">
+              <Link to="/" aria-current={tab('home')}>
+                <Icon name="tree" />
+                <span>트리</span>
+              </Link>
+              <Link to="/cards" aria-current={tab('cards')}>
+                <Icon name="cards" />
+                <span>카드</span>
+              </Link>
+              <MyGroupsButton current={chrome.tab === 'groups'} />
+              <Link to="/me" aria-current={tab('me')}>
+                <Icon name="me" />
+                <span>마이</span>
+              </Link>
+            </nav>
+          )}
+          <Toaster />
         </div>
-      </header>
-      <NotifySheetProvider>
-        <Outlet />
-      </NotifySheetProvider>
-    </div>
+      </div>
+    </AppBarContext>
   )
 }

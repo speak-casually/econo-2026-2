@@ -1,16 +1,19 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../../auth/auth'
+import { Icon } from '../../design/Svg'
 import { fetchMyGroups, myGroupsTarget } from './home'
 
-// Counts my groups on tap, so a group made or joined a moment ago is never missed.
-export function MyGroupsButton() {
+// The 그룹 tab. Counts my groups on tap, so a group made or joined a moment ago is never missed.
+// current: a group screen is showing, so the tab is lit.
+export function MyGroupsButton({ current }: { current: boolean }) {
   const { session, loading } = useAuth()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
   async function go() {
+    if (loading || busy) return
     if (!session) return navigate(myGroupsTarget(null))
     setBusy(true)
     setFailed(false)
@@ -26,18 +29,23 @@ export function MyGroupsButton() {
   }
 
   return (
-    <button
-      type="button"
-      onClick={go}
-      disabled={loading || busy}
-      className="h-8 shrink-0 rounded-full border px-3 text-sm disabled:opacity-50"
+    // A link like the other tabs. Where it leads depends on how many groups I am in, so the tap decides.
+    <a
+      href="/me"
+      onClick={(e) => {
+        e.preventDefault()
+        go()
+      }}
+      aria-current={current ? 'page' : undefined}
+      aria-busy={busy}
     >
-      {failed ? '다시 시도' : '내 그룹'}
+      <Icon name="group" />
+      <span>{failed ? '다시 시도' : '그룹'}</span>
       {failed && (
-        <span role="alert" className="sr-only">
+        <span role="alert" className="sr">
           내 그룹을 불러오지 못했어요
         </span>
       )}
-    </button>
+    </a>
   )
 }

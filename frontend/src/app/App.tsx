@@ -15,6 +15,7 @@ import { LoginPage } from '../pages/LoginPage'
 import { MyPage } from '../pages/MyPage'
 import { OpenPage } from '../pages/OpenPage'
 import { ProfileSetupPage } from '../pages/ProfileSetupPage'
+import type { RoutePattern } from './chrome'
 import { Layout } from './Layout'
 import { CarolCreditsPage, NotFound, Placeholder } from './pages'
 
@@ -28,7 +29,8 @@ const guard: Record<Access, (element: ReactNode) => ReactNode> = {
 }
 
 // Every route from frontend/spec/README.md; each FE task swaps its placeholder for the real screen.
-const screens: { path: string; access: Access; element: ReactNode }[] = [
+// A path needs an entry in chrome.ts (its app bar and tab), or this does not compile.
+const screens: { path: Exclude<RoutePattern, '*'>; access: Access; element: ReactNode }[] = [
   { path: '/', access: 'public', element: <HomePage /> },
   { path: '/login', access: 'public', element: <LoginPage /> },
   { path: '/auth/callback', access: 'public', element: <AuthCallbackPage /> },

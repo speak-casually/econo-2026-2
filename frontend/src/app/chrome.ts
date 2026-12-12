@@ -1,0 +1,69 @@
+import { createContext, useContext, useLayoutEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { generatePath, matchRoutes } from 'react-router'
+
+export type Tab = 'home' | 'cards' | 'groups' | 'me'
+
+// back: the parent route's pattern, filled in with this route's params. tab: the lit tab, or null to hide the tab
+// bar. wide: the shell takes the full width on a desktop (the admin dashboard).
+export type Chrome = { title: string; back?: string; tab: Tab | null; wide?: boolean }
+
+// The app bar and tab bar of every route in App.tsx, keyed by its path. '*' is the 404 screen.
+export const CHROME = {
+  '/': { title: 'Christmas Gift For You', tab: 'home' },
+  '/login': { title: '로그인', tab: null },
+  '/auth/callback': { title: '', tab: null },
+  '/auth/kakao-consent': { title: '', tab: null },
+  '/profile/setup': { title: '프로필 설정', tab: null },
+  '/cards': { title: '전체 카드', tab: 'cards' },
+  '/cards/new': { title: '카드 꾸미기', back: '/', tab: null },
+  '/cards/:id': { title: '카드 보기', back: '/', tab: 'cards' },
+  '/cards/:id/edit': { title: '카드 수정', back: '/cards/:id', tab: null },
+  // No group to go back to yet; the list of my groups is on the my page.
+  '/groups/new': { title: '그룹 만들기', back: '/me', tab: 'groups' },
+  '/g/:code': { title: '초대장', tab: null },
+  '/groups/:groupId': { title: '그룹', tab: 'groups' },
+  '/groups/:groupId/members/:userId': { title: '집', back: '/groups/:groupId', tab: 'groups' },
+  '/groups/:groupId/gifts/new': { title: '선물상자 꾸미기', back: '/groups/:groupId', tab: null },
+  '/groups/:groupId/gifts/:boxId/edit': { title: '선물상자 꾸미기', back: '/groups/:groupId', tab: null },
+  '/groups/:groupId/open': { title: '개봉까지', back: '/groups/:groupId', tab: 'groups' },
+  '/me': { title: '마이페이지', tab: 'me' },
+  '/credits': { title: '캐롤 출처', back: '/me', tab: 'me' },
+  '/admin': { title: '관리', back: '/me', tab: null, wide: true },
+  '*': { title: '', tab: null },
+} satisfies Record<string, Chrome>
+
+export type RoutePattern = keyof typeof CHROME
+
+const routes = Object.keys(CHROME).map((path) => ({ path }))
+
+// The chrome for an address, with back resolved to a real path. matchRoutes ranks as the router does, so
+// /cards/new is the editor and not a card called "new".
+export function chromeFor(pathname: string): Chrome {
+  const match = matchRoutes(routes, pathname)?.[0]
+  const chrome: Chrome = CHROME[(match?.route.path ?? '*') as RoutePattern]
+  return { ...chrome, back: chrome.back && generatePath(chrome.back, match?.params) }
+}
+
+// How a screen reaches the app bar the layout owns. null outside the layout (a test rendering one page).
+export const AppBarContext = createContext<{
+  setTitle(title: string | null): void
+  extra: HTMLElement | null
+} | null>(null)
+
+// Replaces the route's title while the calling screen is mounted, for a title that depends on data ("OO님의 집").
+// null or undefined keeps the route's own title.
+export function useAppBarTitle(title: string | null | undefined) {
+  const setTitle = useContext(AppBarContext)?.setTitle
+  useLayoutEffect(() => {
+    if (!setTitle || title == null) return
+    setTitle(title)
+    return () => setTitle(null)
+  }, [setTitle, title])
+}
+
+// Puts its children in the app bar, between the title and the carol bell (the prototype's `bar`).
+export function AppBarExtra({ children }: { children: ReactNode }) {
+  const extra = useContext(AppBarContext)?.extra
+  return extra ? createPortal(children, extra) : null
+}

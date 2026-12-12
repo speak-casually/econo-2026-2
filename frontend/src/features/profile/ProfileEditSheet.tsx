@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth, type Profile } from '../../auth/auth'
+import { Sheet } from '../../design/ui'
 import { resizeImage } from '../../lib/image'
 import { formatKst } from '../../lib/time'
 import { avatarUrl } from '../tree/api'
@@ -95,18 +96,8 @@ export function ProfileEditSheet({
   const message = SUBMIT_MESSAGE[submit]
 
   return (
-    <dialog
-      ref={(dialog) => {
-        if (dialog && !dialog.open) dialog.showModal()
-      }}
-      aria-labelledby="profile-edit-title"
-      onCancel={(e) => submit === 'saving' && e.preventDefault()}
-      onClose={onClose}
-      // A click on the backdrop lands on the dialog element itself.
-      onClick={(e) => submit !== 'saving' && e.target === e.currentTarget && e.currentTarget.close()}
-      className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-backdrop"
-    >
-      <div className="flex flex-col gap-5 px-4 pt-6 pb-8">
+    <Sheet aria-labelledby="profile-edit-title" locked={submit === 'saving'} onClose={onClose}>
+      <div className="flex flex-col gap-5">
         <p id="profile-edit-title" className="text-center text-lg font-semibold">
           프로필 수정
         </p>
@@ -148,6 +139,6 @@ export function ProfileEditSheet({
           </button>
         </form>
       </div>
-    </dialog>
+    </Sheet>
   )
 }
