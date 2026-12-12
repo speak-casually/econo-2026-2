@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { sparkleLevel, TREE, TREE_CARD_LIMIT } from './tree'
+import { hangCards, sparkleLevel, TREE, TREE_CARD_LIMIT, TREE_SLOTS } from './tree'
 
 test.each([
   [0, 0],
@@ -21,4 +21,22 @@ test('the tree has a slot inside the frame for each card it shows', () => {
     expect(y).toBeGreaterThan(0)
     expect(y).toBeLessThan(100)
   }
+})
+
+test('every card hangs on its own slot and the rest stay empty', () => {
+  const cards = Array.from({ length: 42 }, (_, i) => `card-${i}`)
+  const slots = hangCards(cards)
+  expect(slots).toHaveLength(TREE_CARD_LIMIT)
+  expect(slots.filter((s) => s !== null).sort()).toEqual([...cards].sort())
+  expect(slots.filter((s) => s === null)).toHaveLength(8)
+})
+
+test('a few cards spread over the tree instead of bunching at the top', () => {
+  const ys = hangCards([1, 2, 3, 4, 5, 6]).flatMap((card, i) => (card === null ? [] : [TREE_SLOTS[i].y]))
+  expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(150)
+})
+
+test('cards past the last slot are left off', () => {
+  const slots = hangCards(Array.from({ length: 60 }, (_, i) => i))
+  expect(slots.every((s) => s !== null && s < TREE_CARD_LIMIT)).toBe(true)
 })

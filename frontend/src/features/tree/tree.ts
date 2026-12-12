@@ -1,3 +1,5 @@
+import { rng } from '../../design/art'
+
 const SPARKLE_THRESHOLDS = [5, 20, 50] as const
 
 export type SparkleLevel = 0 | 1 | 2 | 3
@@ -5,27 +7,51 @@ export type SparkleLevel = 0 | 1 | 2 | 3
 export const sparkleLevel = (likes: number): SparkleLevel =>
   SPARKLE_THRESHOLDS.filter((min) => likes >= min).length as SparkleLevel
 
-export type Slot = { x: number; y: number }
+// Cards on the tree. The list and the deck use RANDOM_BATCH, so trimming this for the art leaves them alone.
+export const TREE_CARD_LIMIT = 50
 
-// Row r of the triangle holds r + 1 slots, so 10 rows give 55 slots for up to 50 cards.
-const ROWS: Slot[] = Array.from({ length: 10 }, (_, row) =>
-  Array.from({ length: row + 1 }, (_, i) => ({
-    x: 50 + (i - row / 2) * 9.5,
-    y: 14 + row * 8.2,
-  })),
-).flat()
+// The home tree is drawn in this viewBox; ornament positions are in its units.
+export const TREE_VIEW = { w: 390, h: 560 }
 
-// Stepping by 23 (coprime with 55) visits every slot once and spreads a few cards over the whole tree.
-const SLOTS: Slot[] = ROWS.map((_, i) => ROWS[(i * 23) % ROWS.length])
+export type TreeSlot = { x: number; y: number; rot: number }
 
-// The tree's look in one place. For an illustration, set art to absolute inset-0 classes with an arbitrary
-// background-image url for the file plus bg-contain bg-no-repeat, set aspect to the image's ratio,
-// and retune the slots, which are percent positions of the ornaments inside the aspect box.
+// Rows down the fir, wider toward the bottom, each ornament nudged off the grid so it looks hung by hand.
+function treeSlots(): TreeSlot[] {
+  const r = rng(2026)
+  const rows: { y: number; hw: number }[] = []
+  for (let y = 150; y <= 452; y += 30) rows.push({ y, hw: ((y - 72) / 400) * 150 * 0.78 })
+  const wsum = rows.reduce((s, q) => s + q.hw, 0)
+  let left = TREE_CARD_LIMIT
+  const out: TreeSlot[] = []
+  rows.forEach((q, i) => {
+    const n = i === rows.length - 1 ? left : Math.max(1, Math.round((q.hw / wsum) * TREE_CARD_LIMIT))
+    left -= n
+    for (let k = 0; k < n; k++) {
+      const u = n === 1 ? 0.5 : k / (n - 1)
+      out.push({ x: 195 - q.hw + u * q.hw * 2 + (r() - 0.5) * 8, y: q.y + (r() - 0.5) * 10 + (k % 2) * 6, rot: (r() - 0.5) * 22 })
+    }
+  })
+  return out.slice(0, TREE_CARD_LIMIT)
+}
+
+export const TREE_SLOTS: TreeSlot[] = treeSlots()
+
+// A fixed shuffle of the slots, so a few cards spread over the whole tree instead of filling it from the top.
+const HANG_ORDER: number[] = (() => {
+  const r = rng(77)
+  return TREE_SLOTS.map((_, i) => [r(), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i)
+})()
+
+// The card on each slot, null where the slot is empty. Cards past the last slot are left off.
+export function hangCards<T>(cards: T[]): (T | null)[] {
+  const slots: (T | null)[] = TREE_SLOTS.map(() => null)
+  cards.slice(0, TREE_SLOTS.length).forEach((card, i) => (slots[HANG_ORDER[i]] = card))
+  return slots
+}
+
+// Used by the group home's small tree: a 3:4 box, the triangle art, and the slots as percent positions in the box.
 export const TREE = {
   aspect: 'aspect-[3/4]',
   art: 'absolute inset-x-0 top-[4%] bottom-[6%] bg-tree [clip-path:polygon(50%_0,100%_100%,0_100%)]',
-  slots: SLOTS,
+  slots: TREE_SLOTS.map(({ x, y }) => ({ x: (x / TREE_VIEW.w) * 100, y: (y / TREE_VIEW.h) * 100 })),
 }
-
-// Cards on the tree. The list and the deck use RANDOM_BATCH, so trimming this for the art leaves them alone.
-export const TREE_CARD_LIMIT = 50
