@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useBlocker, useNavigate } from 'react-router'
+import { Icon } from '../../design/Svg'
 import { Sheet } from '../../design/ui'
 import { fetchAppConfig, formatKst } from '../../lib/time'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
@@ -128,107 +129,114 @@ export function NotifyChannelSheet({
 
   return (
     <Sheet aria-labelledby="notify-sheet-title" locked={required} onClose={() => onDone(false)}>
-      <div className="flex flex-col gap-4">
-        <p id="notify-sheet-title" className="text-center text-lg font-semibold">
-          {load.status === 'ready' && `${formatKst(load.openAt)}에 `}선물이 열리면 어디로 알려 드릴까요?
-        </p>
+      <h2 className="hand" id="notify-sheet-title" style={{ fontSize: 24, lineHeight: 1.25, marginBottom: 10 }}>
+        {load.status === 'ready' && `${formatKst(load.openAt)}에 `}선물이 열리면 어디로 알려 드릴까요?
+      </h2>
 
-        {load.status === 'error' ? (
-          <div className="flex flex-col items-center gap-3">
-            <p role="alert">알림 설정을 불러오지 못했어요</p>
-            <button
-              type="button"
-              onClick={() => {
-                setLoad({ status: 'loading' })
-                setAttempt((n) => n + 1)
-              }}
-              className="rounded-lg border px-4 py-2"
-            >
-              다시 시도
-            </button>
-            {required && (
-              <button type="button" onClick={() => onDone(true)} className="text-sm text-muted underline">
-                건너뛰기
-              </button>
-            )}
+      {load.status === 'error' ? (
+        <div className="stack" style={{ justifyItems: 'center' }}>
+          <div className="notice warn" role="alert" style={{ width: '100%' }}>
+            <Icon name="info" />
+            <span>알림 설정을 불러오지 못했어요</span>
           </div>
-        ) : (
-          <>
-            <div role="radiogroup" aria-label="알림 받을 곳" className="flex flex-col gap-2">
-              <div className="flex items-center gap-2 rounded-lg border px-3 py-3">
-                <label className={`flex flex-1 items-center gap-2 ${kakaoReady ? '' : 'text-faint'}`}>
-                  <input
-                    type="radio"
-                    name="notify-channel"
-                    checked={choice === 'kakao'}
-                    disabled={!kakaoReady || saving}
-                    onChange={() => setChoice('kakao')}
-                    className="accent-primary"
-                  />
+          <button
+            type="button"
+            className="btn block"
+            onClick={() => {
+              setLoad({ status: 'loading' })
+              setAttempt((n) => n + 1)
+            }}
+          >
+            다시 시도
+          </button>
+          {required && (
+            <button type="button" className="btn block" onClick={() => onDone(true)} style={{ background: 'transparent' }}>
+              건너뛰기
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          {note && (
+            <div className="notice warn" role="alert" style={{ marginBottom: 8 }}>
+              <Icon name="info" />
+              <span>{note}</span>
+            </div>
+          )}
+          <div className="panel" role="radiogroup" aria-label="알림 받을 곳" style={{ padding: '2px 14px' }}>
+            <div className="check" style={{ borderBottom: '1px solid var(--line)', alignItems: 'center' }}>
+              <label className="contents">
+                <input
+                  type="radio"
+                  name="notify-channel"
+                  checked={choice === 'kakao'}
+                  disabled={!kakaoReady || saving}
+                  onChange={() => setChoice('kakao')}
+                />
+                <span className="grow">
                   카카오톡
-                </label>
-                <button
-                  type="button"
-                  onClick={allowKakao}
-                  disabled={saving}
-                  className="shrink-0 rounded-lg bg-kakao px-3 py-1.5 text-sm disabled:opacity-50"
-                >
-                  권한 허용
-                </button>
-              </div>
-
-              <div className="flex flex-col gap-2 rounded-lg border px-3 py-3">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="notify-channel"
-                    checked={choice === 'email'}
-                    disabled={saving}
-                    onChange={() => setChoice('email')}
-                    className="accent-primary"
-                  />
-                  이메일
-                </label>
-                {choice === 'email' && (
-                  <>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      readOnly={saving}
-                      aria-label="알림 받을 이메일"
-                      aria-invalid={!!emailProblem}
-                      autoComplete="email"
-                      className="rounded-lg border bg-field px-3 py-2 text-sm"
-                    />
-                    {emailProblem && <p className="text-sm text-danger">{EMAIL_INVALID_MESSAGE}</p>}
-                  </>
+                  <br />
+                  <span className="muted small">{kakaoReady ? '메시지 권한을 허용했어요' : '권한을 허용하면 고를 수 있어요'}</span>
+                </span>
+              </label>
+              <button type="button" className="btn sm" onClick={allowKakao} disabled={saving}>
+                권한 허용
+              </button>
+            </div>
+            <label className="check">
+              <input
+                type="radio"
+                name="notify-channel"
+                checked={choice === 'email'}
+                disabled={saving}
+                onChange={() => setChoice('email')}
+              />
+              <span className="grow">이메일</span>
+            </label>
+            {choice === 'email' && (
+              <div style={{ padding: '0 0 12px' }}>
+                <input
+                  className="input"
+                  type="email"
+                  inputMode="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  readOnly={saving}
+                  placeholder="name@example.com"
+                  aria-label="알림 받을 이메일"
+                  aria-invalid={!!emailProblem}
+                  autoComplete="email"
+                />
+                {emailProblem && (
+                  <div className="small" style={{ color: 'var(--holly)', marginTop: 6 }}>
+                    {EMAIL_INVALID_MESSAGE}
+                  </div>
                 )}
               </div>
-            </div>
-
-            <p className="text-center text-sm text-subtle">이메일은 입력한 주소로만 보내요. 주소를 다시 확인해 주세요</p>
-
-            {note && (
-              <p role="alert" className="text-center text-sm text-danger">
-                {note}
-              </p>
             )}
+          </div>
+          <p className="muted small" style={{ margin: '10px 0 0' }}>
+            이메일은 입력한 주소로만 보내요. 주소를 다시 확인해 주세요
+          </p>
+        </>
+      )}
 
-            <button type="button" onClick={save} disabled={!canSave} className="btn-primary">
+      {(load.status !== 'error' || !required) && (
+        <div className="row" style={{ marginTop: 14 }}>
+          {!required && (
+            <form method="dialog" className="contents">
+              <button type="submit" className="btn block">
+                닫기
+              </button>
+            </form>
+          )}
+          {load.status !== 'error' && (
+            <button type="button" className="btn primary block" onClick={save} disabled={!canSave}>
               {saving ? '저장 중…' : '저장'}
             </button>
-          </>
-        )}
-
-        {!required && (
-          <form method="dialog">
-            <button type="submit" className="w-full py-2 text-sm text-muted underline">
-              닫기
-            </button>
-          </form>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </Sheet>
   )
 }

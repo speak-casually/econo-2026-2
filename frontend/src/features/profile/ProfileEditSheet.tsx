@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth, type Profile } from '../../auth/auth'
+import { Icon } from '../../design/Svg'
 import { Sheet } from '../../design/ui'
 import { resizeImage } from '../../lib/image'
 import { formatKst } from '../../lib/time'
@@ -97,15 +98,16 @@ export function ProfileEditSheet({
 
   return (
     <Sheet aria-labelledby="profile-edit-title" locked={submit === 'saving'} onClose={onClose}>
-      <div className="flex flex-col gap-5">
-        <p id="profile-edit-title" className="text-center text-lg font-semibold">
-          프로필 수정
-        </p>
-
+      <h2 className="hand" id="profile-edit-title">
+        프로필 수정
+      </h2>
+      <div className="stack">
         <AvatarField
+          inline
           src={src}
           nickname={nickname}
           isDefault={photo.kind === 'default'}
+          uploadLabel="사진 바꾸기"
           defaultLabel="기본 이미지"
           picking={picking}
           disabled={busy}
@@ -124,20 +126,22 @@ export function ProfileEditSheet({
         />
 
         {message && (
-          <p role="alert" className="text-center text-sm text-danger">
-            {message}
-          </p>
+          <div className="notice warn" role="alert">
+            <Icon name="info" />
+            <span>{message}</span>
+          </div>
         )}
 
-        <button type="button" onClick={save} disabled={!ready} className="btn-primary">
-          {submit === 'saving' ? '저장 중…' : '저장'}
-        </button>
-
-        <form method="dialog">
-          <button type="submit" disabled={submit === 'saving'} className="w-full py-2 text-sm text-muted underline">
-            닫기
+        <div className="row">
+          <form method="dialog" className="contents">
+            <button type="submit" className="btn block" disabled={submit === 'saving'}>
+              닫기
+            </button>
+          </form>
+          <button type="button" className="btn primary block" onClick={save} disabled={!ready}>
+            {submit === 'saving' ? '저장 중…' : '저장'}
           </button>
-        </form>
+        </div>
       </div>
     </Sheet>
   )

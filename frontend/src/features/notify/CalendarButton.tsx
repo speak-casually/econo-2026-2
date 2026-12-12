@@ -8,16 +8,11 @@ export function CalendarButton({ openAt }: { openAt: Date }) {
       : `data:text/calendar;charset=utf-8,${encodeURIComponent(buildIcs(location.origin, openAt, new Date()))}`,
   )
   return (
-    <div className="flex flex-col gap-1">
-      <a href={href} download={ICS_FILE_NAME} className="rounded-lg border bg-surface py-2 text-center text-sm font-semibold">
+    <div className="stack" style={{ gap: 6 }}>
+      <a href={href} download={ICS_FILE_NAME} className="btn block flex">
         📅 캘린더에 추가
       </a>
-      <a
-        href={googleCalendarUrl(location.origin, openAt)}
-        target="_blank"
-        rel="noreferrer"
-        className="text-center text-xs text-muted underline"
-      >
+      <a href={googleCalendarUrl(location.origin, openAt)} target="_blank" rel="noreferrer" className="muted small" style={{ textAlign: 'center' }}>
         안 열리면 Google 캘린더에 추가
       </a>
     </div>

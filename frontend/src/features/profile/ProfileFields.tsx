@@ -1,24 +1,47 @@
-import type { ChangeEvent } from 'react'
+import { useState, type ChangeEvent } from 'react'
+import { Icon } from '../../design/Svg'
 import { countChars, firstChar } from '../../lib/text'
 import { NICKNAME_MAX, validateNickname } from './profile'
 
+const DEFAULT_TONE = '#2E6F5E'
+
+// The large round profile picture: the photo, or the nickname's first letter on the default colour. A photo that
+// fails to load falls back to the letter.
+export function ProfileAvatar({ src, nickname }: { src: string | null; nickname: string }) {
+  const [broken, setBroken] = useState<string | null>(null)
+  return (
+    <span className="avatar lg" style={{ background: DEFAULT_TONE, color: '#fff', overflow: 'hidden' }}>
+      {src && src !== broken ? (
+        <img src={src} alt="프로필 사진" onError={() => setBroken(src)} className="size-full object-cover" />
+      ) : (
+        (firstChar(nickname) ?? '🎁')
+      )}
+    </span>
+  )
+}
+
 // The photo inputs of profile setup (FE-03) and the my page's edit sheet (FE-12). The parent resizes the file.
+// inline: the picture sits beside its buttons (the sheet) and not above them.
 export function AvatarField({
   src,
   nickname,
   isDefault,
+  uploadLabel,
   defaultLabel,
   picking,
   disabled,
+  inline = false,
   onFile,
   onDefault,
 }: {
   src: string | null
   nickname: string
   isDefault: boolean
+  uploadLabel: string
   defaultLabel: string
   picking: boolean
   disabled: boolean
+  inline?: boolean
   onFile(file: File): void
   onDefault(): void
 }) {
@@ -28,27 +51,40 @@ export function AvatarField({
     if (file) onFile(file)
   }
 
+  const buttons = (
+    <div className="row" style={{ gap: 8, flexWrap: 'wrap', justifyContent: inline ? undefined : 'center' }}>
+      <label className="btn sm" style={disabled ? { opacity: 0.4 } : { cursor: 'pointer' }}>
+        <Icon name="photo" />
+        {picking ? '사진 준비 중…' : uploadLabel}
+        <input type="file" accept="image/*" onChange={pick} disabled={disabled} className="sr" />
+      </label>
+      <button type="button" className="btn sm" onClick={onDefault} disabled={disabled} aria-pressed={isDefault}>
+        {defaultLabel}
+      </button>
+    </div>
+  )
+  const note = (
+    <p className="muted small" style={{ margin: 0 }}>
+      닉네임과 프로필 사진은 모든 사람에게 보여요
+    </p>
+  )
+  const picture = <ProfileAvatar src={src} nickname={nickname} />
+
+  if (inline)
+    return (
+      <section className="row" style={{ gap: 12 }}>
+        {picture}
+        <div className="grow stack" style={{ gap: 8 }}>
+          {buttons}
+          {note}
+        </div>
+      </section>
+    )
   return (
-    <section className="flex flex-col items-center gap-3">
-      <span className="flex size-24 items-center justify-center overflow-hidden rounded-full bg-avatar text-3xl font-semibold text-avatar-foreground">
-        {src ? <img src={src} alt="고른 프로필 사진" className="size-full object-cover" /> : (firstChar(nickname) ?? '🎁')}
-      </span>
-      <div className="flex gap-2">
-        <label className={`rounded-lg border px-4 py-2 text-sm ${disabled ? 'opacity-50' : 'cursor-pointer'}`}>
-          {picking ? '사진 준비 중…' : '사진 올리기'}
-          <input type="file" accept="image/*" onChange={pick} disabled={disabled} className="sr-only" />
-        </label>
-        <button
-          type="button"
-          onClick={onDefault}
-          disabled={disabled}
-          aria-pressed={isDefault}
-          className={`rounded-lg border px-4 py-2 text-sm disabled:opacity-50 ${isDefault ? 'border-primary bg-primary-soft' : ''}`}
-        >
-          {defaultLabel}
-        </button>
-      </div>
-      <p className="text-xs text-muted">닉네임과 프로필 사진은 모든 사람에게 보여요</p>
+    <section style={{ display: 'grid', justifyItems: 'center', gap: 10 }}>
+      {picture}
+      {buttons}
+      {note}
     </section>
   )
 }
@@ -56,34 +92,50 @@ export function AvatarField({
 export function NicknameField({
   value,
   hint,
+  placeholder,
   readOnly,
   onChange,
 }: {
   value: string
   hint: string
+  placeholder?: string
   readOnly: boolean
   onChange(value: string): void
 }) {
   return (
-    <section className="flex flex-col gap-1">
-      <label htmlFor="nickname" className="font-semibold">
-        닉네임
-      </label>
-      {/* No maxLength: it counts UTF-16 units and would cut emoji short; validateNickname counts code points. */}
-      <input
-        id="nickname"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        readOnly={readOnly}
-        autoComplete="nickname"
-        className="rounded-lg border px-3 py-2"
-      />
-      <div className="flex justify-between text-xs">
-        <span className="text-muted">{hint}</span>
-        <span className={validateNickname(value) === 'too_long' ? 'text-danger' : 'text-muted'}>
-          {countChars(value.trim())}/{NICKNAME_MAX}
+    <section className="stack" style={{ gap: 6 }}>
+      <label className="field">
+        <span>
+          닉네임
+          <span className={`count tnum${validateNickname(value) === 'too_long' ? ' over' : ''}`}>
+            {countChars(value.trim())}/{NICKNAME_MAX}
+          </span>
         </span>
-      </div>
+        {/* No maxLength: it counts UTF-16 units and would cut emoji short; validateNickname counts code points. */}
+        <input
+          className="input"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          readOnly={readOnly}
+          placeholder={placeholder}
+          autoComplete="nickname"
+          aria-describedby="nickname-hint"
+        />
+      </label>
+      <p className="muted small" id="nickname-hint" style={{ margin: 0 }}>
+        {hint}
+      </p>
     </section>
+  )
+}
+
+// Draft wording until the PM confirms the privacy notice.
+export function PrivacyNotice() {
+  return (
+    <ul className="small" style={{ margin: 0, paddingLeft: 20 }}>
+      <li>수집 항목: 카카오 계정 정보(회원 번호), 닉네임, 프로필 사진, 작성한 카드와 선물</li>
+      <li>이용 목적: 서비스 제공, 12/25 선물 개봉 알림</li>
+      <li>보유 기간: 2027-01-31에 모두 삭제</li>
+    </ul>
   )
 }

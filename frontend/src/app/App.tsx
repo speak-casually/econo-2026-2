@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { createBrowserRouter } from 'react-router'
 import { RequireAuth, RequireProfile } from '../auth/guards'
+import { AdminPage } from '../pages/AdminPage'
 import { AuthCallbackPage } from '../pages/AuthCallbackPage'
 import { CardEditorPage } from '../pages/CardEditorPage'
 import { CardListPage } from '../pages/CardListPage'
@@ -17,7 +18,7 @@ import { OpenPage } from '../pages/OpenPage'
 import { ProfileSetupPage } from '../pages/ProfileSetupPage'
 import type { RoutePattern } from './chrome'
 import { Layout } from './Layout'
-import { CarolCreditsPage, NotFound, Placeholder } from './pages'
+import { CarolCreditsPage, NotFound } from './pages'
 
 // public: anyone. auth: signed in. profile: signed in with a profile.
 type Access = 'public' | 'auth' | 'profile'
@@ -49,7 +50,7 @@ const screens: { path: Exclude<RoutePattern, '*'>; access: Access; element: Reac
   { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage /> },
   { path: '/me', access: 'profile', element: <MyPage /> },
   { path: '/credits', access: 'public', element: <CarolCreditsPage /> },
-  { path: '/admin', access: 'profile', element: <Placeholder name="관리 화면" /> },
+  { path: '/admin', access: 'profile', element: <AdminPage /> },
 ]
 
 export const router = createBrowserRouter([

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { StopView } from '../app/pages'
 import { signOut, useAuth, type Profile } from '../auth/auth'
+import { Icon } from '../design/Svg'
+import { Modal } from '../design/ui'
 import { fetchMyGroups, type MyGroup } from '../features/group/home'
 import { CalendarButton } from '../features/notify/CalendarButton'
 import {
@@ -11,9 +14,9 @@ import {
   type NotifySettings,
 } from '../features/notify/notify'
 import { ProfileEditSheet } from '../features/profile/ProfileEditSheet'
-import { fetchCardBy, type TreeCard } from '../features/tree/api'
-import { Avatar } from '../features/tree/Avatar'
-import { CardPreview } from '../features/tree/CardPreview'
+import { ProfileAvatar } from '../features/profile/ProfileFields'
+import { avatarUrl, fetchCardBy, type TreeCard } from '../features/tree/api'
+import { CardArt } from '../features/tree/CardPreview'
 import { fetchAppConfig, formatKst, phaseAt, type Phase } from '../lib/time'
 
 // notify is null while BE-01 has nowhere to save a channel.
@@ -39,7 +42,7 @@ async function loadMyPage(userId: string): Promise<MyPageData> {
 }
 
 export function MyPage() {
-  const { profile } = useAuth()
+  const { session, profile } = useAuth()
   const [load, setLoad] = useState<MyPageLoad>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   // A closed notify sheet may have saved a new channel, so the page loads again to show it.
@@ -66,35 +69,40 @@ export function MyPage() {
 
   switch (load.status) {
     case 'loading':
-      return <p className="px-4 py-16 text-center text-muted">불러오는 중이에요</p>
+      return (
+        <p className="pad muted" role="status" style={{ textAlign: 'center', paddingBlock: 64 }}>
+          불러오는 중이에요
+        </p>
+      )
     case 'error':
       return (
-        <main className="flex flex-col items-center gap-3 px-4 py-16">
-          <p>마이페이지를 불러오지 못했어요</p>
+        <StopView title="마이페이지를 불러오지 못했어요" icon="info">
           <button
             type="button"
+            className="btn primary"
             onClick={() => {
               setLoad({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
-            className="rounded-lg border px-4 py-2"
           >
             다시 시도
           </button>
-        </main>
+        </StopView>
       )
     case 'ready':
-      return <MyPageView profile={profile} data={load.data} />
+      return <MyPageView profile={profile} isAdmin={session?.user.app_metadata.role === 'admin'} data={load.data} />
   }
 }
 
-function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
+function MyPageView({ profile, isAdmin, data }: { profile: Profile; isAdmin: boolean; data: MyPageData }) {
   const navigate = useNavigate()
   const openNotifySheet = useNotifySheet()
   const [editing, setEditing] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const { card, groups } = data
   const notify = notifyRow(data.notify, data.phase)
   const calendar = data.phase !== 'opened'
+  const openAt = formatKst(data.openAt)
 
   async function logout() {
     // Leave the profile-only route first, so its guard does not send the signed-out user to the login screen.
@@ -104,105 +112,144 @@ function MyPageView({ profile, data }: { profile: Profile; data: MyPageData }) {
   }
 
   return (
-    <main className="flex flex-col gap-8 px-4 pb-8">
-      <h1 className="sr-only">마이페이지</h1>
+    <div className="pad stack">
+      <h1 className="sr">마이페이지</h1>
 
-      <section className="flex items-center gap-4 pt-2">
-        <span className="size-16 shrink-0 overflow-hidden rounded-full bg-avatar text-2xl">
-          <Avatar author={profile} />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <p className="truncate text-lg font-semibold">{profile.nickname}</p>
-          <p className="text-sm text-subtle">카카오 로그인</p>
+      <div className="row" style={{ gap: 14 }}>
+        <ProfileAvatar src={profile.avatarPath ? avatarUrl(profile.avatarPath) : null} nickname={profile.nickname} />
+        <div className="grow">
+          <div className="hand" style={{ fontSize: 28, lineHeight: 1.1, overflowWrap: 'anywhere' }}>
+            {profile.nickname}
+          </div>
+          <div className="muted small">카카오 로그인</div>
         </div>
-        <button type="button" onClick={() => setEditing(true)} className="shrink-0 rounded-lg border px-4 py-2 text-sm">
+        <button type="button" className="btn sm" onClick={() => setEditing(true)}>
+          <Icon name="edit" />
           수정
         </button>
-      </section>
+      </div>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="font-semibold">내 카드</h2>
+      <section className="panel">
+        <h3>내 카드</h3>
         {card ? (
-          <Link to={`/cards/${card.id}`} className="flex items-center gap-4 rounded-lg border p-3">
-            <div className="w-28 shrink-0">
-              <CardPreview template={card.template} letter={card.letter} flipped={false} />
+          <Link className="row" to={`/cards/${card.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+            <div style={{ width: 64, borderRadius: 10, overflow: 'hidden', aspectRatio: '3/4', flex: 'none' }}>
+              <CardArt template={card.template} drawingPath={card.drawingPath} stickers={card.stickers} />
             </div>
-            <div className="flex flex-col gap-1">
-              <span>공개 트리에 건 카드</span>
-              <span className="text-like">♥ {card.likeCount}</span>
+            <div className="grow">
+              <div>공개 트리에 건 카드</div>
+              <div className="muted small tnum">♥ {card.likeCount}</div>
             </div>
+            <Icon name="right" />
           </Link>
         ) : (
-          <div className="flex flex-col items-center gap-3 rounded-lg border px-3 py-6">
-            <p className="text-subtle">아직 카드를 걸지 않았어요</p>
-            <Link to="/cards/new" className="btn-primary px-6">
+          <div className="row">
+            <span className="grow muted">아직 카드를 걸지 않았어요</span>
+            <Link className="btn sm primary" to="/cards/new">
               카드 걸기
             </Link>
           </div>
         )}
       </section>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="font-semibold">내 그룹</h2>
-        {groups.length === 0 ? (
-          <p className="text-sm text-subtle">아직 참여한 그룹이 없어요</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {groups.map((g) => (
-              <li key={g.id}>
-                <Link to={`/groups/${g.id}`} className="flex flex-col gap-0.5 rounded-lg border px-3 py-2">
-                  <span className="truncate font-semibold">{g.name}</span>
-                  <span className="text-sm text-subtle">멤버 {g.memberCount}명 · {formatKst(data.openAt)} 개봉</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+      <section className="panel" style={{ paddingBottom: 4 }}>
+        <h3>내 그룹</h3>
+        {groups.length === 0 && (
+          <p className="muted small" style={{ margin: '0 0 4px' }}>
+            아직 참여한 그룹이 없어요
+          </p>
         )}
-        <Link to="/groups/new" className="rounded-lg border py-2 text-center">
-          + 그룹 만들기
+        {groups.map((g) => (
+          <Link className="listrow" key={g.id} to={`/groups/${g.id}`}>
+            <Icon name="group" />
+            <span className="grow">
+              {g.name}
+              <br />
+              <span className="muted small tnum">
+                멤버 {g.memberCount}명 · {openAt} 개봉
+              </span>
+            </span>
+            <Icon name="right" />
+          </Link>
+        ))}
+        <Link className="listrow" to="/groups/new" style={{ color: 'var(--accent)' }}>
+          <span style={{ width: 20, textAlign: 'center', flex: 'none' }}>+</span>
+          <span className="grow">그룹 만들기</span>
         </Link>
       </section>
 
       {(notify || calendar) && (
-        <section className="flex flex-col gap-2">
-          <h2 className="font-semibold">알림</h2>
-          {notify && (
-            <div className="flex items-center gap-3 rounded-lg border p-3">
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-sm text-subtle">알림 받을 곳</span>
-                <span className="truncate font-semibold">{notify.value}</span>
-                <span className="text-xs text-muted">{formatKst(data.openAt)} 선물이 열렸다고 알려드려요</span>
+        <section className="panel">
+          <h3>알림</h3>
+          <div className="stack">
+            {notify && (
+              <div className="row" style={{ alignItems: 'flex-start' }}>
+                <Icon name="bell" />
+                <div className="grow">
+                  <div style={{ overflowWrap: 'anywhere' }}>
+                    알림 받을 곳 · <span className={data.notify?.channel ? undefined : 'muted'}>{notify.value}</span>
+                  </div>
+                  <div className="muted small">{openAt} 선물이 열렸다고 알려드려요</div>
+                </div>
+                {notify.canChange && (
+                  <button type="button" className="btn sm" onClick={() => openNotifySheet({ change: true })}>
+                    변경
+                  </button>
+                )}
               </div>
-              {notify.canChange && (
-                <button
-                  type="button"
-                  onClick={() => openNotifySheet({ change: true })}
-                  className="shrink-0 rounded-lg border px-4 py-2 text-sm"
-                >
-                  변경
-                </button>
-              )}
-            </div>
-          )}
-          {calendar && <CalendarButton openAt={data.openAt} />}
+            )}
+            {calendar && <CalendarButton openAt={data.openAt} />}
+          </div>
         </section>
       )}
 
-      <footer className="flex flex-col items-center gap-3 text-center">
-        <button type="button" onClick={logout} className="text-sm text-subtle underline">
-          로그아웃
-        </button>
-        <p className="text-xs text-muted">탈퇴 기능 없음 · 2027-01-31에 모든 데이터가 삭제돼요</p>
-        <Link to="/credits" className="text-xs text-muted underline">
-          캐롤 출처
+      <section className="panel" style={{ padding: '4px 14px' }}>
+        <Link className="listrow" to="/credits">
+          <Icon name="music" />
+          <span className="grow">캐롤 출처</span>
+          <Icon name="right" />
         </Link>
-      </footer>
+        {isAdmin && (
+          <Link className="listrow" to="/admin">
+            <Icon name="list" />
+            <span className="grow">관리 화면</span>
+            <span className="chip">운영자</span>
+          </Link>
+        )}
+        <button type="button" className="listrow" onClick={() => setLeaving(true)} style={{ color: 'var(--holly)' }}>
+          <span className="grow">로그아웃</span>
+        </button>
+      </section>
 
-      {editing && <ProfileEditSheet
+      <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+        탈퇴 기능 없음 · <span className="tnum">2027-01-31</span>에 모든 데이터가 삭제돼요
+      </p>
+
+      {editing && (
+        <ProfileEditSheet
           profile={profile}
           nicknameLockedAt={data.phase === 'gifting' ? null : data.deadlineAt}
           onClose={() => setEditing(false)}
-        />}
-    </main>
+        />
+      )}
+      {leaving && (
+        <Modal aria-labelledby="logout-title" onClose={() => setLeaving(false)}>
+          <h2 className="hand" id="logout-title">
+            로그아웃할까요?
+          </h2>
+          <p className="muted">걸어 둔 카드와 선물은 그대로 남아요</p>
+          <div className="row" style={{ marginTop: 14 }}>
+            <form method="dialog" className="contents">
+              <button type="submit" className="btn block">
+                취소
+              </button>
+            </form>
+            <button type="button" className="btn primary block" onClick={logout}>
+              로그아웃
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
   )
 }
