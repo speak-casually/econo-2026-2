@@ -105,14 +105,17 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n
 export const moveSticker = (stickers: GiftSticker[], index: number, x: number, y: number): GiftSticker[] =>
   stickers.map((s, i) => (i === index ? { ...s, x: clamp(x, 0.05, 0.95), y: clamp(y, 0.12, 0.95) } : s))
 
-// gift_boxes.stickers is jsonb; keep only entries of the input shape.
+// gift_boxes.stickers is jsonb anyone in the group can write; keep only entries of the input shape, and keep each
+// on its own box so it cannot be laid over the rest of a screen that draws someone else's box.
 export const parseStickers = (json: unknown): GiftSticker[] =>
   Array.isArray(json)
-    ? json.filter(
-        (s): s is GiftSticker =>
-          typeof s === 'object' && s !== null &&
-          typeof s.id === 'string' && typeof s.x === 'number' && typeof s.y === 'number',
-      )
+    ? json
+        .filter(
+          (s): s is GiftSticker =>
+            typeof s === 'object' && s !== null &&
+            typeof s.id === 'string' && typeof s.x === 'number' && typeof s.y === 'number',
+        )
+        .map((s) => ({ id: s.id, x: clamp(s.x, 0, 1), y: clamp(s.y, 0, 1) }))
     : []
 
 export const GIFT_LETTER_MAX = 1000

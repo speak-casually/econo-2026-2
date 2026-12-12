@@ -246,21 +246,29 @@ export const soloHouse = (): string => A.house(5, ROOFS[0]).replace(MY_WALL, '$1
 
 const ROOM_ROW = 4
 
-// Inside a house: the window, the tree and the boxes under it, front row first. Nothing here counts the boxes.
+export const ROOM = { w: 390, h: 360, box: 64 }
+
+// Where each of n boxes sits under the tree, as the top-left corner of a ROOM.box square in the room's own units.
+// k is the box's place in the list given; the spots come back row first, so drawing them in order puts the front
+// row on top.
 // ponytail: rows of four stack up behind each other, so a house with dozens of boxes piles up over the tree;
 // scale the boxes down by row if real groups get there.
-export function room(boxes: { box: string; ribbon: string }[]): string {
-  const rows = Math.ceil(boxes.length / ROOM_ROW)
-  const gifts = boxes
-    .map((b, k) => {
-      const row = Math.floor(k / ROOM_ROW)
-      const inRow = Math.min(ROOM_ROW, boxes.length - row * ROOM_ROW)
-      // Odd rows shift left: to the right a full row would leave the picture.
-      const x = 220 + ((k % ROOM_ROW) - (inRow - 1) / 2) * 62 - (row % 2) * 31
-      return { row, svg: `<g transform="translate(${fx(x)} ${258 - row * 26})">${A.gift(b.box, b.ribbon, 64, k + 9).replace('<svg ', '<svg overflow="visible" ')}</g>` }
-    })
+export function roomSpots(n: number): { k: number; x: number; y: number }[] {
+  return Array.from({ length: n }, (_, k) => {
+    const row = Math.floor(k / ROOM_ROW)
+    const inRow = Math.min(ROOM_ROW, n - row * ROOM_ROW)
+    // Odd rows shift left: to the right a full row would leave the picture.
+    return { k, row, x: fx(220 + ((k % ROOM_ROW) - (inRow - 1) / 2) * 62 - (row % 2) * 31), y: 258 - row * 26 }
+  })
     .sort((a, b) => b.row - a.row)
-  return `<svg viewBox="0 0 390 360">
+    .map(({ k, x, y }) => ({ k, x, y }))
+}
+
+// Inside a house: the window, the tree and the floor that n boxes stand on. The boxes themselves are drawn over it
+// at roomSpots, by the gift unit's GiftBoxArt. Nothing here counts the boxes.
+export function room(n: number): string {
+  const rows = Math.ceil(n / ROOM_ROW)
+  return `<svg viewBox="0 0 ${ROOM.w} ${ROOM.h}">
     <rect x="40" y="40" width="120" height="120" rx="6" fill="#0d1628" stroke="#6b4a33" stroke-width="8"/>
     <g clip-path="inset(0)"><svg x="44" y="44" width="112" height="112" viewBox="0 0 112 112">${A.forest({ seed: 4, W: 112, G: 100, rows: [['far', 4, 50], ['mid', 3, 70]] })}<circle cx="86" cy="22" r="8" fill="#f6e7b8"/></svg></g>
     <path d="M100 40V160M40 100H160" stroke="#6b4a33" stroke-width="5"/>
@@ -270,6 +278,5 @@ export function room(boxes: { box: string; ribbon: string }[]): string {
     ${([[260, 110, '#c63428'], [312, 140, '#f2c46d'], [272, 186, '#3a7ca5'], [320, 214, '#f2c46d'], [250, 230, '#c63428']] as const).map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="5" fill="${c}"/>`).join('')}
     <path d="M290 30l4 9 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1z" fill="#f6cf7a"/>
     <ellipse cx="200" cy="${318 - (rows > 1 ? (rows - 1) * 13 : 0)}" rx="170" ry="${16 + (rows > 1 ? (rows - 1) * 13 : 0)}" fill="#2a1a12" opacity=".5"/>
-    ${gifts.map((g) => g.svg).join('')}
   </svg>`
 }

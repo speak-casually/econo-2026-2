@@ -3,11 +3,12 @@ import { Link } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { Icon, Snow } from '../design/Svg'
 import { toast } from '../design/toast'
+import { Modal } from '../design/ui'
 import { closeNudge, fetchNudgeState, isNudgeClosed, nudgeBanner, type NudgeBanner } from '../features/nudge/nudge'
 import { signupClosed } from '../features/profile/profile'
 import { countVisibleCards, fetchMyCard, fetchRandomCards, type TreeCard } from '../features/tree/api'
 import { TreeScene } from '../features/tree/TreeScene'
-import { TREE_CARD_LIMIT } from '../features/tree/tree'
+import { emptySlotNote, TREE_CARD_LIMIT } from '../features/tree/tree'
 import { supabase } from '../lib/supabase'
 import { dDayLabel, fetchAppConfig, formatKst, msUntilNextKstDay, type AppConfig } from '../lib/time'
 
@@ -52,6 +53,11 @@ export function HomePage() {
   const cards = tree.status === 'ready' ? tree.cards : null
   const count = tree.status === 'ready' ? tree.count : null
   const preOpen = config !== null && signupClosed(loadedAt, config.serviceOpenAt, myCard.isAdmin)
+  const [emptySlot, setEmptySlot] = useState(false)
+  // Unknown until my card is: the slots stay decoration rather than say something that may be untrue.
+  const hangTo = preOpen ? null : hangTarget(myCard)
+  // Without app_config the tree deadline is unknown, and the note would promise a card that may not be hung.
+  const note = config && hangTo ? emptySlotNote(!!myCard.userId, !!myCard.id, loadedAt >= config.treeDeadlineAt) : null
 
   return (
     <>
@@ -64,7 +70,7 @@ export function HomePage() {
           </div>
           {count !== null && <Chip count={count} />}
         </div>
-        <TreeScene cards={cards} count={count} myCardId={myCard.id} emptyTo={preOpen ? null : hangTarget(myCard)} />
+        <TreeScene cards={cards} count={count} myCardId={myCard.id} onEmpty={note ? () => setEmptySlot(true) : null} />
         {tree.status === 'loading' && (
           <p role="status" className="sr-only">
             트리를 불러오는 중이에요
@@ -118,6 +124,22 @@ export function HomePage() {
           )}
         </div>
       </div>
+      {emptySlot && note && hangTo && (
+        <Modal aria-labelledby="empty-slot-title" onClose={() => setEmptySlot(false)}>
+          <h2 id="empty-slot-title" className="hand">
+            빈 자리
+          </h2>
+          <p className="muted">{note.text}</p>
+          <div className="row" style={{ marginTop: 14 }}>
+            <button type="button" className="btn block" onClick={() => setEmptySlot(false)}>
+              닫기
+            </button>
+            <Link to={hangTo} className="btn primary block">
+              {note.action}
+            </Link>
+          </div>
+        </Modal>
+      )}
     </>
   )
 }

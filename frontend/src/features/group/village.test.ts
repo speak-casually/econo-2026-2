@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { layout, room, villageMap, type Villager } from './village'
+import { layout, ROOM, roomSpots, villageMap, type Villager } from './village'
 
 const villager = (over: Partial<Villager> = {}): Villager => ({
   nickname: '산타',
@@ -40,12 +40,24 @@ test('my house is tagged 내 집, a long nickname is cut, and user text is escap
 })
 
 test('a room with many boxes keeps every box inside the picture', () => {
-  const svg = room(Array.from({ length: 29 }, () => ({ box: '#abcdef', ribbon: '#fedcba' })))
-  const spots = [...svg.matchAll(/<g transform="translate\(([\d.-]+) ([\d.-]+)\)"><svg overflow/g)].map((m) => [+m[1], +m[2]])
-  expect(spots).toHaveLength(29)
-  for (const [x, y] of spots) {
+  const spots = roomSpots(29)
+  expect(spots.map((s) => s.k).sort((a, b) => a - b)).toEqual(Array.from({ length: 29 }, (_, k) => k))
+  for (const { x, y } of spots) {
     expect(x).toBeGreaterThanOrEqual(0)
-    expect(x + 64).toBeLessThanOrEqual(390)
+    expect(x + ROOM.box).toBeLessThanOrEqual(ROOM.w)
     expect(y).toBeGreaterThanOrEqual(0)
+    expect(y + ROOM.box).toBeLessThanOrEqual(ROOM.h)
   }
+})
+
+test('the front row of a room is drawn last, so it lies on top of the rows behind it', () => {
+  const ys = roomSpots(9).map((s) => s.y)
+  expect(ys).toEqual([...ys].sort((a, b) => a - b))
+  expect(roomSpots(9).at(-1)!.k).toBeLessThan(4)
+})
+
+test('a nickname with a quote and a tag stays inside the house label', () => {
+  const { svg } = villageMap([villager({ nickname: '"><i id=x>' }), villager()], false)
+  expect(svg).toContain('aria-label="&quot;&gt;&lt;i id=x&gt;의 집"')
+  expect(svg).not.toContain('<i id=x>')
 })

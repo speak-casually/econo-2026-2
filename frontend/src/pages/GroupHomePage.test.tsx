@@ -76,7 +76,7 @@ test('with a friend the map shows each house, mine as 내 집', () => {
 })
 
 test('a house draws each box in its own colors, with no count', () => {
-  const look = (id: string, boxColor: string, ribbonColor: string) => ({ id, boxColor, ribbonColor, stickers: [], openedAt: null })
+  const look = (id: string, boxColor: string, ribbonColor: string) => ({ id, boxColor, ribbonColor, stickers: [], face: null, openedAt: null })
   const house = {
     group: home({ members: [me, friend] }).group,
     owner: friend,
@@ -96,6 +96,26 @@ test('a house draws each box in its own colors, with no count', () => {
     expect(markup).toContain(`fill="${hex}"`)
   }
   expect(text(<HouseView house={house} me="me" />)).not.toMatch(/4/)
+})
+
+test("a house shows a box's stickers, an old emoji sticker included, and the drawing on its wrapping", () => {
+  const box = {
+    id: 'a',
+    boxColor: 'green',
+    ribbonColor: 'red',
+    stickers: [{ id: 'star', x: 0.3, y: 0.6 }, { id: 'heart', x: 0.7, y: 0.8 }],
+    face: 'sender/face.png',
+    openedAt: null,
+  }
+  const markup = renderToStaticMarkup(
+    <MemoryRouter>
+      <HouseView house={houseOf('gifting', { boxes: [box] })} me="me" />
+    </MemoryRouter>,
+  )
+  expect(markup.match(/class="gsk"/g)).toHaveLength(2)
+  expect(markup).toContain('❤️')
+  expect(markup).toMatch(/<image href="[^"]*gift-faces\/sender\/face\.png"/)
+  expect(markup).toContain('aria-label="트리 아래 놓인 선물 상자들"')
 })
 
 const houseOf = (phase: Phase, over: Partial<Parameters<typeof HouseView>[0]['house']> = {}) => ({
@@ -127,7 +147,7 @@ test('my own house has no gift button and no report', () => {
 })
 
 test('the map draws at most two boxes at a house and marks the house I gave to, with no number of gifts', () => {
-  const look = (id: string) => ({ id, boxColor: 'pink', ribbonColor: 'silver', stickers: [], openedAt: null })
+  const look = (id: string) => ({ id, boxColor: 'pink', ribbonColor: 'silver', stickers: [], face: null, openedAt: null })
   const empty = { ...home({ members: [me, friend] }), sentTo: ['f'] }
   const h = { ...empty, boxes: { f: [look('a'), look('b'), look('c')] } }
   const markup = html(<GroupHomeView home={h} me="me" />)

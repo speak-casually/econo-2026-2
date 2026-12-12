@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { fetchGroupBoxes, fetchSentBoxes, findMySentBox, homeActions, houseAction, isUndelivered, myGroupsTarget, sentHouseIds, sentToMembers, type SentBox } from './home'
+import { fetchGroupBoxes, fetchSentBoxes, findMySentBox, giftCandidates, homeActions, houseAction, isUndelivered, myGroupsTarget, sentHouseIds, sentToMembers, type SentBox } from './home'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
 
@@ -22,7 +22,7 @@ test('fetchGroupBoxes groups the box outsides by the house they sit at', async (
   const byHouse = await fetchGroupBoxes('g1')
   expect(Object.keys(byHouse)).toEqual(['a', 'b'])
   expect(byHouse.a.map((b) => b.id)).toEqual(['1', '3'])
-  expect(byHouse.b[0]).toEqual({ id: '2', boxColor: 'red', ribbonColor: 'gold', stickers: [], openedAt: null })
+  expect(byHouse.b[0]).toEqual({ id: '2', boxColor: 'red', ribbonColor: 'gold', stickers: [], face: null, openedAt: null })
 })
 
 const sent: SentBox[] = [
@@ -42,6 +42,15 @@ test('findMySentBox skips my manito box even after the draw gave it a recipient'
 
 test('sentHouseIds lists the houses in this group I put a designated box at, never my manito', () =>
   expect(sentHouseIds(sent, 'g1')).toEqual(['c']))
+
+test('a gift can go to any member but me, and a member I already gave to is marked', () => {
+  const group = { id: 'g1', name: 'g', inviteCode: 'c', allManito: false, members: ['me', 'a', 'b'].map((userId) => ({ userId, nickname: userId, avatarPath: null })) }
+  const mine: SentBox[] = [
+    { id: '1', groupId: 'g1', kind: 'designated', recipientId: 'a' },
+    { id: '2', groupId: 'other', kind: 'designated', recipientId: 'b' },
+  ]
+  expect(giftCandidates(mine, group, 'me').map((c) => [c.member.userId, c.sent])).toEqual([['a', true], ['b', false]])
+})
 
 test('sentToMembers lists who got my boxes in this group, the drawn manito included, in member order', () => {
   const member = (userId: string) => ({ userId, nickname: userId, avatarPath: null })

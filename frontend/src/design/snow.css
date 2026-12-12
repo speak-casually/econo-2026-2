@@ -207,6 +207,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .slot { cursor: pointer; }
 .slot:focus-visible { outline: none; }
 .slot:focus-visible .tag, .slot:hover .tag { stroke: var(--accent); stroke-width: 2; }
+.slot:focus-visible .ring, .slot:hover .ring { stroke: var(--accent); stroke-opacity: 1; }
 .slot .halo { transition: opacity .15s; }
 .spark { animation: twinkle 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes twinkle { 0%,100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.1); } }

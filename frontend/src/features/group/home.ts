@@ -2,6 +2,7 @@ import { errorCode, isInvalidUuid } from '../../lib/errors'
 import { PENDING_TABLE_MISSING, pendingFrom } from '../../lib/pending'
 import { supabase } from '../../lib/supabase'
 import type { Phase } from '../../lib/time'
+import { frontFace } from '../gift/api'
 import { parseStickers, type GiftSticker } from '../gift/gift'
 
 export type Member = { userId: string; nickname: string; avatarPath: string | null }
@@ -31,6 +32,13 @@ export const sentHouseIds = (sent: SentBox[], groupId: string): string[] =>
 // Members of this group I sent a box to, my drawn manito included.
 export const sentToMembers = (sent: SentBox[], group: Group): Member[] =>
   group.members.filter((m) => sent.some((b) => b.groupId === group.id && b.recipientId === m.userId))
+
+// Who a new gift can be given to: every member but me. sent marks a member I already placed a box for, who can
+// take no second one from me (BE-07).
+export type GiftCandidate = { member: Member; sent: boolean }
+
+export const giftCandidates = (sent: SentBox[], group: Group, me: string): GiftCandidate[] =>
+  group.members.filter((m) => m.userId !== me).map((member) => ({ member, sent: !!findMySentBox(sent, group.id, member.userId) }))
 
 // draw is null until the backend runs the draw for this group.
 export const isUndelivered = (draw: Draw | null, myManitoBoxId: string | null): boolean =>
@@ -133,22 +141,38 @@ export async function fetchSentBoxes(userId: string): Promise<SentBox[]> {
 }
 
 // The outside only: the sender and the contents stay locked (BE-02). openedAt is set once its recipient opens it.
-export type BoxLook = { id: string; boxColor: string; ribbonColor: string; stickers: GiftSticker[]; openedAt: string | null }
+// face is the path of the drawing on the wrapping, read only where a box is drawn large enough to show it.
+export type BoxLook = {
+  id: string
+  boxColor: string
+  ribbonColor: string
+  stickers: GiftSticker[]
+  face: string | null
+  openedAt: string | null
+}
 
 const BOX_LOOK = 'id, box_color, ribbon_color, stickers, opened_at'
 
-const boxLook = (b: { id: string; box_color: string; ribbon_color: string; stickers: unknown; opened_at: string | null }): BoxLook => ({
+const boxLook = (b: {
+  id: string
+  box_color: string
+  ribbon_color: string
+  stickers: unknown
+  faces?: unknown
+  opened_at: string | null
+}): BoxLook => ({
   id: b.id,
   boxColor: b.box_color,
   ribbonColor: b.ribbon_color,
   stickers: parseStickers(b.stickers),
+  face: frontFace(b.faces),
   openedAt: b.opened_at,
 })
 
 export async function fetchReceivedBoxes(groupId: string, recipientId: string): Promise<BoxLook[]> {
   const { data, error } = await supabase
     .from('gift_boxes')
-    .select(BOX_LOOK)
+    .select(`${BOX_LOOK}, faces`)
     .eq('group_id', groupId)
     .eq('recipient_id', recipientId)
     // created_at is not readable: it equals the sender's joined_at in an all-manito group (BE-02).

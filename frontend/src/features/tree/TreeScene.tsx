@@ -98,20 +98,20 @@ function Ornament({ card, slot, index, mine }: { card: TreeCard; slot: TreeSlot;
   )
 }
 
-const EMPTY_SLOT = <circle r="7" fill="none" stroke="#eef3f8" strokeOpacity=".28" strokeDasharray="2 3" />
+const EMPTY_SLOT = <circle className="ring" r="7" fill="none" stroke="#eef3f8" strokeOpacity=".28" strokeDasharray="2 3" />
 
 // cards null: the tree alone, while the cards load or when they failed to.
-// emptyTo: where a tap on an empty slot leads (hanging a card); null leaves the empty slots as decoration.
+// onEmpty: called when an empty slot is tapped; null leaves the empty slots as decoration.
 export function TreeScene({
   cards,
   count,
   myCardId,
-  emptyTo,
+  onEmpty,
 }: {
   cards: TreeCard[] | null
   count: number | null
   myCardId: string | null
-  emptyTo: string | null
+  onEmpty: (() => void) | null
 }) {
   const hung = cards?.length ?? 0
   const label = !cards ? '공개 트리' : hung === 0 ? '공개 트리, 아직 걸린 카드 없음' : `공개 트리, ${TREE_SLOTS.length}칸 중 ${hung}칸에 카드${count !== null && count > hung ? `, 전체 ${count}장` : ''}`
@@ -123,14 +123,25 @@ export function TreeScene({
           {hangCards(cards!).map((card, i) =>
             card ? (
               <Ornament key={card.id} card={card} slot={TREE_SLOTS[i]} index={i} mine={card.id === myCardId} />
-            ) : emptyTo ? (
-              <Link key={i} to={emptyTo} className="slot" aria-label="빈 자리, 카드 걸기">
-                <g transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)})`}>
-                  {/* The dashed ring alone is too thin a target to tap. */}
-                  <circle r="9" fill="transparent" />
-                  {EMPTY_SLOT}
-                </g>
-              </Link>
+            ) : onEmpty ? (
+              <g
+                key={i}
+                className="slot"
+                role="button"
+                tabIndex={0}
+                aria-label="빈 자리"
+                transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)})`}
+                onClick={onEmpty}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return
+                  e.preventDefault()
+                  onEmpty()
+                }}
+              >
+                {/* The dashed ring alone is too thin a target to tap. */}
+                <circle r="9" fill="transparent" />
+                {EMPTY_SLOT}
+              </g>
             ) : (
               <g key={i} transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)})`}>
                 {EMPTY_SLOT}

@@ -1,5 +1,18 @@
 import { expect, test } from 'vitest'
-import { hangCards, sparkleLevel, TREE, TREE_CARD_LIMIT, TREE_SLOTS } from './tree'
+import { emptySlotNote, hangCards, sparkleLevel, TREE, TREE_CARD_LIMIT, TREE_SLOTS } from './tree'
+
+test('an empty slot tells a guest to sign in, a member with no card to hang one, and one with a card that it is hung', () => {
+  expect(emptySlotNote(false, false, false)?.action).toBe('로그인하고 카드 걸기')
+  expect(emptySlotNote(true, false, false)).toEqual({ text: '이 자리에 내 카드를 걸 수 있어요. 한 사람당 한 장이에요.', action: '카드 걸기' })
+  expect(emptySlotNote(true, true, false)?.text).toContain('이미 트리에 걸려 있어요')
+  expect(emptySlotNote(true, true, false)?.action).toBe('내 카드 보기')
+})
+
+test('after the tree deadline an empty slot offers nothing to hang, and still tells me my card is up', () => {
+  expect(emptySlotNote(false, false, true)).toBeNull()
+  expect(emptySlotNote(true, false, true)).toBeNull()
+  expect(emptySlotNote(true, true, true)?.action).toBe('내 카드 보기')
+})
 
 test.each([
   [0, 0],

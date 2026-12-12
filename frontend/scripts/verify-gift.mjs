@@ -6,7 +6,7 @@
 // (admin@local.test) opens it after the open time and reports it twice. app_config.open_at is moved into the past
 // for that last part and put back at the end. Rerunnable: it starts and ends by removing its own gift.
 // He then cancels it, sends one more to see the box drop under the tree, is refused a duplicate (the read-only page
-// with 편지 복사), and makes an all-manito group with a drawn entry box, which the script deletes again.
+// with 편지 복사), picks 도윤 from the member list of an editor opened with no house named, and makes an all-manito group with a drawn entry box, which the script deletes again.
 // Screenshots of the states shots.mjs cannot reach go to <test_result>/shots/app/gift-*.png and open-*.png.
 // Exits 1 on a failed check, a page error, a console error or an unexpected HTTP 400+.
 import { execFileSync, execSync } from 'node:child_process'
@@ -20,6 +20,8 @@ const DB = 'supabase_db_econo-design-d'
 const APP = 'http://localhost:5183'
 const GROUP = '21000000-0000-0000-0000-000000000001'
 const MANITO_BOX = '64000000-0000-0000-0000-000000000001'
+// A demo member of the group (demo-seed/group.sql) 루돌프 has sent nothing to.
+const DOYUN = '60000000-0000-0000-0000-000000000005'
 // A demo group 루돌프 is in and has received nothing in (demo-seed/group.sql).
 const EMPTY_GROUP = '62000000-0000-0000-0000-000000000001'
 const ENTRY_GROUP = '검증용 입장 그룹'
@@ -96,8 +98,7 @@ const reports = (boxId, reporter) => sql(`select count(*) from reports where tar
 
 // Leaves the stack as the demo seeds wrote it: no gift from 루돌프 to 산타, no drawing files of his, nothing opened.
 async function cleanUp(user, admin) {
-  const boxId = myGift(user.id, admin.id)
-  if (boxId) {
+  for (const boxId of [myGift(user.id, admin.id), myGift(user.id, DOYUN)].filter(Boolean)) {
     sql(`delete from reports where target_type = 'gift' and target_id = '${boxId}'`)
     sql(`delete from gift_boxes where id = '${boxId}'`)
   }
@@ -160,6 +161,30 @@ const browser = await chromium.launch()
 try {
   sql(`update app_config set open_at = '${openAt}'`)
   await cleanUp(user, admin)
+
+  const picker = await pageFor(browser, user, 'picker')
+  await picker.goto(`${APP}/groups/${GROUP}/gifts/new`, { waitUntil: 'networkidle' })
+  check(await picker.getByRole('radio', { name: /마니또로 보내기/ }).isChecked(), 'with no house named the editor opens on the manito gift')
+  await picker.getByRole('radio', { name: '친구를 골라서 보내기' }).check()
+  const friends = picker.getByRole('group', { name: '받는 사람 고르기' }).getByRole('button')
+  const names = await friends.evaluateAll((buttons) => buttons.map((b) => b.querySelector('.truncate').textContent))
+  check(names.join() === '산타,민지,하늘,유진,서준,도윤', 'the list is every member but me', names.join())
+  check(await picker.getByRole('button', { name: '다음 · 상자' }).isDisabled(), '다음 waits until a friend is picked')
+  await friends.filter({ hasText: '도윤' }).click()
+  check(await picker.getByRole('radio', { name: '도윤님에게' }).isChecked(), 'the picked friend is named on the radio')
+  await shoot(picker, 'gift-editor__pick')
+  await quickToCheck(picker, '도윤아, 메리 크리스마스!')
+  check(await picker.getByText('도윤님에게', { exact: true }).isVisible(), '확인 names the picked friend')
+  await picker.getByRole('button', { name: '보내기' }).click()
+  await picker.waitForURL(`**/groups/${GROUP}/members/${DOYUN}`)
+  check(myGift(user.id, DOYUN) !== '', 'the gift is stored for the picked friend and the editor returns to his house')
+  await picker.goto(`${APP}/groups/${GROUP}/gifts/new`, { waitUntil: 'networkidle' })
+  await picker.getByRole('radio', { name: '친구를 골라서 보내기' }).check()
+  check(await friends.filter({ hasText: '도윤' }).isDisabled(), 'a friend who already has my gift cannot be picked again')
+  check(await picker.getByText('한 친구에게는 선물을 하나만 놓을 수 있어요').isVisible(), 'and the screen says why')
+  await picker.context().close()
+  sql(`delete from gift_boxes where id = '${myGift(user.id, DOYUN)}'`)
+  sql(`delete from write_events where user_id = '${user.id}'`)
 
   const page = await pageFor(browser, user, 'sender')
   await page.goto(`${APP}/groups/${GROUP}/gifts/new?to=${admin.id}`, { waitUntil: 'networkidle' })

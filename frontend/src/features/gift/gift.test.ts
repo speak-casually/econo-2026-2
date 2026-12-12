@@ -121,6 +121,10 @@ test('stored stickers keep only well-formed entries', () => {
   expect(parseStickers({ id: 'star' })).toEqual([])
 })
 
+test('a stored sticker placed off the box is pulled back onto it', () => {
+  expect(parseStickers([{ id: 'star', x: 40, y: -3 }])).toEqual([{ id: 'star', x: 1, y: 0 }])
+})
+
 test('a box carried through router state is accepted only in the input shape', () => {
   expect(isGiftBoxInput(box({ letter: '편지', stickers: [{ id: 'star', x: 0.2, y: 0.5 }] }))).toBe(true)
   expect(isGiftBoxInput({ ...box(), stickers: [{ id: 'star' }] })).toBe(false)

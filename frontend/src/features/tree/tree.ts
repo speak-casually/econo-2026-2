@@ -49,6 +49,16 @@ export function hangCards<T>(cards: T[]): (T | null)[] {
   return slots
 }
 
+// What the 빈 자리 modal says when an empty slot on the home tree is tapped, and what its button is called. The
+// button leads where 카드 걸기 leads. null once the tree has closed to someone with no card on it: nothing can be
+// hung any more, so the slot offers nothing.
+export function emptySlotNote(signedIn: boolean, hasCard: boolean, closed: boolean): { text: string; action: string } | null {
+  if (closed && !hasCard) return null
+  if (!signedIn) return { text: '로그인하면 이 자리에 내 카드를 걸 수 있어요. 한 사람당 한 장이에요.', action: '로그인하고 카드 걸기' }
+  if (hasCard) return { text: '내 카드는 이미 트리에 걸려 있어요. 한 사람당 한 장이에요.', action: '내 카드 보기' }
+  return { text: '이 자리에 내 카드를 걸 수 있어요. 한 사람당 한 장이에요.', action: '카드 걸기' }
+}
+
 // Used by the group home's small tree: a 3:4 box, the triangle art, and the slots as percent positions in the box.
 export const TREE = {
   aspect: 'aspect-[3/4]',

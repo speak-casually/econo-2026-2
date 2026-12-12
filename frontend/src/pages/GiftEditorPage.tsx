@@ -4,7 +4,7 @@ import { Icon } from '../design/Svg'
 import { fetchMyGift, lookupYoutube, signGiftPhotos } from '../features/gift/api'
 import { draftFrom, emptyDraft, isGiftBoxInput, type GiftBoxInput, type GiftKind, type GiftMusic } from '../features/gift/gift'
 import { GiftForm, type CarriedGift, type EditorMode } from '../features/gift/GiftForm'
-import { fetchGroup, fetchSentBoxes, findMyManitoBox, findMySentBox } from '../features/group/home'
+import { fetchGroup, fetchSentBoxes, findMyManitoBox, findMySentBox, giftCandidates } from '../features/group/home'
 import { fetchNotifySettings, notifyPrompt } from '../features/notify/notify'
 import { fetchMyCard } from '../features/tree/api'
 import { fetchAppConfig, phaseAt } from '../lib/time'
@@ -65,6 +65,8 @@ async function loadNewGift(groupId: string, to: string | null, me: string, carri
       groupId,
       groupName: group.name,
       recipient,
+      // No house was named, so the 받는 사람 step offers the members to choose from.
+      candidates: recipient ? [] : giftCandidates(sent, group, me),
       hasManito: !!myManitoBoxId,
       prompt: notifyPrompt(settings, config, !!myCardId || sent.length > 0),
       deadlineAt: config.deadlineAt,
@@ -116,15 +118,18 @@ function carriedGift(state: unknown): CarriedGift | null {
   const gift: unknown = typeof state === 'object' && state !== null && 'gift' in state ? state.gift : null
   if (typeof gift !== 'object' || gift === null || !('kind' in gift) || !('box' in gift)) return null
   const kind = gift.kind === 'designated' || gift.kind === 'manito' ? gift.kind : null
-  return kind && isGiftBoxInput(gift.box) ? { kind, box: gift.box } : null
+  const to = 'to' in gift && typeof gift.to === 'string' ? gift.to : undefined
+  return kind && isGiftBoxInput(gift.box) ? { kind, box: gift.box, to } : null
 }
 
 export function GiftEditorPage() {
   const { groupId = '', boxId } = useParams()
   const [params] = useSearchParams()
-  const to = params.get('to')
+  const carried = carriedGift(useLocation().state)
+  // A member picked on the 받는 사람 step is not in the address, so a box back from Kakao brings them along.
+  const to = params.get('to') ?? carried?.to ?? null
   const me = useAuth().profile?.id
-  const carriedPaths = carriedGift(useLocation().state)?.box.photo_paths ?? []
+  const carriedPaths = carried?.box.photo_paths ?? []
   if (!me) return null
   return (
     <GroupLoader

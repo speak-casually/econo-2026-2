@@ -8,7 +8,8 @@ import { Modal } from '../../design/ui'
 import { resizeImage } from '../../lib/image'
 import { formatKst } from '../../lib/kst'
 import { countChars } from '../../lib/text'
-import type { Member } from '../group/home'
+import type { GiftCandidate, Member } from '../group/home'
+import { Avatar } from '../tree/Avatar'
 import { useNotifySheet, type NotifyPrompt } from '../notify/notify'
 import { CopyLetter } from '../tree/CopyLetter'
 import { deleteGift, giftFaceUrl, lookupYoutube, placeGift, removeGiftFace, updateGift, uploadGiftFace, uploadGiftPhoto } from './api'
@@ -60,7 +61,10 @@ export type EditorMode =
       kind: 'new'
       groupId: string
       groupName: string
+      // The house the gift was started from; null when the editor was opened without one.
       recipient: Member | null
+      // With no house named, the members the 받는 사람 step lets the sender choose from.
+      candidates: GiftCandidate[]
       hasManito: boolean
       prompt: NotifyPrompt
       deadlineAt?: Date
@@ -81,7 +85,8 @@ export type EditorMode =
   | { kind: 'entry'; draftKey: string; deadlineMessage: string; submit(box: GiftBoxInput): Promise<void>; cancel(): void }
 
 // What the notify sheet hands back through router state after a trip to Kakao's consent screen.
-export type CarriedGift = { kind: GiftKind; box: GiftBoxInput }
+// to: the member picked on the 받는 사람 step, when the address named none.
+export type CarriedGift = { kind: GiftKind; box: GiftBoxInput; to?: string }
 
 type Submit = { status: 'idle' } | { status: 'saving' } | { status: 'failed'; reason: GiftFailure }
 
@@ -124,6 +129,7 @@ export function GiftForm({
   const userId = auth.session?.user.id ?? ''
   const [draft, setDraft] = useState(() => (mode.kind === 'entry' && loadEntryDraft(mode.draftKey)) || initial)
   const [kind, setKind] = useState(initialKind)
+  const [picked, setPicked] = useState<Member | null>(null)
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
   const [steps, setSteps] = useState(() => startSteps(mode.kind, { atCheck: resume }))
   const [tab, setTab] = useState<InsideTab>('letter')
@@ -207,7 +213,9 @@ export function GiftForm({
     ...(FEATURES.photo && mode.kind !== 'entry' ? (['photo'] as const) : []),
     ...(FEATURES.music ? (['music'] as const) : []),
   ]
-  const recipient = mode.kind === 'entry' ? null : mode.recipient
+  const candidates = mode.kind === 'new' ? mode.candidates : []
+  const recipient = mode.kind === 'entry' ? null : (mode.recipient ?? picked)
+  const unpicked = mode.kind === 'new' && kind === 'designated' && !recipient
   const groupHome = mode.kind === 'entry' ? '' : `/groups/${mode.groupId}`
   const sentTo = mode.kind === 'edit' ? mode.giftKind : kind
   const done = recipient && sentTo === 'designated' ? `${groupHome}/members/${recipient.userId}` : groupHome
@@ -329,7 +337,7 @@ export function GiftForm({
   const dropped = () => new Promise<void>((resolve) => (reducedMotion() ? resolve() : setDropDone(() => resolve)))
 
   async function save() {
-    if (locked || problem || manitoTaken) return
+    if (locked || problem || manitoTaken || unpicked) return
     setSubmit({ status: 'saving' })
     let face: string | null
     try {
@@ -342,7 +350,7 @@ export function GiftForm({
     }
     const box = toGiftBoxInput(draft, face)
     if (mode.kind !== 'entry' && mode.prompt === 'before_save') {
-      const carried: CarriedGift = { kind, box }
+      const carried: CarriedGift = { kind, box, to: picked?.userId }
       if (!(await openNotifySheet({ returnState: { gift: carried } }))) return setSubmit({ status: 'idle' })
     }
     try {
@@ -541,21 +549,56 @@ export function GiftForm({
         <>
           <div className="panel" style={{ padding: '2px 14px' }}>
             <h3 style={{ margin: '10px 0 0' }}>받는 사람</h3>
-            {recipient ? (
+            {recipient || candidates.length > 0 ? (
               (['designated', 'manito'] as const).map((k) => (
-                <label key={k} className="check" style={k === 'designated' ? { borderBottom: '1px solid var(--line)' } : undefined}>
-                  <input
-                    type="radio"
-                    name="gift-kind"
-                    checked={kind === k}
-                    disabled={locked}
-                    onChange={() => {
-                      setKind(k)
-                      setSubmit({ status: 'idle' })
-                    }}
-                  />
-                  <span className="grow">{k === 'designated' ? `${recipient.nickname}님에게` : MANITO_LABEL}</span>
-                </label>
+                <div key={k} style={k === 'designated' ? { borderBottom: '1px solid var(--line)' } : undefined}>
+                  <label className="check">
+                    <input
+                      type="radio"
+                      name="gift-kind"
+                      checked={kind === k}
+                      disabled={locked}
+                      onChange={() => {
+                        setKind(k)
+                        setSubmit({ status: 'idle' })
+                      }}
+                    />
+                    <span className="grow">
+                      {k === 'manito' ? MANITO_LABEL : recipient ? `${recipient.nickname}님에게` : '친구를 골라서 보내기'}
+                    </span>
+                  </label>
+                  {k === 'designated' && kind === 'designated' && candidates.length > 0 && (
+                    <>
+                      <div className="swatches" role="group" aria-label="받는 사람 고르기" style={{ padding: '0 0 10px' }}>
+                        {candidates.map(({ member, sent }) => (
+                          <button
+                            key={member.userId}
+                            type="button"
+                            className="swatch"
+                            aria-pressed={picked?.userId === member.userId}
+                            disabled={locked || sent}
+                            style={sent ? { opacity: 0.45 } : undefined}
+                            onClick={() => {
+                              setPicked(member)
+                              setSubmit({ status: 'idle' })
+                            }}
+                          >
+                            <span className="avatar" aria-hidden="true" style={{ width: 28, height: 28, fontSize: 12, overflow: 'hidden' }}>
+                              <Avatar author={member} />
+                            </span>
+                            <span className="max-w-full truncate">{member.nickname}</span>
+                            {sent && <span className="muted">이미 보냄</span>}
+                          </button>
+                        ))}
+                      </div>
+                      {candidates.some((c) => c.sent) && (
+                        <p className="muted small" style={{ margin: '0 0 10px' }}>
+                          한 친구에게는 선물을 하나만 놓을 수 있어요. 이미 놓은 선물은 그 친구의 집에서 고쳐요
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
               ))
             ) : (
               <p className="check" style={{ margin: 0 }}>
@@ -606,7 +649,7 @@ export function GiftForm({
     check: () => (
       <>
         <div className="panel" style={{ padding: '4px 14px' }}>
-          {row('받는 사람', who, mode.kind === 'new' && recipient ? 'to' : null)}
+          {row('받는 사람', who, mode.kind === 'new' && (recipient || candidates.length > 0) ? 'to' : null)}
           {row('상자', `${giftColor('box', draft.boxColor).label} · 리본 ${giftColor('ribbon', draft.ribbonColor).label}`, 'box')}
           {row('꾸미기', `${art ? '그림 있음' : '그림 없음'} · 스티커 ${draft.stickers.length ? `${draft.stickers.length}개` : '없음'}`, 'deco')}
           {row('속', inside.length ? inside.join(' · ') : <span style={{ color: 'var(--holly)' }}>아직 비어 있어요</span>, 'inside')}
@@ -709,7 +752,7 @@ export function GiftForm({
       {following ? (
         <div className="row">
           {back}
-          <button type="button" className="btn primary block" disabled={busy || (step === 'to' && manitoTaken)} onClick={() => move(nextStep(steps))}>
+          <button type="button" className="btn primary block" disabled={busy || (step === 'to' && (manitoTaken || unpicked))} onClick={() => move(nextStep(steps))}>
             다음 · {STEP_LABEL[following]}
           </button>
         </div>

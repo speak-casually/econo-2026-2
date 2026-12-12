@@ -57,7 +57,7 @@ export async function removeGiftFace(path: string): Promise<void> {
 export const giftFaceUrl = (path: string): string => supabase.storage.from('gift-faces').getPublicUrl(path).data.publicUrl
 
 // faces is jsonb; only front is drawn on.
-const frontFace = (faces: unknown): string | null => {
+export const frontFace = (faces: unknown): string | null => {
   const front = typeof faces === 'object' && faces !== null && 'front' in faces ? faces.front : null
   return typeof front === 'string' ? front : null
 }

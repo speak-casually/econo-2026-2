@@ -29,6 +29,8 @@ async function loadPlaywright() {
 }
 
 const sql = (query) => execFileSync('docker', ['exec', DB, 'psql', '-U', 'postgres', '-At', '-c', query], { encoding: 'utf8' }).trim()
+// Back-to-back runs hit the server's per-minute write limit (check_rate_limit) and fail as rate_limited, not as a bug.
+sql("delete from public.write_events where user_id = '10000000-0000-0000-0000-000000000002'")
 
 let failed = 0
 function check(ok, what, detail = '') {

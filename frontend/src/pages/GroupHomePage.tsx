@@ -5,7 +5,9 @@ import { useAuth } from '../auth/auth'
 import { Art, Icon } from '../design/Svg'
 import { toast } from '../design/toast'
 import { Sheet } from '../design/ui'
+import { giftFaceUrl } from '../features/gift/api'
 import { giftHex } from '../features/gift/gift'
+import { GiftBoxArt } from '../features/gift/GiftBoxArt'
 import {
   fetchDraw,
   fetchGroup,
@@ -27,7 +29,7 @@ import {
 } from '../features/group/home'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
-import { room, soloHouse, type Villager } from '../features/group/village'
+import { ROOM, room, roomSpots, soloHouse, type Villager } from '../features/group/village'
 import { VillageMap } from '../features/group/VillageMap'
 import { CalendarButton } from '../features/notify/CalendarButton'
 import { fetchNotifyFallback, useNotifySheet, type NotifyFallback } from '../features/notify/notify'
@@ -425,12 +427,37 @@ export function HouseView({ house, me }: { house: House; me: string }) {
     )
 
   const action = houseAction(phase, group.id, owner.userId, me, house.sentBoxId)
-  // One picture for the whole pile, so a screen reader does not count the boxes either.
-  const label = house.boxes.length > 0 ? ({ role: 'img', 'aria-label': '트리 아래 놓인 선물 상자들' } as const) : ({ 'aria-hidden': true } as const)
   return (
     <>
       <div className="room">
-        <Art html={room(house.boxes.map(boxHex))} {...label} />
+        <Art html={room(house.boxes.length)} aria-hidden />
+        {house.boxes.length > 0 && (
+          // One picture for the whole pile, so a screen reader does not count the boxes either.
+          <div role="img" aria-label="트리 아래 놓인 선물 상자들">
+            {roomSpots(house.boxes.length).map(({ k, x, y }) => {
+              const b = house.boxes[k]
+              return (
+                <div
+                  key={b.id}
+                  style={{
+                    position: 'absolute',
+                    left: `${(x / ROOM.w) * 100}%`,
+                    top: `${(y / ROOM.h) * 100}%`,
+                    width: `${(ROOM.box / ROOM.w) * 100}%`,
+                  }}
+                >
+                  <GiftBoxArt
+                    boxColor={b.boxColor}
+                    ribbonColor={b.ribbonColor}
+                    stickers={b.stickers}
+                    art={b.face ? giftFaceUrl(b.face) : ''}
+                    seed={k + 9}
+                  />
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
       <div className="pad stack">
         <div className="pen" style={{ fontSize: 26 }}>

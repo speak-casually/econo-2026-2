@@ -13,13 +13,26 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
 
+// The seed user already has a card and new@local.test has no profile, so neither reaches the new-card screen.
+// The editor's own lookup of my card is answered with "none" instead (as verify-card-editor.mjs does).
+const HIDDEN_CARD = 'no rows (shots.mjs hideMyCard)'
+const hideMyCard = (page) =>
+  page.route(
+    (url) => url.pathname.endsWith('/rest/v1/tree_cards') && url.searchParams.get('select') === 'id' && url.searchParams.has('user_id'),
+    (route) =>
+      route.request().headers().accept?.includes('vnd.pgrst.object')
+        ? route.fulfill({ status: 406, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST116', details: '0 rows', hint: null, message: HIDDEN_CARD }) })
+        : route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  )
+
 // proto: the prototype's #hash when it is not the screen name; null when the prototype has no such screen.
 // as: which seed user opens the route (default user); null is signed out.
+// prepare: runs on the page before it opens the route.
 const SCREENS = [
   { screen: 'home', route: () => '/' },
   { screen: 'cards', route: () => '/cards' },
   { screen: 'card-view', route: (id) => `/cards/${id.card}` },
-  { screen: 'card-editor', route: () => '/cards/new' },
+  { screen: 'card-editor', route: () => '/cards/new', prepare: hideMyCard },
   { screen: 'card-edit', proto: 'card-editor/edit', route: (id) => `/cards/${id.myCard}/edit` },
   { screen: 'login', route: () => '/login', as: null },
   { screen: 'auth-callback', route: () => '/auth/callback' },
@@ -28,7 +41,9 @@ const SCREENS = [
   { screen: 'invite', route: (id) => `/g/${id.code}`, as: 'new' },
   { screen: 'group-home', route: (id) => `/groups/${id.group}` },
   { screen: 'house', route: (id) => `/groups/${id.group}/members/${id.member}` },
-  { screen: 'gift-editor', route: (id) => `/groups/${id.group}/gifts/new` },
+  { screen: 'gift-editor', route: (id) => `/groups/${id.group}/gifts/new?to=${id.member}` },
+  // Opened from the group home, with no house named: the 받는 사람 step lists the members.
+  { screen: 'gift-editor-pick', proto: 'gift-editor', route: (id) => `/groups/${id.group}/gifts/new` },
   { screen: 'gift-edit', proto: 'gift-editor/edit', route: (id) => `/groups/${id.group}/gifts/${id.box}/edit`, as: 'admin' },
   { screen: 'open', route: (id) => `/groups/${id.group}/open` },
   { screen: 'me', route: () => '/me' },
@@ -39,7 +54,8 @@ const SCREENS = [
 
 // Failed requests the app makes on purpose. The notify columns are not in this backend yet and the app asks for them
 // to find that out (fetchNotifySettings in features/notify/notify.ts). Delete the entry when the migration lands.
-const EXPECTED = [/column user_settings\.notify_channel does not exist/]
+// The second is the "no card" answer hideMyCard gives the card editor.
+const EXPECTED = [/column user_settings\.notify_channel does not exist/, /shots\.mjs hideMyCard/]
 
 const PHONE = { width: 390, height: 844 }
 const DESKTOP = { width: 1440, height: 900 }
@@ -190,13 +206,14 @@ const one = async (query, what) => {
 
 // The ids the routes need, read from the seed as the users who can see them.
 async function seedIds(user, admin) {
-  const { group_id: group } = await one(user.client.from('group_members').select('group_id').eq('user_id', user.userId), 'my group')
+  const { group_id: group } = await one(user.client.from('group_members').select('group_id').eq('user_id', user.userId).order('group_id'), 'my group')
   return {
     card: (await one(user.client.from('tree_cards').select('id').neq('user_id', user.userId), "someone else's card")).id,
     myCard: (await one(user.client.from('tree_cards').select('id').eq('user_id', user.userId), 'my card')).id,
     group,
     code: (await one(user.client.from('groups').select('invite_code').eq('id', group), 'invite code')).invite_code,
-    member: (await one(user.client.from('group_members').select('user_id').eq('group_id', group).neq('user_id', user.userId), 'another member')).user_id,
+    // Ordered so it is always the same house: 산타's, where demo-seed/group.sql puts the drawn, stickered box.
+    member: (await one(user.client.from('group_members').select('user_id').eq('group_id', group).neq('user_id', user.userId).order('user_id'), 'another member')).user_id,
     box: (await one(admin.client.from('gift_box_contents').select('box_id').eq('sender_id', admin.userId), 'a gift box the admin sent')).box_id,
   }
 }
@@ -249,10 +266,12 @@ try {
     const page = await contexts[key].newPage()
     const errors = watch(page)
     const route = entry.route(ids)
+    await entry.prepare?.(page)
     await page.goto(APP + route, { waitUntil: 'networkidle' })
     await settle(page)
     // A guard or the screen itself may send the visit elsewhere; the shot is then of that other screen.
-    const landed = new URL(page.url()).pathname
+    const { pathname, search } = new URL(page.url())
+    const landed = pathname + search
     if (landed !== route) console.log(`note: ${entry.screen} asked for ${route} and landed on ${landed}`)
     await shoot(page, join(shotsDir, 'app', fileName(entry.screen)), errors)
     if (errors.length) failures.push(`app ${entry.screen} (${route}): ${errors.join(' | ')}`)
