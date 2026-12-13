@@ -52,3 +52,15 @@ test("the caller's own abort still cancels the request", async () => {
   caller.abort(new DOMException('left the page', 'AbortError'))
   await expect(request).rejects.toMatchObject({ name: 'AbortError' })
 })
+
+test('an auth request is left to auth-js, which retries a refresh itself', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', vi.fn(stalled))
+  const { fetchWithTimeout, UPLOAD_TIMEOUT_MS } = await import('./supabase')
+  const refresh = fetchWithTimeout('http://127.0.0.1:54321/auth/v1/token?grant_type=refresh_token', { method: 'POST' })
+  const settled = vi.fn()
+  refresh.catch(settled)
+  await vi.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS * 2)
+  expect(settled).not.toHaveBeenCalled()
+  vi.useRealTimers()
+})
