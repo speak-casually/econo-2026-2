@@ -119,8 +119,9 @@ export function firstDraft(card: StoredCard | null, carried: CardDraft | null): 
   return draft.base === 'saved' && !card?.drawingPath ? { ...draft, base: 'template' } : draft
 }
 
+// grain 0 leaves the paper flat.
 const paper = (fill: string, grain: number, extra = '') =>
-  `<svg viewBox="0 0 120 160" preserveAspectRatio="none" aria-hidden="true"><defs><filter id="pg-${fill.slice(1)}"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${grain} 0"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs><rect width="120" height="160" fill="${fill}"/><rect width="120" height="160" fill="${fill}" filter="url(#pg-${fill.slice(1)})"/>${extra}</svg>`
+  `<svg viewBox="0 0 120 160" preserveAspectRatio="none" aria-hidden="true">${grain ? `<defs><filter id="pg-${fill.slice(1)}"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${grain} 0"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs>` : ''}<rect width="120" height="160" fill="${fill}"/>${grain ? `<rect width="120" height="160" fill="${fill}" filter="url(#pg-${fill.slice(1)})"/>` : ''}${extra}</svg>`
 
 const stars = () =>
   Array.from({ length: 16 }, (_, i) => {
@@ -128,11 +129,21 @@ const stars = () =>
     return `<circle cx="${(r() * 120).toFixed(1)}" cy="${(r() * 160).toFixed(1)}" r="${(0.5 + r() * 1.2).toFixed(1)}" fill="#f3f6fa" opacity=".55"/>`
   }).join('')
 
-// The base as an SVG string, for <Art>.
-export function baseArt(base: Exclude<DrawBase, 'saved'>, template: StoredTemplate): string {
-  if (base === 'night') return paper('#142238', 0.35, stars())
-  if (base === 'snow') return paper('#eef2f7', 0.12)
-  if (base === 'kraft') return paper('#c9a27a', 0.3)
+// flat: the colour the grainy paper averages to, measured off its export, so a flat copy keeps the strokes' contrast.
+const PAPERS = {
+  night: { fill: '#142238', grain: 0.35, flat: '#111c2e' },
+  snow: { fill: '#eef2f7', grain: 0.12, flat: '#e0e4e8' },
+  kraft: { fill: '#c9a27a', grain: 0.3, flat: '#ab8a68' },
+} as const
+
+// The base as an SVG string, for <Art>. grain false is the base renderDrawing stores, the paper flat: noise does not
+// compress, so baked in it made a one-stroke picture about 470 kB. A saved picture gets PaperGrain drawn over it.
+export function baseArt(base: Exclude<DrawBase, 'saved'>, template: StoredTemplate, grain = true): string {
+  if (base !== 'template') {
+    const p = PAPERS[base]
+    const extra = base === 'night' ? stars() : ''
+    return grain ? paper(p.fill, p.grain, extra) : paper(p.flat, 0, extra)
+  }
   const { id, accent } = cardTemplate(template)
   return motif(id, accent, 4)
 }

@@ -8,11 +8,27 @@ type OverlayProps = { children: ReactNode; locked?: boolean; onClose(): void } &
 
 // Opens as a modal as soon as it mounts. Escape, a backdrop tap and a <form method="dialog"> inside all call onClose.
 function Overlay({ kind, children, locked = false, onClose, ...label }: OverlayProps & { kind: 'sheet' | 'modal' }) {
+  const self = useRef<HTMLDialogElement | null>(null)
+  const opener = useRef<Element | null>(null)
+  // Closing with close() puts focus back on the opener, but a screen that unmounts the open dialog (a 닫기 button
+  // that sets state) drops it on <body>. The cleanup runs after the dialog left the DOM; while it is still there (a
+  // StrictMode rehearsal) it does nothing.
+  useEffect(
+    () => () => {
+      const back = opener.current
+      if (self.current?.isConnected || !(back instanceof HTMLElement || back instanceof SVGElement) || !back.isConnected) return
+      if (document.activeElement === null || document.activeElement === document.body) back.focus()
+    },
+    [],
+  )
   return (
     <dialog
       {...label}
       ref={(dialog) => {
-        if (dialog && !dialog.open) dialog.showModal()
+        if (!dialog || dialog.open) return
+        self.current = dialog
+        opener.current = document.activeElement
+        dialog.showModal()
       }}
       className={kind}
       onCancel={(e) => locked && e.preventDefault()}

@@ -6,7 +6,7 @@ import { Toaster } from '../design/ui'
 import { CarolButton } from '../features/carol/CarolButton'
 import { MyGroupsButton } from '../features/group/MyGroupsButton'
 import { NotifySheetProvider } from '../features/notify/NotifySheetProvider'
-import { AppBarContext, chromeFor } from './chrome'
+import { AppBarContext, CHROME, chromeFor, type Chrome } from './chrome'
 
 const PAGE_FOREST = forest({ seed: 5, W: 1600, G: 360 })
 
@@ -14,10 +14,11 @@ const PAGE_FOREST = forest({ seed: 5, W: 1600, G: 360 })
 // frame. What the bars show for a route comes from chrome.ts.
 export function Layout() {
   const { pathname } = useLocation()
-  const chrome = chromeFor(pathname)
+  const [notFound, setNotFound] = useState(false)
+  const chrome: Chrome = notFound ? CHROME['*'] : chromeFor(pathname)
   const [title, setTitle] = useState<string | null>(null)
   const [extra, setExtra] = useState<HTMLElement | null>(null)
-  const bar = useMemo(() => ({ setTitle, extra }), [extra])
+  const bar = useMemo(() => ({ setTitle, setNotFound, extra }), [extra])
 
   const view = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -25,6 +26,7 @@ export function Layout() {
     view.current?.scrollTo(0, 0)
   }, [pathname])
 
+  const barTitle = title ?? chrome.title
   const tab = (name: typeof chrome.tab) => (chrome.tab === name ? 'page' : undefined)
 
   return (
@@ -47,7 +49,8 @@ export function Layout() {
                 <Icon name="back" />
               </Link>
             )}
-            <div className="t hand">{title ?? chrome.title}</div>
+            {/* The screen's one h1. A screen with no bar title (the 404) carries its own. */}
+            {barTitle ? <h1 className="t hand">{barTitle}</h1> : <div className="t" />}
             <span ref={setExtra} className="contents" />
             <CarolButton />
           </header>

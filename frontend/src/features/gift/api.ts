@@ -41,15 +41,19 @@ export async function uploadGiftPhoto(userId: string, jpeg: Blob): Promise<strin
 }
 
 // BE-17: the drawing on the wrapping. The bucket is public; the path is known only to the group, through gift_boxes.
-export async function uploadGiftFace(userId: string, png: Blob): Promise<string> {
-  const path = `${userId}/${crypto.randomUUID()}.png`
+// A manito recipient reads the path before opening, so it carries no user id; Storage records the uploader.
+export async function uploadGiftFace(png: Blob): Promise<string> {
+  const path = `${crypto.randomUUID()}.png`
   const { error } = await supabase.storage.from('gift-faces').upload(path, png, { contentType: 'image/png' })
   if (error) throw error
   return path
 }
 
-// A drawing no box points at any more. Failing leaves a stray file, which the season-end purge takes.
+// Best effort, and never a drawing some box still shows: a save whose reply was lost may have stored the path.
+// Failing leaves a stray file, which the season-end purge takes.
 export async function removeGiftFace(path: string): Promise<void> {
+  const used = await supabase.from('gift_boxes').select('id').eq('faces->>front', path).limit(1)
+  if (used.error || used.data.length > 0) return
   const { error } = await supabase.storage.from('gift-faces').remove([path])
   if (error) console.error('gift face removal failed', error)
 }

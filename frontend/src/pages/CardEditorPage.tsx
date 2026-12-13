@@ -27,7 +27,7 @@ import {
   type LetterProblem,
   type SaveFailure,
 } from '../features/tree/card'
-import { CardFace, StickerMarks } from '../features/tree/CardPreview'
+import { CardFace, PaperGrain, StickerMarks } from '../features/tree/CardPreview'
 import { DrawCanvas } from '../features/tree/DrawCanvas'
 import {
   addStep,
@@ -214,9 +214,12 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
   const [deleting, setDeleting] = useState(false)
 
   const busy = submit.status === 'saving' || deleting
-  // When the deadline or an existing card rejects a save, the letter stays readable for copying but nothing can be sent.
-  const kept = submit.status === 'failed' && (submit.reason === 'closed' || submit.reason === 'duplicate')
+  // When the deadline, an existing card or a deleted one rejects a save, the letter stays readable for copying but
+  // nothing can be sent.
+  const kept = submit.status === 'failed' && (submit.reason === 'closed' || submit.reason === 'duplicate' || submit.reason === 'gone')
   const duplicate = submit.status === 'failed' && submit.reason === 'duplicate'
+  const gone = submit.status === 'failed' && submit.reason === 'gone'
+  const letterError = submit.status === 'invalid' || (submit.status === 'failed' && (submit.reason === 'banned' || submit.reason === 'invalid'))
   // An unknown stored id previews as the fallback, so mark that tile; the stored id is saved until another is picked.
   const shownTemplate = cardTemplate(draft.template).id
   const strokes = liveStrokes(history.done)
@@ -234,6 +237,19 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
   // The first visit to 직접 그리기 starts on a blank night sky, not on the template's art. Only the first: after
   // that the base is the one picked.
   const drew = useRef(false)
+
+  // Stickers are keyed by place, so taking off the last one removes the focused button and focus falls to <body>.
+  // It moves to the sticker now last, or to the pressed 꾸미기 방식 button when none is left.
+  const front = useRef<HTMLDivElement>(null)
+  const modes = useRef<HTMLDivElement>(null)
+  const stickerCount = useRef(draft.stickers.length)
+  useEffect(() => {
+    const fewer = draft.stickers.length < stickerCount.current
+    stickerCount.current = draft.stickers.length
+    if (!fewer || document.activeElement !== document.body) return
+    const left = front.current?.querySelectorAll<HTMLElement>('.stk')
+    ;(left?.[left.length - 1] ?? modes.current?.querySelector<HTMLElement>('[aria-pressed="true"]'))?.focus()
+  }, [draft.stickers.length])
   function showMode(next: Mode) {
     setMode(next)
     if (next !== 'draw' || drew.current) return
@@ -252,7 +268,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
     if (change === 'none') return null
     const saved = card?.drawingPath ?? null
     if (change === 'keep') return saved
-    return renderDrawing(draft.base === 'saved' ? await downloadCardImage(saved!) : baseArt(draft.base, draft.template), history.done)
+    return renderDrawing(draft.base === 'saved' ? await downloadCardImage({ id: card!.id, drawingPath: saved! }) : baseArt(draft.base, draft.template, false), history.done)
   }
 
   async function save() {
@@ -345,14 +361,17 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
             </button>
           )}
         </div>
-        {remove}
+        {!gone && remove}
       </div>
     )
 
   // The card's front without the strokes: the picture it already has, or the chosen base.
   const base =
     draft.base === 'saved' ? (
-      <img src={cardImageUrl(card!.drawingPath!)} alt="" className="absolute inset-0 size-full" />
+      <>
+        <img src={cardImageUrl(card!.drawingPath!)} alt="" className="absolute inset-0 size-full" />
+        <PaperGrain />
+      </>
     ) : (
       <Art html={baseArt(draft.base, draft.template)} />
     )
@@ -376,7 +395,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
 
       {side === 'front' ? (
         <>
-          <div className={`edcanvas${mode === 'draw' ? ' drawing' : ''}`}>
+          <div ref={front} className={`edcanvas${mode === 'draw' ? ' drawing' : ''}`}>
             {base}
             <DrawCanvas
               aria-label="그림 그리는 곳"
@@ -392,7 +411,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
             />
           </div>
 
-          <div className="seg" role="group" aria-label="꾸미기 방식">
+          <div ref={modes} className="seg" role="group" aria-label="꾸미기 방식">
             {MODES.map((m) => (
               <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => showMode(m.id)}>
                 {m.label}
@@ -524,6 +543,8 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
               value={draft.letter}
               onChange={(e) => edit({ letter: e.target.value })}
               readOnly={busy}
+              aria-invalid={letterError || undefined}
+              aria-describedby={letterError ? 'card-error' : undefined}
               rows={8}
               placeholder="트리에 걸 편지를 써 주세요"
             />
@@ -533,7 +554,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
       )}
 
       {message && (
-        <div className="notice warn" role="alert">
+        <div className="notice warn" role="alert" id="card-error">
           <Icon name="info" />
           <span>{message}</span>
         </div>
@@ -563,6 +584,11 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
               flipped={preview === 'back'}
               onFlip={() => setPreview(preview === 'back' ? 'front' : 'back')}
             />
+          </div>
+          <div className="row" style={{ justifyContent: 'center' }}>
+            <button type="button" className="btn sm" onClick={() => setPreview(preview === 'back' ? 'front' : 'back')}>
+              {preview === 'back' ? '앞면 보기' : '뒷면 편지 보기'}
+            </button>
           </div>
           <p className="muted small" style={{ textAlign: 'center' }}>
             탭해서 뒤집기

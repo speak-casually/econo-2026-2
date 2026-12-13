@@ -102,8 +102,9 @@ async function cleanUp(user, admin) {
     sql(`delete from reports where target_type = 'gift' and target_id = '${boxId}'`)
     sql(`delete from gift_boxes where id = '${boxId}'`)
   }
-  const { data: files } = await user.client.storage.from('gift-faces').list(user.id)
-  if (files?.length) await user.client.storage.from('gift-faces').remove(files.map((f) => `${user.id}/${f.name}`))
+  const { data: files } = await user.client.storage.from('gift-faces').list()
+  const mine = files?.filter((f) => f.id).map((f) => f.name) ?? []
+  if (mine.length) await user.client.storage.from('gift-faces').remove(mine)
   const { data: photos } = await user.client.storage.from('gift-photos').list(user.id)
   if (photos?.length) await user.client.storage.from('gift-photos').remove(photos.map((f) => `${user.id}/${f.name}`))
   sql(`delete from groups where name = '${ENTRY_GROUP}' and created_by = '${user.id}'`)
@@ -228,7 +229,7 @@ try {
   const row = sql(`select box_color, ribbon_color, jsonb_array_length(stickers) from gift_boxes where id = '${boxId}'`)
   check(row === 'navy|white|2', 'the row has the picked colors and two stickers', row)
   const firstFace = face(boxId)
-  check(new RegExp(`^${user.id}/[0-9a-f-]{36}\\.png$`).test(firstFace), 'faces.front is {my id}/{uuid}.png', firstFace)
+  check(/^[0-9a-f-]{36}\.png$/.test(firstFace), 'faces.front is {uuid}.png, naming no one', firstFace)
   check(stored(firstFace), 'the drawing is an object in bucket gift-faces')
   const png = await fetch(`${process.env.VITE_SUPABASE_URL}/storage/v1/object/public/gift-faces/${firstFace}`)
   check(png.ok && png.headers.get('content-type') === 'image/png', 'the object is served as image/png', `${png.status} ${png.headers.get('content-type')}`)
@@ -356,7 +357,7 @@ try {
   await entry.getByRole('button', { name: '이 선물로 참여하기' }).click()
   await entry.locator('.gesteps').waitFor({ state: 'detached' })
   const entryFace = sql(`select b.faces ->> 'front' from gift_boxes b join groups g on g.id = b.group_id where g.name = '${ENTRY_GROUP}' and b.kind = 'manito'`)
-  check(new RegExp(`^${user.id}/[0-9a-f-]{36}\\.png$`).test(entryFace) && stored(entryFace), 'an entry box made the group and carries its drawing', entryFace)
+  check(/^[0-9a-f-]{36}\.png$/.test(entryFace) && stored(entryFace), 'an entry box made the group and carries its drawing', entryFace)
   check((await entry.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('giftEntry:')))).length === 0, 'the entry draft is gone from the browser once it went through')
   await entry.context().close()
 } finally {

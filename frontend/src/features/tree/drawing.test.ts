@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import {
   addStep,
+  baseArt,
   carriedDraft,
   firstDraft,
   DRAWING_MAX_BYTES,
@@ -99,4 +100,15 @@ test('a carried draft built on a saved picture falls back to the template on a c
   const onSaved = { ...drawn, base: 'saved' as const }
   expect(firstDraft(stored, onSaved).base).toBe('template')
   expect(firstDraft({ ...stored, drawingPath: 'u1/a.png' }, onSaved).base).toBe('saved')
+})
+
+test.each(['night', 'snow', 'kraft'] as const)('the %s paper is grainy on screen and flat in the stored picture', (base) => {
+  expect(baseArt(base, 'tree')).toContain('feTurbulence')
+  const stored = baseArt(base, 'tree', false)
+  expect(stored).not.toContain('feTurbulence')
+  expect(stored).toMatch(/<rect width="120" height="160" fill="#[0-9a-f]{6}"\/>/)
+})
+
+test('the night paper keeps its stars without the grain', () => {
+  expect(baseArt('night', 'tree', false).match(/<circle/g)).toHaveLength(16)
 })

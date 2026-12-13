@@ -122,11 +122,12 @@ export function ProfileEditSheet({
           value={nickname}
           hint={nicknameLockedAt ? `${formatKst(nicknameLockedAt)}까지만 바꿀 수 있어요` : `최대 ${NICKNAME_MAX}자`}
           readOnly={submit === 'saving' || !!nicknameLockedAt}
+          errorId={submit === 'nickname_reserved' ? 'profile-edit-error' : undefined}
           onChange={setNickname}
         />
 
         {message && (
-          <div className="notice warn" role="alert">
+          <div className="notice warn" role="alert" id="profile-edit-error">
             <Icon name="info" />
             <span>{message}</span>
           </div>

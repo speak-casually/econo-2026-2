@@ -327,7 +327,7 @@ export function GiftForm({
     // Without the stored picture under them, new strokes would be saved as the whole drawing and the old one lost.
     if (draft.face && !base && !wiped(draft.strokes)) throw new Error('the stored drawing has not loaded')
     const canvas = faceCanvas(draft.strokes, base)
-    const path = canvas ? await uploadGiftFace(userId, await pngOf(canvas)) : null
+    const path = canvas ? await uploadGiftFace(await pngOf(canvas)) : null
     const stale = uploaded.current?.path
     uploaded.current = { strokes: draft.strokes, path }
     if (stale) void removeGiftFace(stale)

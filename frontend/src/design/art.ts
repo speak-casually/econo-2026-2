@@ -316,7 +316,7 @@ export function snow(canvas: HTMLCanvasElement, { density = 1, speed = 1 }: { de
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const ctx = canvas.getContext('2d')!;
   let flakes: { x: number; y: number; z: number; ph: number }[] = [];
-  let w = 0, h = 0, raf = 0, alive = true;
+  let w = 0, h = 0, raf = 0;
   const dpr = Math.min(2, devicePixelRatio || 1);
   function size() {
     w = canvas.clientWidth; h = canvas.clientHeight;
@@ -344,17 +344,29 @@ export function snow(canvas: HTMLCanvasElement, { density = 1, speed = 1 }: { de
   }
   let last = 0;
   function loop(t: number) {
-    if (!alive) return;
     const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
     last = t;
-    if (!reduce.matches && !document.hidden) draw(dt);
+    draw(dt);
     raf = requestAnimationFrame(loop);
+  }
+  // The loop runs only while it has something to animate, and picks up again when motion or the tab comes back.
+  function sync() {
+    cancelAnimationFrame(raf);
+    raf = 0; last = 0;
+    if (!reduce.matches && !document.hidden) raf = requestAnimationFrame(loop);
   }
   const ro = new ResizeObserver(size);
   ro.observe(canvas);
   size();
-  raf = requestAnimationFrame(loop);
-  return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); };
+  sync();
+  reduce.addEventListener('change', sync);
+  document.addEventListener('visibilitychange', sync);
+  return () => {
+    cancelAnimationFrame(raf);
+    ro.disconnect();
+    reduce.removeEventListener('change', sync);
+    document.removeEventListener('visibilitychange', sync);
+  };
 }
 
 // ---------- card motifs (front of each template) ----------

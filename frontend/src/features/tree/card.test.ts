@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cardTemplate, CARD_TEMPLATES, deckFrom, draftFrom, isDeck, keysetAfter, saveFailure, stepDeck, validateLetter } from './card'
+import { CardGoneError, cardTemplate, CARD_TEMPLATES, deckFrom, draftFrom, isDeck, keysetAfter, saveFailure, stepDeck, validateLetter } from './card'
 
 test.each([
   ['', 'empty'],
@@ -35,6 +35,7 @@ test.each([
   [{ __isStorageError: true, status: 400, statusCode: '403', message: 'new row violates row-level security policy' }, 'closed'],
   [{ __isStorageError: true, status: 400, statusCode: '413', message: 'too large' }, 'failed'],
   [{ code: '23514', message: 'check constraint' }, 'invalid'],
+  [new CardGoneError(), 'gone'],
   [{ code: '08006', message: 'connection failure' }, 'failed'],
   [new TypeError('Failed to fetch'), 'failed'],
   [null, 'failed'],

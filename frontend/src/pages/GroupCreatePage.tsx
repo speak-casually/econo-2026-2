@@ -143,9 +143,9 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
     <>
       <form onSubmit={create} className="pad stack">
         <div>
-          <h1 className="hand" style={{ margin: 0, fontSize: 28, lineHeight: 1.3 }}>
+          <h2 className="hand" style={{ margin: 0, fontSize: 28, lineHeight: 1.3 }}>
             비공개 그룹 만들기
-          </h1>
+          </h2>
           <p className="muted" style={{ margin: '2px 0 0' }}>
             초대받은 친구들끼리만 선물을 주고받아요
           </p>
@@ -168,6 +168,8 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
             readOnly={busy}
             placeholder="우리 동아리 크리스마스"
             className="input"
+            aria-invalid={problem === 'too_long' || undefined}
+            aria-describedby={problem === 'too_long' ? 'group-name-error' : undefined}
           />
         </label>
 
@@ -206,7 +208,7 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
         </div>
 
         {problem === 'too_long' && (
-          <div className="notice warn" role="alert">
+          <div className="notice warn" role="alert" id="group-name-error">
             <Icon name="info" />
             <span>그룹 이름은 {GROUP_NAME_MAX}자까지 쓸 수 있어요</span>
           </div>

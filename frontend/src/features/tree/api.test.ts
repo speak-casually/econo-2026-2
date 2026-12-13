@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { createCard, deleteCard, likeCard, report, unlikeCard, updateCard } from './api'
+import { createCard, deleteCard, downloadCardImage, likeCard, report, unlikeCard, updateCard } from './api'
+import { CardGoneError } from './card'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), storage: { from: vi.fn() } } }))
 
@@ -16,16 +17,18 @@ const chain = {
   select: () => chain,
   limit: () => chain,
   single: () => chain,
+  maybeSingle: () => chain,
   then: (f: (v: unknown) => unknown) => f(result()),
 }
 const upload = vi.fn()
 const remove = vi.fn()
+const download = vi.fn()
 
 beforeEach(() => {
   vi.mocked(supabase.from).mockReturnValue(chain as never)
   insert.mockReturnValue(chain)
   update.mockReturnValue(chain)
-  vi.mocked(supabase.storage.from).mockReturnValue({ upload, remove } as never)
+  vi.mocked(supabase.storage.from).mockReturnValue({ upload, remove, download } as never)
   upload.mockResolvedValue({ error: null })
   remove.mockResolvedValue({ error: null })
   result.mockReset()
@@ -128,4 +131,20 @@ test('deleting a card deletes its drawing', async () => {
   result.mockReturnValueOnce({ data: { id: 'c1', drawing_path: 'u1/old.png' }, error: null }).mockReturnValueOnce(unused)
   await deleteCard('c1')
   expect(remove).toHaveBeenCalledExactlyOnceWith(['u1/old.png'])
+})
+
+test('saving a card deleted in another tab says the card is gone and leaves no drawing behind', async () => {
+  const gone = { data: null, error: { code: 'PGRST116', message: 'The result contains 0 rows' } }
+  result.mockReturnValueOnce(gone).mockReturnValueOnce(unused)
+  await expect(updateCard(mine, { ...letter, drawing: png })).rejects.toBeInstanceOf(CardGoneError)
+  expect(remove).toHaveBeenCalledExactlyOnceWith([upload.mock.calls[0][0]])
+})
+
+test('a picture that will not download means the card is gone only when its row is gone too', async () => {
+  const missing = { name: 'StorageApiError', message: 'Object not found' }
+  download.mockResolvedValue({ data: null, error: missing })
+  result.mockReturnValueOnce({ data: null, error: null })
+  await expect(downloadCardImage({ id: 'c1', drawingPath: 'u1/old.png' })).rejects.toBeInstanceOf(CardGoneError)
+  result.mockReturnValueOnce({ data: { id: 'c1' }, error: null })
+  await expect(downloadCardImage({ id: 'c1', drawingPath: 'u1/old.png' })).rejects.toBe(missing)
 })

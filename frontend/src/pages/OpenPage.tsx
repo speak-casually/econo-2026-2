@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
@@ -10,6 +10,7 @@ import { fetchReceivedGifts, fetchReply, giftFaceUrl, lookupYoutube, openGift, r
 import type { GiftMusic } from '../features/gift/gift'
 import { GiftBoxArt } from '../features/gift/GiftBoxArt'
 import {
+  boxButtonName,
   countdownParts,
   openFailure,
   openFailureMessage,
@@ -124,9 +125,9 @@ export function OpenView({ data, onUnlock }: { data: OpenData; onUnlock?(): void
   if (data.boxes.length === 0) return <NothingReceived data={data} />
   return (
     <div className="pad stack">
-      <h1 className="hand" style={{ fontSize: 26, textAlign: 'center', color: 'var(--accent)', margin: 0 }}>
+      <h2 className="hand" style={{ fontSize: 26, textAlign: 'center', color: 'var(--accent)', margin: 0 }}>
         {group.name} · 받은 선물
-      </h1>
+      </h2>
       {data.undelivered && <Undelivered />}
       <ReceivedBoxes initial={data.boxes} openAt={data.openAt} />
     </div>
@@ -153,9 +154,9 @@ function Locked({ left, data }: { left: Countdown; data: OpenData }) {
   return (
     <>
       <SceneHeader height={230}>
-        <h1 className="hand" style={{ fontSize: 34, color: 'var(--snow)', margin: 0, lineHeight: 1.5 }}>
+        <h2 className="hand" style={{ fontSize: 34, color: 'var(--snow)', margin: 0, lineHeight: 1.5 }}>
           조금만 기다려요
-        </h1>
+        </h2>
         <div className="pen tnum" style={{ fontSize: 24, color: 'var(--accent)' }}>
           {formatKst(data.openAt)}에 열 수 있어요
         </div>
@@ -201,9 +202,9 @@ function NothingReceived({ data }: { data: OpenData }) {
   return (
     <>
       <SceneHeader height={230}>
-        <h1 className="hand" style={{ fontSize: 30, color: 'var(--snow)', margin: 0, lineHeight: 1.5 }}>
+        <h2 className="hand" style={{ fontSize: 30, color: 'var(--snow)', margin: 0, lineHeight: 1.5 }}>
           메리 크리스마스
-        </h1>
+        </h2>
         <div className="pen" style={{ fontSize: 22, color: 'var(--accent)' }}>
           {group.name}
         </div>
@@ -257,6 +258,7 @@ function ReceivedBoxes({ initial, openAt }: { initial: ReceivedGift[]; openAt: D
   )
   // Senders of the boxes opened in this visit, for the labels under the row.
   const [senders, setSenders] = useState<Record<string, string>>({})
+  const row = useRef<HTMLDivElement>(null)
 
   function load(boxId: string) {
     // Only the last box asked for may fill the card; an earlier answer arriving late is dropped.
@@ -293,21 +295,20 @@ function ReceivedBoxes({ initial, openAt }: { initial: ReceivedGift[]; openAt: D
 
   return (
     <>
-      <div className="giftrow flex-wrap">
+      <div className="giftrow flex-wrap" ref={row}>
         {boxes.map((b, i) => {
-          const sender = senders[b.id]
-          const name = b.kind === 'manito' ? '마니또 선물' : sender ? `${sender}님의 선물` : '선물'
+          const { shown, rest } = boxButtonName(b.kind, senders[b.id], i + 1, !!b.openedAt)
           return (
             <button
               key={b.id}
               type="button"
               className={`giftbtn shrink-0 [&_svg]:overflow-visible ${b.openedAt ? 'opened' : ''}`}
-              aria-label={`${name} ${i + 1}${b.openedAt ? ', 열어 봄' : ''}`}
               aria-pressed={picked === b.id}
               onClick={() => pick(b)}
             >
               {boxArt(b, i)}
-              <span>{b.kind === 'manito' ? '마니또' : (sender ?? '선물')}</span>
+              <span>{shown}</span>
+              <span className="sr-only">{rest}</span>
             </button>
           )
         })}
@@ -316,7 +317,16 @@ function ReceivedBoxes({ initial, openAt }: { initial: ReceivedGift[]; openAt: D
         상자를 눌러 열어 보세요
       </p>
       {opening.status === 'idle' && (
-        <button type="button" className="btn primary block" style={{ height: 52 }} onClick={() => open(picked)}>
+        <button
+          type="button"
+          className="btn primary block"
+          style={{ height: 52 }}
+          onClick={() => {
+            // This button goes away while the box opens; the box itself stays, with the contents after it.
+            row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
+            open(picked)
+          }}
+        >
           상자 열기
         </button>
       )}

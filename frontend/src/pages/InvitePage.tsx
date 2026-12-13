@@ -222,11 +222,11 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
       </section>
       <div className="pad" style={{ marginTop: -70, position: 'relative', zIndex: 4 }}>
         <div className="letter" style={{ textAlign: 'center', boxShadow: '0 20px 40px -16px rgb(0 0 0 / .7)' }}>
-          <h1 className="to" style={{ margin: '0 0 6px', fontSize: 26, lineHeight: 1.2 }}>
+          <h2 className="to" style={{ margin: '0 0 6px', fontSize: 26, lineHeight: 1.2 }}>
             [{invite.name}]에
             <br />
             초대받았어요
-          </h1>
+          </h2>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 8, margin: '14px 0' }}>
             <div>
               <div className="small" style={{ color: '#6b6256' }}>

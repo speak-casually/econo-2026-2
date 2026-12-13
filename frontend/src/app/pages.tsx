@@ -63,9 +63,9 @@ export function StopView({ title, text, icon = 'lock', children }: { title: stri
       <span style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', borderRadius: '50%', background: 'rgb(255 255 255 / .06)', color: 'var(--accent)' }}>
         <Icon name={icon} width={22} height={22} />
       </span>
-      <h1 className="hand" style={{ fontSize: 28, margin: 0 }}>
+      <h2 className="hand" style={{ fontSize: 28, margin: 0 }}>
         {title}
-      </h1>
+      </h2>
       {text && (
         <p className="muted" style={{ margin: 0, maxWidth: 280 }}>
           {text}

@@ -50,7 +50,8 @@ const screens: { path: Exclude<RoutePattern, '*'>; access: Access; element: Reac
   { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage /> },
   { path: '/me', access: 'profile', element: <MyPage /> },
   { path: '/credits', access: 'public', element: <CarolCreditsPage /> },
-  { path: '/admin', access: 'profile', element: <AdminPage /> },
+  // AdminPage guards itself: anyone but an admin, signed out included, gets the 404.
+  { path: '/admin', access: 'public', element: <AdminPage /> },
 ]
 
 export const router = createBrowserRouter([

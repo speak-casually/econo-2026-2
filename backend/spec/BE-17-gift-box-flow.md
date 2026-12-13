@@ -27,14 +27,15 @@
 - `size`는 `w`·`d`·`h`가 모두 정수 숫자인 객체. 아니면 `invalid_gift_box`. 범위 밖은 `23514`.
 - `faces`가 객체가 아니거나, 키가 면 이름이 아니거나, 값이 문자열이 아니면 `invalid_gift_box`.
 - `spot`은 `x`·`y`가 둘 다 숫자인 객체. 하나라도 null이거나 없으면 `invalid_gift_box`. 0~1 밖은 `23514`.
-- `faces` 값과 `letter_drawing_path`는 `<내 user id>/<파일명>` 한 단계, `..` 금지. 아니면, 문자열이 아니어도 `invalid_photo_path`(사진과 같은 규칙, 같은 함수 `_is_own_flat_path`).
+- `faces` 값은 내가 올린 `gift-faces` 객체의 이름이어야 한다(`storage.objects.owner_id`가 나, 함수 `_is_own_face`). 없는 객체나 남의 객체면 `invalid_photo_path`. 예전 이름 `<내 user id>/<파일명>`도 내 객체면 통과해서, 그림을 그대로 둔 채 예전 상자를 고칠 수 있다.
+- `letter_drawing_path`는 `<내 user id>/<파일명>` 한 단계, `..` 금지. 아니면, 문자열이 아니어도 `invalid_photo_path`(사진과 같은 규칙, 같은 함수 `_is_own_flat_path`).
 - `layout`이 객체도 null도 아니면 `invalid_gift_box`. 8KB 초과는 `23514`.
 - 편지·사진·음반 중 하나 이상(`empty_contents`)은 그대로다. 편지지 그림은 내용으로 세지 않아, 그림만 있으면 `empty_contents`.
 
 **개봉** (`open_gift`): 반환 객체에 `letter_drawing_path`, `layout`(없으면 null)을 더했다.
 
 **저장소**
-- `gift-faces`: 공개 버킷, 1MB, `image/png`. 경로 `{user_id}/{uuid}.png`는 uuid라 추측할 수 없고, 경로 자체는 멤버만 읽는 `gift_boxes.faces`에만 있다(`card-images`와 같은 방식). 올리기는 공개 후·마감 전, 바꾸기·지우기는 마감 전, 모두 본인 폴더. 업로드 횟수 제한(`limit_uploads`)에 포함된다.
+- `gift-faces`: 공개 버킷, 1MB, `image/png`. 경로는 버킷 맨 위의 `{uuid}.png`다. 마니또 받는 사람은 개봉 전에도 겉(`faces`)을 읽으므로 경로에 보낸 사람 id를 넣지 않는다. uuid라 추측할 수 없고, 경로 자체는 멤버만 읽는 `gift_boxes.faces`에만 있다. 누가 올렸는지는 Storage가 업로드 때 채우는 `owner_id`로 가린다. 올리기는 공개 후·마감 전, 바꾸기·지우기는 마감 전, 모두 본인(`owner_id`) 객체만, 올리기·바꾸기는 이름이 `{uuid}.png`일 때만. 목록(select)은 본인 객체만 보인다(남의 객체가 보이면 이름과 `owner_id`가 같이 드러난다). 업로드 횟수 제한(`limit_uploads`)에 포함된다. 예전 `{user_id}/{uuid}.png` 객체는 그대로 보이고 지울 수 있다(마이그레이션 `20261213001600`).
 - `gift-photos`: 읽기 정책에 `letter_drawing_path`를 더했다. 편지지 그림도 사진처럼 올린 본인과 개봉 후 받는 사람만 읽는다.
 - 정리 스크립트(BE-14 `purge.ts`)는 버킷 전체를 지우므로 편지지 그림은 이미 포함되고, `gift-faces`를 목록에 더했다.
 
@@ -45,6 +46,7 @@ alter table gift_boxes add size_w, size_d, size_h smallint, faces jsonb, spot_x 
 alter table gift_box_contents add letter_drawing_path text, layout jsonb
 public._parse_gift_outside(p_sender_id uuid, p_box jsonb)  -- 내부용. 클라이언트에 execute 권한 없음
 public._is_own_flat_path(p_sender_id uuid, p_path text)    -- 내부용
+public._is_own_face(p_sender_id uuid, p_path text)         -- 내부용. gift-faces 객체의 owner_id가 보낸 사람인지
 public.open_gift(uuid) returns jsonb                        -- letter_drawing_path, layout 추가
 storage bucket 'gift-faces' (public, 1MB, image/png)
 ```
@@ -53,9 +55,9 @@ storage bucket 'gift-faces' (public, 1MB, image/png)
 
 `backend/supabase/tests/database/gift_box_flow.test.sql`:
 - [ ] 새 필드를 생략하면 기본값. `update_gift`에서 생략하면 기본값으로 돌아간다.
-- [ ] 크기 범위 밖 `23514`, 면 이름·값 형식 오류와 `layout` 비객체는 `invalid_gift_box`, 남의 폴더 경로는 `invalid_photo_path`, `spot` 한쪽만 null이면 `invalid_gift_box`.
+- [ ] 크기 범위 밖 `23514`, 면 이름·값 형식 오류와 `layout` 비객체는 `invalid_gift_box`, 남의 객체·없는 객체인 면 그림과 남의 폴더 편지지 그림은 `invalid_photo_path`, `spot` 한쪽만 null이면 `invalid_gift_box`. 내 예전 이름 면 그림은 통과한다.
 - [ ] `open_gift`가 `letter_drawing_path`, `layout`을 돌려준다.
-- [ ] `gift-faces` 남의 폴더 올리기·마감 후 올리기 거부. 편지지 그림은 개봉 전 받는 사람과 다른 멤버가 못 읽고, 개봉 후 받는 사람만 읽는다.
+- [ ] `gift-faces` 폴더 안(이름에 id가 든) 올리기·남의 이름으로 올리기·마감 후 올리기 거부, 목록은 본인 객체만. 편지지 그림은 개봉 전 받는 사람과 다른 멤버가 못 읽고, 개봉 후 받는 사람만 읽는다.
 
 ## 범위 밖
 

@@ -113,7 +113,6 @@ function MyPageView({ profile, isAdmin, data }: { profile: Profile; isAdmin: boo
 
   return (
     <div className="pad stack">
-      <h1 className="sr">마이페이지</h1>
 
       <div className="row" style={{ gap: 14 }}>
         <ProfileAvatar src={profile.avatarPath ? avatarUrl(profile.avatarPath) : null} nickname={profile.nickname} />

@@ -142,9 +142,9 @@ export function ProfileSetupPage() {
   return (
     <div className="pad stack">
       <div style={{ textAlign: 'center', marginTop: 4 }}>
-        <h1 className="hand" style={{ fontSize: 26, margin: 0 }}>
+        <h2 className="hand" style={{ fontSize: 26, margin: 0 }}>
           프로필 설정
-        </h1>
+        </h2>
         <p className="muted" style={{ margin: '2px 0 0' }}>
           트리와 그룹에서 이렇게 보여요
         </p>
@@ -167,6 +167,7 @@ export function ProfileSetupPage() {
         placeholder="겨울산책"
         hint={`최대 ${NICKNAME_MAX}자 · 나중에 마이페이지에서 바꿀 수 있어요`}
         readOnly={submit.status === 'saving'}
+        errorId={submit.status === 'nickname_reserved' ? 'profile-error' : undefined}
         onChange={setNickname}
       />
 
@@ -212,7 +213,7 @@ export function ProfileSetupPage() {
       </p>
 
       {message && (
-        <div className="notice warn" role="alert">
+        <div className="notice warn" role="alert" id="profile-error">
           <Icon name="info" />
           <span>{message}</span>
         </div>

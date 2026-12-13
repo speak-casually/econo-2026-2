@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useAppBarTitle } from '../app/chrome'
+import { useAppBarTitle, useNotFoundChrome } from '../app/chrome'
 import { NotFound } from '../app/pages'
 import { useAuth } from '../auth/auth'
+import { AuthPending } from '../auth/AuthPending'
+import { RequireProfile } from '../auth/guards'
 import { Icon } from '../design/Svg'
 import { toast } from '../design/toast'
 import { Modal } from '../design/ui'
@@ -19,16 +21,26 @@ import {
 } from '../features/admin/admin'
 import { formatKst } from '../lib/time'
 
-// FE-17. The role here only decides what to draw; every admin function checks it again on the server.
+// FE-17. The role here only decides what to draw; every admin function checks it again on the server. The route is
+// public so a signed-out visitor gets the 404 instead of a login that reveals the screen exists.
 export function AdminPage() {
-  const { session } = useAuth()
-  return session?.user.app_metadata.role === 'admin' ? <AdminBoard /> : <NoSuchPage />
+  const { session, loading, error } = useAuth()
+  if (loading || error) return <NoSuchPage pending />
+  return session?.user.app_metadata.role === 'admin' ? (
+    <RequireProfile>
+      <AdminBoard />
+    </RequireProfile>
+  ) : (
+    <NoSuchPage />
+  )
 }
 
-// Anyone else gets the 404 screen, without the route's own "관리" title, and no admin request is made.
-function NoSuchPage() {
+// Anyone else gets the 404 screen with the 404's bare app bar, and no admin request is made. Until the session is
+// known it waits under that same bar.
+function NoSuchPage({ pending = false }: { pending?: boolean }) {
+  useNotFoundChrome()
   useAppBarTitle('')
-  return <NotFound />
+  return pending ? <AuthPending /> : <NotFound />
 }
 
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: AdminData; at: Date }
@@ -92,9 +104,9 @@ function AdminBoard() {
 
   return (
     <div className="pad">
-      <h1 className="hand" style={{ fontSize: 26, margin: '0 0 10px' }}>
+      <h2 className="hand" style={{ fontSize: 26, margin: '0 0 10px' }}>
         운영 현황
-      </h1>
+      </h2>
       <div className="row between" style={{ marginBottom: 12, gap: 10, flexWrap: 'wrap' }}>
         <div className="seg" role="group" aria-label="관리" style={{ minWidth: 280 }}>
           {tabs.map(([key, label]) => (

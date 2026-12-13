@@ -89,25 +89,29 @@ export function AvatarField({
   )
 }
 
+// errorId: the id of the message that says what is wrong with this nickname, while one is shown.
 export function NicknameField({
   value,
   hint,
   placeholder,
   readOnly,
+  errorId,
   onChange,
 }: {
   value: string
   hint: string
   placeholder?: string
   readOnly: boolean
+  errorId?: string
   onChange(value: string): void
 }) {
+  const tooLong = validateNickname(value) === 'too_long'
   return (
     <section className="stack" style={{ gap: 6 }}>
       <label className="field">
         <span>
           닉네임
-          <span className={`count tnum${validateNickname(value) === 'too_long' ? ' over' : ''}`}>
+          <span className={`count tnum${tooLong ? ' over' : ''}`}>
             {countChars(value.trim())}/{NICKNAME_MAX}
           </span>
         </span>
@@ -119,7 +123,8 @@ export function NicknameField({
           readOnly={readOnly}
           placeholder={placeholder}
           autoComplete="nickname"
-          aria-describedby="nickname-hint"
+          aria-invalid={tooLong || !!errorId || undefined}
+          aria-describedby={errorId ? `${errorId} nickname-hint` : 'nickname-hint'}
         />
       </label>
       <p className="muted small" id="nickname-hint" style={{ margin: 0 }}>

@@ -18,6 +18,13 @@ export type OpenedGift = {
 export const openTitle = (kind: GiftKind, nickname: string): string =>
   kind === 'manito' ? `🎁 마니또는 ${nickname}님이었어요` : `${nickname}님의 선물`
 
+// A received box's button is named by the word shown under the box plus the rest, heard only by screen readers,
+// so the spoken name starts with what is seen. sender is known once the box is opened in this visit.
+export function boxButtonName(kind: GiftKind, sender: string | undefined, n: number, opened: boolean) {
+  const [shown, rest] = kind === 'manito' ? ['마니또', ' 선물'] : sender ? [sender, '님의 선물'] : ['선물', '']
+  return { shown, rest: `${rest} ${n}${opened ? ', 열어 봄' : ''}` }
+}
+
 export type OpenFailure = 'not_opened_yet' | 'not_recipient' | 'failed'
 
 export const openFailureMessage = (failure: OpenFailure, openAt: Date): string =>

@@ -46,10 +46,23 @@ export function chromeFor(pathname: string): Chrome {
 }
 
 // How a screen reaches the app bar the layout owns. null outside the layout (a test rendering one page).
+// setNotFound(true) swaps the route's chrome for CHROME['*'].
 export const AppBarContext = createContext<{
   setTitle(title: string | null): void
+  setNotFound?(on: boolean): void
   extra: HTMLElement | null
 } | null>(null)
+
+// For a screen that answers 404 on its own route (/admin to anyone but an admin): no wide shell, back arrow or title
+// gives the route away.
+export function useNotFoundChrome() {
+  const setNotFound = useContext(AppBarContext)?.setNotFound
+  useLayoutEffect(() => {
+    if (!setNotFound) return
+    setNotFound(true)
+    return () => setNotFound(false)
+  }, [setNotFound])
+}
 
 // Replaces the route's title while the calling screen is mounted, for a title that depends on data ("OO님의 집").
 // null or undefined keeps the route's own title.

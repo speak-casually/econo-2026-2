@@ -42,12 +42,20 @@ export const LETTER_PROBLEM_MESSAGE: Record<LetterProblem, string> = {
   too_long: `편지는 ${LETTER_MAX}자까지 쓸 수 있어요`,
 }
 
-export type SaveFailure = 'duplicate' | 'banned' | 'closed' | 'invalid' | 'failed'
+export type SaveFailure = 'duplicate' | 'banned' | 'closed' | 'invalid' | 'gone' | 'failed'
+
+// The card being edited no longer exists, e.g. deleted in another tab.
+export class CardGoneError extends Error {
+  constructor() {
+    super('card_gone')
+  }
+}
 
 const isStorageDenied = (e: unknown): boolean =>
   typeof e === 'object' && e !== null && '__isStorageError' in e && 'statusCode' in e && e.statusCode === '403'
 
 export function saveFailure(e: unknown): SaveFailure {
+  if (e instanceof CardGoneError) return 'gone'
   if (isUniqueViolation(e)) return 'duplicate'
   if (isBannedWord(e)) return 'banned'
   // Past the deadline Storage refuses the picture before Postgres sees the row; its error has no Postgres code.
@@ -61,6 +69,7 @@ export const SAVE_FAILURE_MESSAGE: Record<SaveFailure, string> = {
   banned: '쓸 수 없는 단어가 있어요',
   closed: '카드 걸기가 마감됐어요',
   invalid: '편지를 확인해 주세요',
+  gone: '카드를 찾을 수 없어요',
   failed: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요',
 }
 

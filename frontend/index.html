@@ -7,10 +7,19 @@
     <meta name="theme-color" content="#0b1220" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Loaded as print and switched on when it arrives, so a slow or stalled font host never holds the first paint. -->
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap"
+      media="print"
+      onload="this.media = 'all'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap"
+      />
+    </noscript>
     <title>Christmas Gift For You</title>
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Christmas Gift For You" />

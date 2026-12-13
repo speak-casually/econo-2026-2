@@ -3,14 +3,14 @@
 //   node scripts/seed-demo-face.mjs
 //
 // <test_result>/demo-seed/group.sql points 민지's box in 산타's house at this path. Signed in as admin@local.test
-// (산타), whose folder the bucket lets him write. Run again to replace the file with the same picture.
+// (산타), the owner Storage records for it. Run again to replace the file with the same picture.
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { deflateSync } from 'node:zlib'
 import { createClient } from '@supabase/supabase-js'
 
-const ADMIN = '10000000-0000-0000-0000-000000000001'
-const PATH = `${ADMIN}/demo-face.png`
+// Box drawings sit at the bucket root as <uuid>.png, a name that does not say who drew them (BE-17).
+const PATH = 'd3000000-0000-4000-8000-00000000face.png'
 const SIZE = 160
 
 // The box art is 80 by 80 and the wrapping is its lower middle, so the picture is drawn there at twice the size.

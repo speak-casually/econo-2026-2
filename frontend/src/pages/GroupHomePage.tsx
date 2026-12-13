@@ -245,12 +245,12 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
           {group.allManito && <span className="chip">모두 마니또</span>}
         </div>
         <div>
-          <h1 className="ghtitle hand">
+          <h2 className="ghtitle hand">
             {group.name}
             <svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
               <path d="M3 8 C 40 3, 70 11, 105 6 S 170 3, 197 7" filter="url(#crayon)" />
             </svg>
-          </h1>
+          </h2>
           <div className="muted tnum" style={{ marginTop: 6 }}>
             멤버 {group.members.length}명{phase === 'gifting' && !solo && ' · 집을 눌러 선물 상자를 놓아 보세요'}
           </div>

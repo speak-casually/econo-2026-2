@@ -3,6 +3,7 @@ import { motif, sticker as stickerArt } from '../../design/art'
 import { Art } from '../../design/Svg'
 import { cardImageUrl } from './api'
 import { cardTemplate } from './card'
+import { exportSize } from './drawing'
 import type { CardSticker } from './stickers'
 
 export function StickerMarks({ stickers }: { stickers: readonly CardSticker[] }) {
@@ -13,14 +14,35 @@ export function StickerMarks({ stickers }: { stickers: readonly CardSticker[] })
   ))
 }
 
-type FrontProps = { template: string; drawingPath?: string | null; stickers?: readonly CardSticker[] }
+// A faint paper tooth over a saved picture, whose paper is stored flat at the colour its grain averaged to (see
+// baseArt). Faint because it also lies over the strokes and the template's art: the row does not say which paper the
+// picture was drawn on. One self-contained image, so a list of cards rasterizes it once per size, not once per card.
+const GRAIN = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 160" preserveAspectRatio="none"><filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .06 0"/></filter><rect width="120" height="160" filter="url(#g)"/></svg>',
+)}")`
+
+export function PaperGrain() {
+  return <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', backgroundImage: GRAIN, backgroundSize: '100% 100%' }} />
+}
+
+const { width: PICTURE_W, height: PICTURE_H } = exportSize()
+
+type FrontProps = { template: string; drawingPath?: string | null; stickers?: readonly CardSticker[]; lazy?: boolean }
 
 // The front of a card at any size: the drawing when there is one, the template's art when not, stickers on top.
-export function CardArt({ template, drawingPath, stickers = [] }: FrontProps) {
+// lazy: in a list, a picture below the fold waits until it is scrolled near.
+export function CardArt({ template, drawingPath, stickers = [], lazy = false }: FrontProps) {
   const { id, accent } = cardTemplate(template)
   return (
     <div className="cardart">
-      {drawingPath ? <img src={cardImageUrl(drawingPath)} alt="" /> : <Art html={motif(id, accent, 4)} />}
+      {drawingPath ? (
+        <>
+          <img src={cardImageUrl(drawingPath)} alt="" width={PICTURE_W} height={PICTURE_H} loading={lazy ? 'lazy' : undefined} />
+          <PaperGrain />
+        </>
+      ) : (
+        <Art html={motif(id, accent, 4)} />
+      )}
       <StickerMarks stickers={stickers} />
     </div>
   )
@@ -28,21 +50,11 @@ export function CardArt({ template, drawingPath, stickers = [] }: FrontProps) {
 
 type BackProps = { letter: string; from?: string; flipped: boolean; onFlip?: () => void }
 
-// The flipping card. onFlip makes the card itself the flip button.
+// The flipping card. onFlip makes a tap on the card flip it. The card is not a button: one named "카드 뒤집기" that
+// holds the letter has a name unlike its text (WCAG 2.5.3), so every screen with onFlip also has a 뒤집기 button.
 export function CardFace({ front, letter, from, flipped, onFlip }: { front: ReactNode } & BackProps) {
-  const button = onFlip && {
-    role: 'button',
-    tabIndex: 0,
-    'aria-label': '카드 뒤집기',
-    onClick: onFlip,
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return
-      e.preventDefault()
-      onFlip()
-    },
-  }
   return (
-    <div className={`cardface${flipped ? ' flip' : ''}`} style={onFlip ? undefined : { cursor: 'default' }} {...button}>
+    <div className={`cardface${flipped ? ' flip' : ''}`} style={onFlip ? undefined : { cursor: 'default' }} onClick={onFlip}>
       <div className="in">
         <div className="f" aria-hidden={flipped}>
           {front}

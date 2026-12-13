@@ -1,7 +1,7 @@
 import type { Tables } from '../../lib/database.types'
-import { isUniqueViolation, raisedMessage } from '../../lib/errors'
+import { errorCode, isUniqueViolation, raisedMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
-import { keysetAfter, type StoredTemplate } from './card'
+import { CardGoneError, keysetAfter, type StoredTemplate } from './card'
 import { parseStickers, type CardSticker } from './stickers'
 
 export type TreeCard = {
@@ -102,8 +102,8 @@ async function removeDrawing(path: string): Promise<void> {
 }
 
 // FE-15: upload the new picture, write the row, then delete the picture the row no longer points to. When the row
-// is refused, the picture just uploaded goes instead. RLS turns an update of someone else's card into 0 rows with
-// no error; single() makes that an error.
+// is refused, the picture just uploaded goes instead. The update policy matches the owner's own card whatever the
+// deadline, so 0 rows (single() makes that PGRST116) means the card was deleted, e.g. in another tab.
 async function writeCard(userId: string, input: CardInput, previous: { id: string; drawingPath: string | null } | null): Promise<string> {
   let drawing_path = input.drawing instanceof Blob ? null : input.drawing
   if (input.drawing instanceof Blob) {
@@ -116,7 +116,7 @@ async function writeCard(userId: string, input: CardInput, previous: { id: strin
   const { data, error } = await (previous ? cards.update(row).eq('id', previous.id) : cards.insert(row)).select('id').single()
   if (error) {
     if (drawing_path && input.drawing instanceof Blob) await removeDrawing(drawing_path)
-    throw error
+    throw previous && errorCode(error) === 'PGRST116' ? new CardGoneError() : error
   }
   if (previous?.drawingPath && previous.drawingPath !== drawing_path) await removeDrawing(previous.drawingPath)
   return data.id
@@ -136,11 +136,13 @@ export async function deleteCard(id: string): Promise<void> {
 }
 
 // The stored picture's bytes, for drawing on top of it. Not the public URL: the browser may hold that response
-// from an <img> without CORS headers, and a canvas cannot export pixels read from it.
-export async function downloadCardImage(path: string): Promise<Blob> {
-  const { data, error } = await cardImages().download(path)
-  if (error) throw error
-  return data
+// from an <img> without CORS headers, and a canvas cannot export pixels read from it. Deleting a card deletes its
+// picture, so a missing picture is reported as the card gone when the card is gone too.
+export async function downloadCardImage(card: { id: string; drawingPath: string }): Promise<Blob> {
+  const { data, error } = await cardImages().download(card.drawingPath)
+  if (!error) return data
+  const row = await supabase.from('tree_cards').select('id').eq('id', card.id).maybeSingle()
+  throw !row.error && !row.data ? new CardGoneError() : error
 }
 
 export const cardImageUrl = (path: string): string =>

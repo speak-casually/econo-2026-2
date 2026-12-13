@@ -50,9 +50,9 @@ export function LoginPage() {
       </SceneHeader>
       <div className="pad stack" style={{ paddingTop: 22 }}>
         <div style={{ textAlign: 'center' }}>
-          <h1 className="hand" style={{ fontSize: 26, margin: 0 }}>
+          <h2 className="hand" style={{ fontSize: 26, margin: 0 }}>
             시작하기
-          </h1>
+          </h2>
           <p className="muted" style={{ margin: '2px 0 0' }}>
             로그인하고 트리에 마음을 걸어요
           </p>

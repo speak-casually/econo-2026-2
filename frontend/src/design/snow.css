@@ -26,6 +26,7 @@
   --on-accent: #2b1d05;
   --pine: #5fa87a;            /* healthy / done */
   --holly: #ec6a62;           /* problem, destructive, report */
+  --holly-fill: #c8433b;      /* --holly behind white text: 4.9:1, where --holly gives 3.1:1 */
   --warn: #f0a24a;
   --tip: #24344f;
   --kakao: #fee500;
@@ -53,6 +54,8 @@ body {
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+/* A file picker is a visually hidden input inside a label styled as the button. */
+label:has(> input[type="file"]:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tnum { font-variant-numeric: tabular-nums; }
 .hand { font-family: var(--hand); font-weight: 700; letter-spacing: -.01em; }
 .pen { font-family: var(--pen); font-weight: 400; }
@@ -82,7 +85,7 @@ canvas.snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-e
 @container (min-width: 1100px) { .shell.wide .admingrid { grid-template-columns: 1.3fr 1fr; } }
 .appbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; min-height: 58px;
   background: linear-gradient(180deg, rgb(11 18 32 / .96), rgb(11 18 32 / .82)); border-bottom: 1px solid var(--line); z-index: 3; }
-.appbar .t { flex: 1; min-width: 0; font-size: 22px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appbar .t { flex: 1; min-width: 0; margin: 0; font-size: 22px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .appbar .t small { font: 400 12px var(--sans); color: var(--muted); margin-left: 6px; }
 .iconbtn { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 12px;
   background: transparent; border: 0; color: var(--ink-2); }
@@ -103,7 +106,8 @@ main.view { flex: 1; overflow: auto; position: relative; scrollbar-width: thin; 
 .btn:hover { background: var(--soft); }
 .btn > svg, .row > svg, .listrow > svg, .notice > svg, h3 > svg { width: 18px; height: 18px; flex: none; }
 .listrow > svg { color: var(--muted); }
-.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+/* A destructive confirm paints var(--holly) behind white text; inside a filled button that resolves to the darker fill. */
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; --holly: var(--holly-fill); }
 .btn.primary:hover { background: #f6d185; }
 .btn.danger { color: var(--holly); }
 .btn.kakao { background: var(--kakao); color: var(--on-kakao); border-color: transparent; }
@@ -204,9 +208,14 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .treehero .hud > * { pointer-events: auto; }
 .dday { font-size: 40px; line-height: .9; color: var(--accent); text-shadow: 0 0 24px rgb(242 196 109 / .35); }
 .dday small { display: block; font: 400 12px var(--sans); color: var(--ink-2); text-shadow: none; margin-top: 6px; }
+.treehero .hud { gap: 8px; }
+/* At 200% zoom the hud is too narrow for the count chip on one line. */
+.treehero .hud .chip { white-space: normal; word-break: keep-all; height: auto; min-height: 26px; padding-block: 3px; text-align: right; }
 .slot { cursor: pointer; }
 .slot:focus-visible { outline: none; }
-.slot:focus-visible .tag, .slot:hover .tag { stroke: var(--accent); stroke-width: 2; }
+.slot:hover .tag { stroke: var(--accent); stroke-width: 2; }
+/* My own ornament already wears the gold ring, so the focus ring is snow white and thicker. */
+.slot:focus-visible .tag { stroke: var(--snow); stroke-width: 2.5; }
 .slot:focus-visible .ring, .slot:hover .ring { stroke: var(--accent); stroke-opacity: 1; }
 .slot .halo { transition: opacity .15s; }
 .spark { animation: twinkle 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
@@ -215,10 +224,14 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 
 /* ---------- cards ---------- */
-.cardgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cardgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .mini { display: grid; gap: 8px; padding: 10px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); text-align: left; color: inherit; text-decoration: none;
   transition: border-color .14s, transform .14s; }
 .mini:hover { border-color: rgb(242 196 109 / .35); }
+/* A long nickname or a large drawing image must not widen the tile past its grid column, and words hidden for screen
+   readers after a cut-off nickname must not stretch the page sideways. */
+.mini { position: relative; overflow: hidden; }
+.mini > * { min-width: 0; }
 .mini .art { aspect-ratio: 3/4; border-radius: 12px; overflow: hidden; display: grid; place-items: center; }
 .mini .art svg { width: 100%; height: 100%; }
 .likes { display: inline-flex; gap: 4px; align-items: center; color: var(--ink-2); font-size: 12px; }
@@ -235,8 +248,10 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .cardface .f svg { width: 100%; height: 100%; display: block; }
 
 /* editor */
-.edcanvas { position: relative; width: 240px; aspect-ratio: 3/4; margin: 0 auto; border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 1px var(--line-strong); touch-action: none; }
+.edcanvas { position: relative; width: 240px; aspect-ratio: 3/4; margin: 0 auto; border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 1px var(--line-strong); }
 .edcanvas > svg, .edcanvas > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Only the drawing canvas (taking touches only while drawing) and the stickers keep the finger; a swipe elsewhere on the card scrolls. */
+.edcanvas > canvas, .edcanvas .stk { touch-action: none; }
 .edcanvas.drawing { box-shadow: 0 0 0 2px rgb(242 196 109 / .45); cursor: crosshair; }
 .edcanvas .drawhint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: rgb(11 18 32 / .72); color: var(--ink); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .drawbar { display: grid; gap: 12px; padding: 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
@@ -345,7 +360,17 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   :root { --shell-w: 100%; --shell-h: 100dvh; --shell-gap: 0px; --shell-r: 0px; }
   body { overflow: auto; }
   .stage { display: block; padding: 0; height: auto; }
-  .shell, .shell.wide { width: 100%; height: 100dvh; border-radius: 0; box-shadow: none; }
+  .shell, .shell.wide { width: 100%; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; }
+  /* Full-bleed on a phone: keep the bars and their controls clear of the notch, the home indicator and side cutouts. */
+  .shell { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .appbar { padding-top: calc(14px + env(safe-area-inset-top)); min-height: calc(58px + env(safe-area-inset-top)); }
+  .tabbar { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  main.view:not(:has(+ .tabbar)) { padding-bottom: env(safe-area-inset-bottom); }
+  dialog.sheet { padding: 10px calc(18px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left)); }
+  dialog.modal { width: calc(100% - 40px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  .toast[popover] { bottom: calc(92px + env(safe-area-inset-bottom)); }
+  /* iOS zooms into a focused field whose text is under 16px. 1em keeps a larger inherited size. */
+  input, textarea, select { font-size: max(16px, 1em); }
   .kpis { grid-template-columns: 1fr 1fr; }
   .admingrid { grid-template-columns: 1fr; }
 }

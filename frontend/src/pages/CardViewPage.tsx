@@ -358,12 +358,13 @@ function CardDetail({ card }: { card: TreeCard }) {
           type="button"
           onClick={toggleLike}
           aria-pressed={liked ?? false}
-          aria-label={`좋아요 ${likeCount}개`}
           disabled={likesClosed || authLoading || likeBusy || (!!userId && liked === null)}
           className="btn sm"
         >
           <Icon name={liked ? 'heartFill' : 'heart'} style={liked ? { color: 'var(--holly)' } : undefined} />
+          <span className="sr-only">좋아요 </span>
           <span className="tnum">{likeCount}</span>
+          <span className="sr-only">개</span>
         </button>
         {!mine && (
           <button type="button" onClick={cardReport.start} disabled={authLoading || cardReport.busy || cardReport.picking} className="btn sm">
