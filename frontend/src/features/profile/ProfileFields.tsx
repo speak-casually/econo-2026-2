@@ -58,9 +58,12 @@ export function AvatarField({
         {picking ? '사진 준비 중…' : uploadLabel}
         <input type="file" accept="image/*" onChange={pick} disabled={disabled} className="sr" />
       </label>
-      <button type="button" className="btn sm" onClick={onDefault} disabled={disabled} aria-pressed={isDefault}>
-        {defaultLabel}
-      </button>
+      {/* No photo already means the default image, so the button only appears to take a photo back off. */}
+      {!isDefault && (
+        <button type="button" className="btn sm" onClick={onDefault} disabled={disabled}>
+          {defaultLabel}
+        </button>
+      )}
     </div>
   )
   const note = (

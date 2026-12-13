@@ -159,7 +159,7 @@ export function ProfileSetupPage() {
         nickname={nickname}
         isDefault={!photo}
         uploadLabel="사진 올리기"
-        defaultLabel="건너뛰기(기본 이미지)"
+        defaultLabel="기본 이미지로"
         picking={photoBusy}
         disabled={busy}
         onFile={pickPhoto}
