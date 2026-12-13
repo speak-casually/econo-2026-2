@@ -475,13 +475,6 @@ export function GiftForm({
       />
     )
 
-  const payNote = (
-    <div className="notice">
-      <Icon name="info" />
-      <span>결제 기능은 없어요 · 기프티콘은 사진으로만 전할 수 있어요</span>
-    </div>
-  )
-
   // After the deadline, or once a save is refused for good: no steps, everything on one read-only page.
   if (readOnly || kept)
     return (
@@ -501,7 +494,6 @@ export function GiftForm({
         )}
         {tabs.length > 1 && <InsideTabs tabs={tabs} tab={tab} draft={draft} onTab={setTab} />}
         {pane(true)}
-        {payNote}
         {kept ? (
           <>
             <div className="notice warn" role="alert">
@@ -654,7 +646,6 @@ export function GiftForm({
           {row('꾸미기', `${art ? '그림 있음' : '그림 없음'} · 스티커 ${draft.stickers.length ? `${draft.stickers.length}개` : '없음'}`, 'deco')}
           {row('속', inside.length ? inside.join(' · ') : <span style={{ color: 'var(--holly)' }}>아직 비어 있어요</span>, 'inside')}
         </div>
-        {payNote}
         {failure && (
           <div className="notice warn" role="alert">
             <Icon name="info" />
