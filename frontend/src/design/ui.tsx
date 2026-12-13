@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { onToast } from './toast'
+import { onToast, raiseToast } from './toast'
 
 type Label = { 'aria-label': string } | { 'aria-labelledby': string }
 
@@ -66,10 +66,7 @@ export function Toaster() {
   useEffect(() => {
     let timer = 0
     onToast((next) => {
-      const el = ref.current
-      // The top layer stacks in opening order, so open it again to sit above a sheet opened since the last toast.
-      if (el?.matches(':popover-open')) el.hidePopover()
-      el?.showPopover()
+      if (ref.current) raiseToast(ref.current)
       setMessage(next)
       setOn(true)
       clearTimeout(timer)
