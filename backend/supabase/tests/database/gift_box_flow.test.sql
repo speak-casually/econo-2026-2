@@ -1,6 +1,6 @@
 -- BE-17 선물상자 만들기 6단계: 크기·면 그림·위치(겉), 편지지 그림·배치(속)
 begin;
-select plan(30);
+select plan(35);
 
 -- a 보내는 사람, b 받는 사람, c 같은 그룹
 insert into auth.users (id, email) values
@@ -48,6 +48,9 @@ insert into bad values
   ('size 79', '{"size":{"w":79,"d":120,"h":100}}', null, '23514'),
   ('size 201', '{"size":{"w":150,"d":201,"h":100}}', null, '23514'),
   ('size huge', '{"size":{"w":150,"d":120,"h":99999}}', null, '23514'),
+  ('size over int', '{"size":{"w":3000000000,"d":120,"h":100}}', null, '23514'),
+  ('size under int', '{"size":{"w":150,"d":-3e9,"h":100}}', null, '23514'),
+  ('size over double', '{"size":{"w":150,"d":120,"h":1e400}}', null, '23514'),
   ('size non-integer', '{"size":{"w":150.5,"d":120,"h":100}}', 'invalid_gift_box', 'P0001'),
   ('size missing key', '{"size":{"w":150,"d":120}}', 'invalid_gift_box', 'P0001'),
   ('size string', '{"size":"big"}', 'invalid_gift_box', 'P0001'),
@@ -65,7 +68,7 @@ insert into bad values
   ('layout array', '{"layout":[1]}', 'invalid_gift_box', 'P0001'),
   ('layout string', '{"layout":"x"}', 'invalid_gift_box', 'P0001'),
   ('layout over 8KB', jsonb_build_object('layout', jsonb_build_object('pad', (select string_agg(md5(i::text), '') from generate_series(1, 400) i))), null, '23514');
-select is((select count(*)::int from bad), 20, 'bad cases prepared');
+select is((select count(*)::int from bad), 23, 'bad cases prepared');
 
 do $$
 declare r record;
@@ -98,6 +101,11 @@ select is((select (size_w, size_d, size_h, spot_x, spot_y)::text from public.gif
 select is((select faces from public.gift_boxes where id = current_setting('test.box')::uuid),
           '{"front":"a1111111-1111-4111-8111-111111111111.png","top":"00000000-0000-0000-0000-00000000000a/f2.png"}'::jsonb, 'faces stored: my new-style and my old-style object');
 select is((select layout -> 'letter' ->> 'paper' from public.gift_box_contents where box_id = current_setting('test.box')::uuid), 'snow', 'layout stored');
+select lives_ok($$ select public.update_gift(current_setting('test.box')::uuid,
+  '{"box_color":"blue","ribbon_color":"gold","letter":"편지","spot":{"x":1e-50,"y":0.12345}}') $$,
+  'spot below real precision saves');
+select is((select (spot_x, spot_y)::text from public.gift_boxes where id = current_setting('test.box')::uuid),
+          '(0,0.1235)', 'spot rounded to 4 places');
 select throws_ok($$ select public.place_gift('20000000-0000-0000-0000-000000000001', 'manito', null,
   '{"box_color":"red","ribbon_color":"gold","letter_drawing_path":"00000000-0000-0000-0000-00000000000a/l.png"}') $$,
   'P0001', 'empty_contents', 'letter drawing alone is not contents');
@@ -137,9 +145,21 @@ select public.update_gift(current_setting('test.box')::uuid,
     "letter_drawing_path":"00000000-0000-0000-0000-00000000000a/l.png","layout":{"letter":{"paper":"line"}}}');
 
 -- 저장소: 면 그림(gift-faces) ----------------------------------------------------------------
-select lives_ok($$ insert into storage.objects (bucket_id, name, owner_id)
-                   values ('gift-faces', 'd4444444-4444-4444-8444-444444444444.png', '00000000-0000-0000-0000-00000000000a') $$,
+select lives_ok($$ insert into storage.objects (bucket_id, name, owner_id, metadata)
+                   values ('gift-faces', 'd4444444-4444-4444-8444-444444444444.png', '00000000-0000-0000-0000-00000000000a',
+                           '{"mimetype":"image/png","size":1000}') $$,
   'upload face as <uuid>.png at the bucket root');
+select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id, metadata)
+                    values ('gift-faces', 'f6666666-6666-4666-8666-666666666666.png', '00000000-0000-0000-0000-00000000000a',
+                            '{"mimetype":"image/jpeg","size":1000}') $$,
+  '42501', null, 'upload face that is not png denied');
+select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id, metadata)
+                    values ('gift-faces', 'f7777777-7777-4777-8777-777777777777.png', '00000000-0000-0000-0000-00000000000a',
+                            '{"mimetype":"image/png","size":5242880}') $$,
+  '42501', null, 'upload face over 1MB denied');
+select throws_ok($$ update storage.objects set metadata = '{"mimetype":"image/gif","size":1000}'
+                     where bucket_id = 'gift-faces' and name = 'd4444444-4444-4444-8444-444444444444.png' $$,
+  '42501', null, 'replace face with non-png denied');
 select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id)
                     values ('gift-faces', '00000000-0000-0000-0000-00000000000a/f9.png', '00000000-0000-0000-0000-00000000000a') $$,
   '42501', null, 'upload face into a folder (a path that names its owner) denied');
