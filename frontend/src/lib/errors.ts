@@ -15,6 +15,9 @@ export const isPermissionDenied = (e: unknown): boolean => errorCode(e) === '425
 // Triggers raise bare exceptions (P0001), so only the message tells them apart.
 export const raisedMessage = (e: unknown): string | null => (errorCode(e) === 'P0001' ? field(e, 'message') : null)
 
+// fetchWithTimeout's abort, as postgrest-js reports it. The request may have reached the server and committed.
+export const isTimedOut = (e: unknown): boolean => field(e, 'message')?.startsWith('TimeoutError:') === true
+
 export const isBannedWord = (e: unknown): boolean => raisedMessage(e) === 'banned_word'
 
 // Storage refuses a write with a 403 and no Postgres code.

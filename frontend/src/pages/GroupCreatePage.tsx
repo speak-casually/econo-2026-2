@@ -107,7 +107,9 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
   const [boxStep, setBoxStep] = useState(false)
 
   const problem = validateGroupName(name)
-  const busy = submit.status === 'saving' || submit.status === 'created'
+  // create_group has no idempotency key, so after a timeout the user checks 내 그룹 instead of pressing 만들기 again.
+  const unsure = submit.status === 'failed' && submit.reason === 'timed_out'
+  const busy = submit.status === 'saving' || submit.status === 'created' || unsure
   const ready = !problem && !busy
   const length = countChars(name.trim())
 
@@ -143,7 +145,16 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
           cancel: () => setBoxStep(false),
           // Throws to keep the user on the box screen with the backend's message.
           submit: async (box) => {
-            const group = await createGroup(name, true, box)
+            let group: CreatedGroup
+            try {
+              group = await createGroup(name, true, box)
+            } catch (err) {
+              if (createFailure(err) === 'timed_out') {
+                setBoxStep(false)
+                setSubmit({ status: 'failed', reason: 'timed_out' })
+              }
+              throw err
+            }
             setBoxStep(false)
             setSubmit({ status: 'created', group, name: name.trim(), withBox: true })
           },
@@ -233,6 +244,11 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
             <Icon name="info" />
             <span>{CREATE_FAILURE_MESSAGE[submit.reason]}</span>
           </div>
+        )}
+        {unsure && (
+          <Link to="/me" className="btn w-full">
+            내 그룹 보기
+          </Link>
         )}
 
         <button type="submit" disabled={!ready} className="btn primary w-full">

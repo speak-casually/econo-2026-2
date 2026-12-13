@@ -44,6 +44,9 @@ test('create failures', () => {
   expect(createFailure(raised('service_not_open'))).toBe('service_not_open')
 })
 
+test('a create that timed out is told apart, since the group may exist and a retry would make a second one', () =>
+  expect(createFailure({ code: '', message: 'TimeoutError: no answer in 15000 ms' })).toBe('timed_out'))
+
 beforeEach(() => {
   const store = new Map<string, string>()
   vi.stubGlobal('sessionStorage', {
