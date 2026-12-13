@@ -140,7 +140,8 @@ button.chip[aria-pressed="true"] { background: rgb(242 196 109 / .14); border-co
 .seg button[aria-pressed="true"] { background: var(--soft); color: var(--ink); box-shadow: 0 1px 0 rgb(255 255 255 / .06) inset; }
 label.field, div.field { display: grid; gap: 6px; }
 label.field > span, div.field > span { font-size: 13px; color: var(--ink-2); display: flex; justify-content: space-between; }
-.input, textarea.input { width: 100%; min-height: 46px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--line-strong);
+/* The border is the only edge of an empty field, so it keeps 3:1 against --page, --card and --card-2 (3.31, 3.29, 3.21). */
+.input, textarea.input { width: 100%; min-height: 46px; padding: 11px 14px; border-radius: 14px; border: 1px solid rgb(255 255 255 / .36);
   background: rgb(0 0 0 / .25); outline: none; }
 .input:focus { border-color: rgb(242 196 109 / .6); box-shadow: 0 0 0 3px rgb(242 196 109 / .15); }
 textarea.input { resize: none; line-height: 1.7; }
