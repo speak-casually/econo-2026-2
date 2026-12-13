@@ -1,6 +1,6 @@
 -- BE-17 선물상자 만들기 6단계: 크기·면 그림·위치(겉), 편지지 그림·배치(속)
 begin;
-select plan(35);
+select plan(36);
 
 -- a 보내는 사람, b 받는 사람, c 같은 그룹
 insert into auth.users (id, email) values
@@ -157,6 +157,9 @@ select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id, meta
                     values ('gift-faces', 'f7777777-7777-4777-8777-777777777777.png', '00000000-0000-0000-0000-00000000000a',
                             '{"mimetype":"image/png","size":5242880}') $$,
   '42501', null, 'upload face over 1MB denied');
+select lives_ok($$ update storage.objects set metadata = '{"mimetype":"image/png","size":2000}'
+                    where bucket_id = 'gift-faces' and name = 'd4444444-4444-4444-8444-444444444444.png' $$,
+  'replace face with another png allowed');
 select throws_ok($$ update storage.objects set metadata = '{"mimetype":"image/gif","size":1000}'
                      where bucket_id = 'gift-faces' and name = 'd4444444-4444-4444-8444-444444444444.png' $$,
   '42501', null, 'replace face with non-png denied');
