@@ -131,7 +131,7 @@ isOneToOne: false
                   ]
                 },"group_members": {
                   Row: {
-                    "group_id": string,"joined_at": string,"user_id": string
+                    "group_id": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
@@ -157,7 +157,7 @@ isOneToOne: false
                   ]
                 },"groups": {
                   Row: {
-                    "all_manito": boolean,"created_at": string,"created_by": string | null,"id": string,"invite_code": string,"name": string
+                    "all_manito": boolean,"id": string,"invite_code": string,"name": string
                   }
                   ComputedFields: never
                   Insert: {
@@ -185,7 +185,7 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_path": string | null,"created_at": string,"id": string,"nickname": string
+                    "avatar_path": string | null,"id": string,"nickname": string
                   }
                   ComputedFields: never
                   Insert: {
