@@ -57,11 +57,13 @@ import {
 } from '../features/tree/stickers'
 import { fetchNotifySettings, hasSentGift, notifyPrompt, useNotifySheet, type NotifyPrompt } from '../features/notify/notify'
 import { countChars } from '../lib/text'
-import { fetchAppConfig } from '../lib/time'
+import { NOT_OPEN_MESSAGE } from '../lib/errors'
+import { fetchAppConfig, isBeforeOpen } from '../lib/time'
 
 type EditorLoad =
   | { status: 'loading' }
   | { status: 'error' }
+  | { status: 'not_open' }
   | { status: 'closed'; cardId?: string }
   | { status: 'redirect'; to: string }
   | { status: 'ready'; card: TreeCard | null; prompt: NotifyPrompt }
@@ -80,7 +82,7 @@ const noPrompt = (e: unknown) => {
   return null
 }
 
-async function loadEditor(id: string | undefined, userId: string): Promise<EditorLoad> {
+async function loadEditor(id: string | undefined, userId: string, isAdmin: boolean): Promise<EditorLoad> {
   if (!id) {
     const [config, myCardId, settings, sentGift] = await Promise.all([
       fetchAppConfig(),
@@ -89,6 +91,7 @@ async function loadEditor(id: string | undefined, userId: string): Promise<Edito
       hasSentGift(userId).catch(noPrompt),
     ])
     if (myCardId) return { status: 'redirect', to: `/cards/${myCardId}/edit` }
+    if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'not_open' }
     if (new Date() >= config.treeDeadlineAt) return { status: 'closed' }
     return { status: 'ready', card: null, prompt: sentGift === null ? null : notifyPrompt(settings, config, sentGift) }
   }
@@ -98,6 +101,7 @@ async function loadEditor(id: string | undefined, userId: string): Promise<Edito
     fetchNotifySettings(userId).catch(noPrompt),
   ])
   if (card?.userId !== userId) return { status: 'redirect', to: `/cards/${id}` }
+  if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'not_open' }
   // Past the deadline the card can't be edited, but the owner may still delete it.
   if (new Date() >= config.treeDeadlineAt) return { status: 'closed', cardId: card.id }
   return { status: 'ready', card, prompt: notifyPrompt(settings, config, true) }
@@ -108,17 +112,18 @@ export function CardEditorPage() {
   const { session } = useAuth()
   if (!session) return null
   // Remount on /cards/new -> /cards/:id/edit so no load or draft state carries over.
-  return <CardEditor key={`${session.user.id}:${id ?? 'new'}`} id={id} userId={session.user.id} />
+  const isAdmin = session.user.app_metadata.role === 'admin'
+  return <CardEditor key={`${session.user.id}:${id ?? 'new'}`} id={id} userId={session.user.id} isAdmin={isAdmin} />
 }
 
-function CardEditor({ id, userId }: { id: string | undefined; userId: string }) {
+function CardEditor({ id, userId, isAdmin }: { id: string | undefined; userId: string; isAdmin: boolean }) {
   const location = useLocation()
   const [load, setLoad] = useState<EditorLoad>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let stale = false
-    loadEditor(id, userId).then(
+    loadEditor(id, userId, isAdmin).then(
       (next) => !stale && setLoad(next),
       (e) => {
         console.error('card editor load failed', e)
@@ -128,7 +133,7 @@ function CardEditor({ id, userId }: { id: string | undefined; userId: string }) 
     return () => {
       stale = true
     }
-  }, [id, userId, attempt])
+  }, [id, userId, isAdmin, attempt])
 
   switch (load.status) {
     case 'loading':
@@ -146,6 +151,14 @@ function CardEditor({ id, userId }: { id: string | undefined; userId: string }) 
           >
             다시 시도
           </button>
+        </Stop>
+      )
+    case 'not_open':
+      return (
+        <Stop title={NOT_OPEN_MESSAGE} text="12/21 00:00부터 카드를 걸 수 있어요">
+          <Link to="/cards" className="btn primary" style={{ padding: '0 22px' }}>
+            전체 카드 보기
+          </Link>
         </Stop>
       )
     case 'closed':

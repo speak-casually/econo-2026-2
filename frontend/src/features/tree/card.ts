@@ -1,4 +1,4 @@
-import { errorCode, isBannedWord, isPermissionDenied, isUniqueViolation } from '../../lib/errors'
+import { errorCode, isBannedWord, isPermissionDenied, isStorageDenied, isUniqueViolation } from '../../lib/errors'
 import { countChars } from '../../lib/text'
 
 // accent colours the template's art (motif() in design/art.ts); the emoji stands in where there is no room for art.
@@ -50,9 +50,6 @@ export class CardGoneError extends Error {
     super('card_gone')
   }
 }
-
-const isStorageDenied = (e: unknown): boolean =>
-  typeof e === 'object' && e !== null && '__isStorageError' in e && 'statusCode' in e && e.statusCode === '403'
 
 export function saveFailure(e: unknown): SaveFailure {
   if (e instanceof CardGoneError) return 'gone'

@@ -24,8 +24,8 @@ import {
 } from '../features/tree/api'
 import { CardPreview } from '../features/tree/CardPreview'
 import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, stepDeck, type Deck } from '../features/tree/card'
-import { errorCode } from '../lib/errors'
-import { fetchAppConfig, formatKst, reactionsClosed } from '../lib/time'
+import { errorCode, NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
+import { fetchAppConfig, formatKst, isBeforeOpen, reactionsClosed } from '../lib/time'
 
 type ViewLoad = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ready'; card: TreeCard }
 
@@ -162,7 +162,7 @@ const REPORT_NOTICE: Record<Exclude<ReportResult, 'missing'>, string> = {
 const MISSING_TARGET: Record<ReportTarget, string> = { card: '카드를 찾을 수 없어요', profile: '프로필을 찾을 수 없어요' }
 
 // Results show as toasts, which sit above an open sheet too.
-function useReport(cardId: string, targetType: ReportTarget, targetId: string) {
+function useReport(cardId: string, targetType: ReportTarget, targetId: string, notOpen: boolean) {
   const requireLogin = useLoginGate(cardId)
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -179,7 +179,7 @@ function useReport(cardId: string, targetType: ReportTarget, targetId: string) {
       toast(result === 'missing' ? MISSING_TARGET[targetType] : REPORT_NOTICE[result])
     } catch (e) {
       console.error('report failed', e)
-      toast(FAILED)
+      toast(refusedBeforeOpen(e, notOpen) ? NOT_OPEN_MESSAGE : FAILED)
     } finally {
       setBusy(false)
     }
@@ -208,6 +208,7 @@ function CardDetail({ card }: { card: TreeCard }) {
   const navigate = useNavigate()
   const { session, loading: authLoading } = useAuth()
   const userId = session?.user.id
+  const isAdmin = session?.user.app_metadata.role === 'admin'
   const mine = userId === card.userId
   const requireLogin = useLoginGate(card.id)
 
@@ -220,8 +221,12 @@ function CardDetail({ card }: { card: TreeCard }) {
   // Unknown until app_config loads; the server still rejects late likes if it never does.
   const [reactDeadline, setReactDeadline] = useState<Date | null>(null)
   const [likesClosed, setLikesClosed] = useState(false)
+  // Likes and reports wait for service_open_at. null until app_config loads, so a tap cannot beat the check; false if it
+  // fails, as the server refuses early writes anyway.
+  const [beforeOpen, setBeforeOpen] = useState<boolean | null>(null)
+  const notOpen = beforeOpen !== false
   const [busy, setBusy] = useState(false)
-  const cardReport = useReport(card.id, 'card', card.id)
+  const cardReport = useReport(card.id, 'card', card.id, notOpen)
   const [overlay, setOverlay] = useState<'author' | 'share' | 'delete' | null>(null)
   const carried = useCarriedDeck(card.id)
 
@@ -230,10 +235,14 @@ function CardDetail({ card }: { card: TreeCard }) {
       (config) => {
         setReactDeadline(config.reactDeadlineAt)
         if (reactionsClosed(new Date(), config.reactDeadlineAt)) setLikesClosed(true)
+        setBeforeOpen(isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin))
       },
-      (e) => console.error('app config load failed', e),
+      (e) => {
+        console.error('app config load failed', e)
+        setBeforeOpen(false)
+      },
     )
-  }, [])
+  }, [isAdmin])
 
   useEffect(() => {
     if (!userId) return
@@ -270,7 +279,7 @@ function CardDetail({ card }: { card: TreeCard }) {
       console.error('like toggle failed', e)
       setLiked(!next)
       setLikeCount((n) => n - step)
-      toast(FAILED)
+      toast(refusedBeforeOpen(e, notOpen) ? NOT_OPEN_MESSAGE : FAILED)
     } finally {
       setLikeBusy(false)
     }
@@ -358,7 +367,7 @@ function CardDetail({ card }: { card: TreeCard }) {
           type="button"
           onClick={toggleLike}
           aria-pressed={liked ?? false}
-          disabled={likesClosed || authLoading || likeBusy || (!!userId && liked === null)}
+          disabled={notOpen || likesClosed || authLoading || likeBusy || (!!userId && liked === null)}
           className="btn sm"
         >
           <Icon name={liked ? 'heartFill' : 'heart'} style={liked ? { color: 'var(--holly)' } : undefined} />
@@ -367,13 +376,19 @@ function CardDetail({ card }: { card: TreeCard }) {
           <span className="sr-only">개</span>
         </button>
         {!mine && (
-          <button type="button" onClick={cardReport.start} disabled={authLoading || cardReport.busy || cardReport.picking} className="btn sm">
+          <button type="button" onClick={cardReport.start} disabled={notOpen || authLoading || cardReport.busy || cardReport.picking} className="btn sm">
             신고
           </button>
         )}
       </div>
 
       <ReportReasons reporting={cardReport} />
+
+      {beforeOpen && (
+        <p role="status" className="muted small" style={{ margin: '-4px 0 0' }}>
+          {NOT_OPEN_MESSAGE} · 그때부터 좋아요와 신고를 할 수 있어요
+        </p>
+      )}
 
       {likesClosed && (
         <p role="status" className="muted small" style={{ margin: '-4px 0 0' }}>
@@ -399,7 +414,7 @@ function CardDetail({ card }: { card: TreeCard }) {
         </>
       )}
 
-      {overlay === 'author' && <AuthorSheet card={card} mine={mine} onClose={() => setOverlay(null)} />}
+      {overlay === 'author' && <AuthorSheet card={card} mine={mine} notOpen={notOpen} onClose={() => setOverlay(null)} />}
       {overlay === 'share' && <ShareSheet cardId={card.id} onClose={() => setOverlay(null)} />}
       {overlay === 'delete' && <DeleteModal onConfirm={remove} onClose={() => setOverlay(null)} />}
     </div>
@@ -523,8 +538,8 @@ function Likers({ cardId, version }: { cardId: string; version: number }) {
   )
 }
 
-function AuthorSheet({ card, mine, onClose }: { card: TreeCard; mine: boolean; onClose(): void }) {
-  const profileReport = useReport(card.id, 'profile', card.userId)
+function AuthorSheet({ card, mine, notOpen, onClose }: { card: TreeCard; mine: boolean; notOpen: boolean; onClose(): void }) {
+  const profileReport = useReport(card.id, 'profile', card.userId, notOpen)
   const authLoading = useAuth().loading
   return (
     <Sheet aria-label={`${card.author.nickname}의 프로필`} onClose={onClose}>
@@ -542,7 +557,7 @@ function AuthorSheet({ card, mine, onClose }: { card: TreeCard; mine: boolean; o
           {profileReport.picking ? (
             <ReportReasons reporting={profileReport} />
           ) : (
-            <button type="button" onClick={profileReport.start} disabled={authLoading || profileReport.busy} className="btn w-full">
+            <button type="button" onClick={profileReport.start} disabled={notOpen || authLoading || profileReport.busy} className="btn w-full">
               프로필 신고
             </button>
           )}

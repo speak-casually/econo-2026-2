@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { fetchGroupBoxes, fetchSentBoxes, findMySentBox, giftCandidates, homeActions, houseAction, isUndelivered, myGroupsTarget, sentHouseIds, sentToMembers, type SentBox } from './home'
+import { fetchGroupBoxes, fetchMyGroups, fetchSentBoxes, findMySentBox, giftCandidates, homeActions, houseAction, isUndelivered, myGroupsTarget, sentHouseIds, sentToMembers, type SentBox } from './home'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
 
@@ -23,6 +23,19 @@ test('fetchGroupBoxes groups the box outsides by the house they sit at', async (
   expect(Object.keys(byHouse)).toEqual(['a', 'b'])
   expect(byHouse.a.map((b) => b.id)).toEqual(['1', '3'])
   expect(byHouse.b[0]).toEqual({ id: '2', boxColor: 'red', ribbonColor: 'gold', stickers: [], face: null, openedAt: null })
+})
+
+test('fetchMyGroups counts the members of each of my groups', async () => {
+  const data = [
+    { group_id: 'g1', groups: { name: '단짝', group_members: [{ user_id: 'me' }, { user_id: 'b' }, { user_id: 'c' }] } },
+    { group_id: 'g2', groups: { name: '혼자', group_members: [{ user_id: 'me' }] } },
+  ]
+  const chain = { select: () => chain, eq: () => chain, order: () => chain, then: (f: (v: unknown) => unknown) => f({ data, error: null }) }
+  vi.mocked(supabase.from).mockReturnValue(chain as never)
+  expect(await fetchMyGroups('me')).toEqual([
+    { id: 'g1', name: '단짝', memberCount: 3 },
+    { id: 'g2', name: '혼자', memberCount: 1 },
+  ])
 })
 
 const sent: SentBox[] = [

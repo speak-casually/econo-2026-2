@@ -19,24 +19,31 @@ import {
 } from '../features/group/group'
 import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
 import { useNotifySheet } from '../features/notify/notify'
-import { raisedMessage } from '../lib/errors'
+import { NOT_OPEN_MESSAGE, raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
-import { fetchAppConfig, formatKst, phaseAt } from '../lib/time'
+import { fetchAppConfig, formatKst, isBeforeOpen, phaseAt } from '../lib/time'
 
 type Landing =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'not_found' }
   | { status: 'member'; groupId: string }
-  | { status: 'ready'; invite: Invite; closed: boolean; openAt: Date }
+  | { status: 'ready'; invite: Invite; notOpen: boolean; closed: boolean; openAt: Date }
 
 type Join = { status: 'idle' } | { status: 'joining' } | { status: 'failed'; reason: JoinFailure }
 
-async function loadLanding(code: string): Promise<Landing> {
+async function loadLanding(code: string, isAdmin: boolean): Promise<Landing> {
   const [config, invite] = await Promise.all([fetchAppConfig(), fetchInvite(code)])
   if (!invite) return { status: 'not_found' }
   if (invite.groupId) return { status: 'member', groupId: invite.groupId }
-  return { status: 'ready', invite, closed: phaseAt(config, new Date()) !== 'gifting', openAt: config.openAt }
+  const now = new Date()
+  return {
+    status: 'ready',
+    invite,
+    notOpen: isBeforeOpen(config.serviceOpenAt, now, isAdmin),
+    closed: phaseAt(config, now) !== 'gifting',
+    openAt: config.openAt,
+  }
 }
 
 const LOADING = <Loading>초대장을 불러오는 중이에요</Loading>
@@ -51,16 +58,22 @@ export function InvitePage() {
   // A profile that failed to load is not a signed-out user; sending them to /login would leave them stuck there.
   if (error) return <AuthPending />
   // Membership depends on who asks, so a sign-in or sign-out reloads the invite.
-  return <InviteLanding key={`${session?.user.id ?? 'anon'}:${code}`} code={code} />
+  return (
+    <InviteLanding
+      key={`${session?.user.id ?? 'anon'}:${code}`}
+      code={code}
+      isAdmin={session?.user.app_metadata.role === 'admin'}
+    />
+  )
 }
 
-function InviteLanding({ code }: { code: string }) {
+function InviteLanding({ code, isAdmin }: { code: string; isAdmin: boolean }) {
   const [landing, setLanding] = useState<Landing>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let stale = false
-    loadLanding(code).then(
+    loadLanding(code, isAdmin).then(
       (next) => !stale && setLanding(next),
       (e) => {
         console.error('invite load failed', e)
@@ -70,7 +83,7 @@ function InviteLanding({ code }: { code: string }) {
     return () => {
       stale = true
     }
-  }, [code, attempt])
+  }, [code, isAdmin, attempt])
 
   switch (landing.status) {
     case 'loading':
@@ -105,11 +118,25 @@ function InviteLanding({ code }: { code: string }) {
     case 'member':
       return <Navigate to={`/groups/${landing.groupId}`} replace />
     case 'ready':
-      return <InviteCard code={code} invite={landing.invite} closed={landing.closed} openAt={landing.openAt} />
+      return (
+        <InviteCard code={code} invite={landing.invite} notOpen={landing.notOpen} closed={landing.closed} openAt={landing.openAt} />
+      )
   }
 }
 
-function InviteCard({ code, invite, closed, openAt }: { code: string; invite: Invite; closed: boolean; openAt: Date }) {
+function InviteCard({
+  code,
+  invite,
+  notOpen,
+  closed,
+  openAt,
+}: {
+  code: string
+  invite: Invite
+  notOpen: boolean
+  closed: boolean
+  openAt: Date
+}) {
   const { profile, session } = useAuth()
   const navigate = useNavigate()
   const openNotifySheet = useNotifySheet()
@@ -122,7 +149,7 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
   // A full group, the deadline or a vanished code will not change on a retry.
   const settled = join.status === 'failed' && join.reason !== 'failed'
   const full = invite.memberCount >= GROUP_MEMBER_MAX
-  const canJoin = !closed && !full && !settled && join.status !== 'joining'
+  const canJoin = !notOpen && !closed && !full && !settled && join.status !== 'joining'
 
   function toLogin() {
     rememberPendingJoin(code)
@@ -265,9 +292,15 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
                   ? '참여하면 나갈 수 없어요 · 마니또 선물은 고칠 수만 있고 취소할 수 없어요'
                   : '참여하면 나갈 수 없어요'}
               </p>
-              <button type="button" onClick={start} disabled={!canJoin} className="btn primary w-full">
-                {join.status === 'joining' ? '참여하는 중…' : '참여하기'}
-              </button>
+              {notOpen ? (
+                <button type="button" disabled className="btn primary w-full">
+                  {NOT_OPEN_MESSAGE}
+                </button>
+              ) : (
+                <button type="button" onClick={start} disabled={!canJoin} className="btn primary w-full">
+                  {join.status === 'joining' ? '참여하는 중…' : '참여하기'}
+                </button>
+              )}
             </>
           )}
         </div>

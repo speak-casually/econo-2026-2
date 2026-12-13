@@ -76,8 +76,10 @@ try {
   const canvas = page.locator('.edcanvas canvas')
   const stickers = page.locator('.edcanvas .stk')
   const toastText = () => page.locator('.toast').innerText()
+  // The canvas repaints on the frame after an undo or clear, so count only once two frames have passed.
   const ink = () =>
-    canvas.evaluate((c) => {
+    canvas.evaluate(async (c) => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
       const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
       let n = 0
       for (let i = 3; i < d.length; i += 4) if (d[i]) n++

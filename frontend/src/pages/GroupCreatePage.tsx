@@ -18,11 +18,11 @@ import { InviteSheet } from '../features/group/InviteSheet'
 import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
 import { useNotifySheet } from '../features/notify/notify'
 import { countChars } from '../lib/text'
-import { raisedMessage } from '../lib/errors'
+import { NOT_OPEN_MESSAGE, raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
-import { fetchAppConfig, formatKst, phaseAt } from '../lib/time'
+import { fetchAppConfig, formatKst, isBeforeOpen, phaseAt } from '../lib/time'
 
-type Load = { status: 'loading' | 'error' } | { status: 'open' | 'closed'; openAt: Date }
+type Load = { status: 'loading' | 'error' } | { status: 'not_open' | 'open' | 'closed'; openAt: Date }
 
 type Submit =
   | { status: 'idle' }
@@ -31,15 +31,22 @@ type Submit =
   | { status: 'created'; group: CreatedGroup; name: string; withBox: boolean }
 
 export function GroupCreatePage() {
+  const isAdmin = useAuth().session?.user.app_metadata.role === 'admin'
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let stale = false
     fetchAppConfig().then(
-      (config) =>
-        !stale &&
-        setLoad({ status: phaseAt(config, new Date()) === 'gifting' ? 'open' : 'closed', openAt: config.openAt }),
+      (config) => {
+        if (stale) return
+        const now = new Date()
+        const status =
+          isBeforeOpen(config.serviceOpenAt, now, isAdmin) ? 'not_open'
+          : phaseAt(config, now) === 'gifting' ? 'open'
+          : 'closed'
+        setLoad({ status, openAt: config.openAt })
+      },
       (e) => {
         console.error('app config load failed', e)
         if (!stale) setLoad({ status: 'error' })
@@ -48,7 +55,7 @@ export function GroupCreatePage() {
     return () => {
       stale = true
     }
-  }, [attempt])
+  }, [isAdmin, attempt])
 
   switch (load.status) {
     case 'loading':
@@ -66,6 +73,14 @@ export function GroupCreatePage() {
           >
             다시 시도
           </button>
+        </StopView>
+      )
+    case 'not_open':
+      return (
+        <StopView title={NOT_OPEN_MESSAGE} text="12/21 00:00부터 그룹을 만들 수 있어요" icon="cal">
+          <Link to="/" {...STOP_ACTION}>
+            홈으로
+          </Link>
         </StopView>
       )
     case 'closed':

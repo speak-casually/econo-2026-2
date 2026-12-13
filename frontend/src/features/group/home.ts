@@ -88,9 +88,11 @@ export function myGroupsTarget(myGroups: GroupSummary[] | null): string {
 export async function fetchGroup(groupId: string): Promise<Group | null> {
   const { data, error } = await supabase
     .from('groups')
-    .select('id, name, invite_code, all_manito, group_members(user_id, joined_at, profiles(nickname, avatar_path))')
+    .select('id, name, invite_code, all_manito, group_members(user_id, profiles(nickname, avatar_path))')
     .eq('id', groupId)
-    .order('joined_at', { referencedTable: 'group_members' })
+    // joined_at is not readable: with the public upload time of a box drawing it names the manito sender.
+    // Rows come back in join order unless asked, so ask for an order that says nothing about when anyone joined.
+    .order('user_id', { referencedTable: 'group_members' })
     .maybeSingle()
   if (isInvalidUuid(error)) return null
   if (error) throw error
@@ -111,11 +113,12 @@ export async function fetchGroup(groupId: string): Promise<Group | null> {
 export async function fetchMyGroups(userId: string): Promise<MyGroup[]> {
   const { data, error } = await supabase
     .from('group_members')
-    .select('group_id, groups(name, group_members(count))')
+    // The embedded group_members(count) is refused (42501) under the column grants on group_members; count the ids.
+    .select('group_id, groups(name, group_members(user_id))')
     .eq('user_id', userId)
-    .order('joined_at')
+    .order('group_id')
   if (error) throw error
-  return data.map((m) => ({ id: m.group_id, name: m.groups.name, memberCount: m.groups.group_members[0]?.count ?? 0 }))
+  return data.map((m) => ({ id: m.group_id, name: m.groups.name, memberCount: m.groups.group_members.length }))
 }
 
 export async function fetchSentBoxes(userId: string): Promise<SentBox[]> {

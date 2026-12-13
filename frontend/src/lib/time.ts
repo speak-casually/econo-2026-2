@@ -47,6 +47,9 @@ export const msUntilNextKstDay = (now: Date): number => DAY_MS - ((now.getTime()
 // Likes and thank-you replies close at react_deadline_at; both insert policies use the same `now() < deadline`.
 export const reactionsClosed = (now: Date, reactDeadlineAt: Date): boolean => now >= reactDeadlineAt
 
+// Until service_open_at only admins may write; everyone may read (BE-01 is_service_open).
+export const isBeforeOpen = (serviceOpenAt: Date, now: Date, isAdmin: boolean): boolean => !isAdmin && now < serviceOpenAt
+
 // D-n before Christmas, D-DAY on it, null after.
 export function dDayLabel(now: Date, target?: Date): string | null {
   const d = dDayKst(now, target)

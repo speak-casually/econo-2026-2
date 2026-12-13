@@ -1,4 +1,4 @@
-import { raisedMessage } from '../../lib/errors'
+import { NOT_OPEN_MESSAGE, raisedMessage } from '../../lib/errors'
 import { countChars } from '../../lib/text'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 import { isStrokes, type Stroke } from './strokes'
@@ -261,7 +261,7 @@ export const GIFT_FAILURE: Record<GiftFailure, { message: string; settled: boole
   invite_not_found: { message: '초대 링크를 찾을 수 없어요', settled: true },
   invalid_gift_box: { message: '상자를 다시 꾸며 주세요', settled: false },
   rate_limited: { message: '잠시 후 다시 시도해 주세요', settled: false },
-  service_not_open: { message: '12/21에 열려요', settled: false },
+  service_not_open: { message: NOT_OPEN_MESSAGE, settled: false },
   failed: { message: SAVE_FAILURE_MESSAGE.failed, settled: false },
 }
 

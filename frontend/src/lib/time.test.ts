@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dDayKst, dDayLabel, formatKst, msUntilNextKstDay, nextPhaseChange, phaseAt, reactionsClosed } from './time'
+import { dDayKst, dDayLabel, formatKst, isBeforeOpen, msUntilNextKstDay, nextPhaseChange, phaseAt, reactionsClosed } from './time'
 
 test.each([
   ['2026-12-20T15:00:00Z', 4],
@@ -51,4 +51,12 @@ test('좋아요는 반응 마감 시각부터 닫힌다', () => {
   const deadline = new Date('2026-12-31T23:59:00+09:00')
   expect(reactionsClosed(new Date('2026-12-31T23:58:59+09:00'), deadline)).toBe(false)
   expect(reactionsClosed(deadline, deadline)).toBe(true)
+})
+
+test('writes are closed to everyone but admins until the service opens', () => {
+  const openAt = new Date('2026-12-21T00:00:00+09:00')
+  const before = new Date(openAt.getTime() - 1)
+  expect(isBeforeOpen(openAt, before, false)).toBe(true)
+  expect(isBeforeOpen(openAt, before, true)).toBe(false)
+  expect(isBeforeOpen(openAt, openAt, false)).toBe(false)
 })

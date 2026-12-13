@@ -12,6 +12,7 @@
 
 - 그룹, 멤버, 선물 겉은 **같은 그룹 멤버만** 본다. 비로그인과 그룹 밖 사람은 0행.
 - **마니또 상자의 겉**은 개봉 시각 전까지 보낸 사람과 받는 사람만 본다. 모두 마니또 그룹은 참여와 상자 넣기가 한 트랜잭션이라, 다른 멤버가 겉을 보면 멤버 목록과 맞춰 누가 넣었는지 알 수 있다. 같은 이유로 클라이언트는 겉의 `created_at`을 읽지 못한다(열 권한). `gift_boxes`에 열을 더하면 `grant select (열)`도 더해야 클라이언트가 읽는다. `backend/supabase/migrations/20261210001350_sender_privacy.sql`, 테스트 `sender_privacy.test.sql`.
+- **멤버 시각도 읽지 못한다.** 마니또 받는 사람은 추첨 뒤 겉의 면 그림을 보고, 그 파일의 업로드 시각은 공개 버킷이라 누구나 읽는다. 모두 마니또 그룹은 그림을 올린 바로 뒤에 참여하므로 `group_members.joined_at`, `groups.created_at`(만든 사람의 참여), `profiles.created_at`(초대 링크로 가입하자마자 참여한 사람)과 맞추면 보낸 사람이 드러난다. 그래서 세 테이블은 열 권한으로 이 열과 `xmin`·`ctid`, 그리고 맨 먼저 참여한 사람을 알려 주는 `groups.created_by`를 클라이언트에 주지 않는다. 멤버 목록은 `user_id` 순서로 읽는다(정렬하지 않으면 참여 순서로 온다). `backend/supabase/migrations/20261213001700_member_times_hidden.sql`, 테스트 `sender_privacy.test.sql`.
 - 선물은 **겉**(`gift_boxes`)과 **속**(`gift_box_contents`) 두 테이블이다. RLS가 행 단위라서 나눴다. 겉에는 보낸 사람 열이 없다.
 - **계정 삭제**(삭제 요청 수동 처리, 정책 §7): 보낸 사람이 지워지면 그 사람이 보낸 상자는 겉까지 사라진다(속이 지워지면 겉도 지우는 트리거). 그룹을 만든 사람이 지워져도 그룹과 다른 멤버는 남고 `created_by`만 비워진다. 멤버가 0명이 된 그룹은 지워진다(초대 코드·이름이 남지 않게). 받는 사람이 지워지면 그 사람에게 온 상자도 겉과 속이 함께 사라진다. `backend/supabase/migrations/20261202000800_account_deletion.sql`, 테스트 `account_deletion.test.sql`.
 - 속은 보낸 사람은 언제나 본다. 받는 사람은 `now() >= open_at`일 때만 본다. 그 밖의 사람은 끝까지 못 본다.

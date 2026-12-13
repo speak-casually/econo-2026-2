@@ -5,12 +5,11 @@ import { Icon, Snow } from '../design/Svg'
 import { toast } from '../design/toast'
 import { Modal } from '../design/ui'
 import { closeNudge, fetchNudgeState, isNudgeClosed, nudgeBanner, type NudgeBanner } from '../features/nudge/nudge'
-import { signupClosed } from '../features/profile/profile'
 import { countVisibleCards, fetchMyCard, fetchRandomCards, type TreeCard } from '../features/tree/api'
 import { TreeScene } from '../features/tree/TreeScene'
 import { emptySlotNote, TREE_CARD_LIMIT } from '../features/tree/tree'
 import { supabase } from '../lib/supabase'
-import { dDayLabel, fetchAppConfig, formatKst, msUntilNextKstDay, type AppConfig } from '../lib/time'
+import { dDayLabel, fetchAppConfig, formatKst, isBeforeOpen, msUntilNextKstDay, type AppConfig } from '../lib/time'
 
 // count is null when only the count query failed; the tree still shows without the chip.
 type TreeLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; cards: TreeCard[]; count: number | null }
@@ -52,7 +51,7 @@ export function HomePage() {
 
   const cards = tree.status === 'ready' ? tree.cards : null
   const count = tree.status === 'ready' ? tree.count : null
-  const preOpen = config !== null && signupClosed(loadedAt, config.serviceOpenAt, myCard.isAdmin)
+  const preOpen = config !== null && isBeforeOpen(config.serviceOpenAt, loadedAt, myCard.isAdmin)
   const [emptySlot, setEmptySlot] = useState(false)
   // Unknown until my card is: the slots stay decoration rather than say something that may be untrue.
   const hangTo = preOpen ? null : hangTarget(myCard)

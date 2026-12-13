@@ -7,7 +7,8 @@ import { GiftForm, type CarriedGift, type EditorMode } from '../features/gift/Gi
 import { fetchGroup, fetchSentBoxes, findMyManitoBox, findMySentBox, giftCandidates } from '../features/group/home'
 import { fetchNotifySettings, notifyPrompt } from '../features/notify/notify'
 import { fetchMyCard } from '../features/tree/api'
-import { fetchAppConfig, phaseAt } from '../lib/time'
+import { NOT_OPEN_MESSAGE } from '../lib/errors'
+import { fetchAppConfig, isBeforeOpen, phaseAt } from '../lib/time'
 import { GroupLoader } from './GroupHomePage'
 
 type GiftLoad =
@@ -41,7 +42,13 @@ const lookupMeta = (videoId: string): Promise<GiftMusic['meta']> =>
 
 // Both loaders return null when I am not a member of the group. carriedPaths are the photos of a box carried back
 // from Kakao's consent screen, signed too so the ones uploaded before the trip do not come back blank.
-async function loadNewGift(groupId: string, to: string | null, me: string, carriedPaths: string[]): Promise<GiftLoad | null> {
+async function loadNewGift(
+  groupId: string,
+  to: string | null,
+  me: string,
+  isAdmin: boolean,
+  carriedPaths: string[],
+): Promise<GiftLoad | null> {
   const [config, group, sent, settings, myCardId, previews] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
@@ -52,6 +59,7 @@ async function loadNewGift(groupId: string, to: string | null, me: string, carri
   ])
   if (!group) return null
   const home = `/groups/${groupId}`
+  if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'unavailable', message: NOT_OPEN_MESSAGE, back: home }
   if (phaseAt(config, new Date()) !== 'gifting') return { status: 'unavailable', message: '마감됐어요', back: home }
   const myManitoBoxId = findMyManitoBox(sent, groupId)
   const recipient = to === null ? null : (group.members.find((m) => m.userId === to && m.userId !== me) ?? null)
@@ -78,7 +86,13 @@ async function loadNewGift(groupId: string, to: string | null, me: string, carri
   }
 }
 
-async function loadEditGift(groupId: string, boxId: string, me: string, carriedPaths: string[]): Promise<GiftLoad | null> {
+async function loadEditGift(
+  groupId: string,
+  boxId: string,
+  me: string,
+  isAdmin: boolean,
+  carriedPaths: string[],
+): Promise<GiftLoad | null> {
   const [config, group, gift, settings] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
@@ -109,7 +123,7 @@ async function loadEditGift(groupId: string, boxId: string, me: string, carriedP
     stored: gift.box,
     previews,
     musicMeta,
-    readOnly: phaseAt(config, new Date()) !== 'gifting',
+    readOnly: phaseAt(config, new Date()) !== 'gifting' || isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin),
   }
 }
 
@@ -128,13 +142,17 @@ export function GiftEditorPage() {
   const carried = carriedGift(useLocation().state)
   // A member picked on the 받는 사람 step is not in the address, so a box back from Kakao brings them along.
   const to = params.get('to') ?? carried?.to ?? null
-  const me = useAuth().profile?.id
+  const { profile, session } = useAuth()
+  const me = profile?.id
+  const isAdmin = session?.user.app_metadata.role === 'admin'
   const carriedPaths = carried?.box.photo_paths ?? []
   if (!me) return null
   return (
     <GroupLoader
       key={`${groupId}:${boxId ?? `new:${to ?? ''}`}`}
-      load={() => (boxId ? loadEditGift(groupId, boxId, me, carriedPaths) : loadNewGift(groupId, to, me, carriedPaths))}
+      load={() =>
+        boxId ? loadEditGift(groupId, boxId, me, isAdmin, carriedPaths) : loadNewGift(groupId, to, me, isAdmin, carriedPaths)
+      }
     >
       {(load) => <GiftEditorView load={load} />}
     </GroupLoader>

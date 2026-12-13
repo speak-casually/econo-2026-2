@@ -29,6 +29,7 @@ const home = (over: Partial<GroupHome['group']> = {}, phase: Phase = 'gifting'):
   boxes: {},
   sentTo: [],
   draw: null,
+  notOpen: false,
   ...at(phase),
   notifyFallback: null,
 })
@@ -82,6 +83,7 @@ test('a house draws each box in its own colors, with no count', () => {
     owner: friend,
     boxes: [look('a', 'green', 'silver'), look('b', 'navy', 'white'), look('c', 'red', 'gold'), look('d', 'pink', 'gold')],
     sentBoxId: null,
+    notOpen: false,
     // Fixed times with no 4 in them: the lock copy shows the deadline, and a clock time like 18:42 would match.
     deadlineAt: new Date('2099-12-20T12:00:00+09:00'),
     openAt: new Date('2099-12-25T12:25:00+09:00'),
@@ -123,6 +125,7 @@ const houseOf = (phase: Phase, over: Partial<Parameters<typeof HouseView>[0]['ho
   owner: friend,
   boxes: [],
   sentBoxId: null,
+  notOpen: false,
   ...at(phase),
   ...over,
 })
@@ -137,6 +140,23 @@ test("a friend's house offers a gift and a profile report before the deadline, a
   expect(after).toContain('선물 놓기가 마감됐어요')
   expect(after).toContain('프로필 신고')
   expect(text(<HouseView house={houseOf('opened')} me="me" />)).not.toContain('잠겨 있어요')
+})
+
+test("before the service opens a friend's house offers no gift, only the opening date, and no report", () => {
+  const markup = html(<HouseView house={houseOf('gifting', { notOpen: true })} me="me" />)
+  const shown = text(<HouseView house={houseOf('gifting', { notOpen: true })} me="me" />)
+  expect(shown).not.toContain('선물 상자 만들기')
+  expect(shown).toContain('12/21에 열려요')
+  expect(markup).toMatch(/<button type="button" disabled="" class="btn primary w-full">12\/21에 열려요<\/button>/)
+  expect(markup).toMatch(/<button type="button" disabled=""[^>]*>.*?프로필 신고<\/button>/)
+})
+
+test('before the service opens the group home shows the opening date instead of the manito gift link', () => {
+  const shown = text(<GroupHomeView home={{ ...home({ members: [me, friend] }), notOpen: true }} me="me" />)
+  expect(shown).not.toContain('마니또 선물 보내기')
+  expect(shown).not.toContain('집을 눌러 선물 상자를 놓아 보세요')
+  expect(shown).toContain('12/21에 열려요')
+  expect(shown).toContain('초대하기')
 })
 
 test('my own house has no gift button and no report', () => {

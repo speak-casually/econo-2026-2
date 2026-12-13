@@ -10,7 +10,6 @@ import {
   PHOTO_FAILED_MESSAGE,
   profileSaveFailure,
   removeAvatar,
-  signupClosed,
   uploadAvatar,
   validateNickname,
 } from '../features/profile/profile'
@@ -19,7 +18,8 @@ import { AvatarField, NicknameField, PrivacyNotice } from '../features/profile/P
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
 import { resizeImage } from '../lib/image'
 import { safeReturnTo } from '../lib/returnTo'
-import { fetchAppConfig } from '../lib/time'
+import { NOT_OPEN_MESSAGE } from '../lib/errors'
+import { fetchAppConfig, isBeforeOpen } from '../lib/time'
 
 // path is set once uploaded, so a retry after a failed save does not upload the same photo twice.
 type Photo = { blob: Blob; url: string; path: string | null }
@@ -29,6 +29,7 @@ type Submit =
   | { status: 'saving' }
   | { status: 'photo_failed' }
   | { status: 'nickname_reserved' }
+  | { status: 'service_not_open' }
   | { status: 'failed' }
 
 export function ProfileSetupPage() {
@@ -54,7 +55,7 @@ export function ProfileSetupPage() {
   useEffect(() => {
     let stale = false
     fetchAppConfig().then(
-      (config) => !stale && setClosed(signupClosed(new Date(), config.serviceOpenAt, isAdmin)),
+      (config) => !stale && setClosed(isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)),
       (e: unknown) => {
         console.error('app config load failed', e)
         if (!stale) setClosed(false)
@@ -71,7 +72,7 @@ export function ProfileSetupPage() {
   if (closed === null) return null
   if (closed)
     return (
-      <StopView title="12/21에 열려요" text="12/21 00:00부터 프로필을 만들고 카드를 걸 수 있어요" icon="cal">
+      <StopView title={NOT_OPEN_MESSAGE} text="12/21 00:00부터 프로필을 만들고 카드를 걸 수 있어요" icon="cal">
         <Link to="/" className="btn primary">
           홈으로
         </Link>
@@ -126,7 +127,8 @@ export function ProfileSetupPage() {
       navigate(returnTo, { replace: true })
     } catch (err) {
       console.error('complete_profile failed', err)
-      setSubmit({ status: profileSaveFailure(err) === 'nickname_reserved' ? 'nickname_reserved' : 'failed' })
+      const reason = profileSaveFailure(err)
+      setSubmit({ status: reason === 'nickname_reserved' || reason === 'service_not_open' ? reason : 'failed' })
     }
   }
 
@@ -135,9 +137,11 @@ export function ProfileSetupPage() {
       ? PHOTO_FAILED_MESSAGE
       : submit.status === 'nickname_reserved'
         ? NICKNAME_RESERVED_MESSAGE
-        : submit.status === 'failed'
-          ? SAVE_FAILURE_MESSAGE.failed
-          : null
+        : submit.status === 'service_not_open'
+          ? NOT_OPEN_MESSAGE
+          : submit.status === 'failed'
+            ? SAVE_FAILURE_MESSAGE.failed
+            : null
 
   return (
     <div className="pad stack">

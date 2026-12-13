@@ -36,7 +36,18 @@ import { fetchNotifyFallback, useNotifySheet, type NotifyFallback } from '../fea
 import { report, REPORT_REASONS, type ReportReason, type ReportResult } from '../features/tree/api'
 import { Avatar } from '../features/tree/Avatar'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
-import { dDayLabel, fetchAppConfig, formatKst, msUntilNextKstDay, nextPhaseChange, phaseAt, type Phase, type PhaseTimes } from '../lib/time'
+import { NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
+import {
+  dDayLabel,
+  fetchAppConfig,
+  formatKst,
+  isBeforeOpen,
+  msUntilNextKstDay,
+  nextPhaseChange,
+  phaseAt,
+  type Phase,
+  type PhaseTimes,
+} from '../lib/time'
 
 export type GroupHome = {
   group: Group
@@ -46,6 +57,8 @@ export type GroupHome = {
   boxes: Record<string, BoxLook[]>
   sentTo: string[]
   draw: Draw | null
+  // Before service_open_at a non-admin may look but not send gifts.
+  notOpen: boolean
   deadlineAt: Date
   openAt: Date
   notifyFallback: NotifyFallback
@@ -57,12 +70,13 @@ export type House = {
   owner: Member | null
   boxes: BoxLook[]
   sentBoxId: string | null
+  notOpen: boolean
   deadlineAt: Date
   openAt: Date
 }
 
 // Both loaders return null when I am not a member of the group.
-export async function loadGroupHome(groupId: string, me: string): Promise<GroupHome | null> {
+export async function loadGroupHome(groupId: string, me: string, isAdmin: boolean): Promise<GroupHome | null> {
   const [config, group, myGroups, sent, boxes, draw, notifyFallback] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
@@ -84,13 +98,14 @@ export async function loadGroupHome(groupId: string, me: string): Promise<GroupH
     boxes,
     sentTo: sentHouseIds(sent, groupId),
     draw,
+    notOpen: isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin),
     deadlineAt: config.deadlineAt,
     openAt: config.openAt,
     notifyFallback,
   }
 }
 
-async function loadHouse(groupId: string, userId: string, me: string): Promise<House | null> {
+async function loadHouse(groupId: string, userId: string, me: string, isAdmin: boolean): Promise<House | null> {
   const [config, group, sent] = await Promise.all([fetchAppConfig(), fetchGroup(groupId), fetchSentBoxes(me)])
   if (!group) return null
   const owner = group.members.find((m) => m.userId === userId) ?? null
@@ -99,6 +114,7 @@ async function loadHouse(groupId: string, userId: string, me: string): Promise<H
     owner,
     boxes: owner ? await fetchReceivedBoxes(groupId, userId) : [],
     sentBoxId: findMySentBox(sent, groupId, userId),
+    notOpen: isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin),
     deadlineAt: config.deadlineAt,
     openAt: config.openAt,
   }
@@ -106,10 +122,12 @@ async function loadHouse(groupId: string, userId: string, me: string): Promise<H
 
 export function GroupHomePage() {
   const { groupId = '' } = useParams()
-  const me = useAuth().profile?.id
+  const { profile, session } = useAuth()
+  const me = profile?.id
   if (!me) return null
+  const isAdmin = session?.user.app_metadata.role === 'admin'
   return (
-    <GroupLoader key={groupId} load={() => loadGroupHome(groupId, me)}>
+    <GroupLoader key={groupId} load={() => loadGroupHome(groupId, me, isAdmin)}>
       {(home) => <GroupHomeView home={home} me={me} />}
     </GroupLoader>
   )
@@ -117,10 +135,12 @@ export function GroupHomePage() {
 
 export function HousePage() {
   const { groupId = '', userId = '' } = useParams()
-  const me = useAuth().profile?.id
+  const { profile, session } = useAuth()
+  const me = profile?.id
   if (!me) return null
+  const isAdmin = session?.user.app_metadata.role === 'admin'
   return (
-    <GroupLoader key={`${groupId}:${userId}`} load={() => loadHouse(groupId, userId, me)}>
+    <GroupLoader key={`${groupId}:${userId}`} load={() => loadHouse(groupId, userId, me, isAdmin)}>
       {(house) => <HouseView house={house} me={me} />}
     </GroupLoader>
   )
@@ -252,7 +272,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
             </svg>
           </h2>
           <div className="muted tnum" style={{ marginTop: 6 }}>
-            멤버 {group.members.length}명{phase === 'gifting' && !solo && ' · 집을 눌러 선물 상자를 놓아 보세요'}
+            멤버 {group.members.length}명{phase === 'gifting' && !solo && !home.notOpen && ' · 집을 눌러 선물 상자를 놓아 보세요'}
           </div>
         </div>
 
@@ -308,9 +328,15 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
         {phase === 'waiting' && <p {...CENTER_NOTE}>선물 놓기가 마감됐어요 · {formatKst(home.openAt)}에 함께 열어요</p>}
         {actions.map((a) =>
           a.kind === 'link' ? (
-            <Link key={a.to} to={a.to} className="btn primary w-full">
-              {a.label}
-            </Link>
+            home.notOpen ? (
+              <button key={a.to} type="button" disabled className="btn primary w-full">
+                {NOT_OPEN_MESSAGE}
+              </button>
+            ) : (
+              <Link key={a.to} to={a.to} className="btn primary w-full">
+                {a.label}
+              </Link>
+            )
           ) : (
             // In the empty state the invite button sits in the message instead.
             !solo && (
@@ -481,12 +507,17 @@ export function HouseView({ house, me }: { house: House; me: string }) {
           </div>
         )}
         {phase === 'waiting' && !mine && <p {...CENTER_NOTE}>선물 놓기가 마감됐어요</p>}
-        {action && (
-          <Link to={action.to} className={house.sentBoxId ? 'btn w-full' : 'btn primary w-full'}>
-            {action.label}
-          </Link>
-        )}
-        {!mine && <ProfileReport userId={owner.userId} />}
+        {action &&
+          (house.notOpen ? (
+            <button type="button" disabled className="btn primary w-full">
+              {NOT_OPEN_MESSAGE}
+            </button>
+          ) : (
+            <Link to={action.to} className={house.sentBoxId ? 'btn w-full' : 'btn primary w-full'}>
+              {action.label}
+            </Link>
+          ))}
+        {!mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}
       </div>
     </>
   )
@@ -500,7 +531,7 @@ const REPORT_NOTICE: Record<ReportResult, string> = {
 }
 
 // The reasons open under the button and a tap sends at once, as on the card view.
-function ProfileReport({ userId }: { userId: string }) {
+function ProfileReport({ userId, notOpen }: { userId: string; notOpen: boolean }) {
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -511,7 +542,7 @@ function ProfileReport({ userId }: { userId: string }) {
       toast(REPORT_NOTICE[await report('profile', userId, reason)])
     } catch (e) {
       console.error('report failed', e)
-      toast(SAVE_FAILURE_MESSAGE.failed)
+      toast(refusedBeforeOpen(e, notOpen) ? NOT_OPEN_MESSAGE : SAVE_FAILURE_MESSAGE.failed)
     } finally {
       setBusy(false)
     }
@@ -522,7 +553,7 @@ function ProfileReport({ userId }: { userId: string }) {
       <button
         type="button"
         onClick={() => setPicking(true)}
-        disabled={busy || picking}
+        disabled={notOpen || busy || picking}
         className="btn w-full"
         style={{ background: 'transparent', borderColor: 'transparent', color: 'var(--muted)' }}
       >
