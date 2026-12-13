@@ -105,7 +105,7 @@ isOneToOne: false
                   ]
                 },"gift_boxes": {
                   Row: {
-                    "box_color": string,"created_at": string,"group_id": string,"id": string,"kind": string,"opened_at": string | null,"recipient_id": string | null,"ribbon_color": string,"stickers": NonNullable<Json>,"faces": NonNullable<Json>,"size_w": number,"size_d": number,"size_h": number,"spot_x": number | null,"spot_y": number | null
+                    "box_color": string,"group_id": string,"id": string,"kind": string,"opened_at": string | null,"recipient_id": string | null,"ribbon_color": string,"stickers": NonNullable<Json>,"faces": NonNullable<Json>,"size_w": number,"size_d": number,"size_h": number,"spot_x": number | null,"spot_y": number | null
                   }
                   ComputedFields: never
                   Insert: {
