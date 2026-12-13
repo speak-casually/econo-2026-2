@@ -31,7 +31,6 @@ import { InviteSheet } from '../features/group/InviteSheet'
 import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
 import { ROOM, room, roomSpots, soloHouse, type Villager } from '../features/group/village'
 import { VillageMap } from '../features/group/VillageMap'
-import { CalendarButton } from '../features/notify/CalendarButton'
 import { fetchNotifyFallback, useNotifySheet, type NotifyFallback } from '../features/notify/notify'
 import { report, REPORT_REASONS, type ReportReason, type ReportResult } from '../features/tree/api'
 import { Avatar } from '../features/tree/Avatar'
@@ -84,7 +83,7 @@ export async function loadGroupHome(groupId: string, me: string, isAdmin: boolea
     fetchSentBoxes(me),
     fetchGroupBoxes(groupId),
     fetchDraw(groupId),
-    // The banner is a hint, so failing to read the channel leaves the calendar button and still loads the group.
+    // The banner is a hint, so failing to read the channel drops it and still loads the group.
     fetchNotifyFallback(me).catch((e): NotifyFallback => {
       console.error('notify fallback load failed', e)
       return null
@@ -235,7 +234,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const canInvite = actions.some((a) => a.kind === 'invite')
   const solo = group.members.length <= 1
   const [notifyFallback, setNotifyFallback] = useState(home.notifyFallback)
-  // A calendar event is no help once the boxes are open.
+  // The 12/25 notice is no help once the boxes are open.
   const fallback = phase === 'opened' ? null : notifyFallback
   const villagers = useMemo(
     (): Villager[] =>
@@ -283,8 +282,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
           </div>
         )}
 
-        {fallback === 'banner' && <NotifyBanner openAt={home.openAt} me={me} onChange={setNotifyFallback} />}
-        {phase !== 'opened' && fallback !== 'banner' && <CalendarButton openAt={home.openAt} />}
+        {fallback === 'banner' && <NotifyBanner me={me} onChange={setNotifyFallback} />}
 
         {solo ? (
           <div className="vsolo">
@@ -364,7 +362,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
 }
 
 // Someone who joined a group and saved nothing never met the sheet's save-time question; this button is their way in.
-function NotifyBanner({ openAt, me, onChange }: { openAt: Date; me: string; onChange(f: NotifyFallback): void }) {
+function NotifyBanner({ me, onChange }: { me: string; onChange(f: NotifyFallback): void }) {
   const openNotifySheet = useNotifySheet()
   async function pickChannel() {
     await openNotifySheet({ change: true })
@@ -378,8 +376,7 @@ function NotifyBanner({ openAt, me, onChange }: { openAt: Date; me: string; onCh
     <div className="notice warn" role="status">
       <Icon name="bell" />
       <div className="grow stack" style={{ gap: 8 }}>
-        <span>12/25 알림을 받을 곳이 없어요. 캘린더에 추가해 두세요</span>
-        <CalendarButton openAt={openAt} />
+        <span>12/25 알림을 받을 곳이 없어요</span>
         <button type="button" onClick={pickChannel} className="btn sm">
           알림 받을 곳 정하기
         </button>

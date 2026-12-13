@@ -5,7 +5,6 @@ import { signOut, useAuth, type Profile } from '../auth/auth'
 import { Icon } from '../design/Svg'
 import { Modal } from '../design/ui'
 import { fetchMyGroups, type MyGroup } from '../features/group/home'
-import { CalendarButton } from '../features/notify/CalendarButton'
 import {
   fetchNotifySettings,
   notifyRow,
@@ -101,7 +100,6 @@ function MyPageView({ profile, isAdmin, data }: { profile: Profile; isAdmin: boo
   const [leaving, setLeaving] = useState(false)
   const { card, groups } = data
   const notify = notifyRow(data.notify, data.phase)
-  const calendar = data.phase !== 'opened'
   const openAt = formatKst(data.openAt)
 
   async function logout() {
@@ -177,27 +175,22 @@ function MyPageView({ profile, isAdmin, data }: { profile: Profile; isAdmin: boo
         </Link>
       </section>
 
-      {(notify || calendar) && (
+      {notify && (
         <section className="panel">
           <h3>알림</h3>
-          <div className="stack">
-            {notify && (
-              <div className="row" style={{ alignItems: 'flex-start' }}>
-                <Icon name="bell" />
-                <div className="grow">
-                  <div style={{ overflowWrap: 'anywhere' }}>
-                    알림 받을 곳 · <span className={data.notify?.channel ? undefined : 'muted'}>{notify.value}</span>
-                  </div>
-                  <div className="muted small">{openAt} 선물이 열렸다고 알려드려요</div>
-                </div>
-                {notify.canChange && (
-                  <button type="button" className="btn sm" onClick={() => openNotifySheet({ change: true })}>
-                    변경
-                  </button>
-                )}
+          <div className="row" style={{ alignItems: 'flex-start' }}>
+            <Icon name="bell" />
+            <div className="grow">
+              <div style={{ overflowWrap: 'anywhere' }}>
+                알림 받을 곳 · <span className={data.notify?.channel ? undefined : 'muted'}>{notify.value}</span>
               </div>
+              <div className="muted small">{openAt} 선물이 열렸다고 알려드려요</div>
+            </div>
+            {notify.canChange && (
+              <button type="button" className="btn sm" onClick={() => openNotifySheet({ change: true })}>
+                변경
+              </button>
             )}
-            {calendar && <CalendarButton openAt={data.openAt} />}
           </div>
         </section>
       )}

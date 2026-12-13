@@ -27,7 +27,7 @@ vi.mock('../features/notify/notify', async (importOriginal) => ({
   },
 }))
 
-test('a failed notify channel load still loads the group, with no banner so the calendar button shows', async () => {
+test('a failed notify channel load still loads the group, with no banner', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const home = await loadGroupHome('g1', 'me', false)
   expect(home?.group).toEqual(group)
