@@ -80,7 +80,7 @@ const SCREENS = {
   s6x: { title: '초대', edge: true, cap: '⑥ 예외: 가득 참 · 마감', desc: '정원 30 초과 / 12/24 23:59 이후<br>공개 트리로 안내', body: `
     <div style="height:30px"></div>${img(110, 90)}
     <div class="t" style="font-weight:700;color:#111;margin-top:12px">[우리 동아리 크리스마스]</div>
-    <div class="notice" style="text-align:center;margin-top:14px">가득 찼어요 (30명)</div>
+    <div class="notice" style="text-align:center;margin-top:14px">가득 찼어요 (100명)</div>
     <div class="t9">또는 "참여가 마감됐어요"</div>
     <div class="btn2" style="margin-top:30px">공개 트리 보러 가기</div>` },
 

@@ -154,6 +154,7 @@ export type BoxLook = {
   openedAt: string | null
 }
 
+const BOX_PAGE = 1000
 const BOX_LOOK = 'id, box_color, ribbon_color, stickers, opened_at'
 
 const boxLook = (b: {
@@ -185,18 +186,23 @@ export async function fetchReceivedBoxes(groupId: string, recipientId: string): 
 }
 
 // Every box in the group that has a recipient and that I may see, by recipient, for the houses on the map.
+// Everyone can give to everyone, so a full group can hold thousands, and the server cuts an answer off at 1000 rows
+// without saying so: read on until a page comes back short.
 export async function fetchGroupBoxes(groupId: string): Promise<Record<string, BoxLook[]>> {
-  const { data, error } = await supabase
-    .from('gift_boxes')
-    .select(`recipient_id, ${BOX_LOOK}`)
-    .eq('group_id', groupId)
-    .not('recipient_id', 'is', null)
-    .order('id')
-  if (isInvalidUuid(error)) return {}
-  if (error) throw error
   const byHouse: Record<string, BoxLook[]> = {}
-  for (const b of data) if (b.recipient_id) (byHouse[b.recipient_id] ??= []).push(boxLook(b))
-  return byHouse
+  for (let from = 0; ; from += BOX_PAGE) {
+    const { data, error } = await supabase
+      .from('gift_boxes')
+      .select(`recipient_id, ${BOX_LOOK}`)
+      .eq('group_id', groupId)
+      .not('recipient_id', 'is', null)
+      .order('id')
+      .range(from, from + BOX_PAGE - 1)
+    if (isInvalidUuid(error)) return {}
+    if (error) throw error
+    for (const b of data) if (b.recipient_id) (byHouse[b.recipient_id] ??= []).push(boxLook(b))
+    if (data.length < BOX_PAGE) return byHouse
+  }
 }
 
 export async function fetchDraw(groupId: string): Promise<Draw | null> {

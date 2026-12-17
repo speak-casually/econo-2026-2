@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { GROUP_MEMBER_MAX } from './group'
 import { layout, ROOM, roomSpots, settle, villageMap, type Villager } from './village'
 
 const villager = (over: Partial<Villager> = {}): Villager => ({
@@ -10,8 +11,8 @@ const villager = (over: Partial<Villager> = {}): Villager => ({
   ...over,
 })
 
-test('every group size up to twice the 30-member limit gets a plot per house plus a lot, none overlapping', () => {
-  for (let n = 2; n <= 60; n++) {
+test('every group size up to the member limit gets a plot per house plus a lot, none overlapping', () => {
+  for (let n = 2; n <= GROUP_MEMBER_MAX; n++) {
     const { houses, lot, free } = layout(n)
     expect(houses).toHaveLength(n)
     const plots = [...houses, lot, ...free]
@@ -26,7 +27,7 @@ test('a house keeps its place around the plaza when the next one is built, on th
     const { houses, lot, cx, cy } = layout(n)
     return [...houses, lot].map((p) => [Math.round(p.x - cx), Math.round(p.y - cy)])
   }
-  for (let n = 2; n < 30; n++) expect(from(n + 1).slice(0, n + 1), `n=${n}`).toEqual(from(n))
+  for (let n = 2; n < GROUP_MEMBER_MAX; n++) expect(from(n + 1).slice(0, n + 1), `n=${n}`).toEqual(from(n))
 })
 
 const people = (n: number, me = 4) => Array.from({ length: n }, (_, i) => villager({ href: `/groups/g/members/${(i * 7919 + 13) % 9973}`, isMe: i === me }))
@@ -67,14 +68,17 @@ test('my house is tagged 내 집, a long nickname is cut, and user text is escap
   expect(svg).not.toContain('<b>')
 })
 
-test('a room with many boxes keeps every box inside the picture', () => {
-  const spots = roomSpots(29)
-  expect(spots.map((s) => s.k).sort((a, b) => a - b)).toEqual(Array.from({ length: 29 }, (_, k) => k))
-  for (const { x, y } of spots) {
-    expect(x).toBeGreaterThanOrEqual(0)
-    expect(x + ROOM.box).toBeLessThanOrEqual(ROOM.w)
-    expect(y).toBeGreaterThanOrEqual(0)
-    expect(y + ROOM.box).toBeLessThanOrEqual(ROOM.h)
+test('boxes stay inside the room, however many one house gets in a full group', () => {
+  // Everyone else's designated box and one manito box.
+  for (let n = 1; n <= GROUP_MEMBER_MAX; n++) {
+    const spots = roomSpots(n)
+    expect(spots.map((s) => s.k).sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, k) => k))
+    for (const { x, y, size } of spots) {
+      expect(x).toBeGreaterThanOrEqual(0)
+      expect(x + size).toBeLessThanOrEqual(ROOM.w)
+      expect(y, `n=${n}`).toBeGreaterThanOrEqual(80)
+      expect(y + size).toBeLessThanOrEqual(ROOM.h)
+    }
   }
 })
 

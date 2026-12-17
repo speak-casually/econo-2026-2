@@ -10,6 +10,7 @@ import { formatKst } from '../../lib/kst'
 import { countChars } from '../../lib/text'
 import type { GiftCandidate, Member } from '../group/home'
 import { Avatar } from '../tree/Avatar'
+import { matchNickname, SEARCH_FROM } from '../group/search'
 import { useNotifySheet, type NotifyPrompt } from '../notify/notify'
 import { CopyLetter } from '../tree/CopyLetter'
 import { deleteGift, giftFaceUrl, lookupYoutube, placeGift, removeGiftFace, updateGift, uploadGiftFace, uploadGiftPhoto } from './api'
@@ -214,6 +215,8 @@ export function GiftForm({
     ...(FEATURES.music ? (['music'] as const) : []),
   ]
   const candidates = mode.kind === 'new' ? mode.candidates : []
+  const [query, setQuery] = useState('')
+  const found = matchNickname(candidates, query, (c) => c.member.nickname)
   const recipient = mode.kind === 'entry' ? null : (mode.recipient ?? picked)
   const unpicked = mode.kind === 'new' && kind === 'designated' && !recipient
   const groupHome = mode.kind === 'entry' ? '' : `/groups/${mode.groupId}`
@@ -561,8 +564,24 @@ export function GiftForm({
                   </label>
                   {k === 'designated' && kind === 'designated' && candidates.length > 0 && (
                     <>
+                      {candidates.length >= SEARCH_FROM && (
+                        <input
+                          type="search"
+                          className="input"
+                          style={{ marginBottom: 10 }}
+                          placeholder="닉네임으로 찾기"
+                          aria-label="받는 사람 찾기"
+                          value={query}
+                          onChange={(e) => setQuery(e.target.value)}
+                        />
+                      )}
+                      {found.length === 0 && (
+                        <p className="muted small" style={{ margin: '0 0 10px' }}>
+                          그런 이름의 멤버가 없어요
+                        </p>
+                      )}
                       <div className="swatches" role="group" aria-label="받는 사람 고르기" style={{ padding: '0 0 10px' }}>
-                        {candidates.map(({ member, sent }) => (
+                        {found.map(({ member, sent }) => (
                           <button
                             key={member.userId}
                             type="button"

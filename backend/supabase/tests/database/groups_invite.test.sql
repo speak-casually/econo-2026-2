@@ -1,6 +1,6 @@
 -- BE-06 그룹 만들기·초대·참여
 begin;
-select plan(27);
+select plan(28);
 
 -- 준비: a 만든 사람, b 참여자, c 그룹 밖, e 관리자. 모두 프로필이 있다(멤버는 profiles를 가리킨다)
 insert into auth.users (id, email) values
@@ -14,13 +14,13 @@ insert into public.profiles (id, nickname) values
   ('00000000-0000-0000-0000-00000000000c', '씨'),
   ('00000000-0000-0000-0000-00000000000e', '관리자');
 
--- 정원 시험용 사용자 29명 (f01 ~ f29)
+-- 정원 시험용 사용자 99명 (f0001 ~ f0099)
 insert into auth.users (id, email)
 select ('00000000-0000-0000-0000-0000000f' || lpad(i::text, 4, '0'))::uuid, 'f' || i || '@test.local'
-  from generate_series(1, 29) i;
+  from generate_series(1, 99) i;
 insert into public.profiles (id, nickname)
 select ('00000000-0000-0000-0000-0000000f' || lpad(i::text, 4, '0'))::uuid, '멤버' || i
-  from generate_series(1, 29) i;
+  from generate_series(1, 99) i;
 
 -- 공개 전: 일반 사용자는 못 만들고 못 들어간다 -------------------------------------------
 update public.app_config set service_open_at = now() + interval '1 day';
@@ -85,15 +85,17 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
 select throws_ok(format($$ select public.join_group(%L) $$, current_setting('test.manito_code')), 'P0001', 'manito_box_required', 'all-manito join without box rejected');
 
--- 정원 30명 -----------------------------------------------------------------------------
--- 지금 2명(a, b). 28명을 더 넣어 30명을 만든다
+-- 정원 100명 ----------------------------------------------------------------------------
+-- 지금 2명(a, b). 97명을 더 넣어 99명을 만들고, 100번째는 들어오고 101번째는 막힌다
 reset role;
 insert into public.group_members (group_id, user_id)
 select current_setting('test.group_id')::uuid, ('00000000-0000-0000-0000-0000000f' || lpad(i::text, 4, '0'))::uuid
-  from generate_series(1, 28) i;
+  from generate_series(1, 97) i;
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000f0029","role":"authenticated"}', true);
-select throws_ok(format($$ select public.join_group(%L) $$, current_setting('test.group_code')), 'P0001', 'group_full', '31st member rejected');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000f0098","role":"authenticated"}', true);
+select is(public.join_group(current_setting('test.group_code'))::text, current_setting('test.group_id'), '100th member joins');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000f0099","role":"authenticated"}', true);
+select throws_ok(format($$ select public.join_group(%L) $$, current_setting('test.group_code')), 'P0001', 'group_full', '101st member rejected');
 -- 이미 멤버인 사람은 정원이 차도 에러 없이 들어온다(정원 검사보다 먼저)
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 select is(public.join_group(current_setting('test.group_code'))::text, current_setting('test.group_id'), 'existing member passes even when full');

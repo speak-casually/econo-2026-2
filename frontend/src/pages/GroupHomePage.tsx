@@ -27,7 +27,9 @@ import {
   type GroupSummary,
   type Member,
 } from '../features/group/home'
+import { GROUP_MEMBER_MAX } from '../features/group/group'
 import { InviteSheet } from '../features/group/InviteSheet'
+import { matchNickname, SEARCH_FROM } from '../features/group/search'
 import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
 import { ROOM, room, roomSpots, soloHouse, type Villager } from '../features/group/village'
 import { VillageMap } from '../features/group/VillageMap'
@@ -230,7 +232,9 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
     return () => clearTimeout(timer)
   }, [today])
   const dLabel = dDayLabel(today, home.openAt)
-  const actions = homeActions(phase, group.id, home.myManitoBoxId)
+  // A full group turns people away, so it stops asking for them.
+  const full = group.members.length >= GROUP_MEMBER_MAX
+  const actions = homeActions(phase, group.id, home.myManitoBoxId).filter((a) => !(full && a.kind === 'invite'))
   const canInvite = actions.some((a) => a.kind === 'invite')
   const solo = group.members.length <= 1
   const [notifyFallback, setNotifyFallback] = useState(home.notifyFallback)
@@ -409,6 +413,8 @@ function GroupSwitcher({ current, groups }: { current: string; groups: GroupSumm
 }
 
 function MemberSheet({ group, me, sentTo, onClose }: { group: Group; me: string; sentTo: string[]; onClose(): void }) {
+  const [query, setQuery] = useState('')
+  const found = matchNickname(group.members, query, (m) => m.nickname)
   return (
     <Sheet aria-label="멤버 목록" onClose={onClose}>
       <h2 className="hand">멤버 목록</h2>
@@ -418,7 +424,11 @@ function MemberSheet({ group, me, sentTo, onClose }: { group: Group; me: string;
           {SENT_LEGEND}
         </span>
       </div>
-      {group.members.map((m) => (
+      {group.members.length >= SEARCH_FROM && (
+        <input type="search" className="input" placeholder="닉네임으로 찾기" aria-label="멤버 찾기" value={query} onChange={(e) => setQuery(e.target.value)} />
+      )}
+      {found.length === 0 && <p {...CENTER_NOTE}>그런 이름의 멤버가 없어요</p>}
+      {found.map((m) => (
         <Link key={m.userId} to={houseHref(group.id, m.userId)} className="listrow">
           <div className="avatar" style={{ overflow: 'hidden' }}>
             <Avatar author={m} />
@@ -465,7 +475,7 @@ export function HouseView({ house, me }: { house: House; me: string }) {
         {house.boxes.length > 0 && (
           // One picture for the whole pile, so a screen reader does not count the boxes either.
           <div role="img" aria-label="트리 아래 놓인 선물 상자들">
-            {roomSpots(house.boxes.length).map(({ k, x, y }) => {
+            {roomSpots(house.boxes.length).map(({ k, x, y, size }) => {
               const b = house.boxes[k]
               return (
                 <div
@@ -474,7 +484,7 @@ export function HouseView({ house, me }: { house: House; me: string }) {
                     position: 'absolute',
                     left: `${(x / ROOM.w) * 100}%`,
                     top: `${(y / ROOM.h) * 100}%`,
-                    width: `${(ROOM.box / ROOM.w) * 100}%`,
+                    width: `${(size / ROOM.w) * 100}%`,
                   }}
                 >
                   <GiftBoxArt

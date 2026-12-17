@@ -301,7 +301,15 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .vmap { height: 440px; overflow: auto; scrollbar-width: none; cursor: grab; user-select: none; -webkit-user-select: none; background: #0f1a2c; }
 .vmap::-webkit-scrollbar { display: none; }
 .vmap.dragging { cursor: grabbing; }
-.vmap svg { display: block; }
+.vmap { display: grid; grid-template-columns: 100%; align-items: safe center; justify-items: safe center; }
+/* No transition: the reduced-motion rule gives everything a 1ms one, and the view is placed by the size at once. */
+.vmap svg { display: block; width: calc(var(--map-w) * var(--zoom)); height: auto; transition: none; }
+/* Zoomed out this far a name is a smudge. Mine stays, to say where I am. */
+.vmap.tiny .vtag:not(.me) { display: none; }
+.vzoom { position: absolute; top: 12px; right: 12px; display: grid; gap: 6px; }
+.vzoom .iconbtn { background: rgb(11 18 32 / .82); }
+.vzoom .iconbtn:hover:not(:disabled) { background: var(--card-2); }
+.vzoom .iconbtn:disabled { opacity: .45; }
 .vmap a, .vmap .vlot, .vmap .vtag { cursor: pointer; -webkit-user-drag: none; }
 .vmap a:focus-visible, .vmap .vlot:focus-visible { outline: 2px solid var(--accent); }
 .vhouse:hover > svg, .vhouse:focus-visible > svg { filter: brightness(1.15); }
@@ -601,9 +609,9 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .grouphome .villagecol { grid-area: 1 / 2 / 5 / 3; }
   .grouphome .vmapbox, .grouphome .vsolo { margin: 0; border: 1px solid var(--line-strong); border-radius: 28px; overflow: hidden; }
   .grouphome .vmap { height: calc(100vh - 236px); }
-  .grouphome .vmap svg { min-width: 100%; height: auto; }
-  /* From the third lane on, seen from a little further away: all 30 houses fit a 1440x900 window. */
-  .grouphome .vmap.far svg { width: calc(var(--map-w) * .84); }
+  .grouphome .vmap svg { width: calc(max(100%, var(--map-w)) * var(--zoom)); }
+  /* From the third ring on, seen from a little further away: all 30 houses fit a 1440x900 window. */
+  .grouphome .vmap.far svg { width: calc(max(100%, var(--map-w) * .84) * var(--zoom)); }
   /* In the corner, off the lowest houses. */
   .grouphome .vhint { left: auto; right: 14px; bottom: 14px; transform: none; }
   .grouphome .vsolo { align-content: center; min-height: calc(100vh - 160px); }

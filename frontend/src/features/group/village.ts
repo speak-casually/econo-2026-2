@@ -1,7 +1,8 @@
 import * as A from '../../design/art'
 
-// The group home map: a forest village around a plaza, one house per member. Lanes ring the plaza and fill from the
-// inside out, so a bigger group grows a lane at a time and stays close together. A place never moves when the group
+// The group home map: a forest village around a plaza, one house per member. Houses stand in rings around the plaza
+// that fill from the inside out, so a bigger group grows a ring at a time and stays close together. The rings are only
+// how the spots are found: nothing on the ground draws them, and each house stands a little off its ring. A place never moves when the group
 // grows: the spots are fixed, and only how many of them hold a house changes. A spot with no house yet holds
 // something to look at, which makes way for the next house.
 // A house shows at most two box drawings in front; how many gifts anyone got is never written anywhere.
@@ -25,8 +26,8 @@ export type Layout = {
   cx: number
   cy: number
   roads: Pt[][]
-  // The ring lanes in use, as ellipse radii around the plaza.
-  lanes: { rx: number; ry: number }[]
+  // How many rings are in use.
+  rings: number
   pond: { x: number; y: number; rx: number; ry: number }
   // One per house in member order.
   houses: Plot[]
@@ -70,7 +71,8 @@ const boxAt = (x: number, y: number): Box => [x - PLOT.hw, y - PLOT.up, x + PLOT
 function laneSpots(k: number, inner: Plot[], roads: Pt[]): Plot[] {
   const { rx, ry } = lane(k), spots: Plot[] = []
   for (let i = 0; i < 360; i++) {
-    const a = ((i + k * 47) / 360) * 6.283, x = fx(Math.cos(a) * rx), y = fx(LANE_Y + Math.sin(a) * ry), box = boxAt(x, y)
+    const a = ((i + k * 47) / 360) * 6.283, off = 1 + (A.rng(90 + k * 400 + i)() - 0.5) * (k ? 0.16 / (k + 1) : 0)
+    const x = fx(Math.cos(a) * rx * off), y = fx(LANE_Y + Math.sin(a) * ry * off), box = boxAt(x, y)
     if (hit(box, PLAZA) || hit(box, POND_BOX) || [...inner, ...spots].some((p) => hit(box, p.box))) continue
     if (roads.some(([u, v]) => u > box[0] + 2 && u < box[2] - 2 && v > box[1] + 8 && v < box[3] + 8)) continue
     spots.push({ x, y, box })
@@ -93,11 +95,14 @@ const lanesFor = (count: number): Plot[][] => {
   }
 }
 
+// How much forest the map shows around the clearing.
+export const FOREST = 150
+
 // Geometry for n houses and the empty lot beside them.
 export function layout(n: number): Layout {
   const used = lanesFor(n + 1), spots = used.flat()
-  const last = lane(used.length - 1), rx = last.rx + 104, ry = last.ry + 88, M = 150
-  const W = Math.round(2 * (rx + M)), H = Math.round(2 * (ry + M) + 30), cx = W / 2, cy = H / 2 + 10
+  const last = lane(used.length - 1), rx = last.rx + 104, ry = last.ry + 88
+  const W = Math.round(2 * (rx + FOREST)), H = Math.round(2 * (ry + FOREST) + 30), cx = W / 2, cy = H / 2 + 10
   const roads = [0, 1, 2].map((i) => road(i, Math.hypot(W, H) / 1.6))
   const at = (p: Plot): Plot => ({ x: p.x + cx, y: p.y + cy, box: [p.box[0] + cx, p.box[1] + cy, p.box[2] + cx, p.box[3] + cy] })
   const edge = (th: number) => 1 + 0.04 * Math.sin(5 * th + 1) + 0.03 * Math.sin(9 * th + 4)
@@ -130,7 +135,7 @@ export function layout(n: number): Layout {
   return {
     W, H, cx, cy, clearing, trees,
     roads: roads.map((c) => c.map(([x, y]): Pt => [x + cx, y + cy])),
-    lanes: used.map((_, k) => lane(k)),
+    rings: used.length,
     pond: { ...POND, x: POND.x + cx, y: POND.y + cy },
     houses: spots.slice(0, n).map(at),
     lot: at(spots[n]),
@@ -185,20 +190,18 @@ export function settle(ms: Villager[]): Villager[] {
 
 // Houses and name tags carry data-go (the house's address); the empty lot carries data-lot. The lot is drawn only
 // while people can still be invited.
-export function villageMap(ms: Villager[], lot: boolean): { svg: string; W: number; cx: number; cy: number; mine: { x: number; y: number } | null; lanes: number; stage: 1 | 2 } {
+export function villageMap(ms: Villager[], lot: boolean): { svg: string; W: number; cx: number; cy: number; mine: { x: number; y: number } | null; rings: number; stage: 1 | 2 } {
   const V = layout(ms.length)
   const roadD = V.roads.map((c) => `M${c.map((p) => `${fx(p[0])} ${fx(p[1])}`).join('L')}`).join('')
   const { pond: pd } = V
   const pz = { x: V.cx, y: V.cy }
-  const laneD = (attrs: string) => V.lanes.map((l) => `<ellipse cx="${fx(pz.x)}" cy="${fx(pz.y + LANE_Y + 14)}" rx="${l.rx}" ry="${l.ry}" ${attrs}/>`).join('')
   const ground = `<rect width="${V.W}" height="${V.H}" fill="#0f1a2c"/>
       <g filter="url(#crayon)"><path d="${V.clearing}" fill="#8696ae"/><path d="${V.clearing}" fill="#a4b3c8" transform="translate(${fx(V.cx * 0.12)} ${fx(V.cy * 0.12)}) scale(.88)" opacity=".7"/></g>
-      <g filter="url(#crayon)" fill="none">${laneD('stroke="#b4c1d3" stroke-width="18"')}${laneD('stroke="#d3dde9" stroke-width="9" opacity=".75"')}</g>
       <g filter="url(#crayon)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${roadD}" stroke="#c9d4e2" stroke-width="30"/><path d="${roadD}" stroke="#eef3f8" stroke-width="16" opacity=".85"/><path d="${roadD}" stroke="#a9b7ca" stroke-width="3" stroke-dasharray="1 11"/></g>
       <g filter="url(#crayon)"><path d="${blob(pd.x, pd.y, pd.rx + 7, pd.ry + 6, 2)}" fill="#e6edf5"/><path d="${blob(pd.x, pd.y, pd.rx, pd.ry, 2)}" fill="#2f5878"/>
         <path d="M${fx(pd.x - pd.rx * 0.5)} ${fx(pd.y - pd.ry * 0.2)}l${fx(pd.rx * 0.35)} ${fx(-pd.ry * 0.25)}M${fx(pd.x + pd.rx * 0.1)} ${fx(pd.y + pd.ry * 0.3)}l${fx(pd.rx * 0.3)} ${fx(-pd.ry * 0.2)}" stroke="#bcd6ea" stroke-width="3" stroke-linecap="round" opacity=".7"/></g>
       <ellipse cx="${fx(pz.x)}" cy="${fx(pz.y)}" rx="120" ry="80" fill="url(#glow)"/>
-      <g filter="url(#crayon)"><ellipse cx="${fx(pz.x)}" cy="${fx(pz.y + 4)}" rx="56" ry="36" fill="#cdd7e4" stroke="#8a9bb3" stroke-width="3" stroke-dasharray="7 6"/></g>`
+      <g filter="url(#crayon)"><ellipse cx="${fx(pz.x)}" cy="${fx(pz.y + 4)}" rx="56" ry="36" fill="#cdd7e4"/></g>`
   // A handful of drawn trees reused with <use>: hundreds of unique trees made the map svg about 2 MB.
   const kinds: Record<string, [number, number, number, number]> = { near: [3, 0.56, 3, 0.4], mid: [3, 0.56, 3, 0.4], shrub: [3, 0.6, 2, 0.45] }
   const defs = Object.entries(kinds)
@@ -276,7 +279,7 @@ export function villageMap(ms: Villager[], lot: boolean): { svg: string; W: numb
     cx: V.cx,
     cy: V.cy,
     mine: V.houses[homes.findIndex((m) => m.isMe)] ?? null,
-    lanes: V.lanes.length,
+    rings: V.rings,
     stage: V.stage,
   }
 }
@@ -284,30 +287,31 @@ export function villageMap(ms: Villager[], lot: boolean): { svg: string; W: numb
 // The member's own house, lit, for the empty state.
 export const soloHouse = (): string => A.house(5, ROOFS[0]).replace(MY_WALL, '$1#eadfc6')
 
-const ROOM_ROW = 4
+export const ROOM = { w: 390, h: 360 }
 
-export const ROOM = { w: 390, h: 360, box: 64 }
+// Rows of four full-size boxes fit under the tree up to 28 of them. A fuller house gets more and smaller boxes to a row.
+const roomRow = (n: number) => [4, 5, 6, 7].find((row) => n <= row * 7) ?? Math.max(8, Math.ceil(n / 13))
 
-// Where each of n boxes sits under the tree, as the top-left corner of a ROOM.box square in the room's own units.
+// Where each of n boxes sits under the tree, as the top-left corner and side of a square in the room's own units.
 // k is the box's place in the list given; the spots come back row first, so drawing them in order puts the front
 // row on top.
-// ponytail: rows of four stack up behind each other, so a house with dozens of boxes piles up over the tree;
-// scale the boxes down by row if real groups get there.
-export function roomSpots(n: number): { k: number; x: number; y: number }[] {
+export function roomSpots(n: number): { k: number; x: number; y: number; size: number }[] {
+  const perRow = roomRow(n), s = 4 / perRow, size = fx(64 * s)
   return Array.from({ length: n }, (_, k) => {
-    const row = Math.floor(k / ROOM_ROW)
-    const inRow = Math.min(ROOM_ROW, n - row * ROOM_ROW)
+    const row = Math.floor(k / perRow)
+    const inRow = Math.min(perRow, n - row * perRow)
     // Odd rows shift left: to the right a full row would leave the picture.
-    return { k, row, x: fx(220 + ((k % ROOM_ROW) - (inRow - 1) / 2) * 62 - (row % 2) * 31), y: 258 - row * 26 }
+    const mid = 252 + ((k % perRow) - (inRow - 1) / 2) * 62 * s - (row % 2) * 31 * s
+    return { k, row, x: fx(mid - size / 2), y: fx(322 - size - row * 26 * s), size }
   })
     .sort((a, b) => b.row - a.row)
-    .map(({ k, x, y }) => ({ k, x, y }))
+    .map(({ k, x, y, size }) => ({ k, x, y, size }))
 }
 
 // Inside a house: the window, the tree and the floor that n boxes stand on. The boxes themselves are drawn over it
 // at roomSpots, by the gift unit's GiftBoxArt. Nothing here counts the boxes.
 export function room(n: number): string {
-  const rows = Math.ceil(n / ROOM_ROW)
+  const rows = Math.ceil(((Math.ceil(n / roomRow(n)) || 0) * 4) / roomRow(n))
   return `<svg viewBox="0 0 ${ROOM.w} ${ROOM.h}">
     <rect x="40" y="40" width="120" height="120" rx="6" fill="#0d1628" stroke="#6b4a33" stroke-width="8"/>
     <g clip-path="inset(0)"><svg x="44" y="44" width="112" height="112" viewBox="0 0 112 112">${A.forest({ seed: 4, W: 112, G: 100, rows: [['far', 4, 50], ['mid', 3, 70]] })}<circle cx="86" cy="22" r="8" fill="#f6e7b8"/></svg></g>

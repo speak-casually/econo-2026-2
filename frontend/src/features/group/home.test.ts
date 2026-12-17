@@ -17,12 +17,32 @@ test('fetchSentBoxes skips a box whose outside RLS hides', async () => {
 test('fetchGroupBoxes groups the box outsides by the house they sit at', async () => {
   const row = (id: string, recipient_id: string) => ({ id, recipient_id, box_color: 'red', ribbon_color: 'gold', stickers: [], opened_at: null })
   const data = [row('1', 'a'), row('2', 'b'), row('3', 'a')]
-  const chain = { select: () => chain, eq: () => chain, not: () => chain, order: () => chain, then: (f: (v: unknown) => unknown) => f({ data, error: null }) }
+  const chain = { select: () => chain, eq: () => chain, not: () => chain, order: () => chain, range: () => chain, then: (f: (v: unknown) => unknown) => f({ data, error: null }) }
   vi.mocked(supabase.from).mockReturnValue(chain as never)
   const byHouse = await fetchGroupBoxes('g1')
   expect(Object.keys(byHouse)).toEqual(['a', 'b'])
   expect(byHouse.a.map((b) => b.id)).toEqual(['1', '3'])
   expect(byHouse.b[0]).toEqual({ id: '2', boxColor: 'red', ribbonColor: 'gold', stickers: [], face: null, openedAt: null })
+})
+
+test('fetchGroupBoxes reads past the 1000 rows the server gives at a time', async () => {
+  const all = Array.from({ length: 2300 }, (_, i) => ({ id: `${i}`, recipient_id: `u${i % 100}`, box_color: 'red', ribbon_color: 'gold', stickers: [], opened_at: null }))
+  let page: unknown[] = []
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
+    not: () => chain,
+    order: () => chain,
+    range: (from: number, to: number) => {
+      page = all.slice(from, Math.min(to + 1, from + 1000))
+      return chain
+    },
+    then: (f: (v: unknown) => unknown) => f({ data: page, error: null }),
+  }
+  vi.mocked(supabase.from).mockReturnValue(chain as never)
+  const byHouse = await fetchGroupBoxes('g1')
+  expect(Object.values(byHouse).flat()).toHaveLength(2300)
+  expect(byHouse.u99).toHaveLength(23)
 })
 
 test('fetchMyGroups counts the members of each of my groups', async () => {
