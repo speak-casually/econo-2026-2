@@ -691,70 +691,76 @@ export function GiftForm({
     ) : null
 
   return (
-    <div className="pad stack">
-      {mode.kind === 'entry' && step !== 'check' && entryNotice}
-      <ol className="gesteps" aria-label="꾸미기 단계">
-        {steps.steps.map((id, i) => (
-          <li key={id}>
-            <button
-              type="button"
-              aria-current={i === steps.at ? 'step' : undefined}
-              disabled={busy || !canGoTo(steps, i)}
-              className={i < steps.at ? 'done' : undefined}
-              onClick={() => move(goToStep(steps, i))}
-            >
-              <b className="tnum">{i + 1}</b>
-              <span>{STEP_LABEL[id]}</span>
+    <div className="pad stack deskwide giftedit">
+      <div className="deskcol">
+        {mode.kind === 'entry' && step !== 'check' && entryNotice}
+        <ol className="gesteps" aria-label="꾸미기 단계">
+          {steps.steps.map((id, i) => (
+            <li key={id}>
+              <button
+                type="button"
+                aria-current={i === steps.at ? 'step' : undefined}
+                disabled={busy || !canGoTo(steps, i)}
+                className={i < steps.at ? 'done' : undefined}
+                onClick={() => move(goToStep(steps, i))}
+              >
+                <b className="tnum">{i + 1}</b>
+                <span>{STEP_LABEL[id]}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="deskcol giftstage">
+        {step === 'deco' ? (
+          <GiftBoxStage
+            boxColor={draft.boxColor}
+            ribbonColor={draft.ribbonColor}
+            stickers={draft.stickers}
+            strokes={draft.strokes}
+            base={base}
+            deco={deco}
+            pen={pen}
+            size={250}
+            onStroke={(line) => sketch(drawStroke({ strokes: draft.strokes, redo }, line))}
+            onStickers={(stickers) => edit({ stickers })}
+          />
+        ) : step === 'inside' ? (
+          <PutBox
+            putting={putting}
+            tally={[
+              { label: '✉️ 편지', on: letterIn && !!draft.letter.trim() },
+              { label: draft.photos.length ? `📷 사진 ${draft.photos.length}` : '📷 사진', on: draft.photos.length > 0 },
+              { label: '💿 음반', on: !!draft.music },
+            ].filter((_, i) => tabs.includes((['letter', 'photo', 'music'] as const)[i]))}
+          >
+            {preview(150)}
+          </PutBox>
+        ) : (
+          preview(130)
+        )}
+      </div>
+      <div className="deskcol deskcard">
+        <h2 className="hand" style={{ fontSize: 24, margin: 0 }}>
+          {steps.at + 1}. {STEP_LABEL[step]}
+        </h2>
+        {body[step]()}
+        {following ? (
+          <div className="row">
+            {back}
+            <button type="button" className="btn primary block" disabled={busy || (step === 'to' && (manitoTaken || unpicked))} onClick={() => move(nextStep(steps))}>
+              다음 · {STEP_LABEL[following]}
             </button>
-          </li>
-        ))}
-      </ol>
-      {step === 'deco' ? (
-        <GiftBoxStage
-          boxColor={draft.boxColor}
-          ribbonColor={draft.ribbonColor}
-          stickers={draft.stickers}
-          strokes={draft.strokes}
-          base={base}
-          deco={deco}
-          pen={pen}
-          size={250}
-          onStroke={(line) => sketch(drawStroke({ strokes: draft.strokes, redo }, line))}
-          onStickers={(stickers) => edit({ stickers })}
-        />
-      ) : step === 'inside' ? (
-        <PutBox
-          putting={putting}
-          tally={[
-            { label: '✉️ 편지', on: letterIn && !!draft.letter.trim() },
-            { label: draft.photos.length ? `📷 사진 ${draft.photos.length}` : '📷 사진', on: draft.photos.length > 0 },
-            { label: '💿 음반', on: !!draft.music },
-          ].filter((_, i) => tabs.includes((['letter', 'photo', 'music'] as const)[i]))}
-        >
-          {preview(150)}
-        </PutBox>
-      ) : (
-        preview(130)
-      )}
-      <h2 className="hand" style={{ fontSize: 24, margin: 0 }}>
-        {steps.at + 1}. {STEP_LABEL[step]}
-      </h2>
-      {body[step]()}
-      {following ? (
-        <div className="row">
-          {back}
-          <button type="button" className="btn primary block" disabled={busy || (step === 'to' && (manitoTaken || unpicked))} onClick={() => move(nextStep(steps))}>
-            다음 · {STEP_LABEL[following]}
+          </div>
+        ) : (
+          back
+        )}
+        {mode.kind === 'entry' && steps.at > 0 && (
+          <button type="button" className="btn block" style={{ background: 'transparent', borderColor: 'transparent', color: 'var(--muted)' }} disabled={busy} onClick={mode.cancel}>
+            취소
           </button>
-        </div>
-      ) : (
-        back
-      )}
-      {mode.kind === 'entry' && steps.at > 0 && (
-        <button type="button" className="btn block" style={{ background: 'transparent', borderColor: 'transparent', color: 'var(--muted)' }} disabled={busy} onClick={mode.cancel}>
-          취소
-        </button>
-      )}
+        )}
+      </div>
       {confirmingDelete && (
         <Modal aria-label="선물 취소" onClose={() => setConfirmingDelete(false)}>
           <h2 className="hand">이 선물을 삭제할까요?</h2>

@@ -103,7 +103,7 @@ function AdminBoard() {
   ]
 
   return (
-    <div className="pad">
+    <div className="pad deskwide adminpage">
       <h2 className="hand" style={{ fontSize: 26, margin: '0 0 10px' }}>
         운영 현황
       </h2>

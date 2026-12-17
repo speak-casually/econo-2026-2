@@ -391,23 +391,22 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
   const inkless = pen.tool === 'eraser'
 
   return (
-    <div className="pad stack">
+    <div className="pad stack deskwide cardedit">
       <AppBarExtra>
         <button type="button" className="btn sm primary" onClick={() => setPreview('front')}>
           미리보기
         </button>
       </AppBarExtra>
 
-      <div className="seg" role="group" aria-label="면" style={{ width: '100%', maxWidth: 200, margin: '0 auto' }}>
-        {(['front', 'back'] as const).map((s) => (
-          <button key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}>
-            {s === 'front' ? '앞면' : '뒷면(편지)'}
-          </button>
-        ))}
-      </div>
-
-      {side === 'front' ? (
-        <>
+      <div className="deskcol">
+        <div className="seg" role="group" aria-label="면" style={{ width: '100%', maxWidth: 200, margin: '0 auto' }}>
+          {(['front', 'back'] as const).map((s) => (
+            <button key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}>
+              {s === 'front' ? '앞면' : '뒷면(편지)'}
+            </button>
+          ))}
+        </div>
+        {side === 'front' ? (
           <div ref={front} className={`edcanvas${mode === 'draw' ? ' drawing' : ''}`}>
             {base}
             <DrawCanvas
@@ -423,160 +422,166 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
               onEdit={(change) => edit({ stickers: change(draft.stickers) })}
             />
           </div>
-
-          <div ref={modes} className="seg" role="group" aria-label="꾸미기 방식">
-            {MODES.map((m) => (
-              <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => showMode(m.id)}>
-                {m.label}
-              </button>
-            ))}
+        ) : (
+          <div className="field">
+            <span>
+              <label htmlFor="letter">편지</label>
+              <span className={`count tnum${length > LETTER_MAX ? ' over' : ''}`}>
+                {length}/{LETTER_MAX}
+              </span>
+            </span>
+            <div className="paper">
+              <div className="to">Merry Christmas</div>
+              {/* No maxLength: it counts UTF-16 units and would cut emoji letters short; validateLetter enforces 300 code points. */}
+              <textarea
+                id="letter"
+                className="lines"
+                value={draft.letter}
+                onChange={(e) => edit({ letter: e.target.value })}
+                readOnly={busy}
+                aria-invalid={letterError || undefined}
+                aria-describedby={letterError ? 'card-error' : undefined}
+                rows={8}
+                placeholder="트리에 걸 편지를 써 주세요"
+              />
+              {nickname && <div className="from">from. {nickname}</div>}
+            </div>
           </div>
+        )}
+      </div>
 
-          {mode === 'template' && (
-            <div className="tpls">
-              {CARD_TEMPLATES.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className="tpl"
-                  aria-pressed={shownTemplate === t.id}
-                  disabled={busy}
-                  onClick={() => edit({ template: t.id, base: 'template' })}
-                >
-                  <span style={{ width: '100%', borderRadius: 8, overflow: 'hidden', display: 'block' }}>
-                    <Art html={motif(t.id, t.accent, 4)} viewBox="0 20 120 100" />
-                  </span>
-                  {t.label}
+      <div className="deskcol deskcard">
+        {side === 'front' && (
+          <>
+            <div ref={modes} className="seg" role="group" aria-label="꾸미기 방식">
+              {MODES.map((m) => (
+                <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => showMode(m.id)}>
+                  {m.label}
                 </button>
               ))}
             </div>
-          )}
 
-          {mode === 'draw' && (
-            <div className="drawbar">
-              <div className="row between">
-                <div className="seg tools" role="group" aria-label="도구">
-                  {TOOLS.map((t) => (
-                    <button key={t.id} type="button" aria-pressed={pen.tool === t.id} onClick={() => setPen({ ...pen, tool: t.id })}>
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="row" style={{ gap: 6 }}>
-                  <button type="button" className="iconbtn" aria-label="되돌리기" disabled={busy || !history.done.length} onClick={() => editHistory(undo)}>
-                    <Stroked d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
-                  </button>
-                  <button type="button" className="iconbtn" aria-label="다시 하기" disabled={busy || !history.undone.length} onClick={() => editHistory(redo)}>
-                    <Stroked d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />
-                  </button>
-                </div>
-              </div>
-              <div className={`palette${inkless ? ' dim' : ''}`} role="group" aria-label="색">
-                {PALETTE.map((p) => (
+            {mode === 'template' && (
+              <div className="tpls">
+                {CARD_TEMPLATES.map((t) => (
                   <button
-                    key={p.color}
+                    key={t.id}
                     type="button"
-                    className="dot"
-                    aria-pressed={pen.color === p.color}
-                    aria-label={p.label}
-                    title={p.label}
-                    style={{ '--c': p.color } as React.CSSProperties}
-                    onClick={() => setPen({ ...pen, color: p.color, tool: inkless ? 'crayon' : pen.tool })}
-                  />
-                ))}
-              </div>
-              <div className="row between">
-                <div className="sizes" role="group" aria-label="굵기">
-                  {PEN_SIZES.map((s) => (
-                    <button key={s.size} type="button" aria-pressed={pen.size === s.size} aria-label={s.label} onClick={() => setPen({ ...pen, size: s.size })}>
-                      <i style={{ width: s.dot, height: s.dot, background: inkless ? 'var(--ink-2)' : pen.color }} />
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  className="btn sm"
-                  disabled={busy || !strokes.length}
-                  onClick={() => {
-                    editHistory((h) => addStep(h, { clear: true }))
-                    toast('모두 지웠어요. 되돌리기로 살릴 수 있어요')
-                  }}
-                >
-                  모두 지우기
-                </button>
-              </div>
-              <div className="row" style={{ gap: 8 }}>
-                <span className="muted small" style={{ flex: 'none' }}>
-                  바탕
-                </span>
-                <div className="seg bases" role="group" aria-label="바탕">
-                  {(card?.drawingPath ? [{ id: 'saved' as const, label: '지금 그림' }, ...DRAW_BASES] : DRAW_BASES).map((b) => (
-                    <button key={b.id} type="button" aria-pressed={draft.base === b.id} disabled={busy} onClick={() => edit({ base: b.id })}>
-                      {b.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {mode === 'sticker' && (
-            <>
-              <div className="row between">
-                <span className="muted small">눌러서 붙이고, 끌어서 옮기고, 길게 누르면 떼어져요</span>
-                <span className={`count tnum${draft.stickers.length >= STICKER_MAX ? ' over' : ''}`} style={{ flex: 'none' }}>
-                  {draft.stickers.length} / {STICKER_MAX}
-                </span>
-              </div>
-              <div className="swatches">
-                {CARD_STICKERS.map((s) => (
-                  <button key={s.id} type="button" className="swatch" disabled={busy} onClick={() => stick(s.id)}>
-                    <Art html={stickerArt(s.id)} width={28} height={28} />
-                    {s.label}
+                    className="tpl"
+                    aria-pressed={shownTemplate === t.id}
+                    disabled={busy}
+                    onClick={() => edit({ template: t.id, base: 'template' })}
+                  >
+                    <span style={{ width: '100%', borderRadius: 8, overflow: 'hidden', display: 'block' }}>
+                      <Art html={motif(t.id, t.accent, 4)} viewBox="0 20 120 100" />
+                    </span>
+                    {t.label}
                   </button>
                 ))}
               </div>
-            </>
-          )}
-        </>
-      ) : (
-        <div className="field">
-          <span>
-            <label htmlFor="letter">편지</label>
-            <span className={`count tnum${length > LETTER_MAX ? ' over' : ''}`}>
-              {length}/{LETTER_MAX}
-            </span>
-          </span>
-          <div className="paper">
-            <div className="to">Merry Christmas</div>
-            {/* No maxLength: it counts UTF-16 units and would cut emoji letters short; validateLetter enforces 300 code points. */}
-            <textarea
-              id="letter"
-              className="lines"
-              value={draft.letter}
-              onChange={(e) => edit({ letter: e.target.value })}
-              readOnly={busy}
-              aria-invalid={letterError || undefined}
-              aria-describedby={letterError ? 'card-error' : undefined}
-              rows={8}
-              placeholder="트리에 걸 편지를 써 주세요"
-            />
-            {nickname && <div className="from">from. {nickname}</div>}
+            )}
+
+            {mode === 'draw' && (
+              <div className="drawbar">
+                <div className="row between">
+                  <div className="seg tools" role="group" aria-label="도구">
+                    {TOOLS.map((t) => (
+                      <button key={t.id} type="button" aria-pressed={pen.tool === t.id} onClick={() => setPen({ ...pen, tool: t.id })}>
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="row" style={{ gap: 6 }}>
+                    <button type="button" className="iconbtn" aria-label="되돌리기" disabled={busy || !history.done.length} onClick={() => editHistory(undo)}>
+                      <Stroked d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+                    </button>
+                    <button type="button" className="iconbtn" aria-label="다시 하기" disabled={busy || !history.undone.length} onClick={() => editHistory(redo)}>
+                      <Stroked d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />
+                    </button>
+                  </div>
+                </div>
+                <div className={`palette${inkless ? ' dim' : ''}`} role="group" aria-label="색">
+                  {PALETTE.map((p) => (
+                    <button
+                      key={p.color}
+                      type="button"
+                      className="dot"
+                      aria-pressed={pen.color === p.color}
+                      aria-label={p.label}
+                      title={p.label}
+                      style={{ '--c': p.color } as React.CSSProperties}
+                      onClick={() => setPen({ ...pen, color: p.color, tool: inkless ? 'crayon' : pen.tool })}
+                    />
+                  ))}
+                </div>
+                <div className="row between">
+                  <div className="sizes" role="group" aria-label="굵기">
+                    {PEN_SIZES.map((s) => (
+                      <button key={s.size} type="button" aria-pressed={pen.size === s.size} aria-label={s.label} onClick={() => setPen({ ...pen, size: s.size })}>
+                        <i style={{ width: s.dot, height: s.dot, background: inkless ? 'var(--ink-2)' : pen.color }} />
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    disabled={busy || !strokes.length}
+                    onClick={() => {
+                      editHistory((h) => addStep(h, { clear: true }))
+                      toast('모두 지웠어요. 되돌리기로 살릴 수 있어요')
+                    }}
+                  >
+                    모두 지우기
+                  </button>
+                </div>
+                <div className="row" style={{ gap: 8 }}>
+                  <span className="muted small" style={{ flex: 'none' }}>
+                    바탕
+                  </span>
+                  <div className="seg bases" role="group" aria-label="바탕">
+                    {(card?.drawingPath ? [{ id: 'saved' as const, label: '지금 그림' }, ...DRAW_BASES] : DRAW_BASES).map((b) => (
+                      <button key={b.id} type="button" aria-pressed={draft.base === b.id} disabled={busy} onClick={() => edit({ base: b.id })}>
+                        {b.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {mode === 'sticker' && (
+              <>
+                <div className="row between">
+                  <span className="muted small">눌러서 붙이고, 끌어서 옮기고, 길게 누르면 떼어져요</span>
+                  <span className={`count tnum${draft.stickers.length >= STICKER_MAX ? ' over' : ''}`} style={{ flex: 'none' }}>
+                    {draft.stickers.length} / {STICKER_MAX}
+                  </span>
+                </div>
+                <div className="swatches">
+                  {CARD_STICKERS.map((s) => (
+                    <button key={s.id} type="button" className="swatch" disabled={busy} onClick={() => stick(s.id)}>
+                      <Art html={stickerArt(s.id)} width={28} height={28} />
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </>
+        )}
+
+        {message && (
+          <div className="notice warn" role="alert" id="card-error">
+            <Icon name="info" />
+            <span>{message}</span>
           </div>
-        </div>
-      )}
+        )}
 
-      {message && (
-        <div className="notice warn" role="alert" id="card-error">
-          <Icon name="info" />
-          <span>{message}</span>
-        </div>
-      )}
-
-      <button type="button" className="btn primary block" onClick={save} disabled={busy}>
-        {submit.status === 'saving' ? '저장 중…' : card ? '수정하기' : '트리에 걸기'}
-      </button>
-      {remove}
+        <button type="button" className="btn primary block" onClick={save} disabled={busy}>
+          {submit.status === 'saving' ? '저장 중…' : card ? '수정하기' : '트리에 걸기'}
+        </button>
+        {remove}
+      </div>
 
       {preview !== 'closed' && (
         <Modal aria-labelledby="preview-title" onClose={() => setPreview('closed')}>

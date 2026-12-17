@@ -15,8 +15,11 @@ export function VillageMap({ name, villagers, onInvite }: { name: string; villag
 
   useLayoutEffect(() => {
     const el = box.current!
-    el.scrollLeft = map.cx - el.clientWidth / 2
-    el.scrollTop = map.cy - el.clientHeight / 2 + 30
+    // A desktop stretches a small village to fill the box, so the map's own units are scaled.
+    const svg = el.querySelector('svg')!
+    const k = svg.clientWidth / svg.viewBox.baseVal.width || 1
+    el.scrollLeft = map.cx * k - el.clientWidth / 2
+    el.scrollTop = map.cy * k - el.clientHeight / 2 + 30
   }, [map])
 
   // Touch pans the scroller natively; this is the mouse.

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { forest, gift, treeFine } from '../../design/art'
 import { Art } from '../../design/Svg'
@@ -22,7 +23,8 @@ const SCENE = (() => {
     .map(([b, r, x, y, s], k) => `<g transform="translate(${x - s / 2} ${y - s * 0.85})">${gift(b, r, s, k + 3).replace('<svg ', '<svg overflow="visible" ')}</g>`)
     .join('')
   const drift = `<path d="M0 492Q60 470 130 486T260 480T390 488V560H0Z" fill="#dfe7f1" filter="url(#crayon)"/><path d="M0 506Q90 494 200 504T390 500" stroke="#c6d2e1" stroke-width="3" fill="none" filter="url(#crayon)"/>`
-  return `${trees}${glow}${main}${star}${drift}${gifts}`
+  // .ground is hidden where the tree stands in the page scene, which has its own forest and snow.
+  return `<g class="ground">${trees}</g>${glow}${main}${star}<g class="ground">${drift}</g>${gifts}`
 })()
 
 const TONES = ['#2E6F5E', '#7A2E46', '#233D5A', '#C88D32', '#5a4a7a', '#8c3b4a']
@@ -33,7 +35,19 @@ const HALO = [
   { r: 21, opacity: 1 },
 ] as const
 
-function Ornament({ card, slot, index, mine }: { card: TreeCard; slot: TreeSlot; index: number; mine: boolean }) {
+function Ornament({
+  card,
+  slot,
+  index,
+  mine,
+  onPoint,
+}: {
+  card: TreeCard
+  slot: TreeSlot
+  index: number
+  mine: boolean
+  onPoint: (index: number | null) => void
+}) {
   const sparkle = sparkleLevel(card.likeCount)
   const halo = HALO[sparkle]
   return (
@@ -41,6 +55,10 @@ function Ornament({ card, slot, index, mine }: { card: TreeCard; slot: TreeSlot;
       to={`/cards/${card.id}`}
       className="slot"
       data-sparkle={sparkle}
+      onMouseEnter={() => onPoint(index)}
+      onMouseLeave={() => onPoint(null)}
+      onFocus={() => onPoint(index)}
+      onBlur={() => onPoint(null)}
       aria-label={`${card.author.nickname}의 카드, 좋아요 ${card.likeCount}${mine ? ', 내 카드' : ''}`}
     >
       <g transform={`translate(${slot.x.toFixed(1)} ${slot.y.toFixed(1)})`}>
@@ -114,15 +132,18 @@ export function TreeScene({
   onEmpty: (() => void) | null
 }) {
   const hung = cards?.length ?? 0
+  const hungCards = cards && hangCards(cards)
+  const [pointed, setPointed] = useState<number | null>(null)
+  const pointedCard = pointed === null ? null : hungCards?.[pointed]
   const label = !cards ? '공개 트리' : hung === 0 ? '공개 트리, 아직 걸린 카드 없음' : `공개 트리, ${TREE_SLOTS.length}칸 중 ${hung}칸에 카드${count !== null && count > hung ? `, 전체 ${count}장` : ''}`
   return (
     <svg className="treesvg" viewBox={`0 0 ${TREE_VIEW.w} ${TREE_VIEW.h}`} role="group" aria-label={label}>
       <Art html={SCENE} />
       {hung > 0 && (
         <g>
-          {hangCards(cards!).map((card, i) =>
+          {hungCards!.map((card, i) =>
             card ? (
-              <Ornament key={card.id} card={card} slot={TREE_SLOTS[i]} index={i} mine={card.id === myCardId} />
+              <Ornament key={card.id} card={card} slot={TREE_SLOTS[i]} index={i} mine={card.id === myCardId} onPoint={setPointed} />
             ) : onEmpty ? (
               <g
                 key={i}
@@ -149,6 +170,12 @@ export function TreeScene({
             ),
           )}
         </g>
+      )}
+      {/* Whose card the pointer is on, over every ornament. The link's aria-label says it to screen readers. */}
+      {pointed !== null && pointedCard && (
+        <text className="nametip" x={TREE_SLOTS[pointed].x} y={TREE_SLOTS[pointed].y - 15} aria-hidden="true">
+          {pointedCard.author.nickname}
+        </text>
       )}
     </svg>
   )

@@ -38,6 +38,7 @@ export function SceneHeader({ height, children }: { height: number; children: Re
         <Art html={trees} />
       </svg>
       <div
+        className="herotext"
         style={{
           position: 'absolute',
           left: 0,
@@ -78,7 +79,7 @@ export function StopView({ title, text, icon = 'lock', children }: { title: stri
 
 export function NotFound() {
   return (
-    <>
+    <div className="desk deskstand">
       <SceneHeader height={360}>
         <div className="hand" style={{ fontSize: 72, lineHeight: 1, color: 'var(--snow)', textShadow: HERO_SHADOW }}>
           404
@@ -95,7 +96,7 @@ export function NotFound() {
           홈으로
         </Link>
       </div>
-    </>
+    </div>
   )
 }
 

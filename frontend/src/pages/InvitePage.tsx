@@ -228,7 +228,7 @@ function InviteCard({
   )
 
   return (
-    <>
+    <div className="desk deskstand">
       <section className="treehero" style={{ height: HERO_H }}>
         <Snow density={1.1} />
         <svg
@@ -241,7 +241,7 @@ function InviteCard({
           <Art html={HERO_FOREST} />
         </svg>
         <div
-          className="pen"
+          className="herotext pen"
           style={{ position: 'absolute', left: 0, right: 0, top: 30, zIndex: 3, textAlign: 'center', fontSize: 28, color: 'var(--accent)', textShadow: '0 2px 14px rgb(5 9 18 / .9)' }}
         >
           초대장이 도착했어요
@@ -305,6 +305,6 @@ function InviteCard({
           )}
         </div>
       </div>
-    </>
+    </div>
   )
 }

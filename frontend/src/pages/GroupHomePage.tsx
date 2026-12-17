@@ -257,100 +257,108 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
           </svg>
         </Link>
       </AppBarExtra>
-      <div className="pad stack gh">
-        <GroupSwitcher current={group.id} groups={home.myGroups} />
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <span className="chip gold tnum">{[dLabel, `${formatKst(home.openAt)} 개봉`].filter(Boolean).join(' · ')}</span>
-          {group.allManito && <span className="chip">모두 마니또</span>}
-        </div>
-        <div>
-          <h2 className="ghtitle hand">
-            {group.name}
-            <svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M3 8 C 40 3, 70 11, 105 6 S 170 3, 197 7" filter="url(#crayon)" />
-            </svg>
-          </h2>
-          <div className="muted tnum" style={{ marginTop: 6 }}>
-            멤버 {group.members.length}명{phase === 'gifting' && !solo && !home.notOpen && ' · 집을 눌러 선물 상자를 놓아 보세요'}
-          </div>
-        </div>
-
-        {isUndelivered(home.draw, home.myManitoBoxId) && (
-          <div className="notice warn" role="status">
-            <Icon name="info" />
-            <span>받을 사람이 없어 전달되지 않았어요</span>
-          </div>
-        )}
-
-        {fallback === 'banner' && <NotifyBanner me={me} onChange={setNotifyFallback} />}
-
-        {solo ? (
-          <div className="vsolo">
-            <div className="vsolo-house">
-              <Art html={soloHouse()} />
+      <div className="desk deskwide grouphome">
+        <div className="pad stack gh">
+          <div className="deskcol">
+            <GroupSwitcher current={group.id} groups={home.myGroups} />
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <span className="chip gold tnum">{[dLabel, `${formatKst(home.openAt)} 개봉`].filter(Boolean).join(' · ')}</span>
+              {group.allManito && <span className="chip">모두 마니또</span>}
             </div>
-            <div className="pen" style={{ fontSize: 22, lineHeight: 1.3 }}>
-              {!canInvite ? (
-                '아무도 참여하지 않아 주고받은 선물이 없어요'
-              ) : group.allManito ? (
-                '친구를 초대해야 내 마니또 선물이 전달돼요'
+            <div>
+              <h2 className="ghtitle hand">
+                {group.name}
+                <svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M3 8 C 40 3, 70 11, 105 6 S 170 3, 197 7" filter="url(#crayon)" />
+                </svg>
+              </h2>
+              <div className="muted tnum" style={{ marginTop: 6 }}>
+                멤버 {group.members.length}명{phase === 'gifting' && !solo && !home.notOpen && ' · 집을 눌러 선물 상자를 놓아 보세요'}
+              </div>
+            </div>
+
+            {isUndelivered(home.draw, home.myManitoBoxId) && (
+              <div className="notice warn" role="status">
+                <Icon name="info" />
+                <span>받을 사람이 없어 전달되지 않았어요</span>
+              </div>
+            )}
+
+            {fallback === 'banner' && <NotifyBanner me={me} onChange={setNotifyFallback} />}
+
+          </div>
+          <div className="deskcol villagecol">
+            {solo ? (
+              <div className="vsolo">
+                <div className="vsolo-house">
+                  <Art html={soloHouse()} />
+                </div>
+                <div className="pen" style={{ fontSize: 22, lineHeight: 1.3 }}>
+                  {!canInvite ? (
+                    '아무도 참여하지 않아 주고받은 선물이 없어요'
+                  ) : group.allManito ? (
+                    '친구를 초대해야 내 마니또 선물이 전달돼요'
+                  ) : (
+                    <>
+                      아직 아무도 없어요.
+                      <br />
+                      친구를 초대해야 선물을 주고받을 수 있어요
+                    </>
+                  )}
+                </div>
+                {canInvite && (
+                  <button type="button" onClick={() => setSheet('invite')} className="btn primary">
+                    초대하기
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="legend">
+                  <span>
+                    <i style={{ background: 'var(--accent)' }} />
+                    {SENT_LEGEND}
+                  </span>
+                </div>
+                <VillageMap name={group.name} villagers={villagers} onInvite={canInvite ? () => setSheet('invite') : null} />
+                <p {...CENTER_NOTE} style={{ ...CENTER_NOTE.style, marginTop: -4 }}>
+                  집 앞 상자는 겉모습만 보여요
+                </p>
+              </>
+            )}
+
+          </div>
+          <div className="deskcol">
+            {phase === 'waiting' && <p {...CENTER_NOTE}>선물 놓기가 마감됐어요 · {formatKst(home.openAt)}에 함께 열어요</p>}
+            {actions.map((a) =>
+              a.kind === 'link' ? (
+                home.notOpen ? (
+                  <button key={a.to} type="button" disabled className="btn primary w-full">
+                    {NOT_OPEN_MESSAGE}
+                  </button>
+                ) : (
+                  <Link key={a.to} to={a.to} className="btn primary w-full">
+                    {a.label}
+                  </Link>
+                )
               ) : (
-                <>
-                  아직 아무도 없어요.
-                  <br />
-                  친구를 초대해야 선물을 주고받을 수 있어요
-                </>
-              )}
-            </div>
-            {canInvite && (
-              <button type="button" onClick={() => setSheet('invite')} className="btn primary">
-                초대하기
-              </button>
+                // In the empty state the invite button sits in the message instead.
+                !solo && (
+                  <button key="invite" type="button" onClick={() => setSheet('invite')} className="btn w-full">
+                    초대하기
+                  </button>
+                )
+              ),
             )}
           </div>
-        ) : (
-          <>
-            <div className="legend">
-              <span>
-                <i style={{ background: 'var(--accent)' }} />
-                {SENT_LEGEND}
-              </span>
-            </div>
-            <VillageMap name={group.name} villagers={villagers} onInvite={canInvite ? () => setSheet('invite') : null} />
-            <p {...CENTER_NOTE} style={{ ...CENTER_NOTE.style, marginTop: -4 }}>
-              집 앞 상자는 겉모습만 보여요
-            </p>
-          </>
-        )}
-
-        {phase === 'waiting' && <p {...CENTER_NOTE}>선물 놓기가 마감됐어요 · {formatKst(home.openAt)}에 함께 열어요</p>}
-        {actions.map((a) =>
-          a.kind === 'link' ? (
-            home.notOpen ? (
-              <button key={a.to} type="button" disabled className="btn primary w-full">
-                {NOT_OPEN_MESSAGE}
-              </button>
-            ) : (
-              <Link key={a.to} to={a.to} className="btn primary w-full">
-                {a.label}
-              </Link>
-            )
-          ) : (
-            // In the empty state the invite button sits in the message instead.
-            !solo && (
-              <button key="invite" type="button" onClick={() => setSheet('invite')} className="btn w-full">
-                초대하기
-              </button>
-            )
-          ),
-        )}
-      </div>
-      {/* Always in reach: a house on a map that pans is hard to hit (FE-09). */}
-      <div className="ghdock">
-        <button type="button" onClick={() => setSheet('members')} className="btn w-full">
-          <Icon name="list" />
-          목록 보기
-        </button>
+        </div>
+        {/* Always in reach: a house on a map that pans is hard to hit (FE-09). */}
+        <div className="ghdock">
+          <button type="button" onClick={() => setSheet('members')} className="btn w-full">
+            <Icon name="list" />
+            목록 보기
+          </button>
+        </div>
       </div>
 
       {sheet === 'invite' && (
@@ -451,7 +459,7 @@ export function HouseView({ house, me }: { house: House; me: string }) {
 
   const action = houseAction(phase, group.id, owner.userId, me, house.sentBoxId)
   return (
-    <>
+    <div className="desk deskwide housepage">
       <div className="room">
         <Art html={room(house.boxes.length)} aria-hidden />
         {house.boxes.length > 0 && (
@@ -516,7 +524,7 @@ export function HouseView({ house, me }: { house: House; me: string }) {
           ))}
         {!mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}
       </div>
-    </>
+    </div>
   )
 }
 

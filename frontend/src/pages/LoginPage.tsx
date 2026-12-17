@@ -37,7 +37,7 @@ export function LoginPage() {
   }
 
   return (
-    <>
+    <div className="desk desksplit">
       <SceneHeader height={380}>
         <div className="hand" style={{ fontSize: 44, lineHeight: 1.05, color: 'var(--snow)', textShadow: '0 2px 18px rgb(0 0 0 / .6)' }}>
           Christmas Gift
@@ -79,7 +79,7 @@ export function LoginPage() {
         )}
         {import.meta.env.DEV && <DevEmailLogin />}
       </div>
-    </>
+    </div>
   )
 }
 
