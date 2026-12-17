@@ -29,13 +29,14 @@ test('a house keeps its place around the plaza when the next one is built, on th
   for (let n = 2; n < 30; n++) expect(from(n + 1).slice(0, n + 1), `n=${n}`).toEqual(from(n))
 })
 
-const people = (n: number) => Array.from({ length: n }, (_, i) => villager({ href: `/groups/g/members/${(i * 7919 + 13) % 9973}`, isMe: i === 4 }))
+const people = (n: number, me = 4) => Array.from({ length: n }, (_, i) => villager({ href: `/groups/g/members/${(i * 7919 + 13) % 9973}`, isMe: i === me }))
 
-test('my house is the one by the plaza, and the order members arrive in changes nothing', () => {
-  const ms = people(20)
-  expect(settle(ms)[0].isMe).toBe(true)
-  expect(settle(ms)).toHaveLength(20)
-  expect(settle([...ms].reverse()).map((m) => m.href)).toEqual(settle(ms).map((m) => m.href))
+test('every member sees the same village, whatever order the members come in', () => {
+  const homes = (ms: Villager[]) => settle(ms).map((m) => m.href)
+  const mine = homes(people(20, 0))
+  expect(new Set(mine).size).toBe(20)
+  for (let me = 1; me < 20; me++) expect(homes(people(20, me))).toEqual(mine)
+  expect(homes(people(20).reverse())).toEqual(mine)
 })
 
 test('a newcomer makes only a few houses move', () => {

@@ -170,22 +170,22 @@ const luck = (key: string, spot = 0): number => {
   return (h ^ (h >>> 13)) >>> 0
 }
 
-// Who lives on which spot, spot 0 being the closest to the plaza. Mine is always spot 0, so I see it first. The rest
-// are dealt from the outermost spot in, each to whoever has the most luck there: that depends only on who is in the
-// group, never on who joined when (which would name a manito sender, see fetchGroup), and a newcomer makes only a
-// few others move.
+// Who lives on which spot, spot 0 being the closest to the plaza. Every member sees the same village, so this looks
+// only at who is in the group: not at who is looking, and never at who joined when (in an all-manito group that names
+// the manito senders, see fetchGroup). Spots are dealt from the outermost in, each to whoever has the most luck there,
+// so a newcomer makes only a few others move.
 export function settle(ms: Villager[]): Villager[] {
-  const mine = ms.filter((m) => m.isMe), left = ms.filter((m) => !m.isMe), out: Villager[] = []
-  for (let spot = ms.length - 1; left.length; spot--) {
+  const left = [...ms], out: Villager[] = []
+  for (let spot = ms.length - 1; spot >= 0; spot--) {
     const next = left.reduce((a, b) => (luck(b.href, spot) > luck(a.href, spot) ? b : a))
     out.unshift(...left.splice(left.indexOf(next), 1))
   }
-  return [...mine, ...out]
+  return out
 }
 
 // Houses and name tags carry data-go (the house's address); the empty lot carries data-lot. The lot is drawn only
 // while people can still be invited.
-export function villageMap(ms: Villager[], lot: boolean): { svg: string; W: number; cx: number; cy: number; lanes: number; stage: 1 | 2 } {
+export function villageMap(ms: Villager[], lot: boolean): { svg: string; W: number; cx: number; cy: number; mine: { x: number; y: number } | null; lanes: number; stage: 1 | 2 } {
   const V = layout(ms.length)
   const roadD = V.roads.map((c) => `M${c.map((p) => `${fx(p[0])} ${fx(p[1])}`).join('L')}`).join('')
   const { pond: pd } = V
@@ -275,6 +275,7 @@ export function villageMap(ms: Villager[], lot: boolean): { svg: string; W: numb
     W: V.W,
     cx: V.cx,
     cy: V.cy,
+    mine: V.houses[homes.findIndex((m) => m.isMe)] ?? null,
     lanes: V.lanes.length,
     stage: V.stage,
   }

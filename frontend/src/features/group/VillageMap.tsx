@@ -18,9 +18,15 @@ export function VillageMap({ name, villagers, onInvite }: { name: string; villag
     // A desktop stretches a small village to fill the box and steps back from a big one, so the map's own units are scaled.
     const svg = el.querySelector('svg')!
     const k = svg.clientWidth / svg.viewBox.baseVal.width || 1
-    el.scrollLeft = map.cx * k - el.clientWidth / 2
+    const look = (x: number, y: number) => el.scrollTo(x * k - el.clientWidth / 2, y * k - el.clientHeight / 2)
     // The houses reach further above the plaza's foot than below it.
-    el.scrollTop = (map.cy - 28) * k - el.clientHeight / 2
+    look(map.cx, map.cy - 28)
+    // Everyone's village is the same, so my house can be out of sight at first: then the view starts at my house.
+    // On a phone the buttons cover the foot of the map.
+    if (!map.mine) return
+    const x = map.mine.x * k - el.scrollLeft, y = map.mine.y * k - el.scrollTop
+    const foot = el.clientHeight - (el.clientHeight < 500 ? 110 : 0)
+    if (x < 48 || x > el.clientWidth - 48 || y < 66 || y > foot - 32) look(map.mine.x, map.mine.y - 16)
   }, [map])
 
   // Touch pans the scroller natively; this is the mouse.
