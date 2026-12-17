@@ -602,6 +602,10 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .grouphome .vmapbox, .grouphome .vsolo { margin: 0; border: 1px solid var(--line-strong); border-radius: 28px; overflow: hidden; }
   .grouphome .vmap { height: calc(100vh - 236px); }
   .grouphome .vmap svg { min-width: 100%; height: auto; }
+  /* From the third lane on, seen from a little further away: all 30 houses fit a 1440x900 window. */
+  .grouphome .vmap.far svg { width: calc(var(--map-w) * .84); }
+  /* In the corner, off the lowest houses. */
+  .grouphome .vhint { left: auto; right: 14px; bottom: 14px; transform: none; }
   .grouphome .vsolo { align-content: center; min-height: calc(100vh - 160px); }
   .grouphome .vsolo-house { width: 240px; }
   .ghpills { flex-wrap: wrap; margin: 0; padding: 0; }

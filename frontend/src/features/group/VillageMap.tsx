@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Art } from '../../design/Svg'
 import { villageMap, type Villager } from './village'
@@ -15,11 +15,12 @@ export function VillageMap({ name, villagers, onInvite }: { name: string; villag
 
   useLayoutEffect(() => {
     const el = box.current!
-    // A desktop stretches a small village to fill the box, so the map's own units are scaled.
+    // A desktop stretches a small village to fill the box and steps back from a big one, so the map's own units are scaled.
     const svg = el.querySelector('svg')!
     const k = svg.clientWidth / svg.viewBox.baseVal.width || 1
     el.scrollLeft = map.cx * k - el.clientWidth / 2
-    el.scrollTop = map.cy * k - el.clientHeight / 2 + 30
+    // The houses reach further above the plaza's foot than below it.
+    el.scrollTop = (map.cy - 28) * k - el.clientHeight / 2
   }, [map])
 
   // Touch pans the scroller natively; this is the mouse.
@@ -72,7 +73,8 @@ export function VillageMap({ name, villagers, onInvite }: { name: string; villag
     <div className="vmapbox">
       <div
         ref={box}
-        className="vmap"
+        className={map.lanes > 2 ? 'vmap far' : 'vmap'}
+        style={{ '--map-w': `${map.W}px` } as CSSProperties}
         tabIndex={0}
         role="region"
         aria-label={`${name} 숲속 마을 지도, 끌거나 스크롤해서 둘러보기`}
