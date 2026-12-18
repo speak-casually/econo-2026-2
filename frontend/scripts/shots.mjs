@@ -104,7 +104,7 @@ function prototypePage() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Christmas Gift For You · 눈 내리는 저녁</title>
+<title>Eveday · 눈 내리는 저녁</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="${url('styles.css')}">
 </head>
