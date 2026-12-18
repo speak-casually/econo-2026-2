@@ -469,7 +469,7 @@ function ShareSheet({ cardId, onClose }: { cardId: string; onClose(): void }) {
   function shareMore() {
     if (!navigator.share) return copy()
     // Closing the system share sheet rejects with AbortError, which needs no fallback.
-    navigator.share({ title: 'Christmas Gift For You', text: '공개 트리에 건 내 카드예요', url }).catch((e: unknown) => {
+    navigator.share({ title: 'Eveday', text: '공개 트리에 건 내 카드예요', url }).catch((e: unknown) => {
       if (!(e instanceof DOMException && e.name === 'AbortError')) copy()
     })
   }

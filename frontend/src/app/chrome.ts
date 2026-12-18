@@ -10,7 +10,7 @@ export type Chrome = { title: string; back?: string; tab: Tab | null; wide?: boo
 
 // The app bar and tab bar of every route in App.tsx, keyed by its path. '*' is the 404 screen.
 export const CHROME = {
-  '/': { title: 'Christmas Gift For You', tab: 'home' },
+  '/': { title: 'Eveday', tab: 'home' },
   '/login': { title: '로그인', tab: null },
   '/auth/callback': { title: '', tab: null },
   '/auth/kakao-consent': { title: '', tab: null },

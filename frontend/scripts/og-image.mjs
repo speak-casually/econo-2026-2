@@ -48,7 +48,7 @@ const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
   h1 { margin: 0; font: 700 84px/1.02 'Gaegu', cursive; letter-spacing: -.01em; }
   p { margin: 22px 0 0; font: 400 46px/1.2 'Nanum Pen Script', cursive; color: #f2c46d; }
 </style></head><body>${defs}${scene}
-<div class="title"><h1>Christmas Gift<br>For You</h1><p>12/25 12:25, 함께 여는 크리스마스 선물</p></div>
+<div class="title"><h1>Eveday</h1><p>12/25 12:25, 함께 여는 크리스마스 선물</p></div>
 </body></html>`
 
 async function loadPlaywright() {

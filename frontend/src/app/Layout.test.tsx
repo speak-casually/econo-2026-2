@@ -26,7 +26,7 @@ const headings = (path: string) => {
 
 test("the app bar title is the screen's h1", () => {
   expect(headings('/cards')).toEqual(['전체 카드'])
-  expect(headings('/')).toEqual(['Christmas Gift For You'])
+  expect(headings('/')).toEqual(['Eveday'])
 })
 
 test('a screen with no bar title gets no empty h1 from the bar, so its own h1 is the only one', () => {

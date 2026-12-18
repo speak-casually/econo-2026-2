@@ -22,7 +22,7 @@
 - 개봉 시각 이후: "🎁 선물이 열렸어요! · 열어보기"(다른 멤버가 있는 그룹이 있을 때).
 
 **링크 미리보기**
-- `index.html`에 고정 OG 태그: `og:title` "Christmas Gift For You", `og:description` "12/25 12:25, 함께 여는 크리스마스 선물", `og:image` 1200×630(디자이너 제공). SPA라 초대 링크마다 다른 미리보기는 만들지 않는다.
+- `index.html`에 고정 OG 태그: `og:title` "Eveday", `og:description` "12/25 12:25, 함께 여는 크리스마스 선물", `og:image` 1200×630(디자이너 제공). SPA라 초대 링크마다 다른 미리보기는 만들지 않는다.
 
 ## 만드는 것
 
