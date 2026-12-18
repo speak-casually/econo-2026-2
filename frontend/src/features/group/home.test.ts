@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { fetchGroupBoxes, fetchMyGroups, fetchSentBoxes, findMySentBox, giftCandidates, homeActions, houseAction, isUndelivered, myGroupsTarget, sentHouseIds, sentToMembers, type SentBox } from './home'
+import { fetchGroupBoxes, fetchMyGroups, fetchSentBoxes, findMySentBox, giftCandidates, homeActions, houseAction, isUndelivered, myGroupsTarget, openBoxHref, sentHouseIds, sentToMembers, type SentBox } from './home'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
 
@@ -133,4 +133,8 @@ test('내 그룹 goes to login, group create, the only group, or the my page', (
   expect(myGroupsTarget([])).toBe('/groups/new')
   expect(myGroupsTarget([{ id: 'g1', name: 'A' }])).toBe('/groups/g1')
   expect(myGroupsTarget([{ id: 'g1', name: 'A' }, { id: 'g2', name: 'B' }])).toBe('/me')
+})
+
+test('openBoxHref starts the open page on that box', () => {
+  expect(openBoxHref('g1', 'b 1')).toBe('/groups/g1/open?box=b%201')
 })

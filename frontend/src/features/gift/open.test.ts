@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { boxButtonName, carolOnPlayerState, countdownParts, openFailure, openTitle, replyFailureMessage, reportSettled, validateReply } from './open'
+import { boxButtonName, carolOnPlayerState, countdownParts, openFailure, openTitle, replyFailureMessage, reportSettled, startingBox, validateReply } from './open'
 
 test('openTitle reveals a manito sender and names a designated one', () => {
   expect(openTitle('manito', '서준')).toBe('🎁 마니또는 서준님이었어요')
@@ -58,4 +58,16 @@ test('a received box is named by the word under it first, then what only a scree
   expect(name('manito', '서준', 1, false)).toEqual(['마니또', '마니또 선물 1'])
   expect(name('designated', '민지', 2, true)).toEqual(['민지', '민지님의 선물 2, 열어 봄'])
   expect(name('designated', undefined, 3, false)).toEqual(['선물', '선물 3'])
+})
+
+test('startingBox opens the box asked for by link, else picks the first', () => {
+  const boxes = [
+    { id: 'a', openedAt: null },
+    { id: 'b', openedAt: null },
+    { id: 'c', openedAt: '2026-12-25T04:00:00Z' },
+  ]
+  expect(startingBox(boxes, 'b')).toEqual({ id: 'b', open: true })
+  expect(startingBox(boxes, null)).toEqual({ id: 'a', open: false })
+  expect(startingBox(boxes, 'gone')).toEqual({ id: 'a', open: false })
+  expect(startingBox([boxes[2], boxes[0]], null)).toEqual({ id: 'c', open: true })
 })

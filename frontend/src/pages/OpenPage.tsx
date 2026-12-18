@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
 import { forest, gift } from '../design/art'
@@ -19,6 +19,7 @@ import {
   REPORT_MESSAGE,
   replyFailureMessage,
   reportSettled,
+  startingBox,
   validateReply,
   type OpenedGift,
   type OpenFailure,
@@ -250,12 +251,12 @@ type Opening =
   | { status: 'opened'; gift: OpenedGift }
 
 function ReceivedBoxes({ initial, openAt }: { initial: ReceivedGift[]; openAt: Date }) {
+  const [params] = useSearchParams()
+  const [start] = useState(() => startingBox(initial, params.get('box')))
   const [boxes, setBoxes] = useState(initial)
-  const [picked, setPicked] = useState(initial[0].id)
-  // The first box is picked on arrival, so one opened on an earlier visit shows without a tap.
-  const [opening, setOpening] = useState<Opening>(() =>
-    initial[0].openedAt ? { status: 'opening', boxId: initial[0].id } : { status: 'idle' },
-  )
+  const [picked, setPicked] = useState(start.id)
+  // The box asked for from the house, else the first, is picked on arrival; one opened on an earlier visit shows without a tap.
+  const [opening, setOpening] = useState<Opening>(() => (start.open ? { status: 'opening', boxId: start.id } : { status: 'idle' }))
   // Senders of the boxes opened in this visit, for the labels under the row.
   const [senders, setSenders] = useState<Record<string, string>>({})
   const row = useRef<HTMLDivElement>(null)
@@ -289,7 +290,7 @@ function ReceivedBoxes({ initial, openAt }: { initial: ReceivedGift[]; openAt: D
   }
 
   const loadFirst = useEffectEvent(() => {
-    if (initial[0].openedAt) void load(initial[0].id)
+    if (start.open) void load(start.id)
   })
   useEffect(() => loadFirst(), [])
 
