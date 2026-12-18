@@ -32,12 +32,16 @@ export const carolPressed = (s: CarolState, playing: boolean): boolean => s.on &
 
 const STORAGE_KEY = 'carol'
 
-// Storage can throw (private mode, blocked site data); the carol then starts off and forgets.
+// On unless the bell switched it off: a first visit hears the carol from its first tap (autoplay
+// waits for one), and only "off" is remembered against that.
+export const carolOnFrom = (stored: string | null): boolean => stored !== 'off'
+
+// Storage can throw (private mode, blocked site data); the carol then starts on and forgets.
 export function loadCarolOn(): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) === 'on'
+    return carolOnFrom(localStorage.getItem(STORAGE_KEY))
   } catch {
-    return false
+    return true
   }
 }
 
@@ -45,7 +49,7 @@ export function saveCarolOn(on: boolean): void {
   try {
     localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off')
   } catch {
-    // Not saved; the next visit starts off.
+    // Not saved; the next visit starts on again.
   }
 }
 
