@@ -1,64 +1,59 @@
 @import "tailwindcss";
+/* The design system (시안 D). In the components layer, so a one-off Tailwind utility still overrides it. */
+@import "./design/snow.css" layer(components);
 
 @theme {
-  --animate-wiggle: wiggle 1s ease-in-out infinite;
+  /* App frame width: the phone shell in design/snow.css. */
+  --container-app: 390px;
 
-  @keyframes wiggle {
-    0%,
-    100% {
-      transform: rotate(-12deg);
-    }
-    50% {
-      transform: rotate(12deg);
-    }
-  }
-
-  /* App frame width, shared by the layout and the bottom sheets. */
-  --container-app: 480px;
-
-  /* Colors by role. Components use only these names, so the design's palette goes here. */
-  --color-primary: var(--color-red-600);
-  --color-primary-foreground: var(--color-white);
-  --color-primary-soft: var(--color-red-50);
-  --color-primary-line: var(--color-red-200);
-  --color-accent: var(--color-green-800);
-  --color-accent-foreground: var(--color-white);
-  --color-tree: var(--color-green-700);
-  --color-surface: var(--color-white);
-  --color-field: var(--color-gray-50);
-  --color-line: var(--color-gray-300);
-  --color-avatar: var(--color-red-100);
-  --color-avatar-foreground: var(--color-red-700);
-  --color-like: var(--color-red-600);
-  --color-danger: var(--color-red-600);
-  --color-notice: var(--color-yellow-50);
+  /* Colors by role, set to the snow.css palette so screens written with these names sit on the dark page. */
+  --color-primary: #f2c46d;
+  --color-primary-foreground: #2b1d05;
+  --color-primary-soft: rgb(242 196 109 / 10%);
+  --color-primary-line: rgb(242 196 109 / 35%);
+  --color-accent: #22314d;
+  --color-accent-foreground: #eef2f7;
+  --color-tree: #3a8458;
+  --color-surface: #141f33;
+  --color-field: rgb(0 0 0 / 25%);
+  --color-line: rgb(255 255 255 / 16%);
+  --color-avatar: rgb(95 168 122 / 20%);
+  --color-avatar-foreground: #b6e3c5;
+  --color-like: #ec6a62;
+  --color-danger: #ec6a62;
+  --color-notice: rgb(242 196 109 / 8%);
   /* Dims the page behind a bottom sheet. */
-  --color-backdrop: rgb(0 0 0 / 40%);
+  --color-backdrop: rgb(3 6 12 / 55%);
   /* Secondary text, lightest to darkest. */
-  --color-faint: var(--color-gray-400);
-  --color-muted: var(--color-gray-500);
-  --color-subtle: var(--color-gray-600);
-  --color-strong: var(--color-gray-700);
+  --color-faint: #6f7c92;
+  --color-muted: #93a0b5;
+  --color-subtle: #c4cddb;
+  --color-strong: #eef2f7;
   /* Glow on cards with many likes, one per sparkleLevel. */
-  --color-sparkle-1: var(--color-yellow-200);
-  --color-sparkle-2: var(--color-yellow-300);
-  --color-sparkle-3: var(--color-yellow-400);
+  --color-sparkle-1: #f6e7b8;
+  --color-sparkle-2: #f6cf7a;
+  --color-sparkle-3: #f2c46d;
   --shadow-sparkle-2: 0 0 12px var(--color-sparkle-2);
   --shadow-sparkle-3: 0 0 20px var(--color-sparkle-3);
-  /* Gift box and ribbon colors, one per id in GIFT_LOOK (features/gift/gift.ts). The designer's palette goes here. */
-  --color-gift-red: var(--color-red-600);
-  --color-gift-green: var(--color-green-700);
-  --color-gift-navy: var(--color-blue-900);
-  --color-gift-pink: var(--color-pink-300);
-  --color-gift-gold: var(--color-amber-400);
-  --color-gift-silver: var(--color-gray-300);
-  --color-gift-white: var(--color-white);
+  /* Gift box and ribbon colors, one per id in GIFT_LOOK (features/gift/gift.ts). */
+  --color-gift-red: #c63428;
+  --color-gift-green: #1b5e43;
+  --color-gift-navy: #233d5a;
+  --color-gift-pink: #7a2e46;
+  --color-gift-gold: #e6b84c;
+  --color-gift-silver: #c4cddb;
+  --color-gift-white: #faf6ee;
   /* Kakao's brand yellow, fixed by Kakao's design guide. */
   --color-kakao: #fee500;
 }
 
-@utility chip {
-  @apply rounded-full bg-accent px-4 py-1.5 text-sm text-accent-foreground;
+/* Preflight draws every border in currentColor, which is near white here. */
+@layer base {
+  *,
+  ::after,
+  ::before {
+    border-color: var(--color-line);
+  }
 }
 
 @utility btn-primary {

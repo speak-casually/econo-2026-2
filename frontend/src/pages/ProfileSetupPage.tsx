@@ -1,24 +1,40 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { StopView } from '../app/pages'
 import { useAuth } from '../auth/auth'
 import {
   AVATAR_MAX_EDGE,
   completeProfile,
   NICKNAME_MAX,
+  NICKNAME_RESERVED_MESSAGE,
   PHOTO_FAILED_MESSAGE,
+  profileSaveFailure,
   removeAvatar,
   uploadAvatar,
   validateNickname,
 } from '../features/profile/profile'
-import { AvatarField, NicknameField } from '../features/profile/ProfileFields'
+import { Icon } from '../design/Svg'
+import { AvatarField, NicknameField, PrivacyNotice } from '../features/profile/ProfileFields'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
+import { useCountdown } from '../lib/countdown'
 import { resizeImage } from '../lib/image'
 import { safeReturnTo } from '../lib/returnTo'
+import { NOT_OPEN_MESSAGE } from '../lib/errors'
+import { fetchAppConfig } from '../lib/time'
 
 // path is set once uploaded, so a retry after a failed save does not upload the same photo twice.
 type Photo = { blob: Blob; url: string; path: string | null }
 
-type Submit = { status: 'idle' } | { status: 'saving' } | { status: 'photo_failed' } | { status: 'failed' }
+// Stand-in target while the open time loads or cannot be read: already passed, so the form shows.
+const OPEN_UNKNOWN = new Date(0)
+
+type Submit =
+  | { status: 'idle' }
+  | { status: 'saving' }
+  | { status: 'photo_failed' }
+  | { status: 'nickname_reserved' }
+  | { status: 'service_not_open' }
+  | { status: 'failed' }
 
 export function ProfileSetupPage() {
   const { session, profile, refreshProfile } = useAuth()
@@ -30,15 +46,45 @@ export function ProfileSetupPage() {
   const [photoBusy, setPhotoBusy] = useState(false)
   const [privacy, setPrivacy] = useState(false)
   const [age14, setAge14] = useState(false)
+  const [showPrivacy, setShowPrivacy] = useState(false)
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
 
   // Keyed on the url: saving the uploaded path makes a new photo object that still shows the same blob.
   const photoUrl = photo?.url
   useEffect(() => (photoUrl ? () => URL.revokeObjectURL(photoUrl) : undefined), [photoUrl])
 
+  const isAdmin = session?.user.app_metadata.role === 'admin'
+  // complete_profile and the avatar upload refuse everyone but admins until service_open_at (BE-01).
+  // undefined until the open time is known. If it cannot be read the form shows; the server refuses a save before the open.
+  const [openAt, setOpenAt] = useState<Date | undefined>()
+  useEffect(() => {
+    let stale = false
+    fetchAppConfig().then(
+      (config) => !stale && setOpenAt(config.serviceOpenAt),
+      (e: unknown) => {
+        console.error('app config load failed', e)
+        if (!stale) setOpenAt(OPEN_UNKNOWN)
+      },
+    )
+    return () => {
+      stale = true
+    }
+  }, [])
+  // Ticks while closed, so a page left open past the open time shows the form without a reload.
+  const opened = useCountdown(openAt ?? OPEN_UNKNOWN).done
+
   // RequireAuth guarantees a session; a finished profile has nothing to set up.
   if (!session) return null
   if (profile) return <Navigate to={returnTo} replace />
+  if (!openAt) return null
+  if (!isAdmin && !opened)
+    return (
+      <StopView title={NOT_OPEN_MESSAGE} text="12/21 00:00부터 프로필을 만들고 카드를 걸 수 있어요" icon="cal">
+        <Link to="/" className="btn primary">
+          홈으로
+        </Link>
+      </StopView>
+    )
   const userId = session.user.id
   const kakaoNotify = session.user.app_metadata.provider === 'kakao'
 
@@ -88,25 +134,39 @@ export function ProfileSetupPage() {
       navigate(returnTo, { replace: true })
     } catch (err) {
       console.error('complete_profile failed', err)
-      setSubmit({ status: 'failed' })
+      const reason = profileSaveFailure(err)
+      setSubmit({ status: reason === 'nickname_reserved' || reason === 'service_not_open' ? reason : 'failed' })
     }
   }
 
   const message =
-    submit.status === 'photo_failed' ? PHOTO_FAILED_MESSAGE : submit.status === 'failed' ? SAVE_FAILURE_MESSAGE.failed : null
+    submit.status === 'photo_failed'
+      ? PHOTO_FAILED_MESSAGE
+      : submit.status === 'nickname_reserved'
+        ? NICKNAME_RESERVED_MESSAGE
+        : submit.status === 'service_not_open'
+          ? NOT_OPEN_MESSAGE
+          : submit.status === 'failed'
+            ? SAVE_FAILURE_MESSAGE.failed
+            : null
 
   return (
-    <main className="flex flex-col gap-6 px-4 pb-8">
-      <div className="flex flex-col gap-1 pt-2">
-        <h1 className="text-xl font-semibold">프로필 설정</h1>
-        <p className="text-sm text-subtle">트리와 그룹에서 이렇게 보여요</p>
+    <div className="pad stack">
+      <div style={{ textAlign: 'center', marginTop: 4 }}>
+        <h2 className="hand" style={{ fontSize: 26, margin: 0 }}>
+          프로필 설정
+        </h2>
+        <p className="muted" style={{ margin: '2px 0 0' }}>
+          트리와 그룹에서 이렇게 보여요
+        </p>
       </div>
 
       <AvatarField
         src={photo?.url ?? null}
         nickname={nickname}
         isDefault={!photo}
-        defaultLabel="건너뛰기(기본 이미지)"
+        uploadLabel="사진 올리기"
+        defaultLabel="기본 이미지로"
         picking={photoBusy}
         disabled={busy}
         onFile={pickPhoto}
@@ -115,49 +175,64 @@ export function ProfileSetupPage() {
 
       <NicknameField
         value={nickname}
+        placeholder="겨울산책"
         hint={`최대 ${NICKNAME_MAX}자 · 나중에 마이페이지에서 바꿀 수 있어요`}
         readOnly={submit.status === 'saving'}
+        errorId={submit.status === 'nickname_reserved' ? 'profile-error' : undefined}
         onChange={setNickname}
       />
 
-      <section className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} className="size-5" />
-            [필수] 개인정보 수집·이용 동의
-          </label>
-          <details className="ml-7 text-sm text-subtle">
-            <summary className="cursor-pointer underline">보기</summary>
-            {/* Draft wording until the PM confirms the privacy notice. */}
-            <ul className="mt-1 list-disc pl-5">
-              <li>수집 항목: 카카오 계정 정보(회원 번호), 닉네임, 프로필 사진, 작성한 카드와 선물</li>
-              <li>이용 목적: 서비스 제공, 12/25 선물 개봉 알림</li>
-              <li>보유 기간: 2027-01-31에 모두 삭제</li>
-            </ul>
-          </details>
-        </div>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={age14} onChange={(e) => setAge14(e.target.checked)} className="size-5" />
-          [필수] 만 14세 이상이에요
+      <div className="panel" style={{ padding: '4px 14px' }}>
+        <label className="check" style={{ borderBottom: '1px solid var(--line)' }}>
+          <input
+            type="checkbox"
+            checked={privacy && age14}
+            onChange={(e) => {
+              setPrivacy(e.target.checked)
+              setAge14(e.target.checked)
+            }}
+          />
+          <b style={{ fontWeight: 500 }}>모두 동의</b>
         </label>
-      </section>
+        <div className="check">
+          <label className="contents">
+            <input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} />
+            <span className="grow">[필수] 개인정보 수집·이용 동의</span>
+          </label>
+          <button
+            type="button"
+            className="small"
+            aria-expanded={showPrivacy}
+            aria-controls="privacy-notice"
+            onClick={() => setShowPrivacy((on) => !on)}
+            style={{ color: 'var(--ink-2)', background: 'none', border: 0, textDecoration: 'underline', padding: '2px 0' }}
+          >
+            보기
+          </button>
+        </div>
+        <div id="privacy-notice" hidden={!showPrivacy} className="muted" style={{ padding: '0 0 10px 30px' }}>
+          <PrivacyNotice />
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={age14} onChange={(e) => setAge14(e.target.checked)} />
+          <span>[필수] 만 14세 이상이에요</span>
+        </label>
+      </div>
+
+      <p className="muted small tnum" style={{ textAlign: 'center', margin: 0 }}>
+        모든 데이터는 2027-01-31에 삭제돼요
+      </p>
 
       {message && (
-        <p role="alert" className="text-center text-sm text-danger">
-          {message}
-        </p>
+        <div className="notice warn" role="alert" id="profile-error">
+          <Icon name="info" />
+          <span>{message}</span>
+        </div>
       )}
 
-      <button
-        type="button"
-        onClick={start}
-        disabled={!ready}
-        className="btn-primary"
-      >
+      <button type="button" className="btn primary block" onClick={start} disabled={!ready}>
         {submit.status === 'saving' ? '저장 중…' : '시작하기'}
       </button>
-
-      <p className="text-center text-xs text-muted">모든 데이터는 2027-01-31에 삭제돼요</p>
-    </main>
+    </div>
   )
 }

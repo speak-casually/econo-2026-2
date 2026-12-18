@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
+import { forest } from '../design/art'
+import { Art, Icon, Snow } from '../design/Svg'
 import { emptyDraft, entryDraftKey } from '../features/gift/gift'
 import { GiftForm } from '../features/gift/GiftForm'
 import {
@@ -15,28 +17,39 @@ import {
   type Invite,
   type JoinFailure,
 } from '../features/group/group'
+import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
 import { useNotifySheet } from '../features/notify/notify'
-import { raisedMessage } from '../lib/errors'
+import { NOT_OPEN_MESSAGE, raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
-import { fetchAppConfig, formatKst, phaseAt } from '../lib/time'
+import { fetchAppConfig, formatKst, isBeforeOpen, phaseAt } from '../lib/time'
 
 type Landing =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'not_found' }
   | { status: 'member'; groupId: string }
-  | { status: 'ready'; invite: Invite; closed: boolean; openAt: Date }
+  | { status: 'ready'; invite: Invite; notOpen: boolean; closed: boolean; openAt: Date }
 
 type Join = { status: 'idle' } | { status: 'joining' } | { status: 'failed'; reason: JoinFailure }
 
-async function loadLanding(code: string): Promise<Landing> {
+async function loadLanding(code: string, isAdmin: boolean): Promise<Landing> {
   const [config, invite] = await Promise.all([fetchAppConfig(), fetchInvite(code)])
   if (!invite) return { status: 'not_found' }
   if (invite.groupId) return { status: 'member', groupId: invite.groupId }
-  return { status: 'ready', invite, closed: phaseAt(config, new Date()) !== 'gifting', openAt: config.openAt }
+  const now = new Date()
+  return {
+    status: 'ready',
+    invite,
+    notOpen: isBeforeOpen(config.serviceOpenAt, now, isAdmin),
+    closed: phaseAt(config, now) !== 'gifting',
+    openAt: config.openAt,
+  }
 }
 
-const LOADING = <p className="px-4 py-16 text-center text-muted">초대장을 불러오는 중이에요</p>
+const LOADING = <Loading>초대장을 불러오는 중이에요</Loading>
+
+const HERO_H = 250
+const HERO_FOREST = forest({ seed: 88, W: 390, G: HERO_H - 30, rows: [['far', 10, 75], ['mid', 7, 95], ['near', 3, 115]] })
 
 export function InvitePage() {
   const { code = '' } = useParams()
@@ -45,16 +58,22 @@ export function InvitePage() {
   // A profile that failed to load is not a signed-out user; sending them to /login would leave them stuck there.
   if (error) return <AuthPending />
   // Membership depends on who asks, so a sign-in or sign-out reloads the invite.
-  return <InviteLanding key={`${session?.user.id ?? 'anon'}:${code}`} code={code} />
+  return (
+    <InviteLanding
+      key={`${session?.user.id ?? 'anon'}:${code}`}
+      code={code}
+      isAdmin={session?.user.app_metadata.role === 'admin'}
+    />
+  )
 }
 
-function InviteLanding({ code }: { code: string }) {
+function InviteLanding({ code, isAdmin }: { code: string; isAdmin: boolean }) {
   const [landing, setLanding] = useState<Landing>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let stale = false
-    loadLanding(code).then(
+    loadLanding(code, isAdmin).then(
       (next) => !stale && setLanding(next),
       (e) => {
         console.error('invite load failed', e)
@@ -64,44 +83,60 @@ function InviteLanding({ code }: { code: string }) {
     return () => {
       stale = true
     }
-  }, [code, attempt])
+  }, [code, isAdmin, attempt])
 
   switch (landing.status) {
     case 'loading':
       return LOADING
     case 'error':
       return (
-        <main className="flex flex-col items-center gap-3 px-4 py-16">
-          <p>초대장을 불러오지 못했어요</p>
+        <StopView icon="info" title="초대장을 불러오지 못했어요">
           <button
             type="button"
             onClick={() => {
               setLanding({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
-            className="rounded-lg border px-4 py-2"
+            {...STOP_ACTION}
           >
             다시 시도
           </button>
-        </main>
+        </StopView>
       )
     case 'not_found':
       return (
-        <main className="flex flex-col items-center gap-4 px-4 py-16">
-          <p>초대 링크를 찾을 수 없어요</p>
-          <Link to="/" className="rounded-lg border px-4 py-2">
+        <StopView
+          icon="info"
+          title="초대 링크를 찾을 수 없어요"
+          text="링크가 잘렸거나 잘못 복사됐을 수 있어요. 보낸 친구에게 다시 받아 주세요."
+        >
+          <Link to="/" {...STOP_ACTION}>
             홈으로
           </Link>
-        </main>
+        </StopView>
       )
     case 'member':
       return <Navigate to={`/groups/${landing.groupId}`} replace />
     case 'ready':
-      return <InviteCard code={code} invite={landing.invite} closed={landing.closed} openAt={landing.openAt} />
+      return (
+        <InviteCard code={code} invite={landing.invite} notOpen={landing.notOpen} closed={landing.closed} openAt={landing.openAt} />
+      )
   }
 }
 
-function InviteCard({ code, invite, closed, openAt }: { code: string; invite: Invite; closed: boolean; openAt: Date }) {
+function InviteCard({
+  code,
+  invite,
+  notOpen,
+  closed,
+  openAt,
+}: {
+  code: string
+  invite: Invite
+  notOpen: boolean
+  closed: boolean
+  openAt: Date
+}) {
   const { profile, session } = useAuth()
   const navigate = useNavigate()
   const openNotifySheet = useNotifySheet()
@@ -114,7 +149,7 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
   // A full group, the deadline or a vanished code will not change on a retry.
   const settled = join.status === 'failed' && join.reason !== 'failed'
   const full = invite.memberCount >= GROUP_MEMBER_MAX
-  const canJoin = !closed && !full && !settled && join.status !== 'joining'
+  const canJoin = !notOpen && !closed && !full && !settled && join.status !== 'joining'
 
   function toLogin() {
     rememberPendingJoin(code)
@@ -185,48 +220,91 @@ function InviteCard({ code, invite, closed, openAt }: { code: string; invite: In
       />
     )
 
+  const warn = (message: string, role: 'alert' | 'status' = 'alert') => (
+    <div className="notice warn" role={role}>
+      <Icon name={role === 'status' ? 'lock' : 'info'} />
+      <span>{message}</span>
+    </div>
+  )
+
   return (
-    <main className="flex flex-col gap-6 px-4 pb-8">
-      <section className="flex flex-col items-center gap-2 rounded-2xl border-2 border-primary-line bg-primary-soft px-4 py-10 text-center">
-        <span className="text-4xl" aria-hidden>
-          💌
-        </span>
-        <h1 className="text-xl font-bold">[{invite.name}]에 초대받았어요</h1>
-        <p>멤버 {invite.memberCount}명</p>
-        <p className="text-sm text-subtle">{formatKst(openAt)}에 선물이 열려요</p>
-      </section>
-
-      {invite.allManito && (
-        <p className="rounded-lg bg-notice p-3 text-sm">
-          이 그룹은 모두 마니또예요. 마니또 선물을 1개 만들어야 들어갈 수 있어요
-        </p>
-      )}
-
-      {closed ? (
-        <p className="text-center font-semibold">참여가 마감됐어요</p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          {full && <p className="text-center text-sm text-subtle">{JOIN_FAILURE_MESSAGE.group_full}</p>}
-          {join.status === 'failed' && (
-            <p role="alert" className="text-center text-sm text-danger">
-              {JOIN_FAILURE_MESSAGE[join.reason]}
-            </p>
-          )}
-          <p className="text-center text-xs text-faint">
-            {invite.allManito
-              ? '참여하면 나갈 수 없어요 · 마니또 선물은 고칠 수만 있고 취소할 수 없어요'
-              : '참여하면 나갈 수 없어요'}
-          </p>
-          <button
-            type="button"
-            onClick={start}
-            disabled={!canJoin}
-            className="btn-primary"
-          >
-            {join.status === 'joining' ? '참여하는 중…' : '참여하기'}
-          </button>
+    <>
+      <section className="treehero" style={{ height: HERO_H }}>
+        <Snow density={1.1} />
+        <svg
+          className="treesvg"
+          viewBox={`0 0 390 ${HERO_H}`}
+          preserveAspectRatio="xMidYMax slice"
+          style={{ position: 'absolute', inset: 0, height: '100%' }}
+          aria-hidden="true"
+        >
+          <Art html={HERO_FOREST} />
+        </svg>
+        <div
+          className="pen"
+          style={{ position: 'absolute', left: 0, right: 0, top: 30, zIndex: 3, textAlign: 'center', fontSize: 28, color: 'var(--accent)', textShadow: '0 2px 14px rgb(5 9 18 / .9)' }}
+        >
+          초대장이 도착했어요
         </div>
-      )}
-    </main>
+      </section>
+      <div className="pad" style={{ marginTop: -70, position: 'relative', zIndex: 4 }}>
+        <div className="letter" style={{ textAlign: 'center', boxShadow: '0 20px 40px -16px rgb(0 0 0 / .7)' }}>
+          <h2 className="to" style={{ margin: '0 0 6px', fontSize: 26, lineHeight: 1.2 }}>
+            [{invite.name}]에
+            <br />
+            초대받았어요
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 8, margin: '14px 0' }}>
+            <div>
+              <div className="small" style={{ color: '#6b6256' }}>
+                멤버
+              </div>
+              <b className="tnum" style={{ fontSize: 20 }}>
+                {invite.memberCount}명
+              </b>
+            </div>
+            <div>
+              <div className="small" style={{ color: '#6b6256' }}>
+                개봉
+              </div>
+              <b className="tnum" style={{ fontSize: 15 }}>
+                {formatKst(openAt)}에
+                <br />
+                선물이 열려요
+              </b>
+            </div>
+          </div>
+          {invite.allManito && (
+            <div style={{ background: '#efe5d2', borderRadius: 12, padding: '10px 12px', fontSize: 13, textAlign: 'left' }}>
+              이 그룹은 모두 마니또예요. 마니또 선물을 1개 만들어야 들어갈 수 있어요
+            </div>
+          )}
+        </div>
+        <div className="stack" style={{ marginTop: 16 }}>
+          {closed ? (
+            warn('참여가 마감됐어요', 'status')
+          ) : (
+            <>
+              {full && warn(JOIN_FAILURE_MESSAGE.group_full)}
+              {join.status === 'failed' && warn(JOIN_FAILURE_MESSAGE[join.reason])}
+              <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+                {invite.allManito
+                  ? '참여하면 나갈 수 없어요 · 마니또 선물은 고칠 수만 있고 취소할 수 없어요'
+                  : '참여하면 나갈 수 없어요'}
+              </p>
+              {notOpen ? (
+                <button type="button" disabled className="btn primary w-full">
+                  {NOT_OPEN_MESSAGE}
+                </button>
+              ) : (
+                <button type="button" onClick={start} disabled={!canJoin} className="btn primary w-full">
+                  {join.status === 'joining' ? '참여하는 중…' : '참여하기'}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </>
   )
 }

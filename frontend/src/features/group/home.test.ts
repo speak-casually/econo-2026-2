@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { fetchSentBoxes, findMySentBox, homeActions, houseAction, isUndelivered, myGroupsTarget, sentToMembers, type SentBox } from './home'
+import { fetchGroupBoxes, fetchMyGroups, fetchSentBoxes, findMySentBox, giftCandidates, homeActions, houseAction, isUndelivered, myGroupsTarget, sentHouseIds, sentToMembers, type SentBox } from './home'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
 
@@ -12,6 +12,30 @@ test('fetchSentBoxes skips a box whose outside RLS hides', async () => {
   const chain = { select: () => chain, eq: () => chain, then: (f: (v: unknown) => unknown) => f({ data, error: null }) }
   vi.mocked(supabase.from).mockReturnValue(chain as never)
   expect(await fetchSentBoxes('me')).toEqual([{ id: 'seen', groupId: 'g1', kind: 'manito', recipientId: null }])
+})
+
+test('fetchGroupBoxes groups the box outsides by the house they sit at', async () => {
+  const row = (id: string, recipient_id: string) => ({ id, recipient_id, box_color: 'red', ribbon_color: 'gold', stickers: [], opened_at: null })
+  const data = [row('1', 'a'), row('2', 'b'), row('3', 'a')]
+  const chain = { select: () => chain, eq: () => chain, not: () => chain, order: () => chain, then: (f: (v: unknown) => unknown) => f({ data, error: null }) }
+  vi.mocked(supabase.from).mockReturnValue(chain as never)
+  const byHouse = await fetchGroupBoxes('g1')
+  expect(Object.keys(byHouse)).toEqual(['a', 'b'])
+  expect(byHouse.a.map((b) => b.id)).toEqual(['1', '3'])
+  expect(byHouse.b[0]).toEqual({ id: '2', boxColor: 'red', ribbonColor: 'gold', stickers: [], face: null, openedAt: null })
+})
+
+test('fetchMyGroups counts the members of each of my groups', async () => {
+  const data = [
+    { group_id: 'g1', groups: { name: '단짝', group_members: [{ user_id: 'me' }, { user_id: 'b' }, { user_id: 'c' }] } },
+    { group_id: 'g2', groups: { name: '혼자', group_members: [{ user_id: 'me' }] } },
+  ]
+  const chain = { select: () => chain, eq: () => chain, order: () => chain, then: (f: (v: unknown) => unknown) => f({ data, error: null }) }
+  vi.mocked(supabase.from).mockReturnValue(chain as never)
+  expect(await fetchMyGroups('me')).toEqual([
+    { id: 'g1', name: '단짝', memberCount: 3 },
+    { id: 'g2', name: '혼자', memberCount: 1 },
+  ])
 })
 
 const sent: SentBox[] = [
@@ -28,6 +52,18 @@ test('findMySentBox skips a box to the same person in another group', () =>
 
 test('findMySentBox skips my manito box even after the draw gave it a recipient', () =>
   expect(findMySentBox([sent[1]], 'g1', 'b')).toBeNull())
+
+test('sentHouseIds lists the houses in this group I put a designated box at, never my manito', () =>
+  expect(sentHouseIds(sent, 'g1')).toEqual(['c']))
+
+test('a gift can go to any member but me, and a member I already gave to is marked', () => {
+  const group = { id: 'g1', name: 'g', inviteCode: 'c', allManito: false, members: ['me', 'a', 'b'].map((userId) => ({ userId, nickname: userId, avatarPath: null })) }
+  const mine: SentBox[] = [
+    { id: '1', groupId: 'g1', kind: 'designated', recipientId: 'a' },
+    { id: '2', groupId: 'other', kind: 'designated', recipientId: 'b' },
+  ]
+  expect(giftCandidates(mine, group, 'me').map((c) => [c.member.userId, c.sent])).toEqual([['a', true], ['b', false]])
+})
 
 test('sentToMembers lists who got my boxes in this group, the drawn manito included, in member order', () => {
   const member = (userId: string) => ({ userId, nickname: userId, avatarPath: null })

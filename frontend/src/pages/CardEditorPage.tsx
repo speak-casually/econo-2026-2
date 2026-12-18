@@ -1,11 +1,24 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
+import { AppBarExtra } from '../app/chrome'
 import { useAuth } from '../auth/auth'
-import { createCard, deleteCard, fetchCard, fetchMyCard, updateCard, type CardInput, type TreeCard } from '../features/tree/api'
+import { motif, sticker as stickerArt } from '../design/art'
+import { Art, Icon } from '../design/Svg'
+import { toast } from '../design/toast'
+import { Modal } from '../design/ui'
+import {
+  cardImageUrl,
+  createCard,
+  deleteCard,
+  downloadCardImage,
+  fetchCard,
+  fetchMyCard,
+  updateCard,
+  type TreeCard,
+} from '../features/tree/api'
 import {
   CARD_TEMPLATES,
   cardTemplate,
-  draftFrom,
   LETTER_MAX,
   LETTER_PROBLEM_MESSAGE,
   SAVE_FAILURE_MESSAGE,
@@ -14,15 +27,43 @@ import {
   type LetterProblem,
   type SaveFailure,
 } from '../features/tree/card'
-import { CardPreview } from '../features/tree/CardPreview'
-import { CopyLetter } from '../features/tree/CopyLetter'
+import { CardFace, PaperGrain, StickerMarks } from '../features/tree/CardPreview'
+import { DrawCanvas } from '../features/tree/DrawCanvas'
+import {
+  addStep,
+  baseArt,
+  carriedDraft,
+  DRAW_BASES,
+  firstDraft,
+  liveStrokes,
+  PALETTE,
+  PEN_SIZES,
+  pictureChange,
+  redo,
+  renderDrawing,
+  TOOLS,
+  undo,
+  type CardDraft,
+  type History,
+  type Pen,
+} from '../features/tree/drawing'
+import { StickerLayer } from '../features/tree/StickerLayer'
+import {
+  addSticker,
+  CARD_STICKERS,
+  STICKER_FULL_MESSAGE,
+  STICKER_MAX,
+  type StickerId,
+} from '../features/tree/stickers'
 import { fetchNotifySettings, hasSentGift, notifyPrompt, useNotifySheet, type NotifyPrompt } from '../features/notify/notify'
 import { countChars } from '../lib/text'
-import { fetchAppConfig } from '../lib/time'
+import { NOT_OPEN_MESSAGE } from '../lib/errors'
+import { fetchAppConfig, isBeforeOpen } from '../lib/time'
 
 type EditorLoad =
   | { status: 'loading' }
   | { status: 'error' }
+  | { status: 'not_open' }
   | { status: 'closed'; cardId?: string }
   | { status: 'redirect'; to: string }
   | { status: 'ready'; card: TreeCard | null; prompt: NotifyPrompt }
@@ -31,7 +72,6 @@ type Submit =
   | { status: 'idle' }
   | { status: 'invalid'; problem: LetterProblem }
   | { status: 'saving' }
-  | { status: 'deleting' }
   | { status: 'failed'; reason: SaveFailure }
 
 type Side = 'front' | 'back'
@@ -42,7 +82,7 @@ const noPrompt = (e: unknown) => {
   return null
 }
 
-async function loadEditor(id: string | undefined, userId: string): Promise<EditorLoad> {
+async function loadEditor(id: string | undefined, userId: string, isAdmin: boolean): Promise<EditorLoad> {
   if (!id) {
     const [config, myCardId, settings, sentGift] = await Promise.all([
       fetchAppConfig(),
@@ -51,6 +91,7 @@ async function loadEditor(id: string | undefined, userId: string): Promise<Edito
       hasSentGift(userId).catch(noPrompt),
     ])
     if (myCardId) return { status: 'redirect', to: `/cards/${myCardId}/edit` }
+    if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'not_open' }
     if (new Date() >= config.treeDeadlineAt) return { status: 'closed' }
     return { status: 'ready', card: null, prompt: sentGift === null ? null : notifyPrompt(settings, config, sentGift) }
   }
@@ -60,19 +101,10 @@ async function loadEditor(id: string | undefined, userId: string): Promise<Edito
     fetchNotifySettings(userId).catch(noPrompt),
   ])
   if (card?.userId !== userId) return { status: 'redirect', to: `/cards/${id}` }
+  if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'not_open' }
   // Past the deadline the card can't be edited, but the owner may still delete it.
   if (new Date() >= config.treeDeadlineAt) return { status: 'closed', cardId: card.id }
   return { status: 'ready', card, prompt: notifyPrompt(settings, config, true) }
-}
-
-// The draft the editor passed along when 권한 허용 left for Kakao mid-save; the consent callback returns it here.
-function carriedDraft(state: unknown): CardInput | null {
-  const draft: unknown = typeof state === 'object' && state !== null && 'draft' in state ? state.draft : null
-  return typeof draft === 'object' && draft !== null &&
-    'template' in draft && typeof draft.template === 'string' &&
-    'letter' in draft && typeof draft.letter === 'string'
-    ? { template: draft.template, letter: draft.letter }
-    : null
 }
 
 export function CardEditorPage() {
@@ -80,17 +112,18 @@ export function CardEditorPage() {
   const { session } = useAuth()
   if (!session) return null
   // Remount on /cards/new -> /cards/:id/edit so no load or draft state carries over.
-  return <CardEditor key={`${session.user.id}:${id ?? 'new'}`} id={id} userId={session.user.id} />
+  const isAdmin = session.user.app_metadata.role === 'admin'
+  return <CardEditor key={`${session.user.id}:${id ?? 'new'}`} id={id} userId={session.user.id} isAdmin={isAdmin} />
 }
 
-function CardEditor({ id, userId }: { id: string | undefined; userId: string }) {
+function CardEditor({ id, userId, isAdmin }: { id: string | undefined; userId: string; isAdmin: boolean }) {
   const location = useLocation()
   const [load, setLoad] = useState<EditorLoad>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let stale = false
-    loadEditor(id, userId).then(
+    loadEditor(id, userId, isAdmin).then(
       (next) => !stale && setLoad(next),
       (e) => {
         console.error('card editor load failed', e)
@@ -100,36 +133,42 @@ function CardEditor({ id, userId }: { id: string | undefined; userId: string }) 
     return () => {
       stale = true
     }
-  }, [id, userId, attempt])
+  }, [id, userId, isAdmin, attempt])
 
   switch (load.status) {
     case 'loading':
-      return <p className="px-4 py-16 text-center text-muted">카드를 불러오는 중이에요</p>
+      return <p className="pad muted" style={{ textAlign: 'center', paddingTop: 64 }}>카드를 불러오는 중이에요</p>
     case 'error':
       return (
-        <main className="flex flex-col items-center gap-3 px-4 py-16">
-          <p>카드를 불러오지 못했어요</p>
+        <Stop title="카드를 불러오지 못했어요">
           <button
             type="button"
+            className="btn primary"
             onClick={() => {
               setLoad({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
-            className="rounded-lg border px-4 py-2"
           >
             다시 시도
           </button>
-        </main>
+        </Stop>
+      )
+    case 'not_open':
+      return (
+        <Stop title={NOT_OPEN_MESSAGE} text="12/21 00:00부터 카드를 걸 수 있어요">
+          <Link to="/cards" className="btn primary" style={{ padding: '0 22px' }}>
+            전체 카드 보기
+          </Link>
+        </Stop>
       )
     case 'closed':
       return (
-        <main className="flex flex-col items-center gap-4 px-4 py-16">
-          <p>{SAVE_FAILURE_MESSAGE.closed}</p>
-          <Link to="/" className="rounded-lg border px-4 py-2">
-            홈으로
+        <Stop title={SAVE_FAILURE_MESSAGE.closed} text="걸린 마음들은 계속 볼 수 있어요">
+          <Link to="/cards" className="btn primary" style={{ padding: '0 22px' }}>
+            전체 카드 보기
           </Link>
-          {load.cardId && <ClosedDelete cardId={load.cardId} />}
-        </main>
+          {load.cardId && <DeleteCard cardId={load.cardId} />}
+        </Stop>
       )
     case 'redirect':
       // Keep a carried draft: /cards/new sends to the card another tab made, which then resumes the save.
@@ -139,59 +178,134 @@ function CardEditor({ id, userId }: { id: string | undefined; userId: string }) 
   }
 }
 
+function Stop({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
+  return (
+    <div className="pad" style={{ minHeight: '70%', display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 12, textAlign: 'center' }}>
+      <span style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', borderRadius: '50%', background: 'rgb(255 255 255 / .06)', color: 'var(--accent)' }}>
+        <Icon name="lock" width={22} height={22} />
+      </span>
+      <div className="hand" style={{ fontSize: 28 }}>{title}</div>
+      {text && <p className="muted" style={{ margin: 0, maxWidth: 280 }}>{text}</p>}
+      {children}
+    </div>
+  )
+}
+
 const submitMessage = (submit: Submit): string | null =>
   submit.status === 'invalid' ? LETTER_PROBLEM_MESSAGE[submit.problem]
   : submit.status === 'failed' ? SAVE_FAILURE_MESSAGE[submit.reason]
   : null
 
+type Mode = 'template' | 'draw' | 'sticker'
+
+const MODES: readonly { id: Mode; label: string }[] = [
+  { id: 'template', label: '기본 카드' },
+  { id: 'draw', label: '직접 그리기' },
+  { id: 'sticker', label: '스티커' },
+]
+
+const Stroked = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+)
+
 function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: string; prompt: NotifyPrompt }) {
   const navigate = useNavigate()
   const location = useLocation()
   const openNotifySheet = useNotifySheet()
+  const nickname = useAuth().profile?.nickname ?? card?.author.nickname
   const [carried] = useState(() => carriedDraft(location.state))
-  const [draft, setDraft] = useState<CardInput>(() => carried ?? draftFrom(card))
+  const [{ steps: firstSteps, ...first }] = useState(() => firstDraft(card, carried))
+  const [draft, setDraft] = useState<Omit<CardDraft, 'steps'>>(first)
+  const [history, setHistory] = useState<History>({ done: firstSteps, undone: [] })
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
-  const [tab, setTab] = useState<Side>('front')
-  const [flipped, setFlipped] = useState(false)
+  const [side, setSide] = useState<Side>('front')
+  const [mode, setMode] = useState<Mode>('template')
+  const [pen, setPen] = useState<Pen>({ tool: 'crayon', color: PALETTE[0].color, size: 1 })
+  const [preview, setPreview] = useState<'closed' | Side>('closed')
+  const [deleting, setDeleting] = useState(false)
 
-  const busy = submit.status === 'saving' || submit.status === 'deleting'
-  // When the deadline or an existing card rejects a save, the letter stays readable for copying but nothing can be sent.
-  const kept = submit.status === 'failed' && (submit.reason === 'closed' || submit.reason === 'duplicate')
+  const busy = submit.status === 'saving' || deleting
+  // When the deadline, an existing card or a deleted one rejects a save, the letter stays readable for copying but
+  // nothing can be sent.
+  const kept = submit.status === 'failed' && (submit.reason === 'closed' || submit.reason === 'duplicate' || submit.reason === 'gone')
   const duplicate = submit.status === 'failed' && submit.reason === 'duplicate'
-  const locked = busy || kept
+  const gone = submit.status === 'failed' && submit.reason === 'gone'
+  const letterError = submit.status === 'invalid' || (submit.status === 'failed' && (submit.reason === 'banned' || submit.reason === 'invalid'))
   // An unknown stored id previews as the fallback, so mark that tile; the stored id is saved until another is picked.
   const shownTemplate = cardTemplate(draft.template).id
+  const strokes = liveStrokes(history.done)
 
-  function edit(next: Partial<CardInput>) {
+  function edit(next: Partial<Omit<CardDraft, 'steps'>>) {
     setDraft((d) => ({ ...d, ...next }))
     setSubmit({ status: 'idle' })
   }
 
-  function showSide(side: Side) {
-    setTab(side)
-    setFlipped(side === 'back')
+  function editHistory(change: (h: History) => History) {
+    setHistory(change)
+    setSubmit({ status: 'idle' })
+  }
+
+  // The first visit to 직접 그리기 starts on a blank night sky, not on the template's art. Only the first: after
+  // that the base is the one picked.
+  const drew = useRef(false)
+
+  // Stickers are keyed by place, so taking off the last one removes the focused button and focus falls to <body>.
+  // It moves to the sticker now last, or to the pressed 꾸미기 방식 button when none is left.
+  const front = useRef<HTMLDivElement>(null)
+  const modes = useRef<HTMLDivElement>(null)
+  const stickerCount = useRef(draft.stickers.length)
+  useEffect(() => {
+    const fewer = draft.stickers.length < stickerCount.current
+    stickerCount.current = draft.stickers.length
+    if (!fewer || document.activeElement !== document.body) return
+    const left = front.current?.querySelectorAll<HTMLElement>('.stk')
+    ;(left?.[left.length - 1] ?? modes.current?.querySelector<HTMLElement>('[aria-pressed="true"]'))?.focus()
+  }, [draft.stickers.length])
+  function showMode(next: Mode) {
+    setMode(next)
+    if (next !== 'draw' || drew.current) return
+    drew.current = true
+    if (draft.base === 'template' && !strokes.length) edit({ base: 'night' })
+  }
+
+  function stick(id: StickerId) {
+    const added = addSticker(draft.stickers, { id, x: 0.2 + Math.random() * 0.6, y: 0.15 + Math.random() * 0.7 })
+    if (added.full) toast(STICKER_FULL_MESSAGE)
+    else edit({ stickers: added.list })
+  }
+
+  async function picture(): Promise<Blob | string | null> {
+    const change = pictureChange(draft.base, history.done)
+    if (change === 'none') return null
+    const saved = card?.drawingPath ?? null
+    if (change === 'keep') return saved
+    return renderDrawing(draft.base === 'saved' ? await downloadCardImage({ id: card!.id, drawingPath: saved! }) : baseArt(draft.base, draft.template, false), history.done)
   }
 
   async function save() {
     const problem = validateLetter(draft.letter)
     if (problem) {
       setSubmit({ status: 'invalid', problem })
-      showSide('back')
+      setSide('back')
       return
     }
-    if (prompt === 'before_save' && !(await openNotifySheet({ returnState: { draft } }))) return
+    if (prompt === 'before_save' && !(await openNotifySheet({ returnState: { draft: { ...draft, steps: history.done } } }))) return
     setSubmit({ status: 'saving' })
     try {
+      const input = { template: draft.template, letter: draft.letter, stickers: draft.stickers, drawing: await picture() }
       let savedId = card?.id
-      if (savedId) await updateCard(savedId, draft)
-      else savedId = await createCard(draft)
+      if (card) await updateCard(card, input)
+      else savedId = await createCard(userId, input)
+      toast(card ? '카드를 고쳤어요' : '트리에 카드를 걸었어요')
       navigate(`/cards/${savedId}`, { replace: true })
       if (prompt === 'after_save') void openNotifySheet()
     } catch (e) {
       const reason = saveFailure(e)
       console.error('card save failed', e)
       // Every known rejection concerns the letter or keeps it for copying, so show it.
-      if (reason !== 'failed') showSide('back')
+      if (reason !== 'failed') setSide('back')
       setSubmit({ status: 'failed', reason })
     }
   }
@@ -217,150 +331,347 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
     navigate(myCardId ? `/cards/${myCardId}` : '/')
   }
 
-  async function remove() {
-    if (!card || !confirmDelete()) return
-    setSubmit({ status: 'deleting' })
-    try {
-      await deleteCard(card.id)
-      navigate('/', { replace: true })
-    } catch (e) {
-      console.error('card delete failed', e)
-      setSubmit({ status: 'failed', reason: saveFailure(e) })
-    }
+  function copyLetter() {
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(draft.letter))
+      .then(
+        () => toast('편지를 복사했어요'),
+        () => toast('복사하지 못했어요. 편지를 길게 눌러 직접 복사해 주세요'),
+      )
   }
 
   const message = submitMessage(submit)
   const length = countChars(draft.letter.trim())
+  const remove = card && <DeleteCard cardId={card.id} disabled={submit.status === 'saving'} onDeleting={setDeleting} />
+
+  if (kept)
+    return (
+      <div className="pad stack">
+        <div className="notice warn" role="alert">
+          <Icon name="info" />
+          <span>
+            {message}
+            <br />
+            <span className="muted small">쓰던 편지는 지우지 않고 남겨 뒀어요</span>
+          </span>
+        </div>
+        <div className="field">
+          <span>쓰던 편지</span>
+          <div className="paper">
+            <div className="to">Merry Christmas</div>
+            <p className="lines">{draft.letter}</p>
+            {nickname && <div className="from">from. {nickname}</div>}
+          </div>
+        </div>
+        <div className="row">
+          <button type="button" className="btn block" onClick={copyLetter}>
+            <Icon name="copy" />
+            편지 복사
+          </button>
+          {duplicate && (
+            <button type="button" className="btn primary block" onClick={goToMyCard}>
+              내 카드 보기
+            </button>
+          )}
+        </div>
+        {!gone && remove}
+      </div>
+    )
+
+  // The card's front without the strokes: the picture it already has, or the chosen base.
+  const base =
+    draft.base === 'saved' ? (
+      <>
+        <img src={cardImageUrl(card!.drawingPath!)} alt="" className="absolute inset-0 size-full" />
+        <PaperGrain />
+      </>
+    ) : (
+      <Art html={baseArt(draft.base, draft.template)} />
+    )
+  const inkless = pen.tool === 'eraser'
 
   return (
-    <main className="flex flex-col gap-4 px-4 pb-8">
-      <CardPreview template={draft.template} letter={draft.letter} flipped={flipped} />
+    <div className="pad stack">
+      <AppBarExtra>
+        <button type="button" className="btn sm primary" onClick={() => setPreview('front')}>
+          미리보기
+        </button>
+      </AppBarExtra>
 
-      <div role="tablist" className="grid grid-cols-2 rounded-lg border p-1">
-        {(['front', 'back'] as const).map((side) => (
-          <button
-            key={side}
-            type="button"
-            role="tab"
-            aria-selected={tab === side}
-            onClick={() => showSide(side)}
-            className={`rounded-md py-2 text-sm ${tab === side ? 'bg-accent text-accent-foreground' : ''}`}
-          >
-            {side === 'front' ? '앞면' : '뒷면(편지)'}
+      <div className="seg" role="group" aria-label="면" style={{ width: '100%', maxWidth: 200, margin: '0 auto' }}>
+        {(['front', 'back'] as const).map((s) => (
+          <button key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}>
+            {s === 'front' ? '앞면' : '뒷면(편지)'}
           </button>
         ))}
       </div>
 
-      {tab === 'front' ? (
-        <div role="tabpanel" aria-label="앞면" className="grid grid-cols-3 gap-2">
-          {CARD_TEMPLATES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              aria-pressed={shownTemplate === t.id}
-              disabled={locked}
-              onClick={() => edit({ template: t.id })}
-              className={`flex flex-col items-center gap-1 rounded-lg border py-3 text-sm disabled:opacity-50 ${
-                shownTemplate === t.id ? 'border-primary bg-primary-soft' : ''
-              }`}
-            >
-              {t.image ? (
-                <img src={t.image} alt="" className="size-8 object-contain" />
-              ) : (
-                <span className="text-2xl" aria-hidden>
-                  {t.emoji}
+      {side === 'front' ? (
+        <>
+          <div ref={front} className={`edcanvas${mode === 'draw' ? ' drawing' : ''}`}>
+            {base}
+            <DrawCanvas
+              aria-label="그림 그리는 곳"
+              steps={history.done}
+              pen={mode === 'draw' && !busy ? pen : undefined}
+              onStroke={(stroke) => editHistory((h) => addStep(h, stroke))}
+            />
+            {mode === 'draw' && !strokes.length && <div className="drawhint">손가락이나 마우스로 그려 보세요</div>}
+            <StickerLayer
+              stickers={draft.stickers}
+              locked={mode === 'draw' || busy}
+              onEdit={(change) => edit({ stickers: change(draft.stickers) })}
+            />
+          </div>
+
+          <div ref={modes} className="seg" role="group" aria-label="꾸미기 방식">
+            {MODES.map((m) => (
+              <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => showMode(m.id)}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {mode === 'template' && (
+            <div className="tpls">
+              {CARD_TEMPLATES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className="tpl"
+                  aria-pressed={shownTemplate === t.id}
+                  disabled={busy}
+                  onClick={() => edit({ template: t.id, base: 'template' })}
+                >
+                  <span style={{ width: '100%', borderRadius: 8, overflow: 'hidden', display: 'block' }}>
+                    <Art html={motif(t.id, t.accent, 4)} viewBox="0 20 120 100" />
+                  </span>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {mode === 'draw' && (
+            <div className="drawbar">
+              <div className="row between">
+                <div className="seg tools" role="group" aria-label="도구">
+                  {TOOLS.map((t) => (
+                    <button key={t.id} type="button" aria-pressed={pen.tool === t.id} onClick={() => setPen({ ...pen, tool: t.id })}>
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="row" style={{ gap: 6 }}>
+                  <button type="button" className="iconbtn" aria-label="되돌리기" disabled={busy || !history.done.length} onClick={() => editHistory(undo)}>
+                    <Stroked d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+                  </button>
+                  <button type="button" className="iconbtn" aria-label="다시 하기" disabled={busy || !history.undone.length} onClick={() => editHistory(redo)}>
+                    <Stroked d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />
+                  </button>
+                </div>
+              </div>
+              <div className={`palette${inkless ? ' dim' : ''}`} role="group" aria-label="색">
+                {PALETTE.map((p) => (
+                  <button
+                    key={p.color}
+                    type="button"
+                    className="dot"
+                    aria-pressed={pen.color === p.color}
+                    aria-label={p.label}
+                    title={p.label}
+                    style={{ '--c': p.color } as React.CSSProperties}
+                    onClick={() => setPen({ ...pen, color: p.color, tool: inkless ? 'crayon' : pen.tool })}
+                  />
+                ))}
+              </div>
+              <div className="row between">
+                <div className="sizes" role="group" aria-label="굵기">
+                  {PEN_SIZES.map((s) => (
+                    <button key={s.size} type="button" aria-pressed={pen.size === s.size} aria-label={s.label} onClick={() => setPen({ ...pen, size: s.size })}>
+                      <i style={{ width: s.dot, height: s.dot, background: inkless ? 'var(--ink-2)' : pen.color }} />
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={busy || !strokes.length}
+                  onClick={() => {
+                    editHistory((h) => addStep(h, { clear: true }))
+                    toast('모두 지웠어요. 되돌리기로 살릴 수 있어요')
+                  }}
+                >
+                  모두 지우기
+                </button>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <span className="muted small" style={{ flex: 'none' }}>
+                  바탕
                 </span>
-              )}
-              {t.label}
-            </button>
-          ))}
-        </div>
+                <div className="seg bases" role="group" aria-label="바탕">
+                  {(card?.drawingPath ? [{ id: 'saved' as const, label: '지금 그림' }, ...DRAW_BASES] : DRAW_BASES).map((b) => (
+                    <button key={b.id} type="button" aria-pressed={draft.base === b.id} disabled={busy} onClick={() => edit({ base: b.id })}>
+                      {b.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {mode === 'sticker' && (
+            <>
+              <div className="row between">
+                <span className="muted small">눌러서 붙이고, 끌어서 옮기고, 길게 누르면 떼어져요</span>
+                <span className={`count tnum${draft.stickers.length >= STICKER_MAX ? ' over' : ''}`} style={{ flex: 'none' }}>
+                  {draft.stickers.length} / {STICKER_MAX}
+                </span>
+              </div>
+              <div className="swatches">
+                {CARD_STICKERS.map((s) => (
+                  <button key={s.id} type="button" className="swatch" disabled={busy} onClick={() => stick(s.id)}>
+                    <Art html={stickerArt(s.id)} width={28} height={28} />
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </>
       ) : (
-        <div role="tabpanel" aria-label="뒷면(편지)" className="flex flex-col gap-1">
-          {/* No maxLength: it counts UTF-16 units and would cut emoji letters short; validateLetter enforces 300 code points. */}
-          <textarea
-            value={draft.letter}
-            onChange={(e) => edit({ letter: e.target.value })}
-            readOnly={locked}
-            rows={8}
-            aria-label="편지"
-            placeholder="트리에 걸 편지를 써 주세요"
-            className="w-full resize-none rounded-lg border p-3 read-only:bg-field"
-          />
-          <p className={`text-right text-sm ${length > LETTER_MAX ? 'text-danger' : 'text-muted'}`}>
-            {length}/{LETTER_MAX}
-          </p>
+        <div className="field">
+          <span>
+            <label htmlFor="letter">편지</label>
+            <span className={`count tnum${length > LETTER_MAX ? ' over' : ''}`}>
+              {length}/{LETTER_MAX}
+            </span>
+          </span>
+          <div className="paper">
+            <div className="to">Merry Christmas</div>
+            {/* No maxLength: it counts UTF-16 units and would cut emoji letters short; validateLetter enforces 300 code points. */}
+            <textarea
+              id="letter"
+              className="lines"
+              value={draft.letter}
+              onChange={(e) => edit({ letter: e.target.value })}
+              readOnly={busy}
+              aria-invalid={letterError || undefined}
+              aria-describedby={letterError ? 'card-error' : undefined}
+              rows={8}
+              placeholder="트리에 걸 편지를 써 주세요"
+            />
+            {nickname && <div className="from">from. {nickname}</div>}
+          </div>
         </div>
       )}
 
       {message && (
-        <p role="alert" className="text-center text-sm text-danger">
-          {message}
-        </p>
+        <div className="notice warn" role="alert" id="card-error">
+          <Icon name="info" />
+          <span>{message}</span>
+        </div>
       )}
 
-      {kept && (
-        <CopyLetter letter={draft.letter}>
-          {duplicate && (
-            <button type="button" onClick={goToMyCard} className="rounded-lg border px-4 py-2">
-              내 카드 보기
+      <button type="button" className="btn primary block" onClick={save} disabled={busy}>
+        {submit.status === 'saving' ? '저장 중…' : card ? '수정하기' : '트리에 걸기'}
+      </button>
+      {remove}
+
+      {preview !== 'closed' && (
+        <Modal aria-labelledby="preview-title" onClose={() => setPreview('closed')}>
+          <h2 className="hand" id="preview-title">
+            미리보기
+          </h2>
+          <div style={{ maxWidth: 220, margin: '0 auto' }}>
+            <CardFace
+              front={
+                <div className="cardart">
+                  {base}
+                  <DrawCanvas steps={history.done} className="absolute inset-0 size-full" />
+                  <StickerMarks stickers={draft.stickers} />
+                </div>
+              }
+              letter={draft.letter}
+              from={nickname}
+              flipped={preview === 'back'}
+              onFlip={() => setPreview(preview === 'back' ? 'front' : 'back')}
+            />
+          </div>
+          <div className="row" style={{ justifyContent: 'center' }}>
+            <button type="button" className="btn sm" onClick={() => setPreview(preview === 'back' ? 'front' : 'back')}>
+              {preview === 'back' ? '앞면 보기' : '뒷면 편지 보기'}
             </button>
-          )}
-        </CopyLetter>
+          </div>
+          <p className="muted small" style={{ textAlign: 'center' }}>
+            탭해서 뒤집기
+          </p>
+          <form method="dialog">
+            <button className="btn block">닫기</button>
+          </form>
+        </Modal>
       )}
-
-      <div className="flex gap-2">
-        <button type="button" onClick={() => setFlipped((f) => !f)} className="rounded-lg border px-4 py-3">
-          미리보기
-        </button>
-        <button
-          type="button"
-          onClick={save}
-          disabled={locked}
-          className="flex-1 btn-primary"
-        >
-          {submit.status === 'saving' ? '저장 중…' : card ? '수정하기' : '트리에 걸기'}
-        </button>
-      </div>
-
-      {card && (
-        <button type="button" onClick={remove} disabled={busy} className="mt-4 py-2 text-sm text-muted underline disabled:opacity-50">
-          {submit.status === 'deleting' ? '삭제 중…' : '카드 삭제'}
-        </button>
-      )}
-    </main>
+    </div>
   )
 }
 
-const confirmDelete = () => window.confirm('삭제하면 좋아요도 사라져요')
-
-function ClosedDelete({ cardId }: { cardId: string }) {
+// [카드 삭제] with its confirmation. Deleting stays possible after the deadline, so it also sits on the closed screen.
+function DeleteCard({ cardId, disabled, onDeleting }: { cardId: string; disabled?: boolean; onDeleting?: (on: boolean) => void }) {
   const navigate = useNavigate()
-  const [state, setState] = useState<'idle' | 'deleting' | 'failed'>('idle')
+  const [state, setState] = useState<'idle' | 'confirm' | 'deleting' | 'failed'>('idle')
 
   async function remove() {
-    if (!confirmDelete()) return
     setState('deleting')
+    onDeleting?.(true)
     try {
       await deleteCard(cardId)
+      toast('카드를 삭제했어요')
       navigate('/', { replace: true })
     } catch (e) {
       console.error('card delete failed', e)
       setState('failed')
+      onDeleting?.(false)
     }
   }
 
   return (
     <>
-      <button type="button" onClick={remove} disabled={state === 'deleting'} className="py-2 text-sm text-muted underline disabled:opacity-50">
-        카드 삭제
+      <button
+        type="button"
+        className="btn block"
+        style={{ color: 'var(--holly)' }}
+        onClick={() => setState('confirm')}
+        disabled={disabled || state === 'deleting'}
+      >
+        {state === 'deleting' ? '삭제 중…' : '카드 삭제'}
       </button>
       {state === 'failed' && (
-        <p role="alert" className="text-sm text-danger">
-          {SAVE_FAILURE_MESSAGE.failed}
-        </p>
+        <div className="notice warn" role="alert">
+          <Icon name="info" />
+          <span>{SAVE_FAILURE_MESSAGE.failed}</span>
+        </div>
+      )}
+      {state === 'confirm' && (
+        <Modal aria-labelledby="delete-title" onClose={() => setState((s) => (s === 'confirm' ? 'idle' : s))}>
+          <h2 className="hand" id="delete-title">
+            카드를 삭제할까요?
+          </h2>
+          <p className="muted">삭제하면 좋아요도 사라져요</p>
+          <div className="row" style={{ marginTop: 14 }}>
+            <form method="dialog" className="contents">
+              <button className="btn block">취소</button>
+            </form>
+            <button
+              type="button"
+              className="btn primary block"
+              style={{ background: 'var(--holly)', borderColor: 'var(--holly)', color: '#fff' }}
+              onClick={remove}
+            >
+              삭제
+            </button>
+          </div>
+        </Modal>
       )}
     </>
   )
 }
-

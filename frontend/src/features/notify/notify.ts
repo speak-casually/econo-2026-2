@@ -172,9 +172,8 @@ export async function fetchKakaoReady(): Promise<boolean> {
   return data
 }
 
-// What group home shows for the 12/25 notification: a banner for someone with nowhere to receive it, the calendar
-// button alone while BE-01 has no channel columns, or nothing.
-// 'banner' asks for a channel. Everyone else still gets the calendar button, since a Kakao memo makes no sound.
+// What group home shows for the 12/25 notification: a banner asking someone with nowhere to receive it for a channel,
+// or nothing (also while BE-01 has no channel columns).
 export type NotifyFallback = 'banner' | null
 
 export function notifyFallback(settings: NotifySettings | null, kakaoReady: boolean): NotifyFallback {

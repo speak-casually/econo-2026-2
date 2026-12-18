@@ -1,39 +1,54 @@
-import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/auth'
 import { FEATURES } from '../../config'
+import { Icon } from '../../design/Svg'
+import { toast } from '../../design/toast'
+import { Modal } from '../../design/ui'
 import { resizeImage } from '../../lib/image'
+import { formatKst } from '../../lib/kst'
 import { countChars } from '../../lib/text'
-import type { Member } from '../group/home'
+import type { GiftCandidate, Member } from '../group/home'
+import { Avatar } from '../tree/Avatar'
 import { useNotifySheet, type NotifyPrompt } from '../notify/notify'
 import { CopyLetter } from '../tree/CopyLetter'
-import { deleteGift, lookupYoutube, placeGift, updateGift, uploadGiftPhoto } from './api'
+import { deleteGift, giftFaceUrl, lookupYoutube, placeGift, removeGiftFace, updateGift, uploadGiftFace, uploadGiftPhoto } from './api'
 import {
   addSticker,
   DRAFT_PROBLEM_MESSAGE,
   draftProblem,
   forgetEntryDraft,
   GIFT_FAILURE,
-  GIFT_LETTER_MAX,
-  GIFT_LOOK,
   GIFT_PHOTO_EDGE,
   GIFT_PHOTO_MAX,
-  GIFT_STICKER_MAX,
+  giftColor,
   giftFailure,
   loadEntryDraft,
+  PUT_MESSAGE,
   storeEntryDraft,
   toGiftBoxInput,
-  YOUTUBE_FAILURE_MESSAGE,
-  youtubeThumbnail,
   type GiftBoxInput,
-  type GiftColor,
   type GiftDraft,
   type GiftFailure,
   type GiftKind,
   type GiftPhoto,
+  type InsideTab,
   type YoutubeFailure,
 } from './gift'
-import { GiftBoxArt } from './GiftBoxArt'
+import { GiftBoxArt, GiftBoxStage, type Pen } from './GiftBoxArt'
+import {
+  BoxStep,
+  DecoStep,
+  GiftDrop,
+  InsideTabs,
+  LetterPane,
+  MusicPane,
+  PhotoPane,
+  PutBox,
+  type Putting,
+} from './GiftSteps'
+import { canGoTo, currentStep, followingStep, goToStep, goToStepId, nextStep, previousStep, startSteps, STEP_LABEL, type StepId } from './steps'
+import { drawStroke, faceCanvas, PALETTE, redoStroke, undoStroke, wiped, type Stroke } from './strokes'
 
 // new and edit save through BE-07's RPCs and return to the group. entry is the all-manito box made before
 // create_group or join_group: submit runs that call with the box and moves on, and throws to keep the user here.
@@ -42,7 +57,18 @@ import { GiftBoxArt } from './GiftBoxArt'
 // ponytail: the caller shows entry mode as a step in its own state, so the browser back button leaves that page
 // instead of returning to its form; push a history entry for the step if testers trip on it.
 export type EditorMode =
-  | { kind: 'new'; groupId: string; groupName: string; recipient: Member | null; hasManito: boolean; prompt: NotifyPrompt }
+  | {
+      kind: 'new'
+      groupId: string
+      groupName: string
+      // The house the gift was started from; null when the editor was opened without one.
+      recipient: Member | null
+      // With no house named, the members the 받는 사람 step lets the sender choose from.
+      candidates: GiftCandidate[]
+      hasManito: boolean
+      prompt: NotifyPrompt
+      deadlineAt?: Date
+    }
   | {
       kind: 'edit'
       groupId: string
@@ -52,19 +78,19 @@ export type EditorMode =
       recipient: Member | null
       deletable: boolean
       prompt: NotifyPrompt
+      deadlineAt?: Date
+      // The drawing the box is stored with, deleted once a save replaces it.
+      face?: string | null
     }
   | { kind: 'entry'; draftKey: string; deadlineMessage: string; submit(box: GiftBoxInput): Promise<void>; cancel(): void }
 
 // What the notify sheet hands back through router state after a trip to Kakao's consent screen.
-export type CarriedGift = { kind: GiftKind; box: GiftBoxInput }
+// to: the member picked on the 받는 사람 step, when the address named none.
+export type CarriedGift = { kind: GiftKind; box: GiftBoxInput; to?: string }
 
 type Submit = { status: 'idle' } | { status: 'saving' } | { status: 'failed'; reason: GiftFailure }
 
 type Lookup = { status: 'idle' } | { status: 'checking' } | { status: 'failed'; reason: YoutubeFailure }
-
-type Tab = 'letter' | 'photo' | 'music'
-
-const TAB_LABEL: Record<Tab, string> = { letter: '편지', photo: '사진', music: '음반' }
 
 type PhotoNote = 'over_limit' | 'unreadable' | null
 
@@ -74,6 +100,13 @@ const revokePreview = (p: GiftPhoto) => {
 }
 
 const MANITO_LABEL = '🎁 마니또로 보내기 — 마감 후 그룹 안 한 명에게 가요'
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const pngOf = (canvas: HTMLCanvasElement) =>
+  new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('drawing export failed'))), 'image/png'),
+  )
 
 export function GiftForm({
   mode,
@@ -92,25 +125,60 @@ export function GiftForm({
   const navigate = useNavigate()
   const location = useLocation()
   const openNotifySheet = useNotifySheet()
-  const userId = useAuth().session?.user.id ?? ''
+  const auth = useAuth()
+  const userId = auth.session?.user.id ?? ''
   const [draft, setDraft] = useState(() => (mode.kind === 'entry' && loadEntryDraft(mode.draftKey)) || initial)
   const [kind, setKind] = useState(initialKind)
+  const [picked, setPicked] = useState<Member | null>(null)
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
-  const [tab, setTab] = useState<Tab>('letter')
+  const [steps, setSteps] = useState(() => startSteps(mode.kind, { atCheck: resume }))
+  const [tab, setTab] = useState<InsideTab>('letter')
   const [photoNote, setPhotoNote] = useState<PhotoNote>(null)
   const [youtubeUrl, setYoutubeUrl] = useState('')
   const [lookup, setLookup] = useState<Lookup>({ status: 'idle' })
+  const [deco, setDeco] = useState<'draw' | 'sticker'>('draw')
+  const [pen, setPen] = useState<Pen>({ tool: 'crayon', color: PALETTE[0][0], size: 1 })
+  const [redo, setRedo] = useState<Stroke[]>([])
+  const [base, setBase] = useState<HTMLImageElement | null>(null)
+  const [letterIn, setLetterIn] = useState(() => !!draft.letter.trim())
+  const [putting, setPutting] = useState<Putting | null>(null)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [dropDone, setDropDone] = useState<(() => void) | null>(null)
   // Slots held by picks still resizing, so a second pick cannot read a stale count and go past the limit.
   const resizing = useRef(0)
   const photos = useRef(draft.photos)
+  const putTimers = useRef<number[]>([])
+  // The PNG uploaded for these exact strokes, so a retry or a second press does not upload it again.
+  const uploaded = useRef<{ strokes: Stroke[]; path: string | null } | null>(null)
   useEffect(() => {
     photos.current = draft.photos
   })
-  useEffect(() => () => photos.current.forEach(revokePreview), [])
+  useEffect(
+    () => () => {
+      photos.current.forEach(revokePreview)
+      putTimers.current.forEach(clearTimeout)
+    },
+    [],
+  )
   const draftKey = mode.kind === 'entry' ? mode.draftKey : null
   useEffect(() => {
     if (draftKey) storeEntryDraft(draftKey, draft)
   }, [draftKey, draft])
+
+  // The stored drawing is a picture, not strokes. It is painted under new strokes, and has to load with CORS or
+  // the canvas could not be exported again.
+  const storedFace = draft.face
+  useEffect(() => {
+    if (!storedFace) return
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => setBase(img)
+    img.onerror = () => console.error('gift face did not load', storedFace)
+    img.src = giftFaceUrl(storedFace)
+    return () => {
+      img.onload = null
+    }
+  }, [storedFace])
 
   // save waits on the sheet the consent callback reopened, then saves. The state is cleared so a reload or a
   // revisit does not bring the box back.
@@ -125,25 +193,63 @@ export function GiftForm({
     resumeSave()
   }, [resume])
 
+  // What the box shows on its wrapping: the stored picture until something is drawn over it.
+  const art = useMemo(
+    () =>
+      draft.strokes.length ? (faceCanvas(draft.strokes, base)?.toDataURL('image/png') ?? '')
+      : storedFace ? giftFaceUrl(storedFace)
+      : '',
+    [draft.strokes, base, storedFace],
+  )
+
   const busy = submit.status === 'saving'
   // A rejection that a retry cannot fix keeps the letter readable for copying but sends nothing more.
   const kept = submit.status === 'failed' && GIFT_FAILURE[submit.reason].settled
   const locked = readOnly || busy || kept
   const problem = draftProblem(draft)
   const manitoTaken = mode.kind === 'new' && kind === 'manito' && mode.hasManito
-  const tabs: Tab[] = [
+  const tabs: InsideTab[] = [
     'letter',
     ...(FEATURES.photo && mode.kind !== 'entry' ? (['photo'] as const) : []),
     ...(FEATURES.music ? (['music'] as const) : []),
   ]
-  const recipient = mode.kind === 'entry' ? null : mode.recipient
+  const candidates = mode.kind === 'new' ? mode.candidates : []
+  const recipient = mode.kind === 'entry' ? null : (mode.recipient ?? picked)
+  const unpicked = mode.kind === 'new' && kind === 'designated' && !recipient
   const groupHome = mode.kind === 'entry' ? '' : `/groups/${mode.groupId}`
   const sentTo = mode.kind === 'edit' ? mode.giftKind : kind
   const done = recipient && sentTo === 'designated' ? `${groupHome}/members/${recipient.userId}` : groupHome
+  const step = currentStep(steps)
+  const following = followingStep(steps)
 
   function edit(next: Partial<GiftDraft>) {
     setDraft((d) => ({ ...d, ...next }))
     setSubmit({ status: 'idle' })
+  }
+
+  function move(next: typeof steps) {
+    if (draft.letter.trim()) setLetterIn(true)
+    setSteps(next)
+    document.querySelector('main.view')?.scrollTo(0, 0)
+  }
+
+  function putInBox(item: InsideTab) {
+    if (reducedMotion()) return toast(PUT_MESSAGE[item])
+    putTimers.current.forEach(clearTimeout)
+    setPutting({ kind: item, phase: 'open' })
+    putTimers.current = [
+      window.setTimeout(() => setPutting({ kind: item, phase: 'drop' }), 320),
+      window.setTimeout(() => setPutting({ kind: item, phase: 'thud' }), 1150),
+      window.setTimeout(() => {
+        setPutting(null)
+        toast(PUT_MESSAGE[item])
+      }, 1500),
+    ]
+  }
+
+  function sketch(next: { strokes: Stroke[]; redo: Stroke[] }) {
+    edit({ strokes: next.strokes })
+    setRedo(next.redo)
   }
 
   // Applies to a photo still in flight; a photo removed meanwhile stays removed.
@@ -172,7 +278,7 @@ export function GiftForm({
     const taken = files.slice(0, room)
     resizing.current += taken.length
     await Promise.all(
-      taken.map(async (file) => {
+      taken.map(async (file, i) => {
         let jpeg: Blob
         try {
           jpeg = await resizeImage(file, GIFT_PHOTO_EDGE)
@@ -185,6 +291,7 @@ export function GiftForm({
         }
         const key = crypto.randomUUID()
         setDraft((d) => ({ ...d, photos: [...d.photos, { key, status: 'uploading', preview: URL.createObjectURL(jpeg) }] }))
+        if (i === 0) putInBox('photo')
         await upload(key, jpeg)
       }),
     )
@@ -206,34 +313,73 @@ export function GiftForm({
       edit({ music: result.music })
       setYoutubeUrl('')
       setLookup({ status: 'idle' })
+      putInBox('music')
     } else {
       setLookup({ status: 'failed', reason: result.failure })
     }
   }
 
+  // The drawing's path as the box will store it: the stored one when nothing was drawn, else a fresh upload, or
+  // null when the drawing was cleared.
+  async function faceToSend(): Promise<string | null> {
+    if (draft.strokes.length === 0) return draft.face
+    if (uploaded.current?.strokes === draft.strokes) return uploaded.current.path
+    // Without the stored picture under them, new strokes would be saved as the whole drawing and the old one lost.
+    if (draft.face && !base && !wiped(draft.strokes)) throw new Error('the stored drawing has not loaded')
+    const canvas = faceCanvas(draft.strokes, base)
+    const path = canvas ? await uploadGiftFace(await pngOf(canvas)) : null
+    const stale = uploaded.current?.path
+    uploaded.current = { strokes: draft.strokes, path }
+    if (stale) void removeGiftFace(stale)
+    return path
+  }
+
+  const dropped = () => new Promise<void>((resolve) => (reducedMotion() ? resolve() : setDropDone(() => resolve)))
+
   async function save() {
-    if (locked || problem || manitoTaken) return
-    const box = toGiftBoxInput(draft)
-    if (mode.kind !== 'entry' && mode.prompt === 'before_save') {
-      const carried: CarriedGift = { kind, box }
-      if (!(await openNotifySheet({ returnState: { gift: carried } }))) return
-    }
+    if (locked || problem || manitoTaken || unpicked) return
     setSubmit({ status: 'saving' })
+    let face: string | null
+    try {
+      // Before the notify sheet: a trip to Kakao's consent screen carries the box, and strokes would not survive it.
+      face = await faceToSend()
+    } catch (e) {
+      console.error('gift face upload failed', e)
+      setSubmit({ status: 'failed', reason: giftFailure(e) })
+      return
+    }
+    const box = toGiftBoxInput(draft, face)
+    if (mode.kind !== 'entry' && mode.prompt === 'before_save') {
+      const carried: CarriedGift = { kind, box, to: picked?.userId }
+      if (!(await openNotifySheet({ returnState: { gift: carried } }))) return setSubmit({ status: 'idle' })
+    }
     try {
       if (mode.kind === 'entry') {
         await mode.submit(box)
         forgetEntryDraft(mode.draftKey)
         return
       }
-      if (mode.kind === 'new') await placeGift(mode.groupId, kind, recipient?.userId ?? null, box)
-      else await updateGift(mode.boxId, box)
+      if (mode.kind === 'new') {
+        await placeGift(mode.groupId, kind, recipient?.userId ?? null, box)
+        toast(kind === 'manito' || !recipient ? '마니또 선물을 놓았어요' : `${recipient.nickname}님의 집에 선물을 놓았어요`)
+        await dropped()
+      } else {
+        await updateGift(mode.boxId, box)
+        if (mode.face && mode.face !== face) await removeGiftFace(mode.face)
+        toast('선물을 고쳤어요')
+      }
       navigate(done, { replace: true })
     } catch (e) {
       console.error('gift save failed', e)
       const reason = giftFailure(e)
       // F5-03, F6-05: the deadline drops the stored entry box; a full group keeps it.
       if (mode.kind === 'entry' && reason === 'deadline_passed') forgetEntryDraft(mode.draftKey)
-      if (GIFT_FAILURE[reason].settled) setTab('letter')
+      if (GIFT_FAILURE[reason].settled) {
+        setTab('letter')
+        // No retry will use the upload, so it is not left behind.
+        if (uploaded.current?.path) void removeGiftFace(uploaded.current.path)
+        uploaded.current = null
+      }
       setSubmit({ status: 'failed', reason })
       return
     }
@@ -241,10 +387,13 @@ export function GiftForm({
   }
 
   async function remove() {
-    if (mode.kind !== 'edit' || !window.confirm('이 선물을 삭제할까요?')) return
+    if (mode.kind !== 'edit') return
+    setConfirmingDelete(false)
     setSubmit({ status: 'saving' })
     try {
       await deleteGift(mode.boxId)
+      if (mode.face) await removeGiftFace(mode.face)
+      toast('선물을 취소했어요')
       navigate(done, { replace: true })
     } catch (e) {
       console.error('gift delete failed', e)
@@ -257,336 +406,374 @@ export function GiftForm({
     submit.status !== 'failed' ? null
     : mode.kind === 'entry' && submit.reason === 'deadline_passed' ? mode.deadlineMessage
     : GIFT_FAILURE[submit.reason].message
+  const who =
+    mode.kind === 'entry' ? '🎁 마니또 · 그룹 안 누군가'
+    : sentTo === 'manito' || (mode.kind === 'new' && !recipient) ? '🎁 마니또 선물 · 마감 후 그룹 안 한 명'
+    : `${recipient?.nickname ?? '알 수 없는 멤버'}님에게`
+  const letterTo =
+    mode.kind === 'entry' || (mode.kind === 'edit' && !mode.deletable) ? '나의 마니또에게'
+    : sentTo === 'manito' || !recipient ? '받을 친구에게'
+    : `${recipient.nickname}에게`
 
-  return (
-    <main className="flex flex-col gap-5 px-4 pb-8">
-      {mode.kind === 'entry' ? (
-        <p className="rounded-lg bg-notice p-3 text-sm">이 선물은 그룹 안 누군가에게 랜덤으로 가요. 다 만들면 그룹에 들어가요</p>
-      ) : (
-        <Link to={done} className="self-start text-sm text-subtle">
-          ‹ {recipient && sentTo === 'designated' ? `${recipient.nickname}님의 집` : mode.groupName}
-        </Link>
-      )}
+  const preview = (size: number) => (
+    <div role="img" aria-label="꾸민 선물 상자">
+      <GiftBoxArt boxColor={draft.boxColor} ribbonColor={draft.ribbonColor} stickers={draft.stickers} art={art} size={size} />
+    </div>
+  )
 
-      <h1 className="text-xl font-bold">선물상자 꾸미기</h1>
+  const entryNotice = (
+    <div className="notice">
+      <Icon name="group" />
+      <span>
+        <b style={{ color: 'var(--ink)' }}>🎁 마니또 선물</b>
+        <br />
+        이 선물은 그룹 안 누군가에게 랜덤으로 가요. 다 만들면 그룹에 들어가요
+      </span>
+    </div>
+  )
 
-      {mode.kind === 'new' && recipient && (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 font-semibold">받는 사람</legend>
-          {(['designated', 'manito'] as const).map((k) => (
-            <label key={k} className="flex items-center gap-2 rounded-lg border px-3 py-3">
-              <input
-                type="radio"
-                name="gift-kind"
-                checked={kind === k}
-                disabled={locked}
-                onChange={() => {
-                  setKind(k)
-                  setSubmit({ status: 'idle' })
-                }}
-                className="accent-primary"
-              />
-              {k === 'designated' ? `${recipient.nickname}님에게` : MANITO_LABEL}
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {mode.kind === 'new' && !recipient && <p className="font-semibold">{MANITO_LABEL}</p>}
-      {mode.kind === 'edit' && (
-        <p className="font-semibold">
-          {mode.giftKind === 'manito' ? '🎁 마니또 선물' : `${recipient?.nickname ?? '알 수 없는 멤버'}님에게`}
-        </p>
-      )}
-      {manitoTaken && (
-        <p role="alert" className="text-sm text-danger">
-          이미 마니또 선물을 놓았어요
-        </p>
-      )}
-
-      <div className="mx-auto w-1/2" role={locked ? 'img' : undefined} aria-label={locked ? '꾸민 선물 상자' : undefined}>
-        <GiftBoxArt
-          boxColor={draft.boxColor}
-          ribbonColor={draft.ribbonColor}
-          stickers={draft.stickers}
-          onRemoveSticker={locked ? undefined : (i) => edit({ stickers: draft.stickers.filter((_, j) => j !== i) })}
-        />
-      </div>
-
-      <ColorPicker
-        legend="상자 색"
-        colors={GIFT_LOOK.box}
-        value={draft.boxColor}
-        disabled={locked}
-        onPick={(boxColor) => edit({ boxColor })}
+  const pane = (page: boolean): ReactNode =>
+    tab === 'photo' ? (
+      <PhotoPane
+        photos={draft.photos}
+        note={photoNote}
+        locked={locked}
+        onPick={pickPhotos}
+        onRetry={retryPhoto}
+        onRemove={(p) => {
+          revokePreview(p)
+          edit({ photos: draft.photos.filter((q) => q.key !== p.key) })
+        }}
       />
-      <ColorPicker
-        legend="리본 색"
-        colors={GIFT_LOOK.ribbon}
-        value={draft.ribbonColor}
-        disabled={locked}
-        onPick={(ribbonColor) => edit({ ribbonColor })}
+    ) : tab === 'music' ? (
+      <MusicPane
+        music={draft.music}
+        url={youtubeUrl}
+        checking={lookup.status === 'checking'}
+        failure={lookup.status === 'failed' ? lookup.reason : null}
+        locked={locked}
+        onUrl={(url) => {
+          setYoutubeUrl(url)
+          setLookup({ status: 'idle' })
+        }}
+        onCheck={() => void checkYoutube()}
+        onRemove={() => edit({ music: null })}
       />
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 font-semibold">
-          스티커 <span className="text-sm font-normal text-muted">{draft.stickers.length}/{GIFT_STICKER_MAX}</span>
-        </legend>
-        <div className="flex flex-wrap gap-2">
-          {GIFT_LOOK.stickers.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              aria-label={`${s.emoji} 스티커 붙이기`}
-              disabled={locked || draft.stickers.length >= GIFT_STICKER_MAX}
-              onClick={() => edit({ stickers: addSticker(draft.stickers, s.id) })}
-              className="size-11 rounded-lg border text-xl disabled:opacity-50"
-            >
-              {s.emoji}
-            </button>
-          ))}
-        </div>
-        {!locked && draft.stickers.length > 0 && <p className="text-xs text-muted">상자 위 스티커를 누르면 떼어져요</p>}
-      </fieldset>
+    ) : (
+      <LetterPane
+        letter={draft.letter}
+        length={letterLength}
+        to={letterTo}
+        from={auth.profile?.nickname ?? ''}
+        locked={locked}
+        putLabel={page ? null : letterIn ? '고친 편지 다시 넣기' : '편지 넣기'}
+        onChange={(letter) => edit({ letter })}
+        onPut={() => {
+          setLetterIn(true)
+          putInBox('letter')
+        }}
+      />
+    )
 
-      {tabs.length > 1 && (
-        <div role="tablist" className={`grid rounded-lg border p-1 ${tabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-          {tabs.map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
-              className={`rounded-md py-2 text-sm ${tab === t ? 'bg-accent text-accent-foreground' : ''}`}
-            >
-              {TAB_LABEL[t]}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {tab === 'letter' && (
-        <div role="tabpanel" aria-label="편지" className="flex flex-col gap-1">
-          {/* No maxLength: it counts UTF-16 units and would cut emoji letters short; validateGift counts code points. */}
-          <textarea
-            value={draft.letter}
-            onChange={(e) => edit({ letter: e.target.value })}
-            readOnly={locked}
-            rows={10}
-            aria-label="편지"
-            placeholder="선물에 넣을 편지를 써 주세요"
-            className="w-full resize-none rounded-lg border p-3 read-only:bg-field"
-          />
-          <p className={`text-right text-sm ${letterLength > GIFT_LETTER_MAX ? 'text-danger' : 'text-muted'}`}>
-            {letterLength}/{GIFT_LETTER_MAX}
-          </p>
-        </div>
-      )}
-
-      {tab === 'photo' && (
-        <div role="tabpanel" aria-label="사진" className="flex flex-col gap-2">
-          <div className="grid grid-cols-3 gap-2">
-            {draft.photos.map((p) => (
-              <PhotoTile
-                key={p.key}
-                photo={p}
-                locked={locked}
-                onRetry={retryPhoto}
-                onRemove={() => {
-                  revokePreview(p)
-                  edit({ photos: draft.photos.filter((q) => q.key !== p.key) })
-                }}
-              />
-            ))}
-            {!locked && draft.photos.length < GIFT_PHOTO_MAX && (
-              <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border text-sm text-subtle">
-                <span aria-hidden className="text-2xl">
-                  ＋
-                </span>
-                사진 추가
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  onChange={pickPhotos}
-                  className="sr-only"
-                />
-              </label>
-            )}
+  // After the deadline, or once a save is refused for good: no steps, everything on one read-only page.
+  if (readOnly || kept)
+    return (
+      <div className="pad stack">
+        {preview(130)}
+        {mode.kind === 'entry' ? (
+          entryNotice
+        ) : (
+          <div className="panel row">
+            <span className="muted small" style={{ flex: 'none' }}>
+              받는 사람
+            </span>
+            <b className="grow" style={{ fontWeight: 500, textAlign: 'right' }}>
+              {who}
+            </b>
           </div>
-          <p className="text-right text-sm text-muted">
-            {draft.photos.length}/{GIFT_PHOTO_MAX}
-          </p>
-          {photoNote && (
-            <p role="status" className="text-sm text-danger">
-              {photoNote === 'over_limit' ? DRAFT_PROBLEM_MESSAGE.too_many_photos : '사진을 불러오지 못했어요'}
-            </p>
-          )}
-        </div>
-      )}
-
-      {tab === 'music' && (
-        <div role="tabpanel" aria-label="음반" className="flex flex-col gap-2">
-          {draft.music ? (
-            <div className="flex items-center gap-3 rounded-lg border p-2">
-              <img src={youtubeThumbnail(draft.music.videoId)} alt="" className="aspect-video w-28 shrink-0 rounded object-cover" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{draft.music.meta?.title ?? '넣어 둔 노래'}</p>
-                {draft.music.meta && <p className="truncate text-sm text-subtle">{draft.music.meta.author}</p>}
-              </div>
-              {!locked && (
-                <button type="button" onClick={() => edit({ music: null })} className="shrink-0 rounded-lg border px-3 py-1.5 text-sm">
-                  빼기
-                </button>
-              )}
+        )}
+        {tabs.length > 1 && <InsideTabs tabs={tabs} tab={tab} draft={draft} onTab={setTab} />}
+        {pane(true)}
+        {kept ? (
+          <>
+            <div className="notice warn" role="alert">
+              <Icon name="info" />
+              <span>{failure} · 쓰던 편지는 지우지 않고 남겨 뒀어요</span>
             </div>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void checkYoutube()
-              }}
-              className="flex gap-2"
-            >
-              <input
-                type="text"
-                inputMode="url"
-                value={youtubeUrl}
-                onChange={(e) => {
-                  setYoutubeUrl(e.target.value)
-                  setLookup({ status: 'idle' })
-                }}
-                readOnly={locked}
-                aria-label="YouTube 링크"
-                placeholder="YouTube 링크 붙여넣기"
-                className="min-w-0 flex-1 rounded-lg border px-3 py-2 read-only:bg-field"
-              />
-              <button
-                type="submit"
-                disabled={locked || lookup.status === 'checking' || !youtubeUrl.trim()}
-                className="shrink-0 rounded-lg border px-4 py-2 disabled:opacity-50"
-              >
-                {lookup.status === 'checking' ? '확인 중…' : '확인'}
-              </button>
-            </form>
-          )}
-          {lookup.status === 'failed' && (
-            <p role="alert" className="text-sm text-danger">
-              {YOUTUBE_FAILURE_MESSAGE[lookup.reason]}
-            </p>
-          )}
-        </div>
-      )}
-
-      <p className="text-center text-xs text-faint">결제 기능은 없어요 · 기프티콘은 사진으로만 전할 수 있어요</p>
-
-      {readOnly ? (
-        <p className="text-center font-semibold">마감돼서 더 고칠 수 없어요</p>
-      ) : (
-        <>
-          {failure && (
-            <p role="alert" className="text-center text-sm text-danger">
-              {failure}
-            </p>
-          )}
-          {!failure && problem && <p className="text-center text-sm text-muted">{DRAFT_PROBLEM_MESSAGE[problem]}</p>}
-          {kept && <CopyLetter letter={draft.letter} />}
-          <div className="flex gap-2">
+            <CopyLetter letter={draft.letter} />
             {mode.kind === 'entry' && (
-              <button type="button" onClick={mode.cancel} disabled={busy} className="rounded-lg border px-4 py-3 disabled:opacity-50">
+              <button type="button" className="btn block" onClick={mode.cancel}>
                 취소
               </button>
             )}
-            <button type="button" onClick={save} disabled={locked || !!problem || manitoTaken} className="flex-1 btn-primary">
-              {busy ? '저장 중…' : mode.kind === 'entry' ? '이 선물로 참여하기' : mode.kind === 'edit' ? '수정하기' : '보내기'}
-            </button>
+          </>
+        ) : (
+          <div className="notice">
+            <Icon name="lock" />
+            <span>마감돼서 더 고칠 수 없어요</span>
           </div>
-          {mode.kind === 'edit' && mode.deletable && (
-            <button type="button" onClick={remove} disabled={busy || kept} className="py-2 text-sm text-muted underline disabled:opacity-50">
-              삭제
-            </button>
+        )}
+      </div>
+    )
+
+  const row = (label: string, value: ReactNode, fix: StepId | null) => (
+    <div className="listrow">
+      <span className="muted small" style={{ width: 64, flex: 'none' }}>
+        {label}
+      </span>
+      <span className="grow">{value}</span>
+      {fix && (
+        <button type="button" className="btn sm" disabled={busy} onClick={() => move(goToStepId(steps, fix))}>
+          고치기
+        </button>
+      )}
+    </div>
+  )
+  const inside = [
+    draft.letter.trim() && `편지 ${letterLength}자`,
+    draft.photos.length > 0 && `사진 ${draft.photos.length}장`,
+    draft.music && '음반 1곡',
+  ].filter(Boolean)
+
+  const body: Record<StepId, () => ReactNode> = {
+    to: () =>
+      mode.kind !== 'new' ? null : (
+        <>
+          <div className="panel" style={{ padding: '2px 14px' }}>
+            <h3 style={{ margin: '10px 0 0' }}>받는 사람</h3>
+            {recipient || candidates.length > 0 ? (
+              (['designated', 'manito'] as const).map((k) => (
+                <div key={k} style={k === 'designated' ? { borderBottom: '1px solid var(--line)' } : undefined}>
+                  <label className="check">
+                    <input
+                      type="radio"
+                      name="gift-kind"
+                      checked={kind === k}
+                      disabled={locked}
+                      onChange={() => {
+                        setKind(k)
+                        setSubmit({ status: 'idle' })
+                      }}
+                    />
+                    <span className="grow">
+                      {k === 'manito' ? MANITO_LABEL : recipient ? `${recipient.nickname}님에게` : '친구를 골라서 보내기'}
+                    </span>
+                  </label>
+                  {k === 'designated' && kind === 'designated' && candidates.length > 0 && (
+                    <>
+                      <div className="swatches" role="group" aria-label="받는 사람 고르기" style={{ padding: '0 0 10px' }}>
+                        {candidates.map(({ member, sent }) => (
+                          <button
+                            key={member.userId}
+                            type="button"
+                            className="swatch"
+                            aria-pressed={picked?.userId === member.userId}
+                            disabled={locked || sent}
+                            style={sent ? { opacity: 0.45 } : undefined}
+                            onClick={() => {
+                              setPicked(member)
+                              setSubmit({ status: 'idle' })
+                            }}
+                          >
+                            <span className="avatar" aria-hidden="true" style={{ width: 28, height: 28, fontSize: 12, overflow: 'hidden' }}>
+                              <Avatar author={member} />
+                            </span>
+                            <span className="max-w-full truncate">{member.nickname}</span>
+                            {sent && <span className="muted">이미 보냄</span>}
+                          </button>
+                        ))}
+                      </div>
+                      {candidates.some((c) => c.sent) && (
+                        <p className="muted small" style={{ margin: '0 0 10px' }}>
+                          한 친구에게는 선물을 하나만 놓을 수 있어요. 이미 놓은 선물은 그 친구의 집에서 고쳐요
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              ))
+            ) : (
+              <p className="check" style={{ margin: 0 }}>
+                <span className="grow">{MANITO_LABEL}</span>
+              </p>
+            )}
+          </div>
+          {manitoTaken && (
+            <div className="notice warn" role="alert">
+              <Icon name="info" />
+              <span>이미 마니또 선물을 놓았어요</span>
+            </div>
           )}
         </>
-      )}
-    </main>
-  )
-}
+      ),
+    box: () => <BoxStep draft={draft} disabled={locked} onEdit={edit} />,
+    deco: () => (
+      <DecoStep
+        deco={deco}
+        pen={pen}
+        stickerCount={draft.stickers.length}
+        canUndo={draft.strokes.length > 0}
+        canRedo={redo.length > 0}
+        canClear={art !== ''}
+        disabled={locked}
+        onDeco={setDeco}
+        onPen={(next) => setPen((p) => ({ ...p, ...next }))}
+        onUndo={() => sketch(undoStroke({ strokes: draft.strokes, redo }))}
+        onRedo={() => sketch(redoStroke({ strokes: draft.strokes, redo }))}
+        onClear={() => {
+          sketch(drawStroke({ strokes: draft.strokes, redo }, { clear: true }))
+          toast('그림을 모두 지웠어요. 되돌리기로 살릴 수 있어요')
+        }}
+        onSticker={(id) => edit({ stickers: addSticker(draft.stickers, id) })}
+      />
+    ),
+    inside: () => (
+      <>
+        {tabs.length > 1 && <InsideTabs tabs={tabs} tab={tab} draft={draft} onTab={setTab} />}
+        {pane(false)}
+        {mode.kind === 'entry' && (
+          <p className="muted small" style={{ margin: 0 }}>
+            사진은 그룹에 들어간 뒤 수정에서 넣을 수 있어요
+          </p>
+        )}
+      </>
+    ),
+    check: () => (
+      <>
+        <div className="panel" style={{ padding: '4px 14px' }}>
+          {row('받는 사람', who, mode.kind === 'new' && (recipient || candidates.length > 0) ? 'to' : null)}
+          {row('상자', `${giftColor('box', draft.boxColor).label} · 리본 ${giftColor('ribbon', draft.ribbonColor).label}`, 'box')}
+          {row('꾸미기', `${art ? '그림 있음' : '그림 없음'} · 스티커 ${draft.stickers.length ? `${draft.stickers.length}개` : '없음'}`, 'deco')}
+          {row('속', inside.length ? inside.join(' · ') : <span style={{ color: 'var(--holly)' }}>아직 비어 있어요</span>, 'inside')}
+        </div>
+        {failure && (
+          <div className="notice warn" role="alert">
+            <Icon name="info" />
+            <span>{failure}</span>
+          </div>
+        )}
+        {!failure && problem && (
+          <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+            {DRAFT_PROBLEM_MESSAGE[problem]}
+          </p>
+        )}
+        <button type="button" className="btn primary block" onClick={save} disabled={locked || !!problem || manitoTaken}>
+          {busy ? '저장 중…' : mode.kind === 'entry' ? '이 선물로 참여하기' : mode.kind === 'edit' ? '수정하기' : '보내기'}
+        </button>
+        {mode.kind === 'edit' &&
+          (mode.deletable ? (
+            <button type="button" className="btn block" style={{ color: 'var(--holly)' }} disabled={busy} onClick={() => setConfirmingDelete(true)}>
+              선물 취소
+            </button>
+          ) : (
+            <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+              마니또 선물은 고칠 수만 있고 취소할 수 없어요
+            </p>
+          ))}
+        {mode.kind !== 'entry' && mode.deadlineAt && (
+          <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+            마감 {formatKst(mode.deadlineAt)}
+          </p>
+        )}
+      </>
+    ),
+  }
 
-function ColorPicker({
-  legend,
-  colors,
-  value,
-  disabled,
-  onPick,
-}: {
-  legend: string
-  colors: readonly GiftColor[]
-  value: string
-  disabled: boolean
-  onPick(id: string): void
-}) {
+  const back =
+    steps.at > 0 ? (
+      <button type="button" className="btn block" disabled={busy} onClick={() => move(previousStep(steps))}>
+        이전
+      </button>
+    ) : mode.kind === 'entry' ? (
+      <button type="button" className="btn block" disabled={busy} onClick={mode.cancel}>
+        취소
+      </button>
+    ) : null
+
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 font-semibold">{legend}</legend>
-      <div className="flex flex-wrap gap-3">
-        {colors.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-label={c.label}
-            aria-pressed={value === c.id}
-            disabled={disabled}
-            onClick={() => onPick(c.id)}
-            className={`size-11 rounded-full border-2 disabled:opacity-50 ${c.swatch} ${
-              value === c.id ? 'border-primary ring-2 ring-primary-line' : 'border-line'
-            }`}
-          />
+    <div className="pad stack">
+      {mode.kind === 'entry' && step !== 'check' && entryNotice}
+      <ol className="gesteps" aria-label="꾸미기 단계">
+        {steps.steps.map((id, i) => (
+          <li key={id}>
+            <button
+              type="button"
+              aria-current={i === steps.at ? 'step' : undefined}
+              disabled={busy || !canGoTo(steps, i)}
+              className={i < steps.at ? 'done' : undefined}
+              onClick={() => move(goToStep(steps, i))}
+            >
+              <b className="tnum">{i + 1}</b>
+              <span>{STEP_LABEL[id]}</span>
+            </button>
+          </li>
         ))}
-      </div>
-    </fieldset>
-  )
-}
-
-function PhotoTile({
-  photo,
-  locked,
-  onRetry,
-  onRemove,
-}: {
-  photo: GiftPhoto
-  locked: boolean
-  onRetry(photo: Extract<GiftPhoto, { status: 'failed' }>): void
-  onRemove(): void
-}) {
-  return (
-    <div className="relative aspect-square overflow-hidden rounded-lg bg-field">
-      {photo.preview ? (
-        <img src={photo.preview} alt="" className="size-full object-cover" />
+      </ol>
+      {step === 'deco' ? (
+        <GiftBoxStage
+          boxColor={draft.boxColor}
+          ribbonColor={draft.ribbonColor}
+          stickers={draft.stickers}
+          strokes={draft.strokes}
+          base={base}
+          deco={deco}
+          pen={pen}
+          size={250}
+          onStroke={(line) => sketch(drawStroke({ strokes: draft.strokes, redo }, line))}
+          onStickers={(stickers) => edit({ stickers })}
+        />
+      ) : step === 'inside' ? (
+        <PutBox
+          putting={putting}
+          tally={[
+            { label: '✉️ 편지', on: letterIn && !!draft.letter.trim() },
+            { label: draft.photos.length ? `📷 사진 ${draft.photos.length}` : '📷 사진', on: draft.photos.length > 0 },
+            { label: '💿 음반', on: !!draft.music },
+          ].filter((_, i) => tabs.includes((['letter', 'photo', 'music'] as const)[i]))}
+        >
+          {preview(150)}
+        </PutBox>
       ) : (
-        <span className="flex size-full items-center justify-center text-sm text-muted">사진</span>
+        preview(130)
       )}
-      {photo.status === 'uploading' && (
-        <span role="status" className="absolute inset-0 flex items-center justify-center bg-backdrop text-sm text-primary-foreground">
-          올리는 중
-        </span>
+      <h2 className="hand" style={{ fontSize: 24, margin: 0 }}>
+        {steps.at + 1}. {STEP_LABEL[step]}
+      </h2>
+      {body[step]()}
+      {following ? (
+        <div className="row">
+          {back}
+          <button type="button" className="btn primary block" disabled={busy || (step === 'to' && (manitoTaken || unpicked))} onClick={() => move(nextStep(steps))}>
+            다음 · {STEP_LABEL[following]}
+          </button>
+        </div>
+      ) : (
+        back
       )}
-      {photo.status === 'failed' && !locked && (
-        <button
-          type="button"
-          onClick={() => onRetry(photo)}
-          className="absolute inset-0 flex items-center justify-center bg-backdrop text-sm text-primary-foreground"
-        >
-          다시 올리기
+      {mode.kind === 'entry' && steps.at > 0 && (
+        <button type="button" className="btn block" style={{ background: 'transparent', borderColor: 'transparent', color: 'var(--muted)' }} disabled={busy} onClick={mode.cancel}>
+          취소
         </button>
       )}
-      {!locked && (
-        <button
-          type="button"
-          aria-label="사진 지우기"
-          onClick={onRemove}
-          className="absolute top-1 right-1 flex size-7 items-center justify-center rounded-full bg-surface text-sm shadow"
-        >
-          ✕
-        </button>
+      {confirmingDelete && (
+        <Modal aria-label="선물 취소" onClose={() => setConfirmingDelete(false)}>
+          <h2 className="hand">이 선물을 삭제할까요?</h2>
+          <p className="muted">마감 전이라 다시 만들 수 있어요</p>
+          <div className="row" style={{ marginTop: 14 }}>
+            <button type="button" className="btn block" onClick={() => setConfirmingDelete(false)}>
+              닫기
+            </button>
+            <button type="button" className="btn primary block" onClick={remove}>
+              확인
+            </button>
+          </div>
+        </Modal>
+      )}
+      {dropDone && (
+        <GiftDrop
+          box={<GiftBoxArt boxColor={draft.boxColor} ribbonColor={draft.ribbonColor} stickers={draft.stickers} art={art} size={72} seed={3} />}
+          onDone={dropDone}
+        />
       )}
     </div>
   )

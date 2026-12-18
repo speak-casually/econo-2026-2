@@ -44,6 +44,9 @@ test('create failures', () => {
   expect(createFailure(raised('service_not_open'))).toBe('service_not_open')
 })
 
+test('a create that timed out is told apart, since the group may exist and a retry would make a second one', () =>
+  expect(createFailure({ code: '', message: 'TimeoutError: no answer in 15000 ms' })).toBe('timed_out'))
+
 beforeEach(() => {
   const store = new Map<string, string>()
   vi.stubGlobal('sessionStorage', {
@@ -64,4 +67,22 @@ test('pendingJoin for this code joins once', () => {
   rememberPendingJoin('ab12cd34')
   expect(takePendingJoin('ab12cd34')).toBe(true)
   expect(takePendingJoin('ab12cd34')).toBe(false)
+})
+
+test('create_group that never answers ends as timed_out through the real client', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))),
+    ),
+  )
+  const { REQUEST_TIMEOUT_MS } = await import('../../lib/supabase')
+  const { createGroup } = await import('./group')
+  const result = createGroup('우리', false).catch((e: unknown) => e)
+  await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS)
+  expect(createFailure(await result)).toBe('timed_out')
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
 })

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { createBrowserRouter } from 'react-router'
 import { RequireAuth, RequireProfile } from '../auth/guards'
+import { AdminPage } from '../pages/AdminPage'
 import { AuthCallbackPage } from '../pages/AuthCallbackPage'
 import { CardEditorPage } from '../pages/CardEditorPage'
 import { CardListPage } from '../pages/CardListPage'
@@ -15,8 +16,9 @@ import { LoginPage } from '../pages/LoginPage'
 import { MyPage } from '../pages/MyPage'
 import { OpenPage } from '../pages/OpenPage'
 import { ProfileSetupPage } from '../pages/ProfileSetupPage'
+import type { RoutePattern } from './chrome'
 import { Layout } from './Layout'
-import { CarolCreditsPage, NotFound, Placeholder } from './pages'
+import { CarolCreditsPage, NotFound } from './pages'
 
 // public: anyone. auth: signed in. profile: signed in with a profile.
 type Access = 'public' | 'auth' | 'profile'
@@ -28,7 +30,8 @@ const guard: Record<Access, (element: ReactNode) => ReactNode> = {
 }
 
 // Every route from frontend/spec/README.md; each FE task swaps its placeholder for the real screen.
-const screens: { path: string; access: Access; element: ReactNode }[] = [
+// A path needs an entry in chrome.ts (its app bar and tab), or this does not compile.
+const screens: { path: Exclude<RoutePattern, '*'>; access: Access; element: ReactNode }[] = [
   { path: '/', access: 'public', element: <HomePage /> },
   { path: '/login', access: 'public', element: <LoginPage /> },
   { path: '/auth/callback', access: 'public', element: <AuthCallbackPage /> },
@@ -47,7 +50,8 @@ const screens: { path: string; access: Access; element: ReactNode }[] = [
   { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage /> },
   { path: '/me', access: 'profile', element: <MyPage /> },
   { path: '/credits', access: 'public', element: <CarolCreditsPage /> },
-  { path: '/admin', access: 'profile', element: <Placeholder name="관리 화면" /> },
+  // AdminPage guards itself: anyone but an admin, signed out included, gets the 404.
+  { path: '/admin', access: 'public', element: <AdminPage /> },
 ]
 
 export const router = createBrowserRouter([

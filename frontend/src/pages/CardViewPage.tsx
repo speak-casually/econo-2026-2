@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { postLoginPath, useAuth } from '../auth/auth'
+import { Icon } from '../design/Svg'
+import { toast } from '../design/toast'
+import { Modal, Sheet } from '../design/ui'
 import { Avatar } from '../features/tree/Avatar'
 import {
   deleteCard,
@@ -21,13 +24,12 @@ import {
 } from '../features/tree/api'
 import { CardPreview } from '../features/tree/CardPreview'
 import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, stepDeck, type Deck } from '../features/tree/card'
-import { errorCode } from '../lib/errors'
-import { fetchAppConfig, reactionsClosed } from '../lib/time'
+import { errorCode, NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
+import { fetchAppConfig, formatKst, isBeforeOpen, reactionsClosed } from '../lib/time'
 
 type ViewLoad = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ready'; card: TreeCard }
 
 const FAILED = SAVE_FAILURE_MESSAGE.failed
-const LIKES_CLOSED = '좋아요는 마감됐어요'
 
 // The order ‹ › walk rides in history state; a fresh visit or a stale state builds a new one on the first press.
 function useCarriedDeck(cardId: string): Deck | null {
@@ -35,8 +37,6 @@ function useCarriedDeck(cardId: string): Deck | null {
   const deck = (state as { deck?: unknown } | null)?.deck
   return isDeck(deck) && deck.ids[deck.index] === cardId ? deck : null
 }
-
-const ARROW = 'shrink-0 rounded-full border px-3 py-2 text-xl disabled:opacity-50'
 
 async function loadCard(id: string): Promise<ViewLoad> {
   try {
@@ -83,44 +83,54 @@ function CardView({ id }: { id: string }) {
 
   switch (load.status) {
     case 'loading':
-      return <p className="px-4 py-16 text-center text-muted">카드를 불러오는 중이에요</p>
+      return (
+        <p role="status" className="pad muted py-16 text-center">
+          카드를 불러오는 중이에요
+        </p>
+      )
     case 'error':
       return (
-        <main className="flex flex-col items-center gap-3 px-4 py-16">
-          <p>카드를 불러오지 못했어요</p>
+        <div className="pad stack justify-items-center py-16">
+          <p className="m-0">카드를 불러오지 못했어요</p>
           <button
             type="button"
             onClick={() => {
               setLoad({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
-            className="rounded-lg border px-4 py-2"
+            className="btn sm"
           >
             다시 시도
           </button>
-        </main>
+        </div>
       )
     case 'missing':
       return (
-        <main className="flex flex-col items-center gap-4 px-4 py-16">
-          <p>카드를 찾을 수 없어요</p>
-          <div className="flex items-center gap-2">
+        <div className="pad grid min-h-[70%] place-content-center justify-items-center gap-3 text-center">
+          <span className="grid size-11 place-items-center rounded-full bg-white/5" style={{ color: 'var(--accent)' }}>
+            <Icon name="info" width={22} height={22} />
+          </span>
+          <div className="hand" style={{ fontSize: 28 }}>
+            카드를 찾을 수 없어요
+          </div>
+          <p className="muted m-0">지워졌거나 숨겨진 카드예요</p>
+          <div className="row mt-1.5">
             {/* A card hidden or deleted mid-walk must not end the ‹ › walk. */}
             {carried && (
-              <button type="button" onClick={() => step(carried, -1)} aria-label="이전 카드" className={ARROW}>
-                ‹
+              <button type="button" onClick={() => step(carried, -1)} aria-label="이전 카드" className="iconbtn">
+                <Icon name="left" />
               </button>
             )}
-            <Link to="/" className="rounded-lg border px-4 py-2">
+            <Link to="/" className="btn primary" style={{ padding: '0 22px' }}>
               홈으로
             </Link>
             {carried && (
-              <button type="button" onClick={() => step(carried, 1)} aria-label="다음 카드" className={ARROW}>
-                ›
+              <button type="button" onClick={() => step(carried, 1)} aria-label="다음 카드" className="iconbtn">
+                <Icon name="right" />
               </button>
             )}
           </div>
-        </main>
+        </div>
       )
     case 'ready':
       // Remount per user so signing out elsewhere drops the old user's like.
@@ -151,13 +161,11 @@ const REPORT_NOTICE: Record<Exclude<ReportResult, 'missing'>, string> = {
 }
 const MISSING_TARGET: Record<ReportTarget, string> = { card: '카드를 찾을 수 없어요', profile: '프로필을 찾을 수 없어요' }
 
-// notify lets the caller show report results in its own notice line.
-function useReport(cardId: string, targetType: ReportTarget, targetId: string, notify?: (notice: string) => void) {
+// Results show as toasts, which sit above an open sheet too.
+function useReport(cardId: string, targetType: ReportTarget, targetId: string, notOpen: boolean) {
   const requireLogin = useLoginGate(cardId)
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [notice, setOwnNotice] = useState<string | null>(null)
-  const setNotice = notify ?? setOwnNotice
 
   function start() {
     if (requireLogin()) setPicking(true)
@@ -168,28 +176,28 @@ function useReport(cardId: string, targetType: ReportTarget, targetId: string, n
     setBusy(true)
     try {
       const result = await report(targetType, targetId, reason)
-      setNotice(result === 'missing' ? MISSING_TARGET[targetType] : REPORT_NOTICE[result])
+      toast(result === 'missing' ? MISSING_TARGET[targetType] : REPORT_NOTICE[result])
     } catch (e) {
       console.error('report failed', e)
-      setNotice(FAILED)
+      toast(refusedBeforeOpen(e, notOpen) ? NOT_OPEN_MESSAGE : FAILED)
     } finally {
       setBusy(false)
     }
   }
 
-  return { start, send, cancel: () => setPicking(false), picking, busy, notice }
+  return { start, send, cancel: () => setPicking(false), picking, busy }
 }
 
 function ReportReasons({ reporting }: { reporting: ReturnType<typeof useReport> }) {
   if (!reporting.picking) return null
   return (
-    <div role="group" aria-label="신고 사유" className="flex flex-wrap justify-center gap-1">
+    <div className="reasons" role="group" aria-label="신고 사유">
       {REPORT_REASONS.map(({ id, label }) => (
-        <button key={id} type="button" onClick={() => reporting.send(id)} className="rounded-full border px-3 py-1 text-sm">
+        <button key={id} type="button" onClick={() => reporting.send(id)} className="btn sm">
           {label}
         </button>
       ))}
-      <button type="button" onClick={reporting.cancel} className="px-3 py-1 text-sm text-muted">
+      <button type="button" onClick={reporting.cancel} className="btn sm" style={{ background: 'transparent' }}>
         취소
       </button>
     </div>
@@ -200,6 +208,7 @@ function CardDetail({ card }: { card: TreeCard }) {
   const navigate = useNavigate()
   const { session, loading: authLoading } = useAuth()
   const userId = session?.user.id
+  const isAdmin = session?.user.app_metadata.role === 'admin'
   const mine = userId === card.userId
   const requireLogin = useLoginGate(card.id)
 
@@ -212,22 +221,28 @@ function CardDetail({ card }: { card: TreeCard }) {
   // Unknown until app_config loads; the server still rejects late likes if it never does.
   const [reactDeadline, setReactDeadline] = useState<Date | null>(null)
   const [likesClosed, setLikesClosed] = useState(false)
+  // Likes and reports wait for service_open_at. null until app_config loads, so a tap cannot beat the check; false if it
+  // fails, as the server refuses early writes anyway.
+  const [beforeOpen, setBeforeOpen] = useState<boolean | null>(null)
+  const notOpen = beforeOpen !== false
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
-  // One notice line: the latest like, report, move or delete result wins.
-  const cardReport = useReport(card.id, 'card', card.id, setNotice)
-  const sheet = useRef<HTMLDialogElement>(null)
+  const cardReport = useReport(card.id, 'card', card.id, notOpen)
+  const [overlay, setOverlay] = useState<'author' | 'share' | 'delete' | null>(null)
   const carried = useCarriedDeck(card.id)
 
   useEffect(() => {
     fetchAppConfig().then(
       (config) => {
         setReactDeadline(config.reactDeadlineAt)
-        if (reactionsClosed(new Date(), config.reactDeadlineAt)) closeLikes()
+        if (reactionsClosed(new Date(), config.reactDeadlineAt)) setLikesClosed(true)
+        setBeforeOpen(isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin))
       },
-      (e) => console.error('app config load failed', e),
+      (e) => {
+        console.error('app config load failed', e)
+        setBeforeOpen(false)
+      },
     )
-  }, [])
+  }, [isAdmin])
 
   useEffect(() => {
     if (!userId) return
@@ -245,14 +260,9 @@ function CardDetail({ card }: { card: TreeCard }) {
     }
   }, [card.id, userId])
 
-  function closeLikes() {
-    setLikesClosed(true)
-    setNotice(LIKES_CLOSED)
-  }
-
   async function toggleLike() {
     // A page left open past the deadline closes on the next press.
-    if (reactDeadline && reactionsClosed(new Date(), reactDeadline)) return closeLikes()
+    if (reactDeadline && reactionsClosed(new Date(), reactDeadline)) return setLikesClosed(true)
     const uid = requireLogin()
     if (!uid || liked === null) return
     const next = !liked
@@ -269,7 +279,7 @@ function CardDetail({ card }: { card: TreeCard }) {
       console.error('like toggle failed', e)
       setLiked(!next)
       setLikeCount((n) => n - step)
-      setNotice(FAILED)
+      toast(refusedBeforeOpen(e, notOpen) ? NOT_OPEN_MESSAGE : FAILED)
     } finally {
       setLikeBusy(false)
     }
@@ -280,86 +290,93 @@ function CardDetail({ card }: { card: TreeCard }) {
     try {
       const deck = carried ?? deckFrom(await fetchRandomCardIds(RANDOM_BATCH), card.id)
       if (deck.ids.length < 2) {
-        setNotice('아직 다른 카드가 없어요')
+        toast('아직 다른 카드가 없어요')
         return
       }
       const next = stepDeck(deck, dir)
       navigate(`/cards/${next.ids[next.index]}`, { state: { deck: next } })
     } catch (e) {
       console.error('card deck load failed', e)
-      setNotice(FAILED)
+      toast(FAILED)
     } finally {
       setBusy(false)
     }
   }
 
   async function remove() {
-    if (!window.confirm('삭제하면 좋아요도 사라져요')) return
+    setOverlay(null)
     setBusy(true)
     try {
       await deleteCard(card.id)
+      toast('카드를 삭제했어요')
       navigate('/', { replace: true })
     } catch (e) {
       console.error('card delete failed', e)
-      setNotice(FAILED)
+      toast(FAILED)
       setBusy(false)
     }
   }
 
   return (
-    <main className="flex flex-col gap-4 px-4 pb-8">
-      <div className="flex justify-end">
-        <Link to="/" aria-label="닫기" className="px-2 text-2xl leading-none">
-          ✕
-        </Link>
-      </div>
-
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={() => move(-1)} disabled={busy} aria-label="이전 카드" className={ARROW}>
-          ‹
+    <div className="pad stack" style={{ paddingTop: 16 }}>
+      <CardPreview
+        template={card.template}
+        drawingPath={card.drawingPath}
+        stickers={card.stickers}
+        letter={card.letter}
+        from={card.author.nickname}
+        flipped={flipped}
+        onFlip={() => setFlipped((f) => !f)}
+      />
+      <div className="row between">
+        <button type="button" onClick={() => move(-1)} disabled={busy} aria-label="이전 카드" className="iconbtn">
+          <Icon name="left" />
         </button>
-        <button
-          type="button"
-          onClick={() => setFlipped((f) => !f)}
-          aria-label={flipped ? '카드 앞면 보기' : '편지 보기'}
-          className="min-w-0 flex-1"
-        >
-          <CardPreview template={card.template} letter={card.letter} flipped={flipped} />
+        <button type="button" onClick={() => setFlipped((f) => !f)} className="btn sm">
+          {flipped ? '앞면 보기' : '뒷면 편지 보기'}
         </button>
-        <button type="button" onClick={() => move(1)} disabled={busy} aria-label="다음 카드" className={ARROW}>
-          ›
+        <button type="button" onClick={() => move(1)} disabled={busy} aria-label="다음 카드" className="iconbtn">
+          <Icon name="right" />
         </button>
       </div>
-      <p className="text-center text-sm text-muted">탭하면 뒤집혀 편지가 보여요</p>
+      <p className="muted small m-0 text-center">탭하면 뒤집혀 편지가 보여요</p>
 
-      <div className="flex items-center gap-2">
+      <div className="row" style={{ gap: 8 }}>
         <button
           type="button"
-          onClick={() => sheet.current?.showModal()}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          onClick={() => setOverlay('author')}
+          className="row grow border-0 bg-transparent p-0 text-left"
+          style={{ color: 'inherit' }}
         >
-          <span className="size-8 shrink-0 overflow-hidden rounded-full bg-avatar text-sm">
+          <span className="avatar overflow-hidden">
             <Avatar author={card.author} />
           </span>
-          <span className="truncate font-semibold">{card.author.nickname}</span>
+          <span className="grow truncate">
+            {card.author.nickname}
+            {mine && (
+              <>
+                {' '}
+                <span className="chip gold" style={{ height: 20, padding: '0 6px' }}>
+                  내 카드
+                </span>
+              </>
+            )}
+          </span>
         </button>
         <button
           type="button"
           onClick={toggleLike}
           aria-pressed={liked ?? false}
-          aria-label={`좋아요 ${likeCount}개`}
-          disabled={likesClosed || authLoading || likeBusy || (!!userId && liked === null)}
-          className={`rounded-full border px-3 py-1.5 text-sm disabled:opacity-50 ${liked ? 'border-like text-like' : ''}`}
+          disabled={notOpen || likesClosed || authLoading || likeBusy || (!!userId && liked === null)}
+          className="btn sm"
         >
-          {liked ? '♥' : '♡'} {likeCount}
+          <Icon name={liked ? 'heartFill' : 'heart'} style={liked ? { color: 'var(--holly)' } : undefined} />
+          <span className="sr-only">좋아요 </span>
+          <span className="tnum">{likeCount}</span>
+          <span className="sr-only">개</span>
         </button>
         {!mine && (
-          <button
-            type="button"
-            onClick={cardReport.start}
-            disabled={authLoading || cardReport.busy || cardReport.picking}
-            className="px-2 py-1.5 text-sm text-muted disabled:opacity-50"
-          >
+          <button type="button" onClick={cardReport.start} disabled={notOpen || authLoading || cardReport.busy || cardReport.picking} className="btn sm">
             신고
           </button>
         )}
@@ -367,19 +384,29 @@ function CardDetail({ card }: { card: TreeCard }) {
 
       <ReportReasons reporting={cardReport} />
 
-      {notice && (
-        <p role="status" className="text-center text-sm text-strong">
-          {notice}
+      {beforeOpen && (
+        <p role="status" className="muted small" style={{ margin: '-4px 0 0' }}>
+          {NOT_OPEN_MESSAGE} · 그때부터 좋아요와 신고를 할 수 있어요
+        </p>
+      )}
+
+      {likesClosed && (
+        <p role="status" className="muted small" style={{ margin: '-4px 0 0' }}>
+          좋아요는 마감됐어요{reactDeadline && ` · ${formatKst(reactDeadline)}까지 누를 수 있었어요`}
         </p>
       )}
 
       {mine && (
         <>
-          <div className="flex gap-2">
-            <Link to={`/cards/${card.id}/edit`} className="flex-1 btn-primary">
+          <div className="row">
+            <Link to={`/cards/${card.id}/edit`} className="btn primary w-full">
               수정하기
             </Link>
-            <button type="button" onClick={remove} disabled={busy} className="rounded-lg border px-4 py-3 disabled:opacity-50">
+            <button type="button" onClick={() => setOverlay('share')} className="btn w-full">
+              <Icon name="share" />
+              공유
+            </button>
+            <button type="button" onClick={() => setOverlay('delete')} disabled={busy} className="btn danger w-full">
               삭제
             </button>
           </div>
@@ -387,8 +414,89 @@ function CardDetail({ card }: { card: TreeCard }) {
         </>
       )}
 
-      <AuthorSheet ref={sheet} card={card} mine={mine} />
-    </main>
+      {overlay === 'author' && <AuthorSheet card={card} mine={mine} notOpen={notOpen} onClose={() => setOverlay(null)} />}
+      {overlay === 'share' && <ShareSheet cardId={card.id} onClose={() => setOverlay(null)} />}
+      {overlay === 'delete' && <DeleteModal onConfirm={remove} onClose={() => setOverlay(null)} />}
+    </div>
+  )
+}
+
+function DeleteModal({ onConfirm, onClose }: { onConfirm(): void; onClose(): void }) {
+  const title = useId()
+  return (
+    <Modal aria-labelledby={title} onClose={onClose}>
+      <h2 id={title} className="hand">
+        카드를 삭제할까요?
+      </h2>
+      <p className="muted">삭제하면 좋아요도 사라져요</p>
+      <div className="row" style={{ marginTop: 14 }}>
+        <form method="dialog" className="w-full">
+          <button type="submit" className="btn w-full">
+            취소
+          </button>
+        </form>
+        <button
+          type="button"
+          onClick={onConfirm}
+          className="btn primary w-full"
+          style={{ background: 'var(--holly)', borderColor: 'var(--holly)', color: '#fff' }}
+        >
+          삭제
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
+// The link opens this card directly for whoever receives it.
+function ShareSheet({ cardId, onClose }: { cardId: string; onClose(): void }) {
+  const title = useId()
+  const url = `${location.origin}/cards/${cardId}`
+
+  function copy() {
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(url))
+      .then(
+        () => toast('카드 링크를 복사했어요'),
+        () => toast('복사하지 못했어요. 링크를 길게 눌러 직접 복사해 주세요'),
+      )
+  }
+
+  function shareMore() {
+    if (!navigator.share) return copy()
+    // Closing the system share sheet rejects with AbortError, which needs no fallback.
+    navigator.share({ title: 'Christmas Gift For You', text: '공개 트리에 건 내 카드예요', url }).catch((e: unknown) => {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) copy()
+    })
+  }
+
+  return (
+    <Sheet aria-labelledby={title} onClose={onClose}>
+      <h2 id={title} className="hand">
+        내 카드 공유
+      </h2>
+      <p className="muted small" style={{ marginTop: -6 }}>
+        링크를 받은 사람은 이 카드를 바로 열어 봐요
+      </p>
+      <div className="row" style={{ padding: 12, borderRadius: 14, background: 'rgb(0 0 0 / .25)', border: '1px solid var(--line-strong)' }}>
+        <span className="grow small truncate select-all">{url}</span>
+      </div>
+      <div className="stack" style={{ marginTop: 12 }}>
+        <button type="button" onClick={copy} className="btn primary w-full">
+          <Icon name="copy" />
+          링크 복사
+        </button>
+        <button type="button" onClick={shareMore} className="btn w-full">
+          <Icon name="share" />
+          더보기
+        </button>
+        <form method="dialog">
+          <button type="submit" className="btn w-full" style={{ background: 'transparent', borderColor: 'transparent', color: 'var(--muted)' }}>
+            닫기
+          </button>
+        </form>
+      </div>
+    </Sheet>
   )
 }
 
@@ -412,66 +520,54 @@ function Likers({ cardId, version }: { cardId: string; version: number }) {
   }, [cardId, version])
 
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="font-semibold">좋아요를 누른 사람</h2>
-      {load.status === 'loading' && <p className="text-sm text-muted">불러오는 중이에요</p>}
-      {load.status === 'error' && <p className="text-sm text-muted">목록을 불러오지 못했어요</p>}
-      {load.status === 'ready' && load.likers.length === 0 && <p className="text-sm text-muted">아직 없어요</p>}
-      {load.status === 'ready' && load.likers.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {load.likers.map((liker) => (
-            <li key={liker.userId} className="flex items-center gap-2">
-              <span className="size-8 shrink-0 overflow-hidden rounded-full bg-avatar text-sm">
-                <Avatar author={liker} />
-              </span>
-              <span className="truncate">{liker.nickname}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+    <section className="panel">
+      <h3>좋아요를 누른 사람</h3>
+      {load.status === 'loading' && <p className="muted small m-0">불러오는 중이에요</p>}
+      {load.status === 'error' && <p className="muted small m-0">목록을 불러오지 못했어요</p>}
+      {load.status === 'ready' && load.likers.length === 0 && <p className="muted small m-0">아직 없어요</p>}
+      {load.status === 'ready' &&
+        load.likers.map((liker) => (
+          <div key={liker.userId} className="listrow">
+            <span className="avatar overflow-hidden">
+              <Avatar author={liker} />
+            </span>
+            <span className="truncate">{liker.nickname}</span>
+          </div>
+        ))}
     </section>
   )
 }
 
-function AuthorSheet({ ref, card, mine }: { ref: Ref<HTMLDialogElement>; card: TreeCard; mine: boolean }) {
-  const profileReport = useReport(card.id, 'profile', card.userId)
+function AuthorSheet({ card, mine, notOpen, onClose }: { card: TreeCard; mine: boolean; notOpen: boolean; onClose(): void }) {
+  const profileReport = useReport(card.id, 'profile', card.userId, notOpen)
   const authLoading = useAuth().loading
   return (
-    <dialog
-      ref={ref}
-      aria-label={`${card.author.nickname}의 프로필`}
-      // A click on the backdrop lands on the dialog element itself.
-      onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-      className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-backdrop"
-    >
-      <div className="flex flex-col items-center gap-3 px-4 pt-6 pb-8">
-        <span className="size-28 overflow-hidden rounded-full bg-avatar text-4xl">
+    <Sheet aria-label={`${card.author.nickname}의 프로필`} onClose={onClose}>
+      <div className="grid justify-items-center gap-2 pt-1.5 text-center">
+        <span className="avatar overflow-hidden" style={{ width: 96, height: 96, fontSize: 38 }}>
           <Avatar author={card.author} />
         </span>
-        <p className="text-lg font-semibold">{card.author.nickname}</p>
-        <p className="text-sm text-subtle">공개 트리에 카드 1장을 걸었어요</p>
-        <ReportReasons reporting={profileReport} />
-        {profileReport.notice && (
-          <p role="status" className="text-sm text-strong">
-            {profileReport.notice}
-          </p>
-        )}
-        <div className="flex gap-2">
-          {!mine && (
-            <button
-              type="button"
-              onClick={profileReport.start}
-              disabled={authLoading || profileReport.busy || profileReport.picking}
-              className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50"
-            >
+        <h2 className="hand" style={{ margin: '4px 0 0' }}>
+          {card.author.nickname}
+        </h2>
+        <div className="muted">공개 트리에 카드 1장을 걸었어요</div>
+      </div>
+      {!mine && (
+        <div style={{ marginTop: 16 }}>
+          {profileReport.picking ? (
+            <ReportReasons reporting={profileReport} />
+          ) : (
+            <button type="button" onClick={profileReport.start} disabled={notOpen || authLoading || profileReport.busy} className="btn w-full">
               프로필 신고
             </button>
           )}
-          <form method="dialog">
-            <button type="submit" className="rounded-lg border px-4 py-2 text-sm">닫기</button>
-          </form>
         </div>
-      </div>
-    </dialog>
+      )}
+      <form method="dialog" style={{ marginTop: 10 }}>
+        <button type="submit" className="btn w-full">
+          닫기
+        </button>
+      </form>
+    </Sheet>
   )
 }

@@ -1,4 +1,3 @@
-// No imports, so vite.config.ts can load it through calendar.ts without the Supabase client.
 // "12/25 12:25" in KST, for showing app_config times.
 export const formatKst = (d: Date): string => {
   const p = Object.fromEntries(

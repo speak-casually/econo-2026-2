@@ -1,12 +1,14 @@
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
+import { Icon } from '../design/Svg'
 import { fetchMyGift, lookupYoutube, signGiftPhotos } from '../features/gift/api'
 import { draftFrom, emptyDraft, isGiftBoxInput, type GiftBoxInput, type GiftKind, type GiftMusic } from '../features/gift/gift'
 import { GiftForm, type CarriedGift, type EditorMode } from '../features/gift/GiftForm'
-import { fetchGroup, fetchSentBoxes, findMyManitoBox, findMySentBox } from '../features/group/home'
+import { fetchGroup, fetchSentBoxes, findMyManitoBox, findMySentBox, giftCandidates } from '../features/group/home'
 import { fetchNotifySettings, notifyPrompt } from '../features/notify/notify'
 import { fetchMyCard } from '../features/tree/api'
-import { fetchAppConfig, phaseAt } from '../lib/time'
+import { NOT_OPEN_MESSAGE } from '../lib/errors'
+import { fetchAppConfig, isBeforeOpen, phaseAt } from '../lib/time'
 import { GroupLoader } from './GroupHomePage'
 
 type GiftLoad =
@@ -40,7 +42,13 @@ const lookupMeta = (videoId: string): Promise<GiftMusic['meta']> =>
 
 // Both loaders return null when I am not a member of the group. carriedPaths are the photos of a box carried back
 // from Kakao's consent screen, signed too so the ones uploaded before the trip do not come back blank.
-async function loadNewGift(groupId: string, to: string | null, me: string, carriedPaths: string[]): Promise<GiftLoad | null> {
+async function loadNewGift(
+  groupId: string,
+  to: string | null,
+  me: string,
+  isAdmin: boolean,
+  carriedPaths: string[],
+): Promise<GiftLoad | null> {
   const [config, group, sent, settings, myCardId, previews] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
@@ -51,6 +59,7 @@ async function loadNewGift(groupId: string, to: string | null, me: string, carri
   ])
   if (!group) return null
   const home = `/groups/${groupId}`
+  if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'unavailable', message: NOT_OPEN_MESSAGE, back: home }
   if (phaseAt(config, new Date()) !== 'gifting') return { status: 'unavailable', message: '마감됐어요', back: home }
   const myManitoBoxId = findMyManitoBox(sent, groupId)
   const recipient = to === null ? null : (group.members.find((m) => m.userId === to && m.userId !== me) ?? null)
@@ -64,8 +73,11 @@ async function loadNewGift(groupId: string, to: string | null, me: string, carri
       groupId,
       groupName: group.name,
       recipient,
+      // No house was named, so the 받는 사람 step offers the members to choose from.
+      candidates: recipient ? [] : giftCandidates(sent, group, me),
       hasManito: !!myManitoBoxId,
       prompt: notifyPrompt(settings, config, !!myCardId || sent.length > 0),
+      deadlineAt: config.deadlineAt,
     },
     stored: null,
     previews,
@@ -74,7 +86,13 @@ async function loadNewGift(groupId: string, to: string | null, me: string, carri
   }
 }
 
-async function loadEditGift(groupId: string, boxId: string, me: string, carriedPaths: string[]): Promise<GiftLoad | null> {
+async function loadEditGift(
+  groupId: string,
+  boxId: string,
+  me: string,
+  isAdmin: boolean,
+  carriedPaths: string[],
+): Promise<GiftLoad | null> {
   const [config, group, gift, settings] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
@@ -99,11 +117,13 @@ async function loadEditGift(groupId: string, boxId: string, me: string, carriedP
       // An all-manito group's manito box is the price of membership (BE-08), so it can change but not go.
       deletable: !(group.allManito && gift.kind === 'manito'),
       prompt: notifyPrompt(settings, config, true),
+      deadlineAt: config.deadlineAt,
+      face: gift.box.faces?.front ?? null,
     },
     stored: gift.box,
     previews,
     musicMeta,
-    readOnly: phaseAt(config, new Date()) !== 'gifting',
+    readOnly: phaseAt(config, new Date()) !== 'gifting' || isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin),
   }
 }
 
@@ -112,20 +132,27 @@ function carriedGift(state: unknown): CarriedGift | null {
   const gift: unknown = typeof state === 'object' && state !== null && 'gift' in state ? state.gift : null
   if (typeof gift !== 'object' || gift === null || !('kind' in gift) || !('box' in gift)) return null
   const kind = gift.kind === 'designated' || gift.kind === 'manito' ? gift.kind : null
-  return kind && isGiftBoxInput(gift.box) ? { kind, box: gift.box } : null
+  const to = 'to' in gift && typeof gift.to === 'string' ? gift.to : undefined
+  return kind && isGiftBoxInput(gift.box) ? { kind, box: gift.box, to } : null
 }
 
 export function GiftEditorPage() {
   const { groupId = '', boxId } = useParams()
   const [params] = useSearchParams()
-  const to = params.get('to')
-  const me = useAuth().profile?.id
-  const carriedPaths = carriedGift(useLocation().state)?.box.photo_paths ?? []
+  const carried = carriedGift(useLocation().state)
+  // A member picked on the 받는 사람 step is not in the address, so a box back from Kakao brings them along.
+  const to = params.get('to') ?? carried?.to ?? null
+  const { profile, session } = useAuth()
+  const me = profile?.id
+  const isAdmin = session?.user.app_metadata.role === 'admin'
+  const carriedPaths = carried?.box.photo_paths ?? []
   if (!me) return null
   return (
     <GroupLoader
       key={`${groupId}:${boxId ?? `new:${to ?? ''}`}`}
-      load={() => (boxId ? loadEditGift(groupId, boxId, me, carriedPaths) : loadNewGift(groupId, to, me, carriedPaths))}
+      load={() =>
+        boxId ? loadEditGift(groupId, boxId, me, isAdmin, carriedPaths) : loadNewGift(groupId, to, me, isAdmin, carriedPaths)
+      }
     >
       {(load) => <GiftEditorView load={load} />}
     </GroupLoader>
@@ -139,12 +166,20 @@ function GiftEditorView({ load }: { load: GiftLoad }) {
       return <Navigate to={load.to} replace />
     case 'unavailable':
       return (
-        <main className="flex flex-col items-center gap-4 px-4 py-16">
-          <p>{load.message}</p>
-          <Link to={load.back} className="rounded-lg border px-4 py-2">
+        <div className="pad grid place-content-center justify-items-center text-center" style={{ minHeight: '70%', gap: 12 }}>
+          <span
+            className="grid place-items-center"
+            style={{ width: 44, height: 44, borderRadius: '50%', background: 'rgb(255 255 255 / .06)', color: 'var(--accent)' }}
+          >
+            <Icon name="lock" style={{ width: 22 }} />
+          </span>
+          <div className="hand" style={{ fontSize: 28 }}>
+            {load.message}
+          </div>
+          <Link to={load.back} className="btn primary" style={{ marginTop: 6, padding: '0 22px' }}>
             그룹 홈으로
           </Link>
-        </main>
+        </div>
       )
     case 'ready': {
       const { mode } = load

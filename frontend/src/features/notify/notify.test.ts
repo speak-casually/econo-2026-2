@@ -76,7 +76,7 @@ test('the my page hides the notify row while the backend has nowhere to save a c
   expect(notifyRow(null, 'gifting')).toBeNull()
 })
 
-test('no channel, or Kakao without message consent, shows the banner with the calendar button', () => {
+test('no channel, or Kakao without message consent, shows the banner', () => {
   expect(notifyFallback({ channel: null, email: null }, false)).toBe('banner')
   expect(notifyFallback({ channel: 'kakao', email: null }, false)).toBe('banner')
 })

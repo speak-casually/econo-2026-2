@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
+import { WaitView } from '../auth/AuthPending'
 import { finishKakaoConsent, useNotifySheet } from '../features/notify/notify'
 
 // Kakao sends the user here after the 권한 허용 consent screen. Every outcome, success or failure, goes back to
@@ -20,9 +21,13 @@ export function KakaoConsentCallbackPage() {
   }, [navigate, openNotifySheet])
 
   return (
-    <main role="status" className="flex min-h-[60svh] flex-col items-center justify-center gap-3 p-6 text-sm text-muted">
-      <span className="size-6 animate-spin rounded-full border-2 border-line border-t-subtle" />
-      카카오톡 권한을 확인하는 중이에요
-    </main>
+    <WaitView spinning>
+      <div className="hand" style={{ fontSize: 28 }} role="status">
+        카카오톡 권한을 확인하는 중이에요
+      </div>
+      <p className="muted">
+        끝나면 알림 받을 곳으로 돌아가요
+      </p>
+    </WaitView>
   )
 }

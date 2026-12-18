@@ -1,5 +1,3 @@
-/// <reference types="node" />
-import { readFileSync } from 'node:fs'
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   addSticker,
@@ -15,7 +13,10 @@ import {
   GIFT_STICKER_MAX,
   giftColor,
   giftFailure,
+  giftHex,
   GIFT_FAILURE,
+  GIFT_PRESETS,
+  moveSticker,
   isGiftBoxInput,
   parseStickers,
   toGiftBoxInput,
@@ -32,6 +33,7 @@ const box = (over: Partial<GiftBoxInput> = {}): GiftBoxInput => ({
   letter: null,
   photo_paths: [],
   youtube_id: null,
+  faces: {},
   ...over,
 })
 
@@ -68,7 +70,24 @@ test('toGiftBoxInput sends the uploaded photo paths and the song id', () => {
     letter: null,
     photo_paths: ['me/a.jpg', 'me/b.jpg'],
     youtube_id: 'E8gmARGvPlI',
+    faces: {},
   })
+})
+
+test('the box drawing is sent on every save: the stored one, a newly uploaded one, or none', () => {
+  const stored = draftFrom(box({ letter: '편지', faces: { front: 'me/old.png' } }))
+  expect(stored.face).toBe('me/old.png')
+  expect(toGiftBoxInput(stored).faces).toEqual({ front: 'me/old.png' })
+  expect(toGiftBoxInput(stored, 'me/new.png').faces).toEqual({ front: 'me/new.png' })
+  expect(toGiftBoxInput(stored, null).faces).toEqual({})
+  expect(draftFrom(box({ faces: undefined })).face).toBeNull()
+})
+
+test('a moved sticker stays on the box and clear of the bow', () => {
+  const stickers = [{ id: 'star', x: 0.3, y: 0.6 }, { id: 'bell', x: 0.7, y: 0.6 }]
+  expect(moveSticker(stickers, 1, 0.5, 0.8)).toEqual([stickers[0], { id: 'bell', x: 0.5, y: 0.8 }])
+  expect(moveSticker(stickers, 0, -2, -2)[0]).toEqual({ id: 'star', x: 0.05, y: 0.12 })
+  expect(moveSticker(stickers, 0, 9, 9)[0]).toEqual({ id: 'star', x: 0.95, y: 0.95 })
 })
 
 test('a photo still uploading or failed blocks sending, even with a letter', () => {
@@ -102,10 +121,17 @@ test('stored stickers keep only well-formed entries', () => {
   expect(parseStickers({ id: 'star' })).toEqual([])
 })
 
+test('a stored sticker placed off the box is pulled back onto it', () => {
+  expect(parseStickers([{ id: 'star', x: 40, y: -3 }])).toEqual([{ id: 'star', x: 1, y: 0 }])
+})
+
 test('a box carried through router state is accepted only in the input shape', () => {
   expect(isGiftBoxInput(box({ letter: '편지', stickers: [{ id: 'star', x: 0.2, y: 0.5 }] }))).toBe(true)
   expect(isGiftBoxInput({ ...box(), stickers: [{ id: 'star' }] })).toBe(false)
   expect(isGiftBoxInput({ ...box(), photo_paths: null })).toBe(false)
+  expect(isGiftBoxInput(box({ faces: { front: 'me/a.png' } }))).toBe(true)
+  expect(isGiftBoxInput(box({ faces: undefined }))).toBe(true)
+  expect(isGiftBoxInput({ ...box(), faces: { front: 3 } })).toBe(false)
   expect(isGiftBoxInput(null)).toBe(false)
 })
 
@@ -170,6 +196,7 @@ test('an entry box is kept per invite code and once for group create, and comes 
     stickers: [{ id: 'star', x: 0.2, y: 0.45 }],
     letter: '메리 크리스마스',
     music: { videoId: 'dQw4w9WgXcQ', meta: { title: '캐롤', author: '산타' } },
+    strokes: [{ tool: 'pen', c: '#f3f6fa', size: 1, seed: 7, p: [[0.4, 0.6], [0.5, 0.7]] }],
   }
   storeEntryDraft(entryDraftKey('u1', 'ab12cd34'), draft)
   storeEntryDraft(entryDraftKey('u1', null), { ...draft, letter: '만들기' })
@@ -221,10 +248,13 @@ test('a stored entry box in another shape, or storage that throws, gives a fresh
   expect(() => forgetEntryDraft(entryDraftKey('u1', null))).not.toThrow()
 })
 
-test('every gift color class has its token in index.css', () => {
-  // Vitest compiles CSS imports to nothing, so read the file itself.
-  const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8')
-  for (const c of [...GIFT_LOOK.box, ...GIFT_LOOK.ribbon]) {
-    expect(css).toContain(`--color-${c.swatch.replace(/^bg-/, '')}:`)
+test('every color id the first build stored still draws as itself, and every preset uses known ids', () => {
+  for (const id of ['red', 'green', 'navy', 'pink']) expect(giftColor('box', id).id).toBe(id)
+  for (const id of ['gold', 'silver', 'white', 'red']) expect(giftColor('ribbon', id).id).toBe(id)
+  for (const p of GIFT_PRESETS) {
+    expect(giftColor('box', p.box).id).toBe(p.box)
+    expect(giftColor('ribbon', p.ribbon).id).toBe(p.ribbon)
   }
+  expect(giftHex('box', 'retired')).toBe(GIFT_LOOK.box[0].hex)
+  for (const id of ['star', 'snowflake', 'heart', 'bell', 'candy', 'holly']) expect(GIFT_LOOK.stickers.some((s) => s.id === id)).toBe(true)
 })

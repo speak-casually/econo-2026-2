@@ -56,10 +56,12 @@ const CAROL_REASON = 'youtube'
 type PlayerState = 'loading' | 'ready' | 'unavailable'
 
 // YouTube's own player, at least 200×200 as the embed rules ask, with its ads left as they are.
-export function YoutubePlayer({ videoId, title }: { videoId: string; title: string | null }) {
+// It sits on a turntable whose record spins while the song plays.
+export function YoutubePlayer({ videoId, title, author }: { videoId: string; title: string | null; author?: string | null }) {
   const { pauseFor, resume } = useCarol()
   const hostRef = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<PlayerState>('loading')
+  const [playing, setPlaying] = useState(false)
 
   useEffect(() => {
     const host = hostRef.current!
@@ -80,6 +82,7 @@ export function YoutubePlayer({ videoId, title }: { videoId: string; title: stri
             onReady: () => setState('ready'),
             onStateChange: (e) => {
               const carol = carolOnPlayerState(e.data)
+              if (carol) setPlaying(carol === 'pause')
               if (carol === 'pause') pauseFor(CAROL_REASON)
               if (carol === 'resume') resume(CAROL_REASON)
             },
@@ -103,25 +106,37 @@ export function YoutubePlayer({ videoId, title }: { videoId: string; title: stri
     }
   }, [videoId, pauseFor, resume])
 
+  const on = playing ? ' on' : ''
   return (
-    <div className="flex flex-col gap-2">
-      {state === 'unavailable' ? (
-        <p role="status" className="rounded-lg bg-field p-4 text-center text-sm">
-          지금은 들을 수 없는 노래예요
-          {title && <span className="mt-1 block font-semibold">{title}</span>}
-        </p>
-      ) : (
-        <>
-          <p className="text-sm text-subtle">광고가 나올 수 있어요 · 재생 중에는 캐롤이 멈춰요</p>
-          {title && <p className="truncate font-semibold">{title}</p>}
-        </>
-      )}
-      <div className="relative h-56 w-full overflow-hidden rounded-lg bg-field" hidden={state === 'unavailable'}>
-        {state === 'loading' && (
-          <p className="absolute inset-0 flex items-center justify-center text-sm text-muted">음반을 불러오는 중이에요</p>
+    <>
+      <div className="panel turntable">
+        {state === 'unavailable' && (
+          <p role="status" className="m-0 text-center">
+            지금은 들을 수 없는 노래예요
+          </p>
         )}
-        <div ref={hostRef} className="size-full" />
+        <div className="tt-deck" hidden={state === 'unavailable'}>
+          <div className={`tt-record${on}`} aria-hidden="true">
+            <i />
+          </div>
+          <div className={`tt-arm${on}`} aria-hidden="true" />
+          <div className="tt-player overflow-hidden">
+            {state === 'loading' && <span className="small">음반을 불러오는 중이에요</span>}
+            <div ref={hostRef} className="absolute inset-0" />
+          </div>
+        </div>
+        {title && (
+          <div style={{ marginTop: 12 }}>
+            <div className="truncate">{title}</div>
+            {author && <div className="small muted">{author}</div>}
+          </div>
+        )}
       </div>
-    </div>
+      {state !== 'unavailable' && (
+        <p className="muted small" style={{ margin: '-4px 0 0' }}>
+          광고가 나올 수 있어요 · 재생 중에는 캐롤이 멈춰요
+        </p>
+      )}
+    </>
   )
 }

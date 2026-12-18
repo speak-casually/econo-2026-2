@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useAuth, type Profile } from '../../auth/auth'
+import { Icon } from '../../design/Svg'
+import { Sheet } from '../../design/ui'
 import { resizeImage } from '../../lib/image'
 import { formatKst } from '../../lib/time'
 import { avatarUrl } from '../tree/api'
+import { NOT_OPEN_MESSAGE } from '../../lib/errors'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 import {
   AVATAR_MAX_EDGE,
   NICKNAME_MAX,
+  NICKNAME_RESERVED_MESSAGE,
   profileSaveFailure,
   updateProfile,
   uploadAvatar,
@@ -17,11 +21,13 @@ import { AvatarField, NicknameField } from './ProfileFields'
 // keep: the saved photo stays. new: path is set once uploaded, so a retry does not upload the same photo twice.
 type PhotoEdit = { kind: 'keep' } | { kind: 'default' } | { kind: 'new'; blob: Blob; url: string; path: string | null }
 
-type Submit = 'idle' | 'saving' | 'photo_failed' | 'deadline_passed' | 'failed'
+type Submit = 'idle' | 'saving' | 'photo_failed' | 'deadline_passed' | 'nickname_reserved' | 'service_not_open' | 'failed'
 
 const SUBMIT_MESSAGE: Partial<Record<Submit, string>> = {
   photo_failed: '사진을 올리지 못했어요. 다시 시도하거나 기본 이미지로 바꿔 주세요',
   deadline_passed: '마감됐어요',
+  nickname_reserved: NICKNAME_RESERVED_MESSAGE,
+  service_not_open: NOT_OPEN_MESSAGE,
   failed: SAVE_FAILURE_MESSAGE.failed,
 }
 
@@ -93,26 +99,17 @@ export function ProfileEditSheet({
   const message = SUBMIT_MESSAGE[submit]
 
   return (
-    <dialog
-      ref={(dialog) => {
-        if (dialog && !dialog.open) dialog.showModal()
-      }}
-      aria-labelledby="profile-edit-title"
-      onCancel={(e) => submit === 'saving' && e.preventDefault()}
-      onClose={onClose}
-      // A click on the backdrop lands on the dialog element itself.
-      onClick={(e) => submit !== 'saving' && e.target === e.currentTarget && e.currentTarget.close()}
-      className="mx-auto mt-auto mb-0 w-full max-w-app rounded-t-2xl p-0 backdrop:bg-backdrop"
-    >
-      <div className="flex flex-col gap-5 px-4 pt-6 pb-8">
-        <p id="profile-edit-title" className="text-center text-lg font-semibold">
-          프로필 수정
-        </p>
-
+    <Sheet aria-labelledby="profile-edit-title" locked={submit === 'saving'} onClose={onClose}>
+      <h2 className="hand" id="profile-edit-title">
+        프로필 수정
+      </h2>
+      <div className="stack">
         <AvatarField
+          inline
           src={src}
           nickname={nickname}
           isDefault={photo.kind === 'default'}
+          uploadLabel="사진 바꾸기"
           defaultLabel="기본 이미지"
           picking={picking}
           disabled={busy}
@@ -127,25 +124,28 @@ export function ProfileEditSheet({
           value={nickname}
           hint={nicknameLockedAt ? `${formatKst(nicknameLockedAt)}까지만 바꿀 수 있어요` : `최대 ${NICKNAME_MAX}자`}
           readOnly={submit === 'saving' || !!nicknameLockedAt}
+          errorId={submit === 'nickname_reserved' ? 'profile-edit-error' : undefined}
           onChange={setNickname}
         />
 
         {message && (
-          <p role="alert" className="text-center text-sm text-danger">
-            {message}
-          </p>
+          <div className="notice warn" role="alert" id="profile-edit-error">
+            <Icon name="info" />
+            <span>{message}</span>
+          </div>
         )}
 
-        <button type="button" onClick={save} disabled={!ready} className="btn-primary">
-          {submit === 'saving' ? '저장 중…' : '저장'}
-        </button>
-
-        <form method="dialog">
-          <button type="submit" disabled={submit === 'saving'} className="w-full py-2 text-sm text-muted underline">
-            닫기
+        <div className="row">
+          <form method="dialog" className="contents">
+            <button type="submit" className="btn block" disabled={submit === 'saving'}>
+              닫기
+            </button>
+          </form>
+          <button type="button" className="btn primary block" onClick={save} disabled={!ready}>
+            {submit === 'saving' ? '저장 중…' : '저장'}
           </button>
-        </form>
+        </div>
       </div>
-    </dialog>
+    </Sheet>
   )
 }

@@ -1,24 +1,21 @@
-import { errorCode, isBannedWord, isPermissionDenied, isUniqueViolation } from '../../lib/errors'
+import { errorCode, isBannedWord, isPermissionDenied, isStorageDenied, isUniqueViolation } from '../../lib/errors'
 import { countChars } from '../../lib/text'
 
-// image is the front art's URL (an import from src/assets or a /public path); the emoji shows until it is set.
+// accent colours the template's art (motif() in design/art.ts); the emoji stands in where there is no room for art.
 export type TemplateId = 'snowflake' | 'sled' | 'house' | 'snowman' | 'tree' | 'cookie'
-export type CardTemplate = { id: TemplateId; emoji: string; label: string; image?: string }
+export type CardTemplate = { id: TemplateId; emoji: string; label: string; accent: string }
 // A stored value may be an id this build no longer offers.
 export type StoredTemplate = TemplateId | (string & {})
 
-// Placeholder set until the designer finalizes the cards.
 // Each id is stored in tree_cards.template, so never rename or remove one; swap only its art.
 export const CARD_TEMPLATES: readonly CardTemplate[] = [
-  { id: 'snowflake', emoji: '❄️', label: '눈 송이' },
-  { id: 'sled', emoji: '🛷', label: '산타 썰매' },
-  { id: 'house', emoji: '🏠', label: '따뜻한 집' },
-  { id: 'snowman', emoji: '⛄', label: '눈사람' },
-  { id: 'tree', emoji: '🎄', label: '크리스마스 트리' },
-  { id: 'cookie', emoji: '🍪', label: '쿠키' },
+  { id: 'snowflake', emoji: '❄️', label: '눈 송이', accent: '#3A7CA5' },
+  { id: 'sled', emoji: '🛷', label: '산타 썰매', accent: '#C83E37' },
+  { id: 'house', emoji: '🏠', label: '따뜻한 집', accent: '#C68B39' },
+  { id: 'snowman', emoji: '⛄', label: '눈사람', accent: '#4C7A6C' },
+  { id: 'tree', emoji: '🎄', label: '크리스마스 트리', accent: '#1F5C44' },
+  { id: 'cookie', emoji: '🍪', label: '쿠키', accent: '#9E6234' },
 ]
-
-export const CARD_ASPECT = 'aspect-[4/3]'
 
 // The column is free text, so a card saved with a retired template still renders.
 export const cardTemplate = (id: StoredTemplate): CardTemplate =>
@@ -45,12 +42,21 @@ export const LETTER_PROBLEM_MESSAGE: Record<LetterProblem, string> = {
   too_long: `편지는 ${LETTER_MAX}자까지 쓸 수 있어요`,
 }
 
-export type SaveFailure = 'duplicate' | 'banned' | 'closed' | 'invalid' | 'failed'
+export type SaveFailure = 'duplicate' | 'banned' | 'closed' | 'invalid' | 'gone' | 'failed'
+
+// The card being edited no longer exists, e.g. deleted in another tab.
+export class CardGoneError extends Error {
+  constructor() {
+    super('card_gone')
+  }
+}
 
 export function saveFailure(e: unknown): SaveFailure {
+  if (e instanceof CardGoneError) return 'gone'
   if (isUniqueViolation(e)) return 'duplicate'
   if (isBannedWord(e)) return 'banned'
-  if (isPermissionDenied(e)) return 'closed'
+  // Past the deadline Storage refuses the picture before Postgres sees the row; its error has no Postgres code.
+  if (isPermissionDenied(e) || isStorageDenied(e)) return 'closed'
   if (errorCode(e) === '23514') return 'invalid'
   return 'failed'
 }
@@ -60,6 +66,7 @@ export const SAVE_FAILURE_MESSAGE: Record<SaveFailure, string> = {
   banned: '쓸 수 없는 단어가 있어요',
   closed: '카드 걸기가 마감됐어요',
   invalid: '편지를 확인해 주세요',
+  gone: '카드를 찾을 수 없어요',
   failed: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요',
 }
 

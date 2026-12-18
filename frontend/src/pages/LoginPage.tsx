@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { postLoginPath, signInWithKakao, useAuth } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
+import { SceneHeader } from '../app/pages'
+import { Icon } from '../design/Svg'
 import { detectInAppBrowser, kakaoExternalUrl } from '../lib/inApp'
 import { supabase } from '../lib/supabase'
 
@@ -35,31 +37,49 @@ export function LoginPage() {
   }
 
   return (
-    <main className="flex flex-col gap-6 p-6">
-      <div>
-        <h1 className="text-2xl font-bold">시작하기</h1>
-        <p className="mt-2">로그인하고 트리에 마음을 걸어요</p>
+    <>
+      <SceneHeader height={380}>
+        <div className="hand" style={{ fontSize: 44, lineHeight: 1.05, color: 'var(--snow)', textShadow: '0 2px 18px rgb(0 0 0 / .6)' }}>
+          Christmas Gift
+          <br />
+          For You
+        </div>
+        <div className="pen" style={{ fontSize: 26, color: 'var(--accent)', marginTop: 8 }}>
+          눈 오는 밤, 마음을 걸어요
+        </div>
+      </SceneHeader>
+      <div className="pad stack" style={{ paddingTop: 22 }}>
+        <div style={{ textAlign: 'center' }}>
+          <h2 className="hand" style={{ fontSize: 26, margin: 0 }}>
+            시작하기
+          </h2>
+          <p className="muted" style={{ margin: '2px 0 0' }}>
+            로그인하고 트리에 마음을 걸어요
+          </p>
+        </div>
+        {kakaoFailed && (
+          <div className="notice warn" role="alert">
+            <Icon name="info" />
+            <span>카카오 로그인을 마치지 못했어요. 다시 눌러 주세요</span>
+          </div>
+        )}
+        <button type="button" className="btn kakao block flex" onClick={startKakao} disabled={pending} style={{ height: 52 }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 4C6.5 4 2 7.4 2 11.6c0 2.7 1.8 5 4.6 6.4l-1 3.6c-.1.3.3.6.6.4l4.3-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.4 10-7.7S17.5 4 12 4z"
+              fill="#191600"
+            />
+          </svg>
+          카카오로 시작하기
+        </button>
+        {detectInAppBrowser(navigator.userAgent) === 'kakaotalk' && (
+          <a className="small" href={kakaoExternalUrl(withoutError(location.href))} style={{ textAlign: 'center', color: 'var(--ink-2)' }}>
+            다른 브라우저로 열기
+          </a>
+        )}
+        {import.meta.env.DEV && <DevEmailLogin />}
       </div>
-      <button
-        type="button"
-        onClick={startKakao}
-        disabled={pending}
-        className="rounded-lg bg-kakao py-3 font-semibold text-black/85 disabled:opacity-50"
-      >
-        카카오로 시작하기
-      </button>
-      {kakaoFailed && (
-        <p role="alert" className="text-center text-sm text-danger">
-          카카오 로그인을 마치지 못했어요. 다시 눌러 주세요
-        </p>
-      )}
-      {detectInAppBrowser(navigator.userAgent) === 'kakaotalk' && (
-        <a href={kakaoExternalUrl(withoutError(location.href))} className="text-center text-xs text-muted underline">
-          다른 브라우저로 열기
-        </a>
-      )}
-      {import.meta.env.DEV && <DevEmailLogin />}
-    </main>
+    </>
   )
 }
 
@@ -88,14 +108,18 @@ function DevEmailLogin() {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2 rounded-lg border border-dashed p-3 text-sm">
-      <p className="font-semibold">개발용 이메일 로그인</p>
-      <input name="email" type="email" required placeholder="user@local.test" className="rounded border px-2 py-1" />
-      <input name="password" type="password" required placeholder="password123" className="rounded border px-2 py-1" />
-      <button type="submit" disabled={pending} className="rounded border py-1 disabled:opacity-50">
+    <form onSubmit={submit} className="panel stack" style={{ borderStyle: 'dashed', gap: 8 }}>
+      <h3 style={{ margin: 0 }}>개발용 이메일 로그인</h3>
+      <input name="email" type="email" required placeholder="user@local.test" aria-label="이메일" className="input" />
+      <input name="password" type="password" required placeholder="password123" aria-label="비밀번호" className="input" />
+      <button type="submit" className="btn block" disabled={pending}>
         이메일로 로그인
       </button>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="small" style={{ margin: 0, color: 'var(--holly)' }}>
+          {error}
+        </p>
+      )}
     </form>
   )
 }

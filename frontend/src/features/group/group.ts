@@ -1,4 +1,4 @@
-import { raisedMessage } from '../../lib/errors'
+import { isTimedOut, NOT_OPEN_MESSAGE, raisedMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import { countChars } from '../../lib/text'
 import type { GiftBoxInput } from '../gift/gift'
@@ -19,19 +19,19 @@ export function validateGroupName(raw: string): GroupNameProblem | null {
 
 export const inviteUrl = (origin: string, code: string): string => `${origin}/g/${code}`
 
-const SERVICE_NOT_OPEN_MESSAGE = '12/21에 열려요'
-
 // 'closed' swaps the form for the closed screen, so it has no message.
-export type CreateFailure = 'closed' | 'service_not_open' | 'failed'
+export type CreateFailure = 'closed' | 'service_not_open' | 'timed_out' | 'failed'
 
 export function createFailure(e: unknown): CreateFailure {
   const code = raisedMessage(e)
   if (code === 'deadline_passed') return 'closed'
+  if (isTimedOut(e)) return 'timed_out'
   return code === 'service_not_open' ? code : 'failed'
 }
 
 export const CREATE_FAILURE_MESSAGE: Record<Exclude<CreateFailure, 'closed'>, string> = {
-  service_not_open: SERVICE_NOT_OPEN_MESSAGE,
+  service_not_open: NOT_OPEN_MESSAGE,
+  timed_out: '그룹이 만들어졌을 수도 있어요. 다시 만들기 전에 내 그룹을 확인해 주세요',
   failed: SAVE_FAILURE_MESSAGE.failed,
 }
 
@@ -51,7 +51,7 @@ export const JOIN_FAILURE_MESSAGE: Record<JoinFailure, string> = {
   group_full: '가득 찼어요',
   deadline_passed: '참여가 마감됐어요',
   invite_not_found: '초대 링크를 찾을 수 없어요',
-  service_not_open: SERVICE_NOT_OPEN_MESSAGE,
+  service_not_open: NOT_OPEN_MESSAGE,
   failed: SAVE_FAILURE_MESSAGE.failed,
 }
 

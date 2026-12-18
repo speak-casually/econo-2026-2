@@ -1,0 +1,63 @@
+import { expect, test } from 'vitest'
+import { layout, ROOM, roomSpots, villageMap, type Villager } from './village'
+
+const villager = (over: Partial<Villager> = {}): Villager => ({
+  nickname: '산타',
+  isMe: false,
+  sentByMe: false,
+  href: '/groups/g/members/u',
+  boxes: [],
+  ...over,
+})
+
+test('every group size up to the 30-member limit gets a plot per house plus a lot, none overlapping', () => {
+  for (let n = 2; n <= 30; n++) {
+    const { plots } = layout(n)
+    expect(plots).toHaveLength(n + 1)
+    for (const [i, a] of plots.entries())
+      for (const b of plots.slice(i + 1))
+        expect(a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3], `n=${n}`).toBe(false)
+  }
+})
+
+test('a house shows at most two box drawings however many it holds', () => {
+  const box = { box: '#abcdef', ribbon: '#fedcba' }
+  const { svg } = villageMap([villager({ boxes: [box, box, box, box, box] }), villager()], true)
+  expect(svg.split('fill="#abcdef"').length - 1).toBe(2 * 2)
+})
+
+test('the empty lot is drawn only while people can be invited', () => {
+  const ms = [villager(), villager({ isMe: true })]
+  expect(villageMap(ms, true).svg).toContain('초대하기')
+  expect(villageMap(ms, false).svg).not.toContain('초대하기')
+})
+
+test('my house is tagged 내 집, a long nickname is cut, and user text is escaped', () => {
+  const { svg } = villageMap([villager({ isMe: true, nickname: '루돌프' }), villager({ nickname: '<b>일이삼사오육칠' })], false)
+  expect(svg).toContain('>내 집</text>')
+  expect(svg).toContain('>&lt;b&gt;일이…</text>')
+  expect(svg).not.toContain('<b>')
+})
+
+test('a room with many boxes keeps every box inside the picture', () => {
+  const spots = roomSpots(29)
+  expect(spots.map((s) => s.k).sort((a, b) => a - b)).toEqual(Array.from({ length: 29 }, (_, k) => k))
+  for (const { x, y } of spots) {
+    expect(x).toBeGreaterThanOrEqual(0)
+    expect(x + ROOM.box).toBeLessThanOrEqual(ROOM.w)
+    expect(y).toBeGreaterThanOrEqual(0)
+    expect(y + ROOM.box).toBeLessThanOrEqual(ROOM.h)
+  }
+})
+
+test('the front row of a room is drawn last, so it lies on top of the rows behind it', () => {
+  const ys = roomSpots(9).map((s) => s.y)
+  expect(ys).toEqual([...ys].sort((a, b) => a - b))
+  expect(roomSpots(9).at(-1)!.k).toBeLessThan(4)
+})
+
+test('a nickname with a quote and a tag stays inside the house label', () => {
+  const { svg } = villageMap([villager({ nickname: '"><i id=x>' }), villager()], false)
+  expect(svg).toContain('aria-label="&quot;&gt;&lt;i id=x&gt;의 집"')
+  expect(svg).not.toContain('<i id=x>')
+})
