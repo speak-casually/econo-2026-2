@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { carolPressed, pauseCarol, resumeCarol, shouldPlay, toggleCarol, type CarolState } from './carol'
+import { carolOnFrom, carolPressed, pauseCarol, resumeCarol, shouldPlay, toggleCarol, type CarolState } from './carol'
 
 const playing: CarolState = { on: true, pausedBy: new Set() }
 
@@ -39,4 +39,10 @@ test('the bell reads pressed only when a tap would switch the carol off', () => 
   expect(carolPressed(playing, false)).toBe(false)
   expect(carolPressed(pauseCarol(playing, 'youtube'), false)).toBe(true)
   expect(carolPressed({ on: false, pausedBy: new Set() }, false)).toBe(false)
+})
+
+test('the carol starts on unless the bell switched it off', () => {
+  expect(carolOnFrom(null)).toBe(true)
+  expect(carolOnFrom('on')).toBe(true)
+  expect(carolOnFrom('off')).toBe(false)
 })
