@@ -2,7 +2,13 @@ import { createContext, useContext } from 'react'
 
 // Played in order, then from the top. Put each file in public/carols/ and give it a row in
 // public/carols/CREDITS.md, which the 캐롤 출처 page (/credits) shows as is.
-export const CAROL_TRACKS: string[] = []
+export const CAROL_TRACKS: string[] = [
+  '/carols/jingle-bells.mp3',
+  '/carols/we-wish-you-a-merry-christmas.mp3',
+  '/carols/joy-to-the-world.mp3',
+  '/carols/silent-night.mp3',
+  '/carols/o-holy-night.mp3',
+]
 
 // pausedBy holds every caller that asked for silence; playback waits until all of them resume.
 export type CarolState = { on: boolean; pausedBy: ReadonlySet<string> }

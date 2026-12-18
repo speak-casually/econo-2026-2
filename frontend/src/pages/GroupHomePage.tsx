@@ -19,6 +19,7 @@ import {
   findMySentBox,
   homeActions,
   houseAction,
+  openBoxHref,
   isUndelivered,
   sentHouseIds,
   type BoxLook,
@@ -457,6 +458,8 @@ export function HouseView({ house, me }: { house: House; me: string }) {
   const phase = usePhase(house)
   const mine = owner?.userId === me
   useAppBarTitle(owner && (mine ? '내 집' : `${owner.nickname}님의 집`))
+  const [picked, setPicked] = useState<number | null>(null)
+  const canOpen = mine && phase === 'opened'
 
   if (!owner)
     return (
@@ -473,37 +476,58 @@ export function HouseView({ house, me }: { house: House; me: string }) {
       <div className="room">
         <Art html={room(house.boxes.length)} aria-hidden />
         {house.boxes.length > 0 && (
-          // One picture for the whole pile, so a screen reader does not count the boxes either.
-          <div role="img" aria-label="트리 아래 놓인 선물 상자들">
+          // One picture for the whole pile, so a screen reader does not count the boxes either. Once the boxes are
+          // open, each box in my own house is mine to open, so each is a button.
+          <div {...(canOpen ? { role: 'group', 'aria-label': '트리 아래 놓인 내 선물 상자들' } : { role: 'img', 'aria-label': '트리 아래 놓인 선물 상자들' })}>
             {roomSpots(house.boxes.length).map(({ k, x, y, size }) => {
               const b = house.boxes[k]
-              return (
-                <div
+              const art = (
+                <GiftBoxArt
+                  boxColor={b.boxColor}
+                  ribbonColor={b.ribbonColor}
+                  stickers={b.stickers}
+                  art={b.face ? giftFaceUrl(b.face) : ''}
+                  seed={k + 9}
+                />
+              )
+              const place = {
+                position: 'absolute',
+                left: `${(x / ROOM.w) * 100}%`,
+                top: `${(y / ROOM.h) * 100}%`,
+                width: `${(size / ROOM.w) * 100}%`,
+              } as const
+              return canOpen ? (
+                <button
                   key={b.id}
-                  style={{
-                    position: 'absolute',
-                    left: `${(x / ROOM.w) * 100}%`,
-                    top: `${(y / ROOM.h) * 100}%`,
-                    width: `${(size / ROOM.w) * 100}%`,
-                  }}
+                  type="button"
+                  className="roombox"
+                  style={place}
+                  aria-label={`선물 상자 ${k + 1}${b.openedAt ? ', 열어 봄' : ''}`}
+                  onClick={() => setPicked(k)}
                 >
-                  <GiftBoxArt
-                    boxColor={b.boxColor}
-                    ribbonColor={b.ribbonColor}
-                    stickers={b.stickers}
-                    art={b.face ? giftFaceUrl(b.face) : ''}
-                    seed={k + 9}
-                  />
+                  {art}
+                </button>
+              ) : (
+                <div key={b.id} style={place}>
+                  {art}
                 </div>
               )
             })}
           </div>
+        )}
+        {picked !== null && house.boxes[picked] && (
+          <BoxSheet house={house} box={house.boxes[picked]} seed={picked + 9} onClose={() => setPicked(null)} />
         )}
       </div>
       <div className="pad stack">
         <div className="pen" style={{ fontSize: 26 }}>
           {mine ? '내 트리 아래' : `${owner.nickname}님의 트리 아래`}
         </div>
+        {canOpen && house.boxes.length > 0 && (
+          <p className="muted" style={{ margin: 0 }}>
+            상자를 눌러 선물을 열어 보세요
+          </p>
+        )}
         {house.boxes.length === 0 && (
           <p className="muted" style={{ margin: 0 }}>
             아직 놓인 선물이 없어요
@@ -535,6 +559,26 @@ export function HouseView({ house, me }: { house: House; me: string }) {
         {!mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}
       </div>
     </div>
+  )
+}
+
+// A box in my own house once the boxes are open: it leads straight to that box on the open page.
+function BoxSheet({ house, box, seed, onClose }: { house: House; box: BoxLook; seed: number; onClose(): void }) {
+  return (
+    <Sheet aria-label="선물 상자" onClose={onClose}>
+      <div className="boxsheet">
+        <GiftBoxArt boxColor={box.boxColor} ribbonColor={box.ribbonColor} stickers={box.stickers} art={box.face ? giftFaceUrl(box.face) : ''} seed={seed} />
+      </div>
+      <h2 className="hand" style={{ textAlign: 'center', margin: 0 }}>
+        {box.openedAt ? '열어 본 선물이에요' : '나에게 온 선물이에요'}
+      </h2>
+      <Link to={openBoxHref(house.group.id, box.id)} className="btn primary block" style={{ height: 52 }}>
+        {box.openedAt ? '다시 보기' : '선물 열기'}
+      </Link>
+      <button type="button" className="btn block" onClick={onClose}>
+        닫기
+      </button>
+    </Sheet>
   )
 }
 

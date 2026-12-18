@@ -217,3 +217,6 @@ export async function fetchDraw(groupId: string): Promise<Draw | null> {
   if (error) throw error
   return data && { undeliveredBoxIds: data.undelivered_box_ids }
 }
+
+// The open page, starting on this box and opening it (see startingBox).
+export const openBoxHref = (groupId: string, boxId: string): string => `/groups/${groupId}/open?box=${encodeURIComponent(boxId)}`

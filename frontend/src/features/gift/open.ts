@@ -25,6 +25,14 @@ export function boxButtonName(kind: GiftKind, sender: string | undefined, n: num
   return { shown, rest: `${rest} ${n}${opened ? ', 열어 봄' : ''}` }
 }
 
+// Which box the open page picks on arrival, and whether it opens at once. A box asked for by link (from the house)
+// opens straight away, since the tap that brought the user here was already 선물 열기; otherwise the first box,
+// opened only if it was opened on an earlier visit.
+export function startingBox(boxes: { id: string; openedAt: string | null }[], wanted: string | null): { id: string; open: boolean } {
+  const asked = wanted ? boxes.find((b) => b.id === wanted) : undefined
+  return asked ? { id: asked.id, open: true } : { id: boxes[0].id, open: !!boxes[0].openedAt }
+}
+
 export type OpenFailure = 'not_opened_yet' | 'not_recipient' | 'failed'
 
 export const openFailureMessage = (failure: OpenFailure, openAt: Date): string =>

@@ -340,6 +340,12 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .giftbtn[aria-pressed="true"] { background: rgb(242 196 109 / .1); box-shadow: inset 0 0 0 1px rgb(242 196 109 / .3); }
 .giftbtn .lid { transition: transform .5s cubic-bezier(.2,.8,.2,1); transform-box: fill-box; transform-origin: 0% 100%; }
 .giftbtn.opened .lid { transform: translate(-6px, -14px) rotate(-18deg); }
+.roombox { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 12px; transition: transform .15s; }
+.roombox:hover { transform: translateY(-3px); }
+.roombox:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.roombox svg { display: block; width: 100%; height: auto; }
+.boxsheet { width: 120px; margin: 4px auto 0; }
+.boxsheet svg { display: block; width: 100%; height: auto; }
 .letter { background: #f4efe4; color: #2a2620; border-radius: 16px; padding: 18px; line-height: 1.8; }
 .letter .to { font-family: var(--hand); font-weight: 700; font-size: 22px; color: #8a2f2a; margin-bottom: 6px; }
 .photo { border-radius: 14px; aspect-ratio: 4/3; display: flex; align-items: flex-end; padding: 10px; color: #fff; font-size: 12px; position: relative; overflow: hidden; }
