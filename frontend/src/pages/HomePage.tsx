@@ -63,7 +63,7 @@ export function HomePage() {
       <section className="treehero">
         <Snow density={1.2} />
         <div className="hud">
-          <div className="pen dday tnum" style={{ fontSize: 24 }}>
+          <div className="pen dday tnum">
             {config && formatKst(config.openAt)}
             <small>함께 개봉</small>
           </div>
@@ -91,7 +91,7 @@ export function HomePage() {
           </div>
         )}
       </section>
-      <div className="pad stack" style={{ marginTop: -6 }}>
+      <div className="pad stack homepanel">
         {!!cards?.length && (
           <div className="legend" aria-label="좋아요 반짝임 단계">
             <span>반짝임</span>

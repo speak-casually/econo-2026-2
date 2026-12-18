@@ -10,6 +10,7 @@ import { formatKst } from '../../lib/kst'
 import { countChars } from '../../lib/text'
 import type { GiftCandidate, Member } from '../group/home'
 import { Avatar } from '../tree/Avatar'
+import { matchNickname, SEARCH_FROM } from '../group/search'
 import { useNotifySheet, type NotifyPrompt } from '../notify/notify'
 import { CopyLetter } from '../tree/CopyLetter'
 import { deleteGift, giftFaceUrl, lookupYoutube, placeGift, removeGiftFace, updateGift, uploadGiftFace, uploadGiftPhoto } from './api'
@@ -214,6 +215,8 @@ export function GiftForm({
     ...(FEATURES.music ? (['music'] as const) : []),
   ]
   const candidates = mode.kind === 'new' ? mode.candidates : []
+  const [query, setQuery] = useState('')
+  const found = matchNickname(candidates, query, (c) => c.member.nickname)
   const recipient = mode.kind === 'entry' ? null : (mode.recipient ?? picked)
   const unpicked = mode.kind === 'new' && kind === 'designated' && !recipient
   const groupHome = mode.kind === 'entry' ? '' : `/groups/${mode.groupId}`
@@ -561,8 +564,24 @@ export function GiftForm({
                   </label>
                   {k === 'designated' && kind === 'designated' && candidates.length > 0 && (
                     <>
+                      {candidates.length >= SEARCH_FROM && (
+                        <input
+                          type="search"
+                          className="input"
+                          style={{ marginBottom: 10 }}
+                          placeholder="닉네임으로 찾기"
+                          aria-label="받는 사람 찾기"
+                          value={query}
+                          onChange={(e) => setQuery(e.target.value)}
+                        />
+                      )}
+                      {found.length === 0 && (
+                        <p className="muted small" style={{ margin: '0 0 10px' }}>
+                          그런 이름의 멤버가 없어요
+                        </p>
+                      )}
                       <div className="swatches" role="group" aria-label="받는 사람 고르기" style={{ padding: '0 0 10px' }}>
-                        {candidates.map(({ member, sent }) => (
+                        {found.map(({ member, sent }) => (
                           <button
                             key={member.userId}
                             type="button"
@@ -691,70 +710,76 @@ export function GiftForm({
     ) : null
 
   return (
-    <div className="pad stack">
-      {mode.kind === 'entry' && step !== 'check' && entryNotice}
-      <ol className="gesteps" aria-label="꾸미기 단계">
-        {steps.steps.map((id, i) => (
-          <li key={id}>
-            <button
-              type="button"
-              aria-current={i === steps.at ? 'step' : undefined}
-              disabled={busy || !canGoTo(steps, i)}
-              className={i < steps.at ? 'done' : undefined}
-              onClick={() => move(goToStep(steps, i))}
-            >
-              <b className="tnum">{i + 1}</b>
-              <span>{STEP_LABEL[id]}</span>
+    <div className="pad stack deskwide giftedit">
+      <div className="deskcol">
+        {mode.kind === 'entry' && step !== 'check' && entryNotice}
+        <ol className="gesteps" aria-label="꾸미기 단계">
+          {steps.steps.map((id, i) => (
+            <li key={id}>
+              <button
+                type="button"
+                aria-current={i === steps.at ? 'step' : undefined}
+                disabled={busy || !canGoTo(steps, i)}
+                className={i < steps.at ? 'done' : undefined}
+                onClick={() => move(goToStep(steps, i))}
+              >
+                <b className="tnum">{i + 1}</b>
+                <span>{STEP_LABEL[id]}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="deskcol giftstage">
+        {step === 'deco' ? (
+          <GiftBoxStage
+            boxColor={draft.boxColor}
+            ribbonColor={draft.ribbonColor}
+            stickers={draft.stickers}
+            strokes={draft.strokes}
+            base={base}
+            deco={deco}
+            pen={pen}
+            size={250}
+            onStroke={(line) => sketch(drawStroke({ strokes: draft.strokes, redo }, line))}
+            onStickers={(stickers) => edit({ stickers })}
+          />
+        ) : step === 'inside' ? (
+          <PutBox
+            putting={putting}
+            tally={[
+              { label: '✉️ 편지', on: letterIn && !!draft.letter.trim() },
+              { label: draft.photos.length ? `📷 사진 ${draft.photos.length}` : '📷 사진', on: draft.photos.length > 0 },
+              { label: '💿 음반', on: !!draft.music },
+            ].filter((_, i) => tabs.includes((['letter', 'photo', 'music'] as const)[i]))}
+          >
+            {preview(150)}
+          </PutBox>
+        ) : (
+          preview(130)
+        )}
+      </div>
+      <div className="deskcol deskcard">
+        <h2 className="hand" style={{ fontSize: 24, margin: 0 }}>
+          {steps.at + 1}. {STEP_LABEL[step]}
+        </h2>
+        {body[step]()}
+        {following ? (
+          <div className="row">
+            {back}
+            <button type="button" className="btn primary block" disabled={busy || (step === 'to' && (manitoTaken || unpicked))} onClick={() => move(nextStep(steps))}>
+              다음 · {STEP_LABEL[following]}
             </button>
-          </li>
-        ))}
-      </ol>
-      {step === 'deco' ? (
-        <GiftBoxStage
-          boxColor={draft.boxColor}
-          ribbonColor={draft.ribbonColor}
-          stickers={draft.stickers}
-          strokes={draft.strokes}
-          base={base}
-          deco={deco}
-          pen={pen}
-          size={250}
-          onStroke={(line) => sketch(drawStroke({ strokes: draft.strokes, redo }, line))}
-          onStickers={(stickers) => edit({ stickers })}
-        />
-      ) : step === 'inside' ? (
-        <PutBox
-          putting={putting}
-          tally={[
-            { label: '✉️ 편지', on: letterIn && !!draft.letter.trim() },
-            { label: draft.photos.length ? `📷 사진 ${draft.photos.length}` : '📷 사진', on: draft.photos.length > 0 },
-            { label: '💿 음반', on: !!draft.music },
-          ].filter((_, i) => tabs.includes((['letter', 'photo', 'music'] as const)[i]))}
-        >
-          {preview(150)}
-        </PutBox>
-      ) : (
-        preview(130)
-      )}
-      <h2 className="hand" style={{ fontSize: 24, margin: 0 }}>
-        {steps.at + 1}. {STEP_LABEL[step]}
-      </h2>
-      {body[step]()}
-      {following ? (
-        <div className="row">
-          {back}
-          <button type="button" className="btn primary block" disabled={busy || (step === 'to' && (manitoTaken || unpicked))} onClick={() => move(nextStep(steps))}>
-            다음 · {STEP_LABEL[following]}
+          </div>
+        ) : (
+          back
+        )}
+        {mode.kind === 'entry' && steps.at > 0 && (
+          <button type="button" className="btn block" style={{ background: 'transparent', borderColor: 'transparent', color: 'var(--muted)' }} disabled={busy} onClick={mode.cancel}>
+            취소
           </button>
-        </div>
-      ) : (
-        back
-      )}
-      {mode.kind === 'entry' && steps.at > 0 && (
-        <button type="button" className="btn block" style={{ background: 'transparent', borderColor: 'transparent', color: 'var(--muted)' }} disabled={busy} onClick={mode.cancel}>
-          취소
-        </button>
-      )}
+        )}
+      </div>
       {confirmingDelete && (
         <Modal aria-label="선물 취소" onClose={() => setConfirmingDelete(false)}>
           <h2 className="hand">이 선물을 삭제할까요?</h2>

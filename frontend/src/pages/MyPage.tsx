@@ -110,113 +110,116 @@ function MyPageView({ profile, isAdmin, data }: { profile: Profile; isAdmin: boo
   }
 
   return (
-    <div className="pad stack">
-
-      <div className="row" style={{ gap: 14 }}>
-        <ProfileAvatar src={profile.avatarPath ? avatarUrl(profile.avatarPath) : null} nickname={profile.nickname} />
-        <div className="grow">
-          <div className="hand" style={{ fontSize: 28, lineHeight: 1.1, overflowWrap: 'anywhere' }}>
-            {profile.nickname}
+    <div className="pad stack deskwide mypage">
+      <div className="deskcol">
+        <div className="row" style={{ gap: 14 }}>
+          <ProfileAvatar src={profile.avatarPath ? avatarUrl(profile.avatarPath) : null} nickname={profile.nickname} />
+          <div className="grow">
+            <div className="hand" style={{ fontSize: 28, lineHeight: 1.1, overflowWrap: 'anywhere' }}>
+              {profile.nickname}
+            </div>
+            <div className="muted small">카카오 로그인</div>
           </div>
-          <div className="muted small">카카오 로그인</div>
+          <button type="button" className="btn sm" onClick={() => setEditing(true)}>
+            <Icon name="edit" />
+            수정
+          </button>
         </div>
-        <button type="button" className="btn sm" onClick={() => setEditing(true)}>
-          <Icon name="edit" />
-          수정
-        </button>
-      </div>
 
-      <section className="panel">
-        <h3>내 카드</h3>
-        {card ? (
-          <Link className="row" to={`/cards/${card.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
-            <div style={{ width: 64, borderRadius: 10, overflow: 'hidden', aspectRatio: '3/4', flex: 'none' }}>
-              <CardArt template={card.template} drawingPath={card.drawingPath} stickers={card.stickers} />
-            </div>
-            <div className="grow">
-              <div>공개 트리에 건 카드</div>
-              <div className="muted small tnum">♥ {card.likeCount}</div>
-            </div>
-            <Icon name="right" />
-          </Link>
-        ) : (
-          <div className="row">
-            <span className="grow muted">아직 카드를 걸지 않았어요</span>
-            <Link className="btn sm primary" to="/cards/new">
-              카드 걸기
-            </Link>
-          </div>
-        )}
-      </section>
-
-      <section className="panel" style={{ paddingBottom: 4 }}>
-        <h3>내 그룹</h3>
-        {groups.length === 0 && (
-          <p className="muted small" style={{ margin: '0 0 4px' }}>
-            아직 참여한 그룹이 없어요
-          </p>
-        )}
-        {groups.map((g) => (
-          <Link className="listrow" key={g.id} to={`/groups/${g.id}`}>
-            <Icon name="group" />
-            <span className="grow">
-              {g.name}
-              <br />
-              <span className="muted small tnum">
-                멤버 {g.memberCount}명 · {openAt} 개봉
-              </span>
-            </span>
-            <Icon name="right" />
-          </Link>
-        ))}
-        <Link className="listrow" to="/groups/new" style={{ color: 'var(--accent)' }}>
-          <span style={{ width: 20, textAlign: 'center', flex: 'none' }}>+</span>
-          <span className="grow">그룹 만들기</span>
-        </Link>
-      </section>
-
-      {notify && (
         <section className="panel">
-          <h3>알림</h3>
-          <div className="row" style={{ alignItems: 'flex-start' }}>
-            <Icon name="bell" />
-            <div className="grow">
-              <div style={{ overflowWrap: 'anywhere' }}>
-                알림 받을 곳 · <span className={data.notify?.channel ? undefined : 'muted'}>{notify.value}</span>
+          <h3>내 카드</h3>
+          {card ? (
+            <Link className="row" to={`/cards/${card.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+              <div style={{ width: 64, borderRadius: 10, overflow: 'hidden', aspectRatio: '3/4', flex: 'none' }}>
+                <CardArt template={card.template} drawingPath={card.drawingPath} stickers={card.stickers} />
               </div>
-              <div className="muted small">{openAt} 선물이 열렸다고 알려드려요</div>
+              <div className="grow">
+                <div>공개 트리에 건 카드</div>
+                <div className="muted small tnum">♥ {card.likeCount}</div>
+              </div>
+              <Icon name="right" />
+            </Link>
+          ) : (
+            <div className="row">
+              <span className="grow muted">아직 카드를 걸지 않았어요</span>
+              <Link className="btn sm primary" to="/cards/new">
+                카드 걸기
+              </Link>
             </div>
-            {notify.canChange && (
-              <button type="button" className="btn sm" onClick={() => openNotifySheet({ change: true })}>
-                변경
-              </button>
-            )}
-          </div>
+          )}
         </section>
-      )}
 
-      <section className="panel" style={{ padding: '4px 14px' }}>
-        <Link className="listrow" to="/credits">
-          <Icon name="music" />
-          <span className="grow">캐롤 출처</span>
-          <Icon name="right" />
-        </Link>
-        {isAdmin && (
-          <Link className="listrow" to="/admin">
-            <Icon name="list" />
-            <span className="grow">관리 화면</span>
-            <span className="chip">운영자</span>
+      </div>
+      <div className="deskcol">
+        <section className="panel" style={{ paddingBottom: 4 }}>
+          <h3>내 그룹</h3>
+          {groups.length === 0 && (
+            <p className="muted small" style={{ margin: '0 0 4px' }}>
+              아직 참여한 그룹이 없어요
+            </p>
+          )}
+          {groups.map((g) => (
+            <Link className="listrow" key={g.id} to={`/groups/${g.id}`}>
+              <Icon name="group" />
+              <span className="grow">
+                {g.name}
+                <br />
+                <span className="muted small tnum">
+                  멤버 {g.memberCount}명 · {openAt} 개봉
+                </span>
+              </span>
+              <Icon name="right" />
+            </Link>
+          ))}
+          <Link className="listrow" to="/groups/new" style={{ color: 'var(--accent)' }}>
+            <span style={{ width: 20, textAlign: 'center', flex: 'none' }}>+</span>
+            <span className="grow">그룹 만들기</span>
           </Link>
+        </section>
+
+        {notify && (
+          <section className="panel">
+            <h3>알림</h3>
+            <div className="row" style={{ alignItems: 'flex-start' }}>
+              <Icon name="bell" />
+              <div className="grow">
+                <div style={{ overflowWrap: 'anywhere' }}>
+                  알림 받을 곳 · <span className={data.notify?.channel ? undefined : 'muted'}>{notify.value}</span>
+                </div>
+                <div className="muted small">{openAt} 선물이 열렸다고 알려드려요</div>
+              </div>
+              {notify.canChange && (
+                <button type="button" className="btn sm" onClick={() => openNotifySheet({ change: true })}>
+                  변경
+                </button>
+              )}
+            </div>
+          </section>
         )}
-        <button type="button" className="listrow" onClick={() => setLeaving(true)} style={{ color: 'var(--holly)' }}>
-          <span className="grow">로그아웃</span>
-        </button>
-      </section>
 
-      <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
-        탈퇴 기능 없음 · <span className="tnum">2027-01-31</span>에 모든 데이터가 삭제돼요
-      </p>
+        <section className="panel" style={{ padding: '4px 14px' }}>
+          <Link className="listrow" to="/credits">
+            <Icon name="music" />
+            <span className="grow">캐롤 출처</span>
+            <Icon name="right" />
+          </Link>
+          {isAdmin && (
+            <Link className="listrow" to="/admin">
+              <Icon name="list" />
+              <span className="grow">관리 화면</span>
+              <span className="chip">운영자</span>
+            </Link>
+          )}
+          <button type="button" className="listrow" onClick={() => setLeaving(true)} style={{ color: 'var(--holly)' }}>
+            <span className="grow">로그아웃</span>
+          </button>
+        </section>
 
+        <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+          탈퇴 기능 없음 · <span className="tnum">2027-01-31</span>에 모든 데이터가 삭제돼요
+        </p>
+
+      </div>
       {editing && (
         <ProfileEditSheet
           profile={profile}

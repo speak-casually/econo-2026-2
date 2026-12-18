@@ -126,7 +126,7 @@ button.chip[aria-pressed="true"] { background: rgb(242 196 109 / .14); border-co
 .panel + .panel { margin-top: 12px; }
 .panel h3 { margin: 0 0 10px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .stack { display: grid; gap: 12px; }
-.stack > *, label.field > * { min-width: 0; }
+.stack > *, .stack > .deskcol > *, label.field > * { min-width: 0; }
 .row { display: flex; align-items: center; gap: 10px; }
 .row.between { justify-content: space-between; }
 .grow { flex: 1; min-width: 0; }
@@ -222,6 +222,9 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .slot .halo { transition: opacity .15s; }
 .spark { animation: twinkle 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes twinkle { 0%,100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.1); } }
+.treehero .dday { font-size: 24px; }
+.homepanel { margin-top: -6px; }
+.nametip { display: none; }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 
@@ -298,7 +301,15 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .vmap { height: 440px; overflow: auto; scrollbar-width: none; cursor: grab; user-select: none; -webkit-user-select: none; background: #0f1a2c; }
 .vmap::-webkit-scrollbar { display: none; }
 .vmap.dragging { cursor: grabbing; }
-.vmap svg { display: block; }
+.vmap { display: grid; grid-template-columns: 100%; align-items: safe center; justify-items: safe center; }
+/* No transition: the reduced-motion rule gives everything a 1ms one, and the view is placed by the size at once. */
+.vmap svg { display: block; width: calc(var(--map-w) * var(--zoom)); height: auto; transition: none; }
+/* Zoomed out this far a name is a smudge. Mine stays, to say where I am. */
+.vmap.tiny .vtag:not(.me) { display: none; }
+.vzoom { position: absolute; top: 12px; right: 12px; display: grid; gap: 6px; }
+.vzoom .iconbtn { background: rgb(11 18 32 / .82); }
+.vzoom .iconbtn:hover:not(:disabled) { background: var(--card-2); }
+.vzoom .iconbtn:disabled { opacity: .45; }
 .vmap a, .vmap .vlot, .vmap .vtag { cursor: pointer; -webkit-user-drag: none; }
 .vmap a:focus-visible, .vmap .vlot:focus-visible { outline: 2px solid var(--accent); }
 .vhouse:hover > svg, .vhouse:focus-visible > svg { filter: brightness(1.15); }
@@ -478,3 +489,167 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .cardface .b.paper::after { display: none; }
 .cardface .b.paper .lines { flex: 1; overflow: auto; font-size: 21px; }
 .field .paper { margin-top: 12px; }
+
+/* ---------- desktop ----------
+   From here up the phone frame goes away and every screen stands in #scene. Pages are written for the phone; the
+   wrappers below are display: contents there and only group things into columns on a desktop:
+     .desk       wraps a page that returns several blocks
+     .deskcol    one column of a .deskwide page; .deskcard draws it as a card
+     .deskwide   a page wider than one card: lists, editors, the village
+     .deskstand  a title over the scene with one card under it; .desksplit puts the card beside it
+   Any other page is one .pad, which becomes a card in the middle.
+   Under 600px of height there is no room beside the bars, so a low window keeps the phone frame. */
+.desk, .deskcol { display: contents; }
+/* Two panels in a row keep their gap (.panel + .panel) where a column ends between them. */
+.deskcol:has(> .panel:last-child) + .deskcol > .panel:first-child { margin-top: 12px; }
+@media (min-width: 1024px) and (min-height: 600px) {
+  /* Sheets, modals and toasts are placed by these; the shell itself fills the window. */
+  :root { --shell-w: 480px; --shell-h: 100vh; --shell-gap: 0px; --shell-r: 26px; }
+  .stage { padding: 0; }
+  .shell, .shell.wide { width: 100%; height: 100vh; max-height: none; border-radius: 0; background: none; box-shadow: none; transition: none;
+    display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; }
+
+  /* One bar: title and page buttons, then the tabs at its right end. */
+  .appbar { grid-area: 1 / 1; min-height: 72px; padding: 14px 16px 14px 32px; background: none; }
+  .appbar .t { font-size: 28px; }
+  .appbar:not(:has(~ .tabbar)) { grid-column: 1 / 3; padding-right: 32px; }
+  .tabbar { grid-area: 1 / 2; display: flex; align-items: center; gap: 4px; padding: 0 32px 0 0; border-top: 0; border-bottom: 1px solid var(--line); background: none; }
+  .tabbar a { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; font-size: 14px; color: var(--ink-2); }
+  .tabbar a:hover { background: rgb(255 255 255 / .06); }
+  .tabbar a svg { width: 20px; height: 20px; }
+  .shell:has(.homepanel) :is(.appbar, .tabbar) { border-color: transparent; }
+
+  /* Clear of the tabs above and of the open time on the home. */
+  #scene .moon { top: max(8vh, 84px); left: calc(50% + 36vw); }
+  #scene:has(~ .stage .deskwide) .moon { left: calc(100% - 92px); }
+  /* A wide page has text straight on the scene, so there the evening is darker, and darker still where that text
+     scrolls over the snow at the foot of the scene. */
+  #scene:has(~ .stage .deskwide)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgb(11 18 32 / .55) 75%); }
+  #scene:has(~ .stage :is(.cardlist, .grouphome, .mypage, .adminpage, .openpage))::after { background: linear-gradient(rgb(11 18 32 / .1) 40%, rgb(11 18 32 / .84) 80%); }
+
+  main.view { grid-area: 2 / 1 / 3 / 3; display: flex; flex-direction: column; padding: 32px 32px 48px; }
+  .notice { background: linear-gradient(rgb(242 196 109 / .08), rgb(242 196 109 / .08)) var(--card); }
+  .notice.warn { background: linear-gradient(rgb(236 106 98 / .08), rgb(236 106 98 / .08)) var(--card); }
+
+  /* A page that is one .pad, and every card beside or under something. The closed screens ask for 70% of a phone. */
+  main.view > .pad:not(p, .deskwide, .homepanel), .deskcard, :is(.deskstand, .desksplit, .housepage) > .pad { background: var(--page); border: 1px solid var(--line-strong); border-radius: 28px;
+    box-shadow: 0 30px 80px -30px rgb(0 0 0 / .8); padding: 28px; }
+  main.view > .pad { flex: none; width: min(560px, 100%); margin: auto; min-height: 0 !important; }
+
+  main.view > .deskwide { flex: none; display: grid; align-items: start; align-content: start; gap: 16px 48px; width: min(1120px, 100%); margin: 0 auto; padding: 0; }
+  .deskwide .deskcol { display: grid; gap: 14px; min-width: 0; }
+  .deskcol:has(> .panel:last-child) + .deskcol > .panel:first-child { margin-top: 0; }
+
+  /* title over the scene, card under or beside it */
+  .deskstand, .desksplit { flex: none; display: grid; gap: 28px; width: min(560px, 100%); margin: auto; }
+  .desksplit { grid-template-columns: minmax(0, 1fr) 420px; align-items: center; gap: 64px; width: min(1120px, 100%); }
+  /* The band's own little forest would repeat the one behind the page. These undo inline sizes set for a phone. */
+  :is(.deskstand, .desksplit) .treehero { height: auto !important; overflow: visible; background: none; }
+  :is(.deskstand, .desksplit) .treehero > :is(svg, canvas) { display: none; }
+  :is(.deskstand, .desksplit) .herotext { position: static !important; }
+  .desksplit .herotext { text-align: left !important; }
+  .desksplit .herotext .hand { font-size: min(92px, 6.4vw) !important; }
+  .desksplit .herotext .pen { font-size: 40px !important; }
+  .deskstand .herotext.pen { font-size: 48px !important; }
+  .deskstand .herotext div.hand { font-size: 128px !important; }
+  .deskstand .herotext h1 { font-size: 36px !important; }
+  .deskstand .herotext h2 { font-size: 60px !important; line-height: 1.2 !important; }
+  .deskstand .herotext .pen { font-size: 32px !important; }
+  .deskstand > .pad { margin-top: 0 !important; }
+  .deskstand .countdown b { font-size: 48px; }
+
+  /* Home: the tree stands on the snow of #scene. --snow-h is how high that snow reaches (76 of the forest's 420 units,
+     scaled as its slice viewBox does), and --u is one unit of the tree's 390x560 viewBox: as large as fits between
+     the bar and the snow, or beside the panel. */
+  main.view:has(> .homepanel) {
+    --snow-h: max(4.75vw, 8.3vh);
+    --u: min(calc((100vh - 76px - var(--snow-h)) / 440), .1375vw);
+    --tree-x: calc(50% - min(15vw, 330px));
+    --panel-x: calc(50% + min(11vw, 240px));
+    position: static; display: block; padding: 0; overflow: hidden;
+  }
+  main.view > .treehero { position: absolute; inset: 0; background: none; }
+  main.view > .treehero svg.treesvg { position: absolute; left: var(--tree-x); bottom: calc(var(--snow-h) - 82 * var(--u)); width: calc(390 * var(--u)); transform: translateX(-50%); overflow: visible; }
+  .treesvg .ground { display: none; }
+  .treeempty { left: calc(var(--tree-x) - 160px); right: auto; width: 320px; padding: 16px; border-radius: 18px; background: rgb(11 18 32 / .8); }
+  .nametip { display: block; font: 400 15px var(--pen); text-anchor: middle; fill: var(--snow); stroke: var(--page); stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
+  /* The open time and the count end at the middle of the page and the rest starts there, so a banner that loads late
+     moves nothing above it. */
+  .treehero .hud { left: var(--panel-x); right: auto; top: auto; bottom: 50%; width: 320px; flex-direction: column; gap: 20px; padding-bottom: 8px; }
+  .treehero .hud .dday { font-size: 72px; white-space: nowrap; }
+  .treehero .hud .dday small { font-size: 16px; margin-top: 10px; }
+  .treehero .hud .chip { font-size: 14px; min-height: 32px; padding-inline: 14px; text-align: left; }
+  main.view > .homepanel { position: absolute; z-index: 3; left: var(--panel-x); top: 50%; width: 320px; margin: 0; padding: 8px 0 0; }
+
+  /* all cards */
+  main.view > .cardlist { grid-template-columns: 360px minmax(0, 1fr); align-items: center; }
+  .cardlist > :nth-child(n + 3) { grid-column: 1 / -1; }
+  .cardlist .cardgrid { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 18px; }
+
+  /* one card, and the card editor: the card on the left, as large as the window allows */
+  main.view > :is(.cardview, .cardedit) { --card-w: min(400px, calc((100vh - 270px) * .75)); grid-template-columns: var(--card-w) 420px; justify-content: center; gap: 72px; margin-block: auto; }
+  main.view > .cardview { align-items: center; }
+  .cardview .cardface .b.paper { --lh: 34px; padding: 26px 22px 20px 54px; }
+  .cardview .cardface .b.paper::before { left: 42px; }
+  .cardview .cardface .b.paper :is(.lines, .to, .from) { font-size: 26px; }
+  .cardview .cardface { max-width: none; }
+  /* These stand on the forest, so they carry their own ground. */
+  .cardview > .deskcol > p.muted { justify-self: center; padding: 2px 12px; border-radius: 99px; background: rgb(11 18 32 / .8); }
+  .cardview .iconbtn { background: var(--card); }
+  .giftstage .chip:not(.gold) { background: var(--card-2); }
+  .giftstage .chip.gold { background: linear-gradient(rgb(242 196 109 / .14), rgb(242 196 109 / .14)) var(--card-2); }
+  .cardedit .edcanvas { width: 100%; }
+  .palette { grid-template-columns: repeat(8, 1fr); }
+  .cardedit .deskcol:first-of-type { position: sticky; top: 0; }
+
+  /* group home: the village fills the window beside the group's name and buttons */
+  main.view > .grouphome { grid-template: auto auto auto 1fr / 320px minmax(0, 1fr); gap: 18px 40px; width: min(1320px, 100%); }
+  .grouphome > .gh { display: contents; }
+  .grouphome .ghdock { position: static; padding: 0; background: none; }
+  .grouphome .villagecol { grid-area: 1 / 2 / 5 / 3; }
+  .grouphome .vmapbox, .grouphome .vsolo { margin: 0; border: 1px solid var(--line-strong); border-radius: 28px; overflow: hidden; }
+  .grouphome .vmap { height: calc(100vh - 236px); }
+  .grouphome .vmap svg { width: calc(max(100%, var(--map-w)) * var(--zoom)); }
+  /* From the third ring on, seen from a little further away: all 30 houses fit a 1440x900 window. */
+  .grouphome .vmap.far svg { width: calc(max(100%, var(--map-w) * .84) * var(--zoom)); }
+  /* In the corner, off the lowest houses. */
+  .grouphome .vhint { left: auto; right: 14px; bottom: 14px; transform: none; }
+  .grouphome .vsolo { align-content: center; min-height: calc(100vh - 160px); }
+  .grouphome .vsolo-house { width: 240px; }
+  .ghpills { flex-wrap: wrap; margin: 0; padding: 0; }
+  .ghtitle { font-size: 42px; word-break: keep-all; }
+  .villagecol > p.muted { margin-top: 0 !important; }
+
+  /* a house */
+  main.view > .housepage { grid-template-columns: minmax(0, min(640px, calc((100vh - 152px) * 390 / 360))) 360px; justify-content: center; align-items: center; margin-block: auto; }
+  .housepage .room { border-radius: 28px; border: 1px solid var(--line-strong); }
+
+  /* gift editor: the box on the left stays in sight while its steps change on the right */
+  main.view > .giftedit { grid-template: auto 1fr / minmax(0, 1fr) 560px; }
+  .giftedit > .deskcol { grid-column: 2; }
+  .giftedit > .giftstage { grid-area: 1 / 1 / 3 / 2; position: sticky; top: 0; align-content: center; justify-items: center; min-height: calc(100vh - 152px); }
+  .giftstage .gstage { width: min(380px, 52vh) !important; height: min(380px, 52vh) !important; }
+  .giftdrop { position: fixed; }
+
+  /* opening gifts: the boxes alone until one is open, then its contents beside them */
+  main.view > .openpage { width: min(720px, 100%); margin-block: auto; gap: 24px 56px; }
+  .openpage > h2 { grid-column: 1 / -1; font-size: 44px !important; }
+  .openpage > .notice { grid-column: 1 / -1; }
+  .openpage .giftrow, .deskstand .giftrow { zoom: 1.4; }
+  main.view > .openpage:has(> .giftcontents) { width: min(1080px, 100%); grid-template-columns: minmax(0, 1fr) 520px; margin-block: 0; }
+  .openpage:has(> .giftcontents) > .deskcol:not(.giftcontents) { position: sticky; top: 0; }
+
+  /* my page */
+  main.view > .mypage { grid-template-columns: 400px 520px; justify-content: center; }
+
+  /* admin */
+  main.view > .adminpage { display: block; width: min(1240px, 100%); }
+
+  /* A sheet slides up from the edge of a phone; here it opens in the middle like a modal. */
+  dialog.sheet { inset: 0; height: fit-content; margin: auto; max-height: 80vh; padding: 24px; border: 1px solid var(--line-strong); }
+  .sheet .grab { display: none; }
+  .toast[popover] { bottom: 48px; }
+  @starting-style { dialog.sheet[open] { transform: translateY(16px); opacity: 0; } }
+}
+/* No empty corner left for the moon beside a wide page. */
+@media (min-width: 1024px) and (max-width: 1359px) and (min-height: 600px) { #scene:has(~ .stage .deskwide) .moon { display: none; } }

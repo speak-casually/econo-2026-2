@@ -17,7 +17,7 @@
 - 참여
   - 없는 코드면 `invite_not_found`.
   - 이미 멤버면 에러 없이 그룹 id를 돌려준다. 정원·공개·마감 검사보다 먼저 본다(초대 링크를 다시 눌러도 그룹 홈으로 간다).
-  - 그룹 행을 `for no key update`로 잠근 뒤 인원을 센다. 30명이면 `group_full`. 동시에 참여해도 31명이 되지 않는다.
+  - 그룹 행을 `for no key update`로 잠근 뒤 인원을 센다. 100명이면 `group_full`. 동시에 참여해도 101명이 되지 않는다.
 - 한 사람이 여러 그룹에 들어갈 수 있다. 나가기·강퇴는 없다.
 - **모두 마니또 그룹**은 이 작업에서 상자 없이 만들거나 참여하려 하면 `manito_box_required`를 낸다. 상자와 함께 만들고 참여하는 기능은 BE-08에서 완성한다.
 
@@ -41,7 +41,7 @@ public.join_group(p_code text, p_manito_box jsonb default null) returns uuid  --
 - [ ] 이름 21자, 공백만 있는 이름, 전각 공백만 있는 이름은 `23514`로 거부된다.
 - [ ] 비로그인 `get_invite`는 이름과 멤버 수를 돌려주고 `group_id`는 null, 없는 코드는 0행.
 - [ ] 다른 사용자가 `join_group`하면 멤버가 2명이 되고, 같은 사용자가 다시 부르면 에러 없이 같은 id.
-- [ ] 멤버 30명인 그룹에 31번째 사용자가 참여하면 `group_full`.
+- [ ] 멤버 100명인 그룹에 101번째 사용자가 참여하면 `group_full`.
 - [ ] 마감 후 `create_group`, `join_group`은 `deadline_passed`.
 - [ ] 없는 코드로 참여하면 `invite_not_found`.
 - [ ] `p_all_manito = true`이고 상자가 없으면 `manito_box_required`, 그룹은 생기지 않는다.
@@ -50,7 +50,7 @@ public.join_group(p_code text, p_manito_box jsonb default null) returns uuid  --
 - [ ] 정원이 찬 그룹에도 이미 멤버인 사람은 에러 없이 그룹 id를 받는다.
 
 직접 확인 (REST):
-- [ ] 멤버 29명인 그룹에 5명이 동시에 `join_group`하면 성공 1명, 나머지는 `group_full`, 최종 30명. (`for no key update`를 빼고 같은 시험을 하면 31~32명이 된다)
+- [ ] 멤버 99명인 그룹에 5명이 동시에 `join_group`하면 성공 1명, 나머지는 `group_full`, 최종 100명. (`for no key update`를 빼고 같은 시험을 하면 101~102명이 된다)
 - [ ] 비로그인 `get_invite`는 `group_id: null`, 멤버는 그룹 id를 받는다.
 
 ## 범위 밖

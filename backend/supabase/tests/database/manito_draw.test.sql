@@ -2,13 +2,13 @@
 begin;
 select plan(23);
 
--- 사용자 1~30. 일반 그룹 예시는 1~5(민지·서준·하은·지호·유나), 4명 그룹은 6~9(A·B·C·D), 2명 그룹은 10~11, 분산 그룹은 12~15. 30은 그룹 1의 외부인.
+-- 사용자 1~100. 일반 그룹 예시는 1~5(민지·서준·하은·지호·유나), 4명 그룹은 6~9(A·B·C·D), 2명 그룹은 10~11, 분산 그룹은 12~15. 30은 그룹 1의 외부인.
 insert into auth.users (id, email)
 select ('00000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'u' || n || '@test.local'
-  from generate_series(1, 30) n;
+  from generate_series(1, 100) n;
 insert into public.profiles (id, nickname)
 select ('00000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'u' || n
-  from generate_series(1, 30) n;
+  from generate_series(1, 100) n;
 
 create function pg_temp.u(n int) returns uuid language sql immutable
   as $$ select ('00000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $$;
@@ -25,7 +25,7 @@ begin
   return v_id;
 end $$;
 
--- 그룹: 1 예시, 2 받은 수 최소, 3 후보 없음, 4 분산, 11·12·13·130 모두 마니또 1·2·3·30명
+-- 그룹: 1 예시, 2 받은 수 최소, 3 후보 없음, 4 분산, 11·12·13·200 모두 마니또 1·2·3·100명
 insert into public.groups (id, name, all_manito, created_by) values
   (pg_temp.g(1), '예시', false, pg_temp.u(1)),
   (pg_temp.g(2), '넷', false, pg_temp.u(6)),
@@ -34,13 +34,13 @@ insert into public.groups (id, name, all_manito, created_by) values
   (pg_temp.g(11), '모두 1', true, pg_temp.u(1)),
   (pg_temp.g(12), '모두 2', true, pg_temp.u(1)),
   (pg_temp.g(13), '모두 3', true, pg_temp.u(1)),
-  (pg_temp.g(130), '모두 30', true, pg_temp.u(1));
+  (pg_temp.g(200), '모두 100', true, pg_temp.u(1));
 insert into public.group_members (group_id, user_id)
 select pg_temp.g(1), pg_temp.u(n) from generate_series(1, 5) n
 union all select pg_temp.g(2), pg_temp.u(n) from generate_series(6, 9) n
 union all select pg_temp.g(3), pg_temp.u(n) from generate_series(10, 11) n
 union all select pg_temp.g(4), pg_temp.u(n) from generate_series(12, 15) n
-union all select pg_temp.g(s), pg_temp.u(n) from (values (11, 1), (12, 2), (13, 3), (130, 30)) v(s, size), generate_series(1, size) n;
+union all select pg_temp.g(s), pg_temp.u(n) from (values (11, 1), (12, 2), (13, 3), (200, 100)) v(s, size), generate_series(1, size) n;
 
 -- 예시: 지정 서준→민지, 민지→유나, 지호→민지. 마니또는 서준·민지·지호.
 select pg_temp.gift(pg_temp.g(1), 'designated', pg_temp.u(2), pg_temp.u(1));
@@ -58,7 +58,7 @@ select set_config('test.box_none', pg_temp.gift(pg_temp.g(3), 'manito', pg_temp.
 select pg_temp.gift(pg_temp.g(4), 'manito', pg_temp.u(n), null) from generate_series(12, 14) n;
 -- 모두 마니또: 멤버마다 마니또 상자 하나
 select pg_temp.gift(m.group_id, 'manito', m.user_id, null)
-  from public.group_members m where m.group_id in (pg_temp.g(11), pg_temp.g(12), pg_temp.g(13), pg_temp.g(130));
+  from public.group_members m where m.group_id in (pg_temp.g(11), pg_temp.g(12), pg_temp.g(13), pg_temp.g(200));
 
 -- 마감 전 -----------------------------------------------------------------------------
 update public.app_config set deadline_at = now() + interval '1 hour';
@@ -94,9 +94,9 @@ select is((select max(cnt)::int from (select s, r.recipient_id, count(*) cnt
 select results_eq($$ select * from public._draw_group(pg_temp.g(1), 7) order by box_id $$,
                   $$ select * from public._draw_group(pg_temp.g(1), 7) order by box_id $$,
                   'same group and seed gives same result');
-select isnt((select array_agg(recipient_id order by box_id) from public._draw_group(pg_temp.g(130), 1)),
-            (select array_agg(recipient_id order by box_id) from public._draw_group(pg_temp.g(130), 2)),
-            'different seed gives different 30-member cycle');
+select isnt((select array_agg(recipient_id order by box_id) from public._draw_group(pg_temp.g(200), 1)),
+            (select array_agg(recipient_id order by box_id) from public._draw_group(pg_temp.g(200), 2)),
+            'different seed gives different 100-member cycle');
 
 -- 권한 -----------------------------------------------------------------------------
 set local role authenticated;
@@ -108,7 +108,7 @@ reset role;
 -- 실행 (run_draw) ---------------------------------------------------------------------
 create temp table first_run as select * from public.run_draw();
 select is((select count(*)::int from first_run where group_id in
-             (pg_temp.g(1), pg_temp.g(2), pg_temp.g(3), pg_temp.g(4), pg_temp.g(11), pg_temp.g(12), pg_temp.g(13), pg_temp.g(130))),
+             (pg_temp.g(1), pg_temp.g(2), pg_temp.g(3), pg_temp.g(4), pg_temp.g(11), pg_temp.g(12), pg_temp.g(13), pg_temp.g(200))),
           8, 'first run draws every test group');
 create temp table after_first as select id, recipient_id from public.gift_boxes;
 
@@ -128,22 +128,22 @@ select is((select (undelivered_box_ids, assigned_box_ids) from public.draws wher
           (array[current_setting('test.box_none')::uuid], '{}'::uuid[]),
           'no candidate: box recorded as undelivered');
 
--- 모두 마니또 1명은 미전달, 2·3·30명은 하나의 순환으로 정확히 1개씩 주고받는다
+-- 모두 마니또 1명은 미전달, 2·3·100명은 하나의 순환으로 정확히 1개씩 주고받는다
 select is((select (undelivered_box_ids, assigned_box_ids) from public.draws where group_id = pg_temp.g(11)),
           ((select array_agg(id) from public.gift_boxes where group_id = pg_temp.g(11)), '{}'::uuid[]),
           'all-manito with one member: undelivered');
 select is((select array_agg(ok order by s)
              from (select s, bool_and(b.recipient_id is not null and b.recipient_id <> c.sender_id)
                              and count(distinct b.recipient_id) = s and count(*) = s as ok
-                     from (values (12, 2), (13, 3), (130, 30)) v(gn, s)
+                     from (values (12, 2), (13, 3), (200, 100)) v(gn, s)
                      join public.gift_boxes b on b.group_id = pg_temp.g(gn)
                      join public.gift_box_contents c on c.box_id = b.id
                     group by s) t),
-          array[true, true, true], 'all-manito 2, 3, 30: each gives one, receives one, never self');
+          array[true, true, true], 'all-manito 2, 3, 100: each gives one, receives one, never self');
 
 -- 하나의 순환: 한 사람에서 받는 사람을 따라가면 정확히 n번째에 처음으로 돌아온다
 select is((select array_agg(back_at order by s)
-             from (values (13, 3), (130, 30)) v(gn, s)
+             from (values (13, 3), (200, 100)) v(gn, s)
              cross join lateral (
                with recursive edge as (
                  select c.sender_id, b.recipient_id from public.gift_boxes b
@@ -157,7 +157,7 @@ select is((select array_agg(back_at order by s)
                    from walk w join edge e on e.sender_id = w.at_id
                   where w.at_id <> w.start_id and w.step < 100)
                select min(step) as back_at from walk where at_id = start_id) t),
-          array[3, 30], 'all-manito 3, 30: assignments form a single cycle');
+          array[3, 100], 'all-manito 3, 100: assignments form a single cycle');
 
 -- 읽기 -----------------------------------------------------------------------------
 set local role authenticated;

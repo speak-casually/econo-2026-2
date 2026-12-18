@@ -70,7 +70,7 @@ export function CardListPage() {
   }, [userId])
 
   return (
-    <div className="pad stack">
+    <div className="pad stack deskwide cardlist">
       <div className="seg" role="group" aria-label="정렬">
         {(Object.keys(SORTS) as CardSort[]).map((s) => (
           <button

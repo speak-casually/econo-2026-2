@@ -93,7 +93,7 @@ function SceneHeader({ height, children }: { height: number; children: ReactNode
         <Art html={forest({ seed: 88, W: 390, G: height - 30, rows })} />
       </svg>
       <div
-        className="absolute inset-x-0 text-center"
+        className="herotext absolute inset-x-0 text-center"
         style={{ top: Math.round(height * 0.12), zIndex: 3, textShadow: '0 2px 14px rgb(5 9 18 / .9)' }}
       >
         {children}
@@ -124,7 +124,7 @@ export function OpenView({ data, onUnlock }: { data: OpenData; onUnlock?(): void
   if (!left.done) return <Locked left={left} data={data} />
   if (data.boxes.length === 0) return <NothingReceived data={data} />
   return (
-    <div className="pad stack">
+    <div className="pad stack deskwide openpage">
       <h2 className="hand" style={{ fontSize: 26, textAlign: 'center', color: 'var(--accent)', margin: 0 }}>
         {group.name} · 받은 선물
       </h2>
@@ -152,7 +152,7 @@ const boxArt = (b: ReceivedGift, i: number) => (
 function Locked({ left, data }: { left: Countdown; data: OpenData }) {
   const parts = countdownParts(left)
   return (
-    <>
+    <div className="desk deskstand">
       <SceneHeader height={230}>
         <h2 className="hand" style={{ fontSize: 34, color: 'var(--snow)', margin: 0, lineHeight: 1.5 }}>
           조금만 기다려요
@@ -192,7 +192,7 @@ function Locked({ left, data }: { left: Countdown; data: OpenData }) {
           <span>개봉 전에는 상자를 열 수 없어요</span>
         </div>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -200,7 +200,7 @@ function Locked({ left, data }: { left: Countdown; data: OpenData }) {
 function NothingReceived({ data }: { data: OpenData }) {
   const { group, sentTo } = data
   return (
-    <>
+    <div className="desk deskstand">
       <SceneHeader height={230}>
         <h2 className="hand" style={{ fontSize: 30, color: 'var(--snow)', margin: 0, lineHeight: 1.5 }}>
           메리 크리스마스
@@ -236,7 +236,7 @@ function NothingReceived({ data }: { data: OpenData }) {
           공개 트리 보러 가기
         </Link>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -295,53 +295,59 @@ function ReceivedBoxes({ initial, openAt }: { initial: ReceivedGift[]; openAt: D
 
   return (
     <>
-      <div className="giftrow flex-wrap" ref={row}>
-        {boxes.map((b, i) => {
-          const { shown, rest } = boxButtonName(b.kind, senders[b.id], i + 1, !!b.openedAt)
-          return (
-            <button
-              key={b.id}
-              type="button"
-              className={`giftbtn shrink-0 [&_svg]:overflow-visible ${b.openedAt ? 'opened' : ''}`}
-              aria-pressed={picked === b.id}
-              onClick={() => pick(b)}
-            >
-              {boxArt(b, i)}
-              <span>{shown}</span>
-              <span className="sr-only">{rest}</span>
-            </button>
-          )
-        })}
-      </div>
-      <p className="muted small" style={{ textAlign: 'center', margin: '-6px 0 0' }}>
-        상자를 눌러 열어 보세요
-      </p>
-      {opening.status === 'idle' && (
-        <button
-          type="button"
-          className="btn primary block"
-          style={{ height: 52 }}
-          onClick={() => {
-            // This button goes away while the box opens; the box itself stays, with the contents after it.
-            row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
-            open(picked)
-          }}
-        >
-          상자 열기
-        </button>
-      )}
-      {opening.status === 'opening' && (
-        <p className="muted" style={{ textAlign: 'center', margin: 0 }}>
-          상자를 여는 중이에요
+      <div className="deskcol">
+        <div className="giftrow flex-wrap" ref={row}>
+          {boxes.map((b, i) => {
+            const { shown, rest } = boxButtonName(b.kind, senders[b.id], i + 1, !!b.openedAt)
+            return (
+              <button
+                key={b.id}
+                type="button"
+                className={`giftbtn shrink-0 [&_svg]:overflow-visible ${b.openedAt ? 'opened' : ''}`}
+                aria-pressed={picked === b.id}
+                onClick={() => pick(b)}
+              >
+                {boxArt(b, i)}
+                <span>{shown}</span>
+                <span className="sr-only">{rest}</span>
+              </button>
+            )
+          })}
+        </div>
+        <p className="muted small" style={{ textAlign: 'center', margin: '-6px 0 0' }}>
+          상자를 눌러 열어 보세요
         </p>
-      )}
-      {opening.status === 'failed' && (
-        <div className="notice warn" role="alert">
-          <Icon name="info" />
-          <span>{openFailureMessage(opening.failure, openAt)}</span>
+        {opening.status === 'idle' && (
+          <button
+            type="button"
+            className="btn primary block"
+            style={{ height: 52 }}
+            onClick={() => {
+              // This button goes away while the box opens; the box itself stays, with the contents after it.
+              row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
+              open(picked)
+            }}
+          >
+            상자 열기
+          </button>
+        )}
+        {opening.status === 'opening' && (
+          <p className="muted" style={{ textAlign: 'center', margin: 0 }}>
+            상자를 여는 중이에요
+          </p>
+        )}
+        {opening.status === 'failed' && (
+          <div className="notice warn" role="alert">
+            <Icon name="info" />
+            <span>{openFailureMessage(opening.failure, openAt)}</span>
+          </div>
+        )}
+      </div>
+      {opening.status === 'opened' && (
+        <div className="deskcol giftcontents">
+          <GiftContents key={opening.gift.boxId} gift={opening.gift} />
         </div>
       )}
-      {opening.status === 'opened' && <GiftContents key={opening.gift.boxId} gift={opening.gift} />}
     </>
   )
 }

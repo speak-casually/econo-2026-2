@@ -372,11 +372,9 @@ export function snow(canvas: HTMLCanvasElement, { density = 1, speed = 1 }: { de
 // ---------- card motifs (front of each template) ----------
 const BG: Record<string, string> = { snowflake: '#18324a', sled: '#3a1a1f', house: '#2c2118', snowman: '#1a2f33', tree: '#132a22', cookie: '#33241a' };
 export const templateBg = (id: string): string => BG[id] || '#1a2740';
-export function motif(id: string, accent: string, seed = 1): string {
+// The drawing in the middle of a card's front, in the card's 120x160 box. The village map stands some of them in the snow.
+export function motifArt(id: string, accent: string, seed = 1): string {
   accent = esc(accent);
-  const r = rng(seed + id.length * 17);
-  const snowDots = Array.from({ length: 14 }, () => `<circle cx="${f(r() * 120)}" cy="${f(r() * 120)}" r="${f(0.8 + r() * 1.6)}" fill="#f3f6fa" opacity="${f(0.4 + r() * 0.5)}"/>`).join('');
-  const ground = `<path d="M-5 132 Q30 122 60 128 T125 126 L125 165 L-5 165Z" fill="#e9eef5" filter="url(#crayon)"/>`;
   let m = '';
   const st = `stroke="${accent}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
   switch (id) {
@@ -399,6 +397,13 @@ export function motif(id: string, accent: string, seed = 1): string {
       m = `<g stroke-linecap="round" stroke-linejoin="round"><path d="M60 36a12 12 0 1 1 0.1 0M48 58H72L88 70Q92 76 86 78L72 72V90L82 110Q82 116 76 114L60 98L44 114Q38 116 38 110L48 90V72L34 78Q28 76 32 70Z" fill="${accent}" stroke="#5a3520" stroke-width="2"/><path d="M50 62h20M54 80q6 4 12 0" stroke="#f3f6fa" stroke-width="3" fill="none"/><circle cx="56" cy="30" r="1.6" fill="#2a1a10"/><circle cx="64" cy="30" r="1.6" fill="#2a1a10"/></g>`;
       break;
   }
+  return m;
+}
+export function motif(id: string, accent: string, seed = 1): string {
+  const r = rng(seed + id.length * 17);
+  const snowDots = Array.from({ length: 14 }, () => `<circle cx="${f(r() * 120)}" cy="${f(r() * 120)}" r="${f(0.8 + r() * 1.6)}" fill="#f3f6fa" opacity="${f(0.4 + r() * 0.5)}"/>`).join('');
+  const ground = `<path d="M-5 132 Q30 122 60 128 T125 126 L125 165 L-5 165Z" fill="#e9eef5" filter="url(#crayon)"/>`;
+  const m = motifArt(id, accent, seed);
   return `<svg viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="120" height="160" fill="${templateBg(id)}"/>${snowDots}<g filter="url(#crayon)">${m}</g>${ground}</svg>`;
 }
 

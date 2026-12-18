@@ -318,102 +318,106 @@ function CardDetail({ card }: { card: TreeCard }) {
   }
 
   return (
-    <div className="pad stack" style={{ paddingTop: 16 }}>
-      <CardPreview
-        template={card.template}
-        drawingPath={card.drawingPath}
-        stickers={card.stickers}
-        letter={card.letter}
-        from={card.author.nickname}
-        flipped={flipped}
-        onFlip={() => setFlipped((f) => !f)}
-      />
-      <div className="row between">
-        <button type="button" onClick={() => move(-1)} disabled={busy} aria-label="이전 카드" className="iconbtn">
-          <Icon name="left" />
-        </button>
-        <button type="button" onClick={() => setFlipped((f) => !f)} className="btn sm">
-          {flipped ? '앞면 보기' : '뒷면 편지 보기'}
-        </button>
-        <button type="button" onClick={() => move(1)} disabled={busy} aria-label="다음 카드" className="iconbtn">
-          <Icon name="right" />
-        </button>
-      </div>
-      <p className="muted small m-0 text-center">탭하면 뒤집혀 편지가 보여요</p>
-
-      <div className="row" style={{ gap: 8 }}>
-        <button
-          type="button"
-          onClick={() => setOverlay('author')}
-          className="row grow border-0 bg-transparent p-0 text-left"
-          style={{ color: 'inherit' }}
-        >
-          <span className="avatar overflow-hidden">
-            <Avatar author={card.author} />
-          </span>
-          <span className="grow truncate">
-            {card.author.nickname}
-            {mine && (
-              <>
-                {' '}
-                <span className="chip gold" style={{ height: 20, padding: '0 6px' }}>
-                  내 카드
-                </span>
-              </>
-            )}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={toggleLike}
-          aria-pressed={liked ?? false}
-          disabled={notOpen || likesClosed || authLoading || likeBusy || (!!userId && liked === null)}
-          className="btn sm"
-        >
-          <Icon name={liked ? 'heartFill' : 'heart'} style={liked ? { color: 'var(--holly)' } : undefined} />
-          <span className="sr-only">좋아요 </span>
-          <span className="tnum">{likeCount}</span>
-          <span className="sr-only">개</span>
-        </button>
-        {!mine && (
-          <button type="button" onClick={cardReport.start} disabled={notOpen || authLoading || cardReport.busy || cardReport.picking} className="btn sm">
-            신고
+    <div className="pad stack deskwide cardview">
+      <div className="deskcol">
+        <CardPreview
+          template={card.template}
+          drawingPath={card.drawingPath}
+          stickers={card.stickers}
+          letter={card.letter}
+          from={card.author.nickname}
+          flipped={flipped}
+          onFlip={() => setFlipped((f) => !f)}
+        />
+        <div className="row between">
+          <button type="button" onClick={() => move(-1)} disabled={busy} aria-label="이전 카드" className="iconbtn">
+            <Icon name="left" />
           </button>
-        )}
+          <button type="button" onClick={() => setFlipped((f) => !f)} className="btn sm">
+            {flipped ? '앞면 보기' : '뒷면 편지 보기'}
+          </button>
+          <button type="button" onClick={() => move(1)} disabled={busy} aria-label="다음 카드" className="iconbtn">
+            <Icon name="right" />
+          </button>
+        </div>
+        <p className="muted small m-0 text-center">탭하면 뒤집혀 편지가 보여요</p>
+
       </div>
-
-      <ReportReasons reporting={cardReport} />
-
-      {beforeOpen && (
-        <p role="status" className="muted small" style={{ margin: '-4px 0 0' }}>
-          {NOT_OPEN_MESSAGE} · 그때부터 좋아요와 신고를 할 수 있어요
-        </p>
-      )}
-
-      {likesClosed && (
-        <p role="status" className="muted small" style={{ margin: '-4px 0 0' }}>
-          좋아요는 마감됐어요{reactDeadline && ` · ${formatKst(reactDeadline)}까지 누를 수 있었어요`}
-        </p>
-      )}
-
-      {mine && (
-        <>
-          <div className="row">
-            <Link to={`/cards/${card.id}/edit`} className="btn primary w-full">
-              수정하기
-            </Link>
-            <button type="button" onClick={() => setOverlay('share')} className="btn w-full">
-              <Icon name="share" />
-              공유
+      <div className="deskcol deskcard">
+        <div className="row" style={{ gap: 8 }}>
+          <button
+            type="button"
+            onClick={() => setOverlay('author')}
+            className="row grow border-0 bg-transparent p-0 text-left"
+            style={{ color: 'inherit' }}
+          >
+            <span className="avatar overflow-hidden">
+              <Avatar author={card.author} />
+            </span>
+            <span className="grow truncate">
+              {card.author.nickname}
+              {mine && (
+                <>
+                  {' '}
+                  <span className="chip gold" style={{ height: 20, padding: '0 6px' }}>
+                    내 카드
+                  </span>
+                </>
+              )}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={toggleLike}
+            aria-pressed={liked ?? false}
+            disabled={notOpen || likesClosed || authLoading || likeBusy || (!!userId && liked === null)}
+            className="btn sm"
+          >
+            <Icon name={liked ? 'heartFill' : 'heart'} style={liked ? { color: 'var(--holly)' } : undefined} />
+            <span className="sr-only">좋아요 </span>
+            <span className="tnum">{likeCount}</span>
+            <span className="sr-only">개</span>
+          </button>
+          {!mine && (
+            <button type="button" onClick={cardReport.start} disabled={notOpen || authLoading || cardReport.busy || cardReport.picking} className="btn sm">
+              신고
             </button>
-            <button type="button" onClick={() => setOverlay('delete')} disabled={busy} className="btn danger w-full">
-              삭제
-            </button>
-          </div>
-          <Likers cardId={card.id} version={likersVersion} />
-        </>
-      )}
+          )}
+        </div>
 
+        <ReportReasons reporting={cardReport} />
+
+        {beforeOpen && (
+          <p role="status" className="muted small" style={{ margin: '-4px 0 0' }}>
+            {NOT_OPEN_MESSAGE} · 그때부터 좋아요와 신고를 할 수 있어요
+          </p>
+        )}
+
+        {likesClosed && (
+          <p role="status" className="muted small" style={{ margin: '-4px 0 0' }}>
+            좋아요는 마감됐어요{reactDeadline && ` · ${formatKst(reactDeadline)}까지 누를 수 있었어요`}
+          </p>
+        )}
+
+        {mine && (
+          <>
+            <div className="row">
+              <Link to={`/cards/${card.id}/edit`} className="btn primary w-full">
+                수정하기
+              </Link>
+              <button type="button" onClick={() => setOverlay('share')} className="btn w-full">
+                <Icon name="share" />
+                공유
+              </button>
+              <button type="button" onClick={() => setOverlay('delete')} disabled={busy} className="btn danger w-full">
+                삭제
+              </button>
+            </div>
+            <Likers cardId={card.id} version={likersVersion} />
+          </>
+        )}
+
+      </div>
       {overlay === 'author' && <AuthorSheet card={card} mine={mine} notOpen={notOpen} onClose={() => setOverlay(null)} />}
       {overlay === 'share' && <ShareSheet cardId={card.id} onClose={() => setOverlay(null)} />}
       {overlay === 'delete' && <DeleteModal onConfirm={remove} onClose={() => setOverlay(null)} />}
