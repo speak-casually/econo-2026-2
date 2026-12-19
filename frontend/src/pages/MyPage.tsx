@@ -4,6 +4,8 @@ import { StopView } from '../app/pages'
 import { signOut, useAuth, type Profile } from '../auth/auth'
 import { Icon } from '../design/Svg'
 import { Modal } from '../design/ui'
+import { fetchSentGifts, type SentGift } from '../features/gift/api'
+import { SentGifts } from '../features/gift/SentGifts'
 import { fetchMyGroups, type MyGroup } from '../features/group/home'
 import {
   fetchNotifySettings,
@@ -22,6 +24,8 @@ import { fetchAppConfig, formatKst, phaseAt, type Phase } from '../lib/time'
 export type MyPageData = {
   card: TreeCard | null
   groups: MyGroup[]
+  // Empty until gifts open, since no reply can exist before that; null when they could not be loaded.
+  sentGifts: SentGift[] | null
   notify: NotifySettings | null
   phase: Phase
   deadlineAt: Date
@@ -31,13 +35,20 @@ export type MyPageData = {
 type MyPageLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: MyPageData }
 
 async function loadMyPage(userId: string): Promise<MyPageData> {
-  const [config, card, groups, notify] = await Promise.all([
-    fetchAppConfig(),
+  const config = await fetchAppConfig()
+  const phase = phaseAt(config, new Date())
+  const [card, groups, notify, sentGifts] = await Promise.all([
     fetchCardBy(userId),
     fetchMyGroups(userId),
     fetchNotifySettings(userId),
+    phase === 'opened'
+      ? fetchSentGifts(userId).catch((e: unknown) => {
+          console.error('sent gifts load failed', e)
+          return null
+        })
+      : [],
   ])
-  return { card, groups, notify, phase: phaseAt(config, new Date()), deadlineAt: config.deadlineAt, openAt: config.openAt }
+  return { card, groups, notify, sentGifts, phase, deadlineAt: config.deadlineAt, openAt: config.openAt }
 }
 
 export function MyPage() {
@@ -176,6 +187,8 @@ function MyPageView({ profile, isAdmin, data }: { profile: Profile; isAdmin: boo
             <span className="grow">그룹 만들기</span>
           </Link>
         </section>
+
+        <SentGifts gifts={data.sentGifts} />
 
         {notify && (
           <section className="panel">
