@@ -572,12 +572,14 @@ function BoxSheet({ house, box, seed, onClose }: { house: House; box: BoxLook; s
       <h2 className="hand" style={{ textAlign: 'center', margin: 0 }}>
         {box.openedAt ? '열어 본 선물이에요' : '나에게 온 선물이에요'}
       </h2>
-      <Link to={openBoxHref(house.group.id, box.id)} className="btn primary block" style={{ height: 52 }}>
-        {box.openedAt ? '다시 보기' : '선물 열기'}
-      </Link>
-      <button type="button" className="btn block" onClick={onClose}>
-        닫기
-      </button>
+      <div className="stack" style={{ marginTop: 20 }}>
+        <Link to={openBoxHref(house.group.id, box.id)} className="btn primary block">
+          {box.openedAt ? '다시 보기' : '선물 열기'}
+        </Link>
+        <button type="button" className="btn block" onClick={onClose}>
+          닫기
+        </button>
+      </div>
     </Sheet>
   )
 }
