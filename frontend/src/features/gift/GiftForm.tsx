@@ -533,7 +533,7 @@ export function GiftForm({
     </div>
   )
   const inside = [
-    draft.letter.trim() && `편지 ${letterLength}자`,
+    draft.letter.trim() && '편지',
     draft.photos.length > 0 && `사진 ${draft.photos.length}장`,
     draft.music && '음반 1곡',
   ].filter(Boolean)
