@@ -44,6 +44,8 @@ export function ProfileEditSheet({
   onClose(): void
 }) {
   const { refreshProfile } = useAuth()
+  // What the fields started from; profile itself may still change behind the sheet.
+  const [opened] = useState(profile)
   const [nickname, setNickname] = useState(profile.nickname)
   const [photo, setPhoto] = useState<PhotoEdit>({ kind: profile.avatarPath ? 'keep' : 'default' })
   const [picking, setPicking] = useState(false)
@@ -75,11 +77,13 @@ export function ProfileEditSheet({
     if (!ready) return
     setSubmit('saving')
     // ponytail: a replaced photo stays in storage until the 2027-01-31 wipe; delete it here if storage gets tight.
-    let avatarPath = photo.kind === 'keep' ? profile.avatarPath : null
+    const changes: Parameters<typeof updateProfile>[1] = {}
+    if (nickname.trim() !== opened.nickname) changes.nickname = nickname.trim()
+    if (photo.kind === 'default' && opened.avatarPath) changes.avatar_path = null
     if (photo.kind === 'new') {
       try {
-        avatarPath = photo.path ?? (await uploadAvatar(profile.id, photo.blob))
-        const path = avatarPath
+        const path = photo.path ?? (await uploadAvatar(profile.id, photo.blob))
+        changes.avatar_path = path
         setPhoto((p) => (p.kind === 'new' ? { ...p, path } : p))
       } catch (err) {
         console.error('avatar upload failed', err)
@@ -87,7 +91,7 @@ export function ProfileEditSheet({
       }
     }
     try {
-      await updateProfile(profile.id, nickname, avatarPath)
+      await updateProfile(profile.id, changes)
       await refreshProfile()
       onClose()
     } catch (err) {

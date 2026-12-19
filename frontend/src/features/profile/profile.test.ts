@@ -1,12 +1,13 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { profileSaveFailure, removeAvatar, validateNickname } from './profile'
+import { profileSaveFailure, removeAvatar, updateProfile, validateNickname } from './profile'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), storage: { from: vi.fn() } } }))
 
 const usedBy = vi.fn()
 const remove = vi.fn()
 beforeEach(() => {
+  vi.mocked(supabase.from).mockClear()
   usedBy.mockReset()
   remove.mockReset().mockResolvedValue({ error: null })
   vi.mocked(supabase.from).mockReturnValue({ select: () => ({ eq: () => ({ limit: usedBy }) }) } as never)
@@ -54,4 +55,9 @@ test('the reserved nickname is told apart so the user is not asked to retry', ()
 
 test('a save refused before the service opens is told apart from a retryable failure', () => {
   expect(profileSaveFailure({ code: 'P0001', message: 'service_not_open' })).toBe('service_not_open')
+})
+
+test('updateProfile sends nothing when nothing changed, so it cannot undo an edit from another device', async () => {
+  await updateProfile('u1', {})
+  expect(supabase.from).not.toHaveBeenCalled()
 })

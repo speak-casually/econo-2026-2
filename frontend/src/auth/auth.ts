@@ -39,6 +39,30 @@ export async function loadProfile(userId: string): Promise<ProfileLoad> {
   return { userId, status: 'ready', profile }
 }
 
+const KEPT_PROFILE = 'profile'
+
+// My profile as last loaded on this device, so a page starts loading its own data at once instead of after the
+// profile. It is loaded again behind it. Storage can throw in private modes; the page then waits as on a first visit.
+export function keptProfile(): ProfileLoad | null {
+  try {
+    const profile = JSON.parse(localStorage.getItem(KEPT_PROFILE) ?? 'null') as Profile | null
+    return profile && { userId: profile.id, status: 'ready', profile }
+  } catch {
+    return null
+  }
+}
+
+// A failed load says nothing about the profile, so it leaves the kept one. null is for sign-out.
+export function keepProfile(load: ProfileLoad | null): void {
+  if (load?.status === 'error') return
+  try {
+    if (load?.profile) localStorage.setItem(KEPT_PROFILE, JSON.stringify(load.profile))
+    else localStorage.removeItem(KEPT_PROFILE)
+  } catch {
+    // See keptProfile.
+  }
+}
+
 // Only an error from refreshing a loaded profile keeps the old one, so the screen stays up.
 export function refreshedLoad(prev: ProfileLoad | null, next: ProfileLoad): ProfileLoad {
   return next.status === 'error' && prev?.status === 'ready' && prev.profile && prev.userId === next.userId ? prev : next

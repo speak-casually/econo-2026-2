@@ -31,11 +31,13 @@ export function profileSaveFailure(e: unknown): 'deadline_passed' | 'nickname_re
   return code === 'deadline_passed' || code === 'nickname_reserved' || code === 'service_not_open' ? code : 'failed'
 }
 
+// What changed only: another device may have changed the rest since this one last loaded the profile.
 // RLS hides rows I may not update, so single() turns an update that matched nothing into an error.
-export async function updateProfile(userId: string, nickname: string, avatarPath: string | null): Promise<void> {
+export async function updateProfile(userId: string, changes: { nickname?: string; avatar_path?: string | null }): Promise<void> {
+  if (Object.keys(changes).length === 0) return
   const { error } = await supabase
     .from('profiles')
-    .update({ nickname: nickname.trim(), avatar_path: avatarPath })
+    .update(changes)
     .eq('id', userId)
     .select('id')
     .single()
