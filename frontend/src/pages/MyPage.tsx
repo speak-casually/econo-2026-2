@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { StopView } from '../app/pages'
 import { signOut, useAuth, type Profile } from '../auth/auth'
@@ -18,6 +18,7 @@ import { ProfileEditSheet } from '../features/profile/ProfileEditSheet'
 import { ProfileAvatar } from '../features/profile/ProfileFields'
 import { avatarUrl, fetchCardBy, type TreeCard } from '../features/tree/api'
 import { CardArt } from '../features/tree/CardPreview'
+import { useScreenData } from '../lib/screenData'
 import { fetchAppConfig, formatKst, phaseAt, type Phase } from '../lib/time'
 
 // notify is null while BE-01 has nowhere to save a channel.
@@ -32,11 +33,9 @@ export type MyPageData = {
   openAt: Date
 }
 
-type MyPageLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: MyPageData }
-
-async function loadMyPage(userId: string): Promise<MyPageData> {
+async function loadMyPage(userId: string, shown: MyPageData | null): Promise<MyPageData> {
   const [{ config, phase, sentGifts }, card, groups, notify] = await Promise.all([
-    loadSentGifts(userId),
+    loadSentGifts(userId, shown),
     fetchCardBy(userId),
     fetchMyGroups(userId),
     fetchNotifySettings(userId),
@@ -45,14 +44,14 @@ async function loadMyPage(userId: string): Promise<MyPageData> {
 }
 
 // Sent gifts show only once the boxes are open, so they alone wait for the config.
-async function loadSentGifts(userId: string) {
+async function loadSentGifts(userId: string, shown: MyPageData | null) {
   const config = await fetchAppConfig()
   const phase = phaseAt(config, new Date())
   const sentGifts =
     phase === 'opened'
       ? await fetchSentGifts(userId).catch((e: unknown) => {
           console.error('sent gifts load failed', e)
-          return null
+          return shown?.phase === 'opened' ? shown.sentGifts : null
         })
       : []
   return { config, phase, sentGifts }
@@ -60,31 +59,16 @@ async function loadSentGifts(userId: string) {
 
 export function MyPage() {
   const { session, profile } = useAuth()
-  const [load, setLoad] = useState<MyPageLoad>({ status: 'loading' })
-  const [attempt, setAttempt] = useState(0)
-  // A closed notify sheet may have saved a new channel, so the page loads again to show it.
-  const sheetCloses = useNotifySheetCloses()
-  const userId = profile?.id
-
-  useEffect(() => {
-    if (!userId) return
-    let stale = false
-    loadMyPage(userId).then(
-      (data) => !stale && setLoad({ status: 'ready', data }),
-      (e) => {
-        console.error('my page load failed', e)
-        if (!stale) setLoad({ status: 'error' })
-      },
-    )
-    return () => {
-      stale = true
-    }
-  }, [userId, attempt, sheetCloses])
-
   // RequireProfile guarantees a profile.
   if (!profile) return null
+  return <MyPageLoader profile={profile} isAdmin={session?.user.app_metadata.role === 'admin'} />
+}
 
-  switch (load.status) {
+function MyPageLoader({ profile, isAdmin }: { profile: Profile; isAdmin: boolean }) {
+  // A closed notify sheet may have saved a new channel, so the page loads again to show it.
+  const { state, retry } = useScreenData<MyPageData>(`me:${profile.id}`, (shown) => loadMyPage(profile.id, shown), useNotifySheetCloses())
+
+  switch (state.status) {
     case 'loading':
       return (
         <p className="pad muted" role="status" style={{ textAlign: 'center', paddingBlock: 64 }}>
@@ -94,20 +78,13 @@ export function MyPage() {
     case 'error':
       return (
         <StopView title="마이페이지를 불러오지 못했어요" icon="info">
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              setLoad({ status: 'loading' })
-              setAttempt((n) => n + 1)
-            }}
-          >
+          <button type="button" className="btn primary" onClick={retry}>
             다시 시도
           </button>
         </StopView>
       )
     case 'ready':
-      return <MyPageView profile={profile} isAdmin={session?.user.app_metadata.role === 'admin'} data={load.data} />
+      return state.data && <MyPageView profile={profile} isAdmin={isAdmin} data={state.data} />
   }
 }
 

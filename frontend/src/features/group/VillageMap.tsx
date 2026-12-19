@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Art } from '../../design/Svg'
 import { FOREST, villageMap, type Villager } from './village'
@@ -30,7 +30,7 @@ export function VillageMap({ name, villagers, onInvite }: { name: string; villag
     return { el, svg, k, look: (x: number, y: number) => el.scrollTo(x * k - el.clientWidth / 2, y * k - el.clientHeight / 2) }
   }
 
-  useLayoutEffect(() => {
+  const lookAtStart = useEffectEvent(() => {
     const { el, k, look } = view()
     // The houses reach further above the plaza's foot than below it.
     look(map.cx, map.cy - 28)
@@ -40,7 +40,9 @@ export function VillageMap({ name, villagers, onInvite }: { name: string; villag
     const x = map.mine.x * k - el.scrollLeft, y = map.mine.y * k - el.scrollTop
     const foot = el.clientHeight - (el.clientHeight < 500 ? 110 : 0)
     if (x < 48 || x > el.clientWidth - 48 || y < 66 || y > foot - 32) look(map.mine.x, map.mine.y - 16)
-  }, [map])
+  })
+  // Only once: a reload that brings a new box or member must not move the map under someone looking around.
+  useLayoutEffect(() => lookAtStart(), [])
 
   useLayoutEffect(() => {
     if (held.current) view().look(held.current.x, held.current.y)

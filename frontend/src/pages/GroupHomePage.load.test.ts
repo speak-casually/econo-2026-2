@@ -27,11 +27,12 @@ vi.mock('../features/notify/notify', async (importOriginal) => ({
   },
 }))
 
-test('a failed notify channel load still loads the group, with no banner', async () => {
+test('a failed notify channel load still loads the group, with no banner but the one on screen', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const home = await loadGroupHome('g1', 'me', false)
   expect(home?.group).toEqual(group)
   expect(home?.notifyFallback).toBeNull()
+  expect((await loadGroupHome('g1', 'me', false, { ...home!, notifyFallback: 'banner' }))?.notifyFallback).toBe('banner')
 })
 
 test('before service_open_at the group home holds gifts back for a member but not for an admin', async () => {
