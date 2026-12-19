@@ -206,6 +206,53 @@ export async function fetchReply(boxId: string): Promise<string | null> {
   return data?.message ?? null
 }
 
+export type SentGift = {
+  id: string
+  kind: GiftKind
+  groupName: string
+  // null for a manito gift the draw found no one for.
+  recipient: { nickname: string; avatarPath: string | null } | null
+  boxColor: string
+  ribbonColor: string
+  stickers: GiftSticker[]
+  face: string | null
+  reply: string | null
+}
+
+// Every box I sent, with the thank-you line its recipient wrote. Policies let me read only replies to boxes I sent
+// or received, so they are read unfiltered and matched by box.
+export async function fetchSentGifts(userId: string): Promise<SentGift[]> {
+  const [sent, replies] = await Promise.all([
+    supabase
+      .from('gift_box_contents')
+      .select('box_id, gift_boxes(kind, box_color, ribbon_color, stickers, faces, groups(name), profiles(nickname, avatar_path))')
+      .eq('sender_id', userId)
+      .order('box_id'),
+    pendingFrom('gift_replies').select('box_id, message'),
+  ])
+  if (sent.error) throw sent.error
+  if (replies.error) throw replies.error
+  const messages = new Map(replies.data.map((r) => [r.box_id, r.message]))
+  // As in fetchSentBoxes, a box whose outside RLS hides from me is skipped.
+  return sent.data.flatMap(({ box_id, gift_boxes: b }) =>
+    b
+      ? [
+          {
+            id: box_id,
+            kind: b.kind === 'manito' ? ('manito' as const) : ('designated' as const),
+            groupName: b.groups.name,
+            recipient: b.profiles && { nickname: b.profiles.nickname, avatarPath: b.profiles.avatar_path },
+            boxColor: b.box_color,
+            ribbonColor: b.ribbon_color,
+            stickers: parseStickers(b.stickers),
+            face: frontFace(b.faces),
+            reply: messages.get(box_id) ?? null,
+          },
+        ]
+      : [],
+  )
+}
+
 export async function sendReply(boxId: string, message: string): Promise<void> {
   const { error } = await pendingFrom('gift_replies').insert({ box_id: boxId, message: message.trim() })
   if (error) throw error
