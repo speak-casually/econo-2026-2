@@ -11,6 +11,8 @@ import {
   storeEntryDraft,
   GIFT_LOOK,
   GIFT_STICKER_MAX,
+  isOverBox,
+  STICKER_SLOTS,
   giftColor,
   giftFailure,
   giftHex,
@@ -86,8 +88,8 @@ test('the box drawing is sent on every save: the stored one, a newly uploaded on
 test('a moved sticker stays on the box and clear of the bow', () => {
   const stickers = [{ id: 'star', x: 0.3, y: 0.6 }, { id: 'bell', x: 0.7, y: 0.6 }]
   expect(moveSticker(stickers, 1, 0.5, 0.8)).toEqual([stickers[0], { id: 'bell', x: 0.5, y: 0.8 }])
-  expect(moveSticker(stickers, 0, -2, -2)[0]).toEqual({ id: 'star', x: 0.05, y: 0.12 })
-  expect(moveSticker(stickers, 0, 9, 9)[0]).toEqual({ id: 'star', x: 0.95, y: 0.95 })
+  expect(moveSticker(stickers, 0, -2, -2)[0]).toEqual({ id: 'star', x: 0.24, y: 0.39 })
+  expect(moveSticker(stickers, 0, 9, 9)[0]).toEqual({ id: 'star', x: 0.76, y: 0.86 })
 })
 
 test('a photo still uploading or failed blocks sending, even with a letter', () => {
@@ -106,6 +108,25 @@ test('editing a box keeps its stored colors, even ones this build does not know'
   expect(giftColor('box', 'retired')).toBe(GIFT_LOOK.box[0])
 })
 
+test('a sticker dropped from the list lands where it was let go, pulled fully onto the box', () => {
+  expect(addSticker([], 'star', { x: 0.6, y: 0.7 })).toEqual([{ id: 'star', x: 0.6, y: 0.7 }])
+  expect(addSticker([], 'star', { x: 0.13, y: 0.92 })).toEqual([{ id: 'star', x: 0.24, y: 0.86 }])
+  const full = Array.from({ length: GIFT_STICKER_MAX }, () => ({ id: 'star', x: 0.5, y: 0.5 }))
+  expect(addSticker(full, 'star', { x: 0.6, y: 0.7 })).toBe(full)
+})
+
+test('only the lid and the body count as the box, not the bow or the space around it', () => {
+  expect(isOverBox(0.5, 0.6)).toBe(true)
+  expect(isOverBox(0.14, 0.35)).toBe(true)
+  expect(isOverBox(0.5, 0.2)).toBe(false)
+  expect(isOverBox(0.05, 0.6)).toBe(false)
+  expect(isOverBox(0.5, 1.4)).toBe(false)
+})
+
+test('every spot a tapped sticker takes is fully on the box', () => {
+  for (const s of STICKER_SLOTS) expect(moveSticker([{ id: 'star', ...s }], 0, s.x, s.y)[0]).toEqual({ id: 'star', ...s })
+})
+
 test('stickers fill distinct spots up to 20, and one removed frees its spot', () => {
   let stickers = emptyDraft().stickers
   for (let i = 0; i < 25; i++) stickers = addSticker(stickers, 'star')
@@ -117,12 +138,12 @@ test('stickers fill distinct spots up to 20, and one removed frees its spot', ()
 })
 
 test('stored stickers keep only well-formed entries', () => {
-  expect(parseStickers([{ id: 'star', x: 0.2, y: 0.5 }, { id: 3 }, null, 'x'])).toEqual([{ id: 'star', x: 0.2, y: 0.5 }])
+  expect(parseStickers([{ id: 'star', x: 0.3, y: 0.5 }, { id: 3 }, null, 'x'])).toEqual([{ id: 'star', x: 0.3, y: 0.5 }])
   expect(parseStickers({ id: 'star' })).toEqual([])
 })
 
 test('a stored sticker placed off the box is pulled back onto it', () => {
-  expect(parseStickers([{ id: 'star', x: 40, y: -3 }])).toEqual([{ id: 'star', x: 1, y: 0 }])
+  expect(parseStickers([{ id: 'star', x: 40, y: -3 }])).toEqual([{ id: 'star', x: 0.76, y: 0.39 }])
 })
 
 test('a box carried through router state is accepted only in the input shape', () => {

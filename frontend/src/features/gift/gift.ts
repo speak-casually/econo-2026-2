@@ -88,22 +88,29 @@ export const giftHex = (part: 'box' | 'ribbon', id: string): string => giftColor
 
 export const GIFT_STICKER_MAX = 20
 
-// A new sticker lands on the first free spot of the box front (x, y as fractions of the art) and can be moved from there.
-export const STICKER_SLOTS: readonly { x: number; y: number }[] = Array.from({ length: GIFT_STICKER_MAX }, (_, i) => ({
-  x: Math.round((0.24 + (i % 5) * 0.13) * 100) / 100,
-  y: Math.round((0.52 + Math.floor(i / 5) * 0.125) * 100) / 100,
-}))
-
-export function addSticker(stickers: GiftSticker[], id: string): GiftSticker[] {
-  const slot = STICKER_SLOTS.find((s) => !stickers.some((t) => t.x === s.x && t.y === s.y))
-  return stickers.length >= GIFT_STICKER_MAX || !slot ? stickers : [...stickers, { id, ...slot }]
-}
-
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 
-// Dragged or nudged anywhere on the box; the top stays clear of the bow.
+// Where a sticker's centre may be, as fractions of the art: far enough inside the 80x80 box (design/art.ts gift())
+// that the whole sticker, 13% wide, sits on the wrapping and clear of the bow.
+const onWrapping = ({ id, x, y }: GiftSticker): GiftSticker => ({ id, x: clamp(x, 0.24, 0.76), y: clamp(y, 0.39, 0.86) })
+
+// Whether a sticker let go at this point was let go over the box: the lid and the body below it.
+export const isOverBox = (x: number, y: number): boolean => x >= 0.125 && x <= 0.875 && y >= 0.325 && y <= 0.925
+
+// A tapped sticker lands on the first free spot of the box front and can be moved from there.
+export const STICKER_SLOTS: readonly { x: number; y: number }[] = Array.from({ length: GIFT_STICKER_MAX }, (_, i) => ({
+  x: Math.round((0.24 + (i % 5) * 0.13) * 100) / 100,
+  y: Math.round((0.42 + Math.floor(i / 5) * 0.14) * 100) / 100,
+}))
+
+// at: where a dragged sticker was let go; without it the sticker takes a free spot.
+export function addSticker(stickers: GiftSticker[], id: string, at?: { x: number; y: number }): GiftSticker[] {
+  const spot = at ?? STICKER_SLOTS.find((s) => !stickers.some((t) => t.x === s.x && t.y === s.y))
+  return stickers.length >= GIFT_STICKER_MAX || !spot ? stickers : [...stickers, onWrapping({ id, ...spot })]
+}
+
 export const moveSticker = (stickers: GiftSticker[], index: number, x: number, y: number): GiftSticker[] =>
-  stickers.map((s, i) => (i === index ? { ...s, x: clamp(x, 0.05, 0.95), y: clamp(y, 0.12, 0.95) } : s))
+  stickers.map((s, i) => (i === index ? onWrapping({ ...s, x, y }) : s))
 
 // gift_boxes.stickers is jsonb anyone in the group can write; keep only entries of the input shape, and keep each
 // on its own box so it cannot be laid over the rest of a screen that draws someone else's box.
@@ -115,7 +122,7 @@ export const parseStickers = (json: unknown): GiftSticker[] =>
             typeof s === 'object' && s !== null &&
             typeof s.id === 'string' && typeof s.x === 'number' && typeof s.y === 'number',
         )
-        .map((s) => ({ id: s.id, x: clamp(s.x, 0, 1), y: clamp(s.y, 0, 1) }))
+        .map(onWrapping)
     : []
 
 export const GIFT_LETTER_MAX = 1000

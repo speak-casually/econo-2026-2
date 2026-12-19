@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { gift, giftTilt, rng, sticker } from '../../design/art'
 import { Art } from '../../design/Svg'
 import { toast } from '../../design/toast'
@@ -33,6 +33,7 @@ export function GiftBoxArt({
   size,
   seed = EDITOR_SEED,
   className = '',
+  ref,
   children,
 }: {
   boxColor: string
@@ -42,6 +43,7 @@ export function GiftBoxArt({
   size?: number
   seed?: number
   className?: string
+  ref?: Ref<HTMLDivElement>
   // The editor's canvas and its movable stickers, which replace the plain ones.
   children?: ReactNode
 }) {
@@ -52,7 +54,7 @@ export function GiftBoxArt({
   )
   const style: CSSProperties = size ? { width: size, height: size } : { width: '100%', aspectRatio: '1' }
   return (
-    <div className={`gstage ${className}`} style={style}>
+    <div ref={ref} className={`gstage ${className}`} style={style}>
       <Art html={html} />
       {children ??
         stickers.map((s, i) => (
@@ -85,6 +87,7 @@ export function GiftBoxStage({
   deco,
   pen,
   size,
+  ref,
   onStroke,
   onStickers,
 }: {
@@ -97,6 +100,8 @@ export function GiftBoxStage({
   deco: 'draw' | 'sticker'
   pen: Pen
   size: number
+  // The square stickers are placed in, so one dragged from the list can be dropped on it.
+  ref: Ref<HTMLDivElement>
   onStroke(line: Line): void
   onStickers(next: GiftSticker[]): void
 }) {
@@ -149,7 +154,7 @@ export function GiftBoxStage({
   }
 
   return (
-    <GiftBoxArt boxColor={boxColor} ribbonColor={ribbonColor} stickers={stickers} size={size} className={`on ${deco}`}>
+    <GiftBoxArt ref={ref} boxColor={boxColor} ribbonColor={ribbonColor} stickers={stickers} size={size} className={`on ${deco}`}>
       <canvas
         ref={canvas}
         aria-label="상자에 그림 그리는 곳"

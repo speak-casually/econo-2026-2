@@ -24,6 +24,7 @@ import {
   GIFT_PHOTO_MAX,
   giftColor,
   giftFailure,
+  isOverBox,
   loadEntryDraft,
   PUT_MESSAGE,
   storeEntryDraft,
@@ -148,6 +149,7 @@ export function GiftForm({
   // Slots held by picks still resizing, so a second pick cannot read a stale count and go past the limit.
   const resizing = useRef(0)
   const photos = useRef(draft.photos)
+  const stage = useRef<HTMLDivElement>(null)
   const putTimers = useRef<number[]>([])
   // The PNG uploaded for these exact strokes, so a retry or a second press does not upload it again.
   const uploaded = useRef<{ strokes: Stroke[]; path: string | null } | null>(null)
@@ -248,6 +250,13 @@ export function GiftForm({
         toast(PUT_MESSAGE[item])
       }, 1500),
     ]
+  }
+
+  function dropSticker(id: string, clientX: number, clientY: number) {
+    const box = stage.current!.getBoundingClientRect()
+    const at = { x: (clientX - box.left) / box.width, y: (clientY - box.top) / box.height }
+    if (!isOverBox(at.x, at.y)) return toast('스티커는 상자 위에만 붙일 수 있어요')
+    edit({ stickers: addSticker(draft.stickers, id, at) })
   }
 
   function sketch(next: { strokes: Stroke[]; redo: Stroke[] }) {
@@ -644,6 +653,7 @@ export function GiftForm({
           toast('그림을 모두 지웠어요. 되돌리기로 살릴 수 있어요')
         }}
         onSticker={(id) => edit({ stickers: addSticker(draft.stickers, id) })}
+        onDropSticker={dropSticker}
       />
     ),
     inside: () => (
@@ -733,6 +743,7 @@ export function GiftForm({
       <div className="deskcol giftstage">
         {step === 'deco' ? (
           <GiftBoxStage
+            ref={stage}
             boxColor={draft.boxColor}
             ribbonColor={draft.ribbonColor}
             stickers={draft.stickers}
