@@ -11,7 +11,7 @@ declare global {
   }
 }
 
-// Opens as a modal as soon as it mounts; any way of closing it (나중에 할게요, Esc, backdrop) calls onClose.
+// Opens as a modal as soon as it mounts; any way of closing it (✕, 나중에 할게요, Esc, backdrop) calls onClose.
 export function InviteSheet({
   title,
   code,
@@ -53,7 +53,9 @@ export function InviteSheet({
 
   return (
     <Sheet aria-label="초대 링크 공유" onClose={onClose}>
-      <h2 className="hand">{title}</h2>
+      <h2 className="hand" style={{ paddingRight: 40 }}>
+        {title}
+      </h2>
       <p className="muted small" style={{ marginTop: -6 }}>
         초대 링크를 공유해서 친구들을 불러요 · {groupName}
       </p>
@@ -93,6 +95,10 @@ export function InviteSheet({
         <form method="dialog">
           <button type="submit" className="btn w-full" style={{ background: 'transparent', borderColor: 'transparent', color: 'var(--muted)' }}>
             나중에 할게요
+          </button>
+          {/* Last in the DOM, so the dialog still opens with the link focused and selected. */}
+          <button type="submit" aria-label="닫기" className="iconbtn" style={{ position: 'absolute', top: 12, right: 12, width: 44, height: 44 }}>
+            <Icon name="close" />
           </button>
         </form>
       </div>
