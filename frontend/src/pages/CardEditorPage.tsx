@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { AppBarExtra } from '../app/chrome'
 import { useAuth } from '../auth/auth'
 import { motif, sticker as stickerArt } from '../design/art'
+import { StickerPick } from '../design/StickerPick'
 import { Art, Icon } from '../design/Svg'
 import { toast } from '../design/toast'
 import { Modal } from '../design/ui'
@@ -270,10 +271,18 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
     if (draft.base === 'template' && !strokes.length) edit({ base: 'night' })
   }
 
-  function stick(id: StickerId) {
-    const added = addSticker(draft.stickers, { id, x: 0.2 + Math.random() * 0.6, y: 0.15 + Math.random() * 0.7 })
+  function stick(id: StickerId, x = 0.2 + Math.random() * 0.6, y = 0.15 + Math.random() * 0.7) {
+    const added = addSticker(draft.stickers, { id, x, y })
     if (added.full) toast(STICKER_FULL_MESSAGE)
     else edit({ stickers: added.list })
+  }
+
+  function dropSticker(id: StickerId, clientX: number, clientY: number) {
+    const box = front.current!.getBoundingClientRect()
+    const x = (clientX - box.left) / box.width
+    const y = (clientY - box.top) / box.height
+    if (x < 0 || x > 1 || y < 0 || y > 1) return toast('스티커는 카드 위에만 붙일 수 있어요')
+    stick(id, x, y)
   }
 
   async function picture(): Promise<Blob | string | null> {
@@ -552,17 +561,21 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
             {mode === 'sticker' && (
               <>
                 <div className="row between">
-                  <span className="muted small">눌러서 붙이고, 끌어서 옮기고, 길게 누르면 떼어져요</span>
+                  <span className="muted small">누르거나 끌어서 붙이고, 길게 누르면 떼어져요</span>
                   <span className={`count tnum${draft.stickers.length >= STICKER_MAX ? ' over' : ''}`} style={{ flex: 'none' }}>
                     {draft.stickers.length} / {STICKER_MAX}
                   </span>
                 </div>
                 <div className="swatches">
                   {CARD_STICKERS.map((s) => (
-                    <button key={s.id} type="button" className="swatch" disabled={busy} onClick={() => stick(s.id)}>
-                      <Art html={stickerArt(s.id)} width={28} height={28} />
-                      {s.label}
-                    </button>
+                    <StickerPick
+                      key={s.id}
+                      art={<Art html={stickerArt(s.id)} />}
+                      label={s.label}
+                      disabled={busy}
+                      onPick={() => stick(s.id)}
+                      onDrop={(x, y) => dropSticker(s.id, x, y)}
+                    />
                   ))}
                 </div>
               </>
