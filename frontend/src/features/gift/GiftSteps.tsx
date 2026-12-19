@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { gift, treeFine } from '../../design/art'
 import { Art, Icon } from '../../design/Svg'
@@ -98,6 +98,75 @@ const SIZE_LABELS = ['가늘게', '보통', '굵게']
 const SIZE_DOTS = [5, 9, 15]
 const ARROW = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
+// One sticker in the list: a tap puts it on a free spot of the box, a drag carries it to where it is let go.
+function StickerPick({
+  id,
+  label,
+  disabled,
+  onPick,
+  onDrop,
+}: {
+  id: string
+  label: string
+  disabled: boolean
+  onPick(): void
+  onDrop(clientX: number, clientY: number): void
+}) {
+  const start = useRef<{ x: number; y: number } | null>(null)
+  // The browser sends a click after a drag too; it must not add a second sticker.
+  const dragged = useRef(false)
+  const [held, setHeld] = useState<{ x: number; y: number } | null>(null)
+
+  function move(e: PointerEvent) {
+    const from = start.current
+    if (!from || (!dragged.current && Math.hypot(e.clientX - from.x, e.clientY - from.y) <= 6)) return
+    dragged.current = true
+    setHeld({ x: e.clientX, y: e.clientY })
+  }
+
+  function end() {
+    start.current = null
+    setHeld(null)
+  }
+
+  return (
+    <button
+      type="button"
+      className="swatch pick"
+      aria-label={`${label} 스티커 붙이기`}
+      disabled={disabled}
+      onPointerDown={(e) => {
+        if (e.button !== 0 || !e.isPrimary) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        start.current = { x: e.clientX, y: e.clientY }
+        dragged.current = false
+      }}
+      onPointerMove={move}
+      onPointerUp={(e) => {
+        if (start.current && dragged.current) onDrop(e.clientX, e.clientY)
+        end()
+      }}
+      onPointerCancel={end}
+      onClick={(e) => {
+        // detail is 0 for a click from the keyboard, which no drag comes before.
+        if (e.detail === 0 || !dragged.current) onPick()
+      }}
+    >
+      <span style={{ width: 26, height: 26 }}>
+        <StickerArt id={id} />
+      </span>
+      {label}
+      {held &&
+        createPortal(
+          <div className="gsk held" aria-hidden="true" style={{ left: held.x, top: held.y }}>
+            <StickerArt id={id} />
+          </div>,
+          document.body,
+        )}
+    </button>
+  )
+}
+
 export function DecoStep({
   deco,
   pen,
@@ -112,6 +181,7 @@ export function DecoStep({
   onRedo,
   onClear,
   onSticker,
+  onDropSticker,
 }: {
   deco: 'draw' | 'sticker'
   pen: Pen
@@ -126,6 +196,7 @@ export function DecoStep({
   onRedo(): void
   onClear(): void
   onSticker(id: string): void
+  onDropSticker(id: string, clientX: number, clientY: number): void
 }) {
   const full = stickerCount >= GIFT_STICKER_MAX
   return (
@@ -207,23 +278,18 @@ export function DecoStep({
             {GIFT_LOOK.stickers
               .filter((s) => !s.emoji)
               .map((s) => (
-                <button
+                <StickerPick
                   key={s.id}
-                  type="button"
-                  className="swatch"
-                  aria-label={`${s.label} 스티커 붙이기`}
+                  id={s.id}
+                  label={s.label}
                   disabled={disabled || full}
-                  onClick={() => onSticker(s.id)}
-                >
-                  <span style={{ width: 26, height: 26 }}>
-                    <StickerArt id={s.id} />
-                  </span>
-                  {s.label}
-                </button>
+                  onPick={() => onSticker(s.id)}
+                  onDrop={(x, y) => onDropSticker(s.id, x, y)}
+                />
               ))}
           </div>
           <p className="muted small" style={{ margin: '8px 0 0' }}>
-            눌러서 붙이고, 상자 위에서 끌어서 옮기고, 길게 누르면 떼어져요 · 안 붙여도 괜찮아요
+            상자 위로 끌어다 놓거나 눌러서 붙여요 · 붙인 스티커는 끌어서 옮기고, 길게 누르면 떼어져요 · 안 붙여도 괜찮아요
           </p>
         </div>
       )}
