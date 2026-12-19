@@ -202,6 +202,14 @@ dialog.modal[open] { transform: translateY(-50%); opacity: 1; }
 dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); transition: opacity .2s ease-out; }
 .toast[popover] { position: fixed; inset: auto auto calc(var(--shell-gap) + 92px) 50%; margin: 0; border: 0; overflow: visible; }
 
+/* Login on a phone: the forest takes the height the page leaves over, so the button sits low, within a thumb's reach. */
+@media not all and (min-width: 1024px) and (min-height: 600px) {
+  main.view:has(> .desksplit) { display: flex; flex-direction: column; }
+  .desksplit > .treehero { flex: 1 0 min(360px, 95vw); height: auto !important; }
+  .desksplit .herotext { top: 14% !important; }
+  .desksplit > .pad { flex: none; padding-bottom: 32px; }
+}
+
 /* ---------- home tree ---------- */
 .treehero { position: relative; overflow: hidden; background: radial-gradient(120% 70% at 50% 70%, #23324d 0%, #111b2e 55%, #0a1120 100%); }
 .treehero svg.treesvg { display: block; width: 100%; height: auto; }
@@ -554,7 +562,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   :is(.deskstand, .desksplit) .treehero > :is(svg, canvas) { display: none; }
   :is(.deskstand, .desksplit) .herotext { position: static !important; }
   .desksplit .herotext { text-align: left !important; }
-  .desksplit .herotext .hand { font-size: min(92px, 6.4vw) !important; }
+  .desksplit .herotext .hand { font-size: min(136px, 9.4vw) !important; }
   .desksplit .herotext .pen { font-size: 40px !important; }
   .deskstand .herotext.pen { font-size: 48px !important; }
   .deskstand .herotext div.hand { font-size: 128px !important; }
