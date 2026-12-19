@@ -35,20 +35,27 @@ export type MyPageData = {
 type MyPageLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: MyPageData }
 
 async function loadMyPage(userId: string): Promise<MyPageData> {
-  const config = await fetchAppConfig()
-  const phase = phaseAt(config, new Date())
-  const [card, groups, notify, sentGifts] = await Promise.all([
+  const [{ config, phase, sentGifts }, card, groups, notify] = await Promise.all([
+    loadSentGifts(userId),
     fetchCardBy(userId),
     fetchMyGroups(userId),
     fetchNotifySettings(userId),
+  ])
+  return { card, groups, notify, sentGifts, phase, deadlineAt: config.deadlineAt, openAt: config.openAt }
+}
+
+// Sent gifts show only once the boxes are open, so they alone wait for the config.
+async function loadSentGifts(userId: string) {
+  const config = await fetchAppConfig()
+  const phase = phaseAt(config, new Date())
+  const sentGifts =
     phase === 'opened'
-      ? fetchSentGifts(userId).catch((e: unknown) => {
+      ? await fetchSentGifts(userId).catch((e: unknown) => {
           console.error('sent gifts load failed', e)
           return null
         })
-      : [],
-  ])
-  return { card, groups, notify, sentGifts, phase, deadlineAt: config.deadlineAt, openAt: config.openAt }
+      : []
+  return { config, phase, sentGifts }
 }
 
 export function MyPage() {

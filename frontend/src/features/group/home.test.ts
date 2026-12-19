@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { fetchGroupBoxes, fetchMyGroups, fetchSentBoxes, findMySentBox, giftCandidates, homeActions, houseAction, isUndelivered, myGroupsTarget, openBoxHref, sentHouseIds, sentToMembers, type SentBox } from './home'
+import { fetchGroupBoxes, fetchMyGroups, fetchReceivedBoxes, fetchSentBoxes, forgetGroup, lastGroupId, rememberGroup, findMySentBox, giftCandidates, homeActions, houseAction, isUndelivered, myGroupsTarget, openBoxHref, sentHouseIds, sentToMembers, type SentBox } from './home'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
 
@@ -135,14 +135,35 @@ test('house button', () => {
   expect(houseAction('opened', 'g1', 'b', 'me', 'x1')).toBeNull()
 })
 
-test('내 그룹 goes to login, group create, or straight into a group: the one seen last, else the first', () => {
+test('내 그룹 goes to login, group create, or straight into the first group', () => {
   expect(myGroupsTarget(null)).toBe('/login')
   expect(myGroupsTarget([])).toBe('/groups/new')
   expect(myGroupsTarget([{ id: 'g1', name: 'A' }])).toBe('/groups/g1')
   const two = [{ id: 'g1', name: 'A' }, { id: 'g2', name: 'B' }]
   expect(myGroupsTarget(two)).toBe('/groups/g1')
-  expect(myGroupsTarget(two, 'g2')).toBe('/groups/g2')
-  expect(myGroupsTarget(two, 'a group I left')).toBe('/groups/g1')
+})
+
+test('the last group is kept per account, and forgotten only when that very group is gone', () => {
+  const kept = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  })
+  rememberGroup('me', 'g1')
+  expect(lastGroupId('me')).toBe('g1')
+  expect(lastGroupId('someone else')).toBeNull()
+  forgetGroup('me', 'g2')
+  expect(lastGroupId('me')).toBe('g1')
+  forgetGroup('me', 'g1')
+  expect(lastGroupId('me')).toBeNull()
+  vi.unstubAllGlobals()
+})
+
+test('fetchReceivedBoxes finds no box for a member id in the URL that is not a uuid', async () => {
+  const chain = { select: () => chain, eq: () => chain, order: () => chain, then: (f: (v: unknown) => unknown) => f({ data: null, error: { code: '22P02' } }) }
+  vi.mocked(supabase.from).mockReturnValue(chain as never)
+  expect(await fetchReceivedBoxes('g1', 'typo')).toEqual([])
 })
 
 test('openBoxHref starts the open page on that box', () => {

@@ -76,31 +76,35 @@ export function houseAction(
     : { label: '선물 상자 만들기', to: `/groups/${groupId}/gifts/new?to=${ownerId}` }
 }
 
-// myGroups is null when signed out. lastId is the group seen last on this device; it may be one I left, or belong to
-// another account, so it counts only while it is in my list.
-export function myGroupsTarget(myGroups: GroupSummary[] | null, lastId: string | null = null): string {
+// myGroups is null when signed out.
+export function myGroupsTarget(myGroups: GroupSummary[] | null): string {
   if (!myGroups) return '/login'
-  const group = myGroups.find((g) => g.id === lastId) ?? myGroups[0]
-  return group ? `/groups/${group.id}` : '/groups/new'
+  return myGroups.length ? `/groups/${myGroups[0].id}` : '/groups/new'
 }
 
-const LAST_GROUP = 'lastGroup'
+// The group seen last on this device, per account. The 그룹 tab opens it without asking for my groups first.
+const lastGroupKey = (userId: string) => `lastGroup:${userId}`
 
 // Storage can throw in private modes; the 그룹 tab then opens the first group.
-export function lastGroupId(): string | null {
+export function lastGroupId(userId: string): string | null {
   try {
-    return localStorage.getItem(LAST_GROUP)
+    return localStorage.getItem(lastGroupKey(userId))
   } catch {
     return null
   }
 }
 
-export function rememberGroup(groupId: string): void {
+export function rememberGroup(userId: string, groupId: string): void {
   try {
-    localStorage.setItem(LAST_GROUP, groupId)
+    localStorage.setItem(lastGroupKey(userId), groupId)
   } catch {
     // See lastGroupId.
   }
+}
+
+// For a group that turned out to be gone, so the next tap on the 그룹 tab finds another one.
+export function forgetGroup(userId: string, groupId: string): void {
+  if (lastGroupId(userId) === groupId) localStorage.removeItem(lastGroupKey(userId))
 }
 
 // null when the group does not exist or I am not a member: RLS returns no row in both cases.
@@ -204,6 +208,7 @@ export async function fetchReceivedBoxes(groupId: string, recipientId: string): 
     .eq('recipient_id', recipientId)
     // created_at is not readable: it equals the sender's joined_at in an all-manito group (BE-02).
     .order('id')
+  if (isInvalidUuid(error)) return []
   if (error) throw error
   return data.map(boxLook)
 }

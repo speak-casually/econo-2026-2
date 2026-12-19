@@ -182,8 +182,11 @@ export function notifyFallback(settings: NotifySettings | null, kakaoReady: bool
 }
 
 export async function fetchNotifyFallback(userId: string): Promise<NotifyFallback> {
+  // Asked along with the settings so the group home waits for one answer, not two; it matters only for kakao.
+  const kakaoReady = fetchKakaoReady()
+  kakaoReady.catch(() => {})
   const settings = await fetchNotifySettings(userId)
-  return notifyFallback(settings, settings?.channel === 'kakao' && (await fetchKakaoReady()))
+  return notifyFallback(settings, settings?.channel === 'kakao' && (await kakaoReady))
 }
 
 export async function setNotifyChannel(channel: NotifyChannel, email: string): Promise<void> {
