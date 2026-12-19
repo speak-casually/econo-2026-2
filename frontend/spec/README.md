@@ -48,6 +48,7 @@ P2 트리 점등은 동작이 정해지지 않아 명세가 없다. 시간이 �
 - 시각은 `fetchAppConfig()`로 받은 값으로만 판단한다. 날짜를 코드에 직접 쓰지 않는다(예외: D-n 계산 기준일 12/25).
 - 로그인이 필요한 동작을 비로그인이 누르면 `/login?returnTo=<현재 경로>`로 보낸다. `returnTo`는 항상 `safeReturnTo`를 거친다.
 - 제출 버튼은 요청 중 비활성화한다(두 번 누르기 방지).
+- 그룹 홈, 집 내부, 마이페이지는 다시 열면 받아 둔 내용을 먼저 보여 주고 뒤에서 새로 받는다(`src/lib/screenData.ts`). 새로 받지 못하면 보던 내용을 두고 안내한다. 내가 무언가 저장하거나 로그아웃하면 받아 둔 내용을 모두 비운다.
 - **공개 전 (기획 11/27)**: `app_config.service_open_at`(12/21 00:00) 전에는 관리자가 아니면 쓰기 버튼(카드 걸기, 좋아요, 신고, 그룹 만들기·참여, 선물) 대신 "12/21에 열려요"를 보여준다. 열람은 그대로. 서버도 막으므로(`service_not_open`, `42501`) 화면은 안내용이다.
 - 쓰기 요청이 `rate_limited`면 "잠시 후 다시 시도해 주세요"를 띄운다.
 - `service_role` 키를 프론트에 넣지 않는다. 환경 변수는 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_KAKAO_JS_KEY`, `VITE_KAKAO_REST_API_KEY`뿐이다. `VITE_KAKAO_REST_API_KEY`는 메시지 동의 authorize 주소(FE-18)에 들어가는 공개 값이다. 카카오 Client Secret은 넣지 않는다.

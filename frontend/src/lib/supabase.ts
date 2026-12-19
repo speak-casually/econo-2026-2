@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from './database.types'
+import { forgetScreens } from './screenData'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -12,6 +13,13 @@ if (!url || !anonKey) {
 export const REQUEST_TIMEOUT_MS = 15_000
 export const UPLOAD_TIMEOUT_MS = 60_000
 
+// RPCs that only read, though supabase-js sends them as POST. One missing here only costs a kept screen.
+const READS = /\/rpc\/(kakao_message_ready|random_tree_cards|get_invite)\b/
+
+// What I just changed must not show in its old form when I go back to a screen.
+const changesData = (href: string, method = 'GET') =>
+  /\/(rest|functions)\/v1\//.test(href) && !/^(GET|HEAD)$/i.test(method) && !READS.test(href)
+
 // AbortSignal.timeout and AbortSignal.any are missing from older iOS Safari and in-app browsers.
 export function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const href = input instanceof Request ? input.url : String(input)
@@ -19,6 +27,9 @@ export function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): 
   // comes past the reuse interval, is refused, and signs the user out.
   if (href.includes('/auth/v1/')) return fetch(input, init)
   const ms = href.includes('/storage/v1/object/') ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS
+  // At the start too: a screen opened before the answer comes must not show the old form either.
+  const changes = changesData(href, init?.method)
+  if (changes) forgetScreens()
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(new DOMException(`no answer in ${ms} ms`, 'TimeoutError')), ms)
   const outer = init?.signal
@@ -28,6 +39,7 @@ export function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): 
   return fetch(input, { ...init, signal: controller.signal }).finally(() => {
     clearTimeout(timer)
     outer?.removeEventListener('abort', forward)
+    if (changes) forgetScreens()
   })
 }
 

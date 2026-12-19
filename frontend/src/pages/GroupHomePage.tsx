@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { AppBarExtra, useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
@@ -41,6 +41,7 @@ import { report, REPORT_REASONS, type ReportReason, type ReportResult } from '..
 import { Avatar } from '../features/tree/Avatar'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
 import { NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
+import { useScreenData } from '../lib/screenData'
 import {
   dDayLabel,
   fetchAppConfig,
@@ -80,7 +81,7 @@ export type House = {
 }
 
 // Both loaders return null when I am not a member of the group.
-export async function loadGroupHome(groupId: string, me: string, isAdmin: boolean): Promise<GroupHome | null> {
+export async function loadGroupHome(groupId: string, me: string, isAdmin: boolean, shown: GroupHome | null = null): Promise<GroupHome | null> {
   const [config, group, myGroups, sent, boxes, draw, notifyFallback] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
@@ -88,10 +89,11 @@ export async function loadGroupHome(groupId: string, me: string, isAdmin: boolea
     fetchSentBoxes(me),
     fetchGroupBoxes(groupId),
     fetchDraw(groupId),
-    // The banner is a hint, so failing to read the channel drops it and still loads the group.
+    // The banner is a hint, so failing to read the channel drops it, or keeps the one
+    // on screen, and still loads the group.
     fetchNotifyFallback(me).catch((e): NotifyFallback => {
       console.error('notify fallback load failed', e)
-      return null
+      return shown?.notifyFallback ?? null
     }),
   ])
   if (!group) {
@@ -139,7 +141,7 @@ export function GroupHomePage() {
   if (!me) return null
   const isAdmin = session?.user.app_metadata.role === 'admin'
   return (
-    <GroupLoader key={groupId} load={() => loadGroupHome(groupId, me, isAdmin)}>
+    <GroupLoader<GroupHome> key={groupId} keep={`group:${me}:${groupId}`} load={(shown) => loadGroupHome(groupId, me, isAdmin, shown)}>
       {(home) => <GroupHomeView home={home} me={me} />}
     </GroupLoader>
   )
@@ -152,34 +154,16 @@ export function HousePage() {
   if (!me) return null
   const isAdmin = session?.user.app_metadata.role === 'admin'
   return (
-    <GroupLoader key={`${groupId}:${userId}`} load={() => loadHouse(groupId, userId, me, isAdmin)}>
+    <GroupLoader key={`${groupId}:${userId}`} keep={`house:${me}:${groupId}:${userId}`} load={() => loadHouse(groupId, userId, me, isAdmin)}>
       {(house) => <HouseView house={house} me={me} />}
     </GroupLoader>
   )
 }
 
-type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'not_member' } | { status: 'ready'; data: T }
-
-// Callers key it by the URL params, so a new group or house starts from loading. load returns null when I am
-// not a member of the group.
-export function GroupLoader<T>({ load, children }: { load(): Promise<T | null>; children(data: T): ReactNode }) {
-  const [state, setState] = useState<Load<T>>({ status: 'loading' })
-  const [attempt, setAttempt] = useState(0)
-  const loadNow = useEffectEvent(load)
-
-  useEffect(() => {
-    let stale = false
-    loadNow().then(
-      (data) => !stale && setState(data === null ? { status: 'not_member' } : { status: 'ready', data }),
-      (e) => {
-        console.error('group load failed', e)
-        if (!stale) setState({ status: 'error' })
-      },
-    )
-    return () => {
-      stale = true
-    }
-  }, [attempt])
+// Callers key it by the URL params, so a new group or house starts from loading, or from what `keep` names. load
+// returns null when I am not a member of the group.
+export function GroupLoader<T>({ keep = null, load, children }: { keep?: string | null; load(shown: T | null): Promise<T | null>; children(data: T): ReactNode }) {
+  const { state, retry } = useScreenData(keep, load)
 
   switch (state.status) {
     case 'loading':
@@ -187,28 +171,21 @@ export function GroupLoader<T>({ load, children }: { load(): Promise<T | null>; 
     case 'error':
       return (
         <StopView icon="info" title="그룹을 불러오지 못했어요">
-          <button
-            type="button"
-            onClick={() => {
-              setState({ status: 'loading' })
-              setAttempt((n) => n + 1)
-            }}
-            {...STOP_ACTION}
-          >
+          <button type="button" onClick={retry} {...STOP_ACTION}>
             다시 시도
           </button>
         </StopView>
       )
-    case 'not_member':
-      return (
+    case 'ready':
+      return state.data !== null ? (
+        children(state.data)
+      ) : (
         <StopView title="이 그룹의 멤버가 아니에요" text="초대 링크로 들어온 멤버만 이 그룹을 볼 수 있어요">
           <Link to="/" {...STOP_ACTION}>
             홈으로
           </Link>
         </StopView>
       )
-    case 'ready':
-      return children(state.data)
   }
 }
 
@@ -250,9 +227,10 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const actions = homeActions(phase, group.id, home.myManitoBoxId).filter((a) => !(full && a.kind === 'invite'))
   const canInvite = actions.some((a) => a.kind === 'invite')
   const solo = group.members.length <= 1
-  const [notifyFallback, setNotifyFallback] = useState(home.notifyFallback)
+  // Set once I pick a channel here; until then the loaded value counts, which a reload may change.
+  const [picked, setPicked] = useState<{ fallback: NotifyFallback } | null>(null)
   // The 12/25 notice is no help once the boxes are open.
-  const fallback = phase === 'opened' ? null : notifyFallback
+  const fallback = phase === 'opened' ? null : picked ? picked.fallback : home.notifyFallback
   const villagers = useMemo(
     (): Villager[] =>
       group.members.map((m) => ({
@@ -313,7 +291,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
               </div>
             )}
 
-            {fallback === 'banner' && <NotifyBanner me={me} onChange={setNotifyFallback} />}
+            {fallback === 'banner' && <NotifyBanner me={me} onChange={(fallback) => setPicked({ fallback })} />}
 
           </div>
           <div className="deskcol villagecol">
@@ -485,7 +463,9 @@ export function HouseView({ house, me }: { house: House; me: string }) {
   const phase = usePhase(house)
   const mine = owner?.userId === me
   useAppBarTitle(owner && (mine ? '내 집' : `${owner.nickname}님의 집`))
-  const [picked, setPicked] = useState<number | null>(null)
+  // By id: a reload may bring in a box ahead of it.
+  const [pickedId, setPickedId] = useState<string | null>(null)
+  const picked = house.boxes.findIndex((b) => b.id === pickedId)
   const canOpen = mine && phase === 'opened'
 
   if (!owner)
@@ -530,7 +510,7 @@ export function HouseView({ house, me }: { house: House; me: string }) {
                   className="roombox"
                   style={place}
                   aria-label={`선물 상자 ${k + 1}${b.openedAt ? ', 열어 봄' : ''}`}
-                  onClick={() => setPicked(k)}
+                  onClick={() => setPickedId(b.id)}
                 >
                   {art}
                 </button>
@@ -542,8 +522,8 @@ export function HouseView({ house, me }: { house: House; me: string }) {
             })}
           </div>
         )}
-        {picked !== null && house.boxes[picked] && (
-          <BoxSheet house={house} box={house.boxes[picked]} seed={picked + 9} onClose={() => setPicked(null)} />
+        {picked >= 0 && (
+          <BoxSheet house={house} box={house.boxes[picked]} seed={picked + 9} onClose={() => setPickedId(null)} />
         )}
       </div>
       <div className="pad stack">
