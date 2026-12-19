@@ -210,6 +210,19 @@ test('an entry box is kept per invite code and once for group create, and comes 
   expect(loadEntryDraft(entryDraftKey('u1', null))).not.toBeNull()
 })
 
+test('photos already uploaded come back with a stored entry box, and one still uploading does not', () => {
+  vi.stubGlobal('localStorage', memoryStorage())
+  const key = entryDraftKey('u1', 'ab12cd34')
+  storeEntryDraft(key, {
+    ...emptyDraft(),
+    photos: [
+      { key: 'a', status: 'ready', preview: 'blob:a', path: 'u1/a.jpg' },
+      { key: 'b', status: 'uploading', preview: 'blob:b' },
+    ],
+  })
+  expect(loadEntryDraft(key)?.photos).toEqual([{ key: 'u1/a.jpg', status: 'ready', preview: null, path: 'u1/a.jpg' }])
+})
+
 test('an entry box is kept per user: another account in the same browser starts fresh, and sign-out drops them all', () => {
   const storage = memoryStorage()
   vi.stubGlobal('localStorage', storage)
