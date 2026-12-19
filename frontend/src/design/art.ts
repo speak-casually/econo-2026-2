@@ -394,7 +394,7 @@ export function motifArt(id: string, accent: string, seed = 1): string {
       m = tree({ seed: seed * 7 + 3, cx: 60, top: 26, h: 92, w: 76, tiers: 3, density: 0.55 }) + `<path d="M60 18l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#f6cf7a"/>`;
       break;
     case 'cookie':
-      m = `<g stroke-linecap="round" stroke-linejoin="round"><path d="M60 36a12 12 0 1 1 0.1 0M48 58H72L88 70Q92 76 86 78L72 72V90L82 110Q82 116 76 114L60 98L44 114Q38 116 38 110L48 90V72L34 78Q28 76 32 70Z" fill="${accent}" stroke="#5a3520" stroke-width="2"/><path d="M50 62h20M54 80q6 4 12 0" stroke="#f3f6fa" stroke-width="3" fill="none"/><circle cx="56" cy="30" r="1.6" fill="#2a1a10"/><circle cx="64" cy="30" r="1.6" fill="#2a1a10"/></g>`;
+      m = `<g transform="translate(9.6 10.4) scale(.84)" stroke-linecap="round" stroke-linejoin="round"><path d="M53 57A16 16 0 1 1 67 57Q80 59 90 62A7 7 0 0 1 88 76L73 75Q73 84 75 91L84 106A7 7 0 0 1 72 114L60 99L48 114A7 7 0 0 1 36 106L45 91Q47 84 47 75L32 76A7 7 0 0 1 30 62Q40 59 53 57Z" fill="${accent}" stroke="#5a3520" stroke-width="2"/><path d="M56.5 47q3.5 3 7 0" stroke="#f3f6fa" stroke-width="2.2" fill="none"/><path d="M33 64l-1 10M87 64l1 10M41 101l8 6M79 101l-8 6" stroke="#f3f6fa" stroke-width="3" fill="none"/><g fill="#2a1a10"><circle cx="54" cy="40" r="2"/><circle cx="66" cy="40" r="2"/></g><g fill="#f3f6fa"><circle cx="60" cy="69" r="2.6"/><circle cx="60" cy="80" r="2.6"/></g></g>`;
       break;
   }
   return m;
