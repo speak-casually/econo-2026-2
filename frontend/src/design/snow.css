@@ -208,6 +208,9 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .desksplit > .treehero { flex: 1 0 min(360px, 95vw); height: auto !important; }
   .desksplit .herotext { top: 14% !important; }
   .desksplit > .pad { flex: none; padding-bottom: 32px; }
+  /* Card editor: the buttons rest at the bottom of the screen on either side of the card, an error right above them. */
+  .cardedit { display: flex; flex-direction: column; min-height: 100%; }
+  .cardedit > .deskcard > :is(#card-error, .btn.primary):not(#card-error + *) { margin-top: auto; }
 }
 
 /* ---------- home tree ---------- */
@@ -619,6 +622,10 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .cardedit .edcanvas { width: 100%; }
   .palette { grid-template-columns: repeat(8, 1fr); }
   .cardedit .deskcol:first-of-type { position: sticky; top: 0; }
+  /* The letter side has nothing to pick from, so its buttons go under the letter instead of beside it. */
+  main.view > .cardedit:has(#letter) { grid-template-columns: min(480px, 100%); gap: 20px; }
+  .cardedit:has(#letter) > .deskcol { position: static; }
+  .cardedit:has(#letter) > .deskcard { padding: 0; border: 0; background: none; box-shadow: none; }
 
   /* group home: the village fills the window beside the group's name and buttons */
   main.view > .grouphome { grid-template: auto auto auto 1fr / 320px minmax(0, 1fr); gap: 18px 40px; width: min(1320px, 100%); }
