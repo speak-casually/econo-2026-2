@@ -16,9 +16,11 @@ test('every group size up to the member limit gets a plot per house plus a lot, 
     const { houses, lot, free } = layout(n)
     expect(houses).toHaveLength(n)
     const plots = [...houses, lot, ...free]
-    for (const [i, a] of plots.entries())
-      for (const b of plots.slice(i + 1))
-        expect(a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3], `n=${n}`).toBe(false)
+    // One expect per group size: one per pair is about 258,000 calls, slow enough to time out on CI.
+    const overlaps = plots.flatMap((a, i) =>
+      plots.slice(i + 1).filter((b) => a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3]).map((b) => [a, b]),
+    )
+    expect(overlaps, `n=${n}`).toEqual([])
   }
 })
 
