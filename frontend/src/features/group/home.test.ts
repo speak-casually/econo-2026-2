@@ -135,11 +135,14 @@ test('house button', () => {
   expect(houseAction('opened', 'g1', 'b', 'me', 'x1')).toBeNull()
 })
 
-test('내 그룹 goes to login, group create, the only group, or the my page', () => {
+test('내 그룹 goes to login, group create, or straight into a group: the one seen last, else the first', () => {
   expect(myGroupsTarget(null)).toBe('/login')
   expect(myGroupsTarget([])).toBe('/groups/new')
   expect(myGroupsTarget([{ id: 'g1', name: 'A' }])).toBe('/groups/g1')
-  expect(myGroupsTarget([{ id: 'g1', name: 'A' }, { id: 'g2', name: 'B' }])).toBe('/me')
+  const two = [{ id: 'g1', name: 'A' }, { id: 'g2', name: 'B' }]
+  expect(myGroupsTarget(two)).toBe('/groups/g1')
+  expect(myGroupsTarget(two, 'g2')).toBe('/groups/g2')
+  expect(myGroupsTarget(two, 'a group I left')).toBe('/groups/g1')
 })
 
 test('openBoxHref starts the open page on that box', () => {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../../auth/auth'
 import { Icon } from '../../design/Svg'
-import { fetchMyGroups, myGroupsTarget } from './home'
+import { fetchMyGroups, lastGroupId, myGroupsTarget } from './home'
 
 // The 그룹 tab. Counts my groups on tap, so a group made or joined a moment ago is never missed.
 // current: a group screen is showing, so the tab is lit.
@@ -18,7 +18,7 @@ export function MyGroupsButton({ current }: { current: boolean }) {
     setBusy(true)
     setFailed(false)
     try {
-      navigate(myGroupsTarget(await fetchMyGroups(session.user.id)))
+      navigate(myGroupsTarget(await fetchMyGroups(session.user.id), lastGroupId()))
     } catch (e) {
       console.error('my groups load failed', e)
       // Stay on this screen; the label turns into a retry.
@@ -29,7 +29,7 @@ export function MyGroupsButton({ current }: { current: boolean }) {
   }
 
   return (
-    // A link like the other tabs. Where it leads depends on how many groups I am in, so the tap decides.
+    // A link like the other tabs. Where it leads depends on the groups I am in, so the tap decides.
     <a
       href="/me"
       onClick={(e) => {
