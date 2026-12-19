@@ -39,10 +39,8 @@ export function LoginPage() {
   return (
     <div className="desk desksplit">
       <SceneHeader height={380}>
-        <div className="hand" style={{ fontSize: 44, lineHeight: 1.05, color: 'var(--snow)', textShadow: '0 2px 18px rgb(0 0 0 / .6)' }}>
-          Christmas Gift
-          <br />
-          For You
+        <div className="hand" style={{ fontSize: 64, lineHeight: 1, color: 'var(--snow)', textShadow: '0 2px 18px rgb(0 0 0 / .6)' }}>
+          Eveday
         </div>
         <div className="pen" style={{ fontSize: 26, color: 'var(--accent)', marginTop: 8 }}>
           눈 오는 밤, 마음을 걸어요
