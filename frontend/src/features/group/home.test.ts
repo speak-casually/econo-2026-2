@@ -45,6 +45,13 @@ test('fetchGroupBoxes reads past the 1000 rows the server gives at a time', asyn
   expect(byHouse.u99).toHaveLength(23)
 })
 
+test('fetchMyGroups lists groups by name, in Korean order and with numbers by value', async () => {
+  const data = ['하늘', '23기', '가족', 'Abc', '9기'].map((name, i) => ({ group_id: `g${i}`, groups: { name, group_members: [] } }))
+  const chain = { select: () => chain, eq: () => chain, order: () => chain, then: (f: (v: unknown) => unknown) => f({ data, error: null }) }
+  vi.mocked(supabase.from).mockReturnValue(chain as never)
+  expect((await fetchMyGroups('me')).map((g) => g.name)).toEqual(['9기', '23기', '가족', '하늘', 'Abc'])
+})
+
 test('fetchMyGroups counts the members of each of my groups', async () => {
   const data = [
     { group_id: 'g1', groups: { name: '단짝', group_members: [{ user_id: 'me' }, { user_id: 'b' }, { user_id: 'c' }] } },

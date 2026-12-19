@@ -110,15 +110,19 @@ export async function fetchGroup(groupId: string): Promise<Group | null> {
   }
 }
 
+// By name: the ids are random and joined_at is not readable, so no other order would mean anything to the reader.
 export async function fetchMyGroups(userId: string): Promise<MyGroup[]> {
   const { data, error } = await supabase
     .from('group_members')
     // The embedded group_members(count) is refused (42501) under the column grants on group_members; count the ids.
     .select('group_id, groups(name, group_members(user_id))')
     .eq('user_id', userId)
+    // Keeps groups of the same name in a steady order.
     .order('group_id')
   if (error) throw error
-  return data.map((m) => ({ id: m.group_id, name: m.groups.name, memberCount: m.groups.group_members.length }))
+  return data
+    .map((m) => ({ id: m.group_id, name: m.groups.name, memberCount: m.groups.group_members.length }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }))
 }
 
 export async function fetchSentBoxes(userId: string): Promise<SentBox[]> {
