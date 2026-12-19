@@ -15,10 +15,14 @@ export function MyGroupsButton({ current }: { current: boolean }) {
   async function go() {
     if (loading || busy) return
     if (!session) return navigate(myGroupsTarget(null))
-    setBusy(true)
     setFailed(false)
+    const last = lastGroupId(session.user.id)
+    // Already there on the second tap of a double tap: replace, or Back would first return to the same group. Read
+    // from the browser, as that tap comes before the new screen renders.
+    if (last) return navigate(`/groups/${last}`, { replace: location.pathname === `/groups/${last}` })
+    setBusy(true)
     try {
-      navigate(myGroupsTarget(await fetchMyGroups(session.user.id), lastGroupId()))
+      navigate(myGroupsTarget(await fetchMyGroups(session.user.id)))
     } catch (e) {
       console.error('my groups load failed', e)
       // Stay on this screen; the label turns into a retry.

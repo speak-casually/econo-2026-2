@@ -17,6 +17,7 @@ import {
   fetchSentBoxes,
   findMyManitoBox,
   findMySentBox,
+  forgetGroup,
   homeActions,
   houseAction,
   openBoxHref,
@@ -93,7 +94,10 @@ export async function loadGroupHome(groupId: string, me: string, isAdmin: boolea
       return null
     }),
   ])
-  if (!group) return null
+  if (!group) {
+    forgetGroup(me, groupId)
+    return null
+  }
   return {
     group,
     myGroups,
@@ -109,13 +113,18 @@ export async function loadGroupHome(groupId: string, me: string, isAdmin: boolea
 }
 
 async function loadHouse(groupId: string, userId: string, me: string, isAdmin: boolean): Promise<House | null> {
-  const [config, group, sent] = await Promise.all([fetchAppConfig(), fetchGroup(groupId), fetchSentBoxes(me)])
+  const [config, group, sent, boxes] = await Promise.all([
+    fetchAppConfig(),
+    fetchGroup(groupId),
+    fetchSentBoxes(me),
+    fetchReceivedBoxes(groupId, userId),
+  ])
   if (!group) return null
   const owner = group.members.find((m) => m.userId === userId) ?? null
   return {
     group,
     owner,
-    boxes: owner ? await fetchReceivedBoxes(groupId, userId) : [],
+    boxes,
     sentBoxId: findMySentBox(sent, groupId, userId),
     notOpen: isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin),
     deadlineAt: config.deadlineAt,
@@ -234,7 +243,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
     return () => clearTimeout(timer)
   }, [today])
   // The 그룹 tab comes back to this group.
-  useEffect(() => rememberGroup(group.id), [group.id])
+  useEffect(() => rememberGroup(me, group.id), [me, group.id])
   const dLabel = dDayLabel(today, home.openAt)
   // A full group turns people away, so it stops asking for them.
   const full = group.members.length >= GROUP_MEMBER_MAX
