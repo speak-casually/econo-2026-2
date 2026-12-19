@@ -13,7 +13,7 @@ import { Avatar } from '../tree/Avatar'
 import { matchNickname, SEARCH_FROM } from '../group/search'
 import { useNotifySheet, type NotifyPrompt } from '../notify/notify'
 import { CopyLetter } from '../tree/CopyLetter'
-import { deleteGift, giftFaceUrl, lookupYoutube, placeGift, removeGiftFace, updateGift, uploadGiftFace, uploadGiftPhoto } from './api'
+import { deleteGift, giftFaceUrl, lookupYoutube, placeGift, removeGiftFace, signGiftPhotos, updateGift, uploadGiftFace, uploadGiftPhoto } from './api'
 import {
   addSticker,
   DRAFT_PROBLEM_MESSAGE,
@@ -168,6 +168,21 @@ export function GiftForm({
     if (draftKey) storeEntryDraft(draftKey, draft)
   }, [draftKey, draft])
 
+  // An entry box read back from the browser knows its photos by path only; without a preview they still send.
+  const unsigned = useEffectEvent(() => draft.photos.flatMap((p) => (p.status === 'ready' && !p.preview ? [p.path] : [])))
+  useEffect(() => {
+    const paths = draftKey ? unsigned() : []
+    if (paths.length === 0) return
+    signGiftPhotos(paths).then(
+      (urls) =>
+        setDraft((d) => ({
+          ...d,
+          photos: d.photos.map((p) => (p.status === 'ready' && !p.preview ? { ...p, preview: urls.get(p.path) ?? null } : p)),
+        })),
+      (e: unknown) => console.error('gift photo signing failed', e),
+    )
+  }, [draftKey])
+
   // The stored drawing is a picture, not strokes. It is painted under new strokes, and has to load with CORS or
   // the canvas could not be exported again.
   const storedFace = draft.face
@@ -213,7 +228,7 @@ export function GiftForm({
   const manitoTaken = mode.kind === 'new' && kind === 'manito' && mode.hasManito
   const tabs: InsideTab[] = [
     'letter',
-    ...(FEATURES.photo && mode.kind !== 'entry' ? (['photo'] as const) : []),
+    ...(FEATURES.photo ? (['photo'] as const) : []),
     ...(FEATURES.music ? (['music'] as const) : []),
   ]
   const candidates = mode.kind === 'new' ? mode.candidates : []
@@ -660,11 +675,6 @@ export function GiftForm({
       <>
         {tabs.length > 1 && <InsideTabs tabs={tabs} tab={tab} draft={draft} onTab={setTab} />}
         {pane(false)}
-        {mode.kind === 'entry' && (
-          <p className="muted small" style={{ margin: 0 }}>
-            사진은 그룹에 들어간 뒤 수정에서 넣을 수 있어요
-          </p>
-        )}
       </>
     ),
     check: () => (

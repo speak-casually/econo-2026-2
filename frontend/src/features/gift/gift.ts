@@ -278,7 +278,7 @@ export function giftFailure(e: unknown): GiftFailure {
 }
 
 // F8-10: the entry-mode box survives a reload or a closed tab, kept per user and invite code plus one key per user
-// for group create, so another account in the same browser never sees it. It holds no photos: entry mode has none.
+// for group create, so another account in the same browser never sees it. Photos are kept as their uploaded paths.
 // The drawing is kept as its strokes, since nothing is uploaded until the box is sent.
 const ENTRY_PREFIX = 'giftEntry:'
 export const entryDraftKey = (userId: string, inviteCode: string | null): string =>

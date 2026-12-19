@@ -408,7 +408,7 @@ export function PhotoPane({
         {photos.map((p) => (
           <div key={p.key} className="grid place-items-center bg-white/5" style={{ ...TILE, position: 'relative' }}>
             {p.preview ? (
-              <img src={p.preview} alt="" className="size-full object-cover" style={{ borderRadius: 12 }} />
+              <img src={p.preview} alt="" className="absolute inset-0 size-full object-cover" style={{ borderRadius: 12 }} />
             ) : (
               <span className="muted small">사진</span>
             )}
