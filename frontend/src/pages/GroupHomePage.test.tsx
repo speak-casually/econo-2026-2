@@ -171,12 +171,15 @@ test('the map draws at most two boxes at a house and marks the house I gave to, 
   expect(text(<GroupHomeView home={h} me="me" />)).toBe(text(<GroupHomeView home={empty} me="me" />))
 })
 
-test('the group switcher shows only with a second group, and marks the current one', () => {
-  expect(html(<GroupHomeView home={home()} me="me" />)).not.toContain('내 그룹 전환')
+test('the group name opens the group list only with a second group', () => {
+  const one = text(<GroupHomeView home={home()} me="me" />)
+  expect(one).not.toContain('다른 그룹으로 이동')
+  expect(one).not.toContain('다른 그룹을 선택할 수 있어요')
   const two = { ...home(), myGroups: [{ id: 'g1', name: '우리 동아리' }, { id: 'g2', name: '단짝들' }] }
-  const markup = html(<GroupHomeView home={two} me="me" />)
-  expect(markup).toContain('aria-pressed="true">우리 동아리')
-  expect(markup).toContain('aria-pressed="false">단짝들')
+  const shown = text(<GroupHomeView home={two} me="me" />)
+  expect(shown).toContain('다른 그룹으로 이동')
+  expect(shown).toContain('그룹 이름을 눌러 다른 그룹을 선택할 수 있어요')
+  expect(shown).not.toContain('단짝들')
 })
 
 test('after the open the home offers 선물 열기 and drops the deadline note', () => {

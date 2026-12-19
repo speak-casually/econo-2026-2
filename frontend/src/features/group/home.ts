@@ -76,12 +76,31 @@ export function houseAction(
     : { label: '선물 상자 만들기', to: `/groups/${groupId}/gifts/new?to=${ownerId}` }
 }
 
-// myGroups is null when signed out.
-export function myGroupsTarget(myGroups: GroupSummary[] | null): string {
+// myGroups is null when signed out. lastId is the group seen last on this device; it may be one I left, or belong to
+// another account, so it counts only while it is in my list.
+export function myGroupsTarget(myGroups: GroupSummary[] | null, lastId: string | null = null): string {
   if (!myGroups) return '/login'
-  if (myGroups.length === 0) return '/groups/new'
-  if (myGroups.length === 1) return `/groups/${myGroups[0].id}`
-  return '/me'
+  const group = myGroups.find((g) => g.id === lastId) ?? myGroups[0]
+  return group ? `/groups/${group.id}` : '/groups/new'
+}
+
+const LAST_GROUP = 'lastGroup'
+
+// Storage can throw in private modes; the 그룹 tab then opens the first group.
+export function lastGroupId(): string | null {
+  try {
+    return localStorage.getItem(LAST_GROUP)
+  } catch {
+    return null
+  }
+}
+
+export function rememberGroup(groupId: string): void {
+  try {
+    localStorage.setItem(LAST_GROUP, groupId)
+  } catch {
+    // See lastGroupId.
+  }
 }
 
 // null when the group does not exist or I am not a member: RLS returns no row in both cases.

@@ -303,11 +303,11 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .room svg { display: block; width: 100%; height: auto; }
 
 /* group home (⑦): forest village map */
-.ghpills { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
-.ghpills .chip { height: 32px; padding: 0 14px; font-size: 13px; border: 1px solid var(--line); background: transparent; }
 .ghtitle { position: relative; display: inline-block; margin: 0; font-size: 34px; line-height: 1.1; color: var(--snow); padding-bottom: 6px; }
-.ghtitle svg { position: absolute; left: -2px; right: -2px; bottom: -4px; width: calc(100% + 4px); height: 12px; overflow: visible; }
-.ghtitle path { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; }
+.ghtitle button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.ghtitle button svg { width: 22px; height: 22px; margin-left: 4px; vertical-align: middle; color: var(--accent); }
+.ghtitle > svg { position: absolute; left: -2px; right: -2px; bottom: -4px; width: calc(100% + 4px); height: 12px; overflow: visible; }
+.ghtitle > svg path { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; }
 .vmapbox { position: relative; margin: 0 -16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .vmap { height: 440px; overflow: auto; scrollbar-width: none; cursor: grab; user-select: none; -webkit-user-select: none; background: #0f1a2c; }
 .vmap::-webkit-scrollbar { display: none; }
@@ -641,7 +641,6 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .grouphome .vhint { left: auto; right: 14px; bottom: 14px; transform: none; }
   .grouphome .vsolo { align-content: center; min-height: calc(100vh - 160px); }
   .grouphome .vsolo-house { width: 240px; }
-  .ghpills { flex-wrap: wrap; margin: 0; padding: 0; }
   .ghtitle { font-size: 42px; word-break: keep-all; }
   .villagecol > p.muted { margin-top: 0 !important; }
 

@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router'
 import { AppBarExtra, useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
 import { Art, Icon } from '../design/Svg'
@@ -21,6 +21,7 @@ import {
   houseAction,
   openBoxHref,
   isUndelivered,
+  rememberGroup,
   sentHouseIds,
   type BoxLook,
   type Draw,
@@ -215,7 +216,7 @@ function usePhase(times: PhaseTimes): Phase {
   return phaseAt(times, now)
 }
 
-type OpenSheet = 'invite' | 'members' | null
+type OpenSheet = 'invite' | 'members' | 'groups' | null
 
 const houseHref = (groupId: string, userId: string) => `/groups/${groupId}/members/${userId}`
 const boxHex = (b: BoxLook) => ({ box: giftHex('box', b.boxColor), ribbon: giftHex('ribbon', b.ribbonColor) })
@@ -232,6 +233,8 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
     const timer = setTimeout(() => setToday(new Date()), msUntilNextKstDay(today))
     return () => clearTimeout(timer)
   }, [today])
+  // The 그룹 tab comes back to this group.
+  useEffect(() => rememberGroup(group.id), [group.id])
   const dLabel = dDayLabel(today, home.openAt)
   // A full group turns people away, so it stops asking for them.
   const full = group.members.length >= GROUP_MEMBER_MAX
@@ -265,18 +268,30 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
       <div className="desk deskwide grouphome">
         <div className="pad stack gh">
           <div className="deskcol">
-            <GroupSwitcher current={group.id} groups={home.myGroups} />
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               <span className="chip gold tnum">{[dLabel, `${formatKst(home.openAt)} 개봉`].filter(Boolean).join(' · ')}</span>
               {group.allManito && <span className="chip">모두 마니또</span>}
             </div>
             <div>
               <h2 className="ghtitle hand">
-                {group.name}
+                {home.myGroups.length < 2 ? (
+                  group.name
+                ) : (
+                  <button type="button" aria-haspopup="dialog" onClick={() => setSheet('groups')}>
+                    {group.name}
+                    <Icon name="chev" />
+                    <span className="sr">다른 그룹으로 이동</span>
+                  </button>
+                )}
                 <svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
                   <path d="M3 8 C 40 3, 70 11, 105 6 S 170 3, 197 7" filter="url(#crayon)" />
                 </svg>
               </h2>
+              {home.myGroups.length > 1 && (
+                <div className="small" style={{ marginTop: 6 }}>
+                  그룹 이름을 눌러 다른 그룹을 선택할 수 있어요
+                </div>
+              )}
               <div className="muted tnum" style={{ marginTop: 6 }}>
                 멤버 {group.members.length}명{phase === 'gifting' && !solo && !home.notOpen && ' · 집을 눌러 선물 상자를 놓아 보세요'}
               </div>
@@ -369,6 +384,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
       {sheet === 'invite' && (
         <InviteSheet title="친구를 초대해요" code={group.inviteCode} groupName={group.name} onClose={() => setSheet(null)} />
       )}
+      {sheet === 'groups' && <GroupSheet current={group.id} groups={home.myGroups} onClose={() => setSheet(null)} />}
       {sheet === 'members' && <MemberSheet group={group} me={me} sentTo={home.sentTo} onClose={() => setSheet(null)} />}
     </>
   )
@@ -398,27 +414,20 @@ function NotifyBanner({ me, onChange }: { me: string; onChange(f: NotifyFallback
   )
 }
 
-// Nothing to switch between with one group; its name is the title below.
-function GroupSwitcher({ current, groups }: { current: string; groups: GroupSummary[] }) {
-  const navigate = useNavigate()
-  const row = useRef<HTMLDivElement>(null)
-  // On a phone the row scrolls sideways, so bring the current group into it. scrollIntoView could move the page too.
-  useLayoutEffect(() => {
-    const pill = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (!row.current || !pill) return
-    const box = row.current.getBoundingClientRect()
-    const at = pill.getBoundingClientRect()
-    row.current.scrollLeft += at.left + at.width / 2 - (box.left + box.width / 2)
-  }, [current, groups])
-  if (groups.length < 2) return null
+function GroupSheet({ current, groups, onClose }: { current: string; groups: GroupSummary[]; onClose(): void }) {
   return (
-    <div ref={row} className="ghpills" role="group" aria-label="내 그룹 전환">
+    <Sheet aria-label="내 그룹" onClose={onClose}>
+      <h2 className="hand">내 그룹</h2>
+      <p className="muted small" style={{ margin: '-4px 0 6px' }}>
+        이동할 그룹을 선택해 주세요
+      </p>
       {groups.map((g) => (
-        <button key={g.id} type="button" className="chip" aria-pressed={g.id === current} onClick={() => navigate(`/groups/${g.id}`)}>
-          {g.name}
-        </button>
+        <Link key={g.id} to={`/groups/${g.id}`} className="listrow" aria-current={g.id === current ? 'page' : undefined} onClick={onClose}>
+          <span className="grow">{g.name}</span>
+          {g.id === current ? <span className="chip gold">지금 그룹</span> : <Icon name="right" />}
+        </Link>
       ))}
-    </div>
+    </Sheet>
   )
 }
 
