@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { AppBarExtra, useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
@@ -401,9 +401,18 @@ function NotifyBanner({ me, onChange }: { me: string; onChange(f: NotifyFallback
 // Nothing to switch between with one group; its name is the title below.
 function GroupSwitcher({ current, groups }: { current: string; groups: GroupSummary[] }) {
   const navigate = useNavigate()
+  const row = useRef<HTMLDivElement>(null)
+  // On a phone the row scrolls sideways, so bring the current group into it. scrollIntoView could move the page too.
+  useLayoutEffect(() => {
+    const pill = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!row.current || !pill) return
+    const box = row.current.getBoundingClientRect()
+    const at = pill.getBoundingClientRect()
+    row.current.scrollLeft += at.left + at.width / 2 - (box.left + box.width / 2)
+  }, [current, groups])
   if (groups.length < 2) return null
   return (
-    <div className="ghpills" role="group" aria-label="내 그룹 전환">
+    <div ref={row} className="ghpills" role="group" aria-label="내 그룹 전환">
       {groups.map((g) => (
         <button key={g.id} type="button" className="chip" aria-pressed={g.id === current} onClick={() => navigate(`/groups/${g.id}`)}>
           {g.name}
