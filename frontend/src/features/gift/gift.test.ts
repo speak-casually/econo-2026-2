@@ -164,7 +164,7 @@ test.each([
   ['invalid_recipient', '받을 수 없는 사람이에요'],
   ['invalid_photo_path', '사진을 다시 올려 주세요'],
   ['not_sender', '내가 보낸 선물만 고칠 수 있어요'],
-  ['manito_box_locked', '모두 마니또 선물은 지울 수 없어요'],
+  ['manito_box_locked', '이 그룹의 마니또 선물은 지울 수 없어요'],
   ['manito_box_required', '마니또 선물을 먼저 만들어 주세요'],
   ['deadline_passed', '마감됐어요'],
   ['group_full', '가득 찼어요'],

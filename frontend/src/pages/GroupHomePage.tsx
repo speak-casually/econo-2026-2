@@ -257,7 +257,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
           <div className="deskcol">
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               <span className="chip gold tnum">{[dLabel, `${formatKst(home.openAt)} 개봉`].filter(Boolean).join(' · ')}</span>
-              {group.allManito && <span className="chip">모두 마니또</span>}
+              {group.allManito && <span className="chip">마니또</span>}
             </div>
             <div>
               <h2 className="ghtitle hand">

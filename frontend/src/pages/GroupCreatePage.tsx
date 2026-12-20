@@ -202,7 +202,7 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
         <div className="panel">
           <div className="row">
             <div className="grow">
-              <div>모두 마니또</div>
+              <div>마니또</div>
               <div className="muted small">
                 켜면 모든 멤버가 마니또 선물을 1개씩 만들어야 들어올 수 있어요. 만든 뒤에는 바꿀 수 없어요
               </div>
@@ -211,7 +211,7 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
               <input
                 type="checkbox"
                 role="switch"
-                aria-label="모두 마니또"
+                aria-label="마니또"
                 checked={allManito}
                 disabled={busy}
                 onChange={(e) => setAllManito(e.target.checked)}
