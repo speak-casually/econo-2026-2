@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { GROUP_MEMBER_MAX } from './group'
-import { layout, room, ROOM, ROOM_PILE_MAX, roomLayout, settle, villageMap, type Villager } from './village'
+import { layout, room, ROOM, ROOM_PILE_MAX, roomLayout, settle, villageLand, villageMap, type Villager } from './village'
 
 const villager = (over: Partial<Villager> = {}): Villager => ({
   nickname: '산타',
@@ -53,8 +53,21 @@ test('a newcomer makes only a few houses move', () => {
 
 test('a house shows at most two box drawings however many it holds', () => {
   const box = { box: '#abcdef', ribbon: '#fedcba' }
-  const { svg } = villageMap([villager({ boxes: [box, box, box, box, box] }), villager()], true)
-  expect(svg.split('fill="#abcdef"').length - 1).toBe(2 * 2)
+  const { picture } = villageMap([villager({ boxes: [box, box, box, box, box] }), villager()], true)
+  expect(picture.split('fill="#abcdef"').length - 1).toBe(2 * 2)
+})
+
+test('the land images match the code that draws them, one for every ring count', async () => {
+  const lands = new Map<number, string>()
+  for (let n = 1; n <= GROUP_MEMBER_MAX; n++) {
+    const { rings } = layout(n)
+    if (!lands.has(rings)) lands.set(rings, villageLand(n).svg)
+  }
+  expect([...lands.keys()]).toEqual([1, 2, 3, 4, 5, 6])
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode([...lands.values()].join('')))
+  const hash = Array.from(new Uint8Array(digest).slice(0, 6), (b) => b.toString(16).padStart(2, '0')).join('')
+  // Failed here? Run node scripts/tree-images.mjs, look at src/assets/village-*.webp, then put the new value.
+  expect(hash).toBe('345bab1d3a78')
 })
 
 test('the empty lot is drawn only while people can be invited', () => {
@@ -112,4 +125,11 @@ test('a nickname with a quote and a tag stays inside the house label', () => {
   const { svg } = villageMap([villager({ nickname: '"><i id=x>' }), villager()], false)
   expect(svg).toContain('aria-label="&quot;&gt;&lt;i id=x&gt;의 집"')
   expect(svg).not.toContain('<i id=x>')
+})
+
+test('Tab and a screen reader go through the village from the top down', () => {
+  const { svg } = villageMap(Array.from({ length: 9 }, (_, i) => villager({ href: `/groups/g/members/${i}` })), true)
+  const ys = [...svg.matchAll(/class="(?:vhouse|vlot)".*?<rect x="\S+" y="(\S+)" width="\d+" height="(\d+)"/g)].map((m) => Number(m[1]) + (m[2] === '46' ? 46 : 62))
+  expect(ys).toHaveLength(10)
+  expect(ys).toEqual([...ys].sort((a, b) => a - b))
 })

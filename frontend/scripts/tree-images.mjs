@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { runnerImport } from 'vite'
 import { defs, forest, gift, treeFine } from '../src/design/art.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -30,6 +31,17 @@ const TARGETS = [
   { file: 'tree-desktop.webp', w: 390, h: 560, dpr: 1.5, quality: 80, bg: null, svg: `${glow}${main}${star}${gifts}` },
   { file: 'page-forest.webp', w: 1600, h: 420, dpr: 1, quality: 80, bg: null, svg: forest({ seed: 5, W: 1600, G: 360 }) },
 ]
+
+// The group home's land, one image per ring count up to a full group of 100. Through vite, as village.ts imports without
+// file extensions.
+const { module: village } = await runnerImport(join(root, 'src/features/group/village.ts'), { configFile: false, logLevel: 'error' })
+for (let n = 1, done = 0; n <= 100; n++) {
+  const { svg, W, H, rings } = village.villageLand(n)
+  if (rings === done) continue
+  done = rings
+  // 1.5 looks the same as 2 here at half the bytes; 6 million pixels decode to 24 MB.
+  TARGETS.push({ file: `village-${rings}.webp`, w: W, h: H, dpr: Math.min(1.5, Math.sqrt(6e6 / (W * H))), quality: 50, bg: null, svg })
+}
 
 function findChromeBinary() {
   if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH
@@ -119,7 +131,7 @@ try {
       const buf = Buffer.from(data, 'base64')
       const out = join(outDir, t.file)
       writeFileSync(out, buf)
-      console.log(`wrote ${out} (${(buf.length / 1024).toFixed(1)} KB, ${t.w * t.dpr}x${t.h * t.dpr})`)
+      console.log(`wrote ${out} (${(buf.length / 1024).toFixed(1)} KB, ${Math.round(t.w * t.dpr)}x${Math.round(t.h * t.dpr)})`)
     }
     await send('Browser.close')
   } finally {

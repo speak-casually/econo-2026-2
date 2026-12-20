@@ -25,18 +25,14 @@ export type Layout = {
   H: number
   cx: number
   cy: number
-  roads: Pt[][]
   // How many rings are in use.
   rings: number
-  pond: { x: number; y: number; rx: number; ry: number }
   // One per house in member order.
   houses: Plot[]
   // Where the next house goes.
   lot: Plot
   // Spots on the lanes in use that have no house yet.
   free: Plot[]
-  trees: Tree[]
-  clearing: string
   stage: 1 | 2
 }
 
@@ -95,48 +91,24 @@ const lanesFor = (count: number): Plot[][] => {
   }
 }
 
+// How far the clearing goes, from the plaza, with this many rings.
+const reach = (rings: number) => {
+  const last = lane(rings - 1)
+  return { rx: last.rx + 104, ry: last.ry + 88 }
+}
+
 // How much forest the map shows around the clearing.
 export const FOREST = 150
 
 // Geometry for n houses and the empty lot beside them.
 export function layout(n: number): Layout {
   const used = lanesFor(n + 1), spots = used.flat()
-  const last = lane(used.length - 1), rx = last.rx + 104, ry = last.ry + 88
+  const { rx, ry } = reach(used.length)
   const W = Math.round(2 * (rx + FOREST)), H = Math.round(2 * (ry + FOREST) + 30), cx = W / 2, cy = H / 2 + 10
-  const roads = [0, 1, 2].map((i) => road(i, Math.hypot(W, H) / 1.6))
   const at = (p: Plot): Plot => ({ x: p.x + cx, y: p.y + cy, box: [p.box[0] + cx, p.box[1] + cy, p.box[2] + cx, p.box[3] + cy] })
-  const edge = (th: number) => 1 + 0.04 * Math.sin(5 * th + 1) + 0.03 * Math.sin(9 * th + 4)
-  const trees: Tree[] = []
-  const roadPts = roads.flat()
-  const nearRoad = (x: number, y: number, d: number) => roadPts.some((p) => Math.hypot(p[0] - x, p[1] - y) < d)
-  // One tree at most per cell of a grid fixed to the plaza, each cell with its own luck: cells near the houses grow a
-  // shrub now and then, cells past the clearing the forest.
-  const nx = Math.ceil(W / 84) + 1, ny = Math.ceil(H / 84) + 2
-  for (let j = -ny; j <= ny; j++) {
-    for (let i = -nx; i <= nx; i++) {
-      const r = A.rng(7000 + i * 131 + j * 7919)
-      const x = i * 42 + (r() - 0.5) * 26, y = j * 42 + (r() - 0.5) * 22
-      const depth = Math.hypot(x / rx, (y - LANE_Y) / ry) - edge(Math.atan2((y - LANE_Y) / ry, x / rx))
-      if (depth < 0.03) {
-        const own: Box = [x - 12, y - 40, x + 12, y]
-        if (depth > -0.04 || r() > 0.5 || nearRoad(x, y, 26) || hit(own, PLAZA) || hit(own, POND_BOX) || spots.some((p) => hit(own, p.box))) continue
-        trees.push({ x: x + cx, y: y + cy, h: 32 + r() * 14, pal: 'shrub' })
-      } else {
-        if (r() > Math.min(0.95, 0.5 + depth * 2.4) || nearRoad(x, y, 24) || hit([x - 26, y - 70, x + 26, y], POND_BOX) || spots.some((p) => Math.abs(p.x - x) < 44 && y - p.y > -6 && y - p.y < 58)) continue
-        trees.push({ x: x + cx, y: y + cy, h: 40 + Math.min(1, depth / 0.6) * 70 + r() * 14, pal: depth < 0.22 ? 'near' : 'mid' })
-      }
-    }
-  }
-  const clearing =
-    Array.from({ length: 80 }, (_, i) => {
-      const th = (i / 80) * 6.283
-      return `${i ? 'L' : 'M'}${fx(cx + Math.cos(th) * rx * edge(th))} ${fx(cy + LANE_Y + Math.sin(th) * ry * edge(th))}`
-    }).join('') + 'Z'
   return {
-    W, H, cx, cy, clearing, trees,
-    roads: roads.map((c) => c.map(([x, y]): Pt => [x + cx, y + cy])),
+    W, H, cx, cy,
     rings: used.length,
-    pond: { ...POND, x: POND.x + cx, y: POND.y + cy },
     houses: spots.slice(0, n).map(at),
     lot: at(spots[n]),
     free: spots.slice(n + 1).map(at),
@@ -167,6 +139,73 @@ const blob = (x: number, y: number, rx: number, ry: number, k: number) =>
     return `${i ? 'L' : 'M'}${fx(x + Math.cos(a) * rx * w)} ${fx(y + Math.sin(a) * ry * w)}`
   }).join('') + 'Z'
 
+// The ground, the roads and every tree: the same for all groups of one ring count, so it is an image made beforehand
+// (scripts/tree-images.mjs) and the app never draws it. Run the script again after changing anything this reads.
+export function villageLand(n: number): { svg: string; W: number; H: number; rings: number } {
+  const { W, H, cx, cy, rings } = layout(n)
+  const spots = lanesFor(n + 1).flat(), { rx, ry } = reach(rings)
+  const roads = [0, 1, 2].map((i) => road(i, Math.hypot(W, H) / 1.6))
+  const edge = (th: number) => 1 + 0.04 * Math.sin(5 * th + 1) + 0.03 * Math.sin(9 * th + 4)
+  const trees: Tree[] = []
+  const roadPts = roads.flat()
+  const nearRoad = (x: number, y: number, d: number) => roadPts.some((p) => Math.hypot(p[0] - x, p[1] - y) < d)
+  // One tree at most per cell of a grid fixed to the plaza, each cell with its own luck: cells near the houses grow a
+  // shrub now and then, cells past the clearing the forest.
+  const nx = Math.ceil(W / 84) + 1, ny = Math.ceil(H / 84) + 2
+  for (let j = -ny; j <= ny; j++) {
+    for (let i = -nx; i <= nx; i++) {
+      const r = A.rng(7000 + i * 131 + j * 7919)
+      const x = i * 42 + (r() - 0.5) * 26, y = j * 42 + (r() - 0.5) * 22
+      const depth = Math.hypot(x / rx, (y - LANE_Y) / ry) - edge(Math.atan2((y - LANE_Y) / ry, x / rx))
+      if (depth < 0.03) {
+        const own: Box = [x - 12, y - 40, x + 12, y]
+        if (depth > -0.04 || r() > 0.5 || nearRoad(x, y, 26) || hit(own, PLAZA) || hit(own, POND_BOX) || spots.some((p) => hit(own, p.box))) continue
+        trees.push({ x: x + cx, y: y + cy, h: 32 + r() * 14, pal: 'shrub' })
+      } else {
+        if (r() > Math.min(0.95, 0.5 + depth * 2.4) || nearRoad(x, y, 24) || hit([x - 26, y - 70, x + 26, y], POND_BOX) || spots.some((p) => Math.abs(p.x - x) < 44 && y - p.y > -6 && y - p.y < 58)) continue
+        trees.push({ x: x + cx, y: y + cy, h: 40 + Math.min(1, depth / 0.6) * 70 + r() * 14, pal: depth < 0.22 ? 'near' : 'mid' })
+      }
+    }
+  }
+  const clearing =
+    Array.from({ length: 80 }, (_, i) => {
+      const th = (i / 80) * 6.283
+      return `${i ? 'L' : 'M'}${fx(cx + Math.cos(th) * rx * edge(th))} ${fx(cy + LANE_Y + Math.sin(th) * ry * edge(th))}`
+    }).join('') + 'Z'
+  const roadD = roads.map((c) => `M${c.map((p) => `${fx(p[0] + cx)} ${fx(p[1] + cy)}`).join('L')}`).join('')
+  const pd = { ...POND, x: POND.x + cx, y: POND.y + cy }, pz = { x: cx, y: cy }
+  const ground = `<rect width="${W}" height="${H}" fill="#0f1a2c"/>
+      <g><path d="${clearing}" fill="#8696ae"/><path d="${clearing}" fill="#a4b3c8" transform="translate(${fx(cx * 0.12)} ${fx(cy * 0.12)}) scale(.88)" opacity=".7"/></g>
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${roadD}" stroke="#c9d4e2" stroke-width="30"/><path d="${roadD}" stroke="#eef3f8" stroke-width="16" opacity=".85"/><path d="${roadD}" stroke="#a9b7ca" stroke-width="3" stroke-dasharray="1 11"/></g>
+      <g><path d="${blob(pd.x, pd.y, pd.rx + 7, pd.ry + 6, 2)}" fill="#e6edf5"/><path d="${blob(pd.x, pd.y, pd.rx, pd.ry, 2)}" fill="#2f5878"/>
+        <path d="M${fx(pd.x - pd.rx * 0.5)} ${fx(pd.y - pd.ry * 0.2)}l${fx(pd.rx * 0.35)} ${fx(-pd.ry * 0.25)}M${fx(pd.x + pd.rx * 0.1)} ${fx(pd.y + pd.ry * 0.3)}l${fx(pd.rx * 0.3)} ${fx(-pd.ry * 0.2)}" stroke="#bcd6ea" stroke-width="3" stroke-linecap="round" opacity=".7"/></g>
+      <ellipse cx="${fx(pz.x)}" cy="${fx(pz.y)}" rx="120" ry="80" fill="url(#glow)"/>
+      <g><ellipse cx="${fx(pz.x)}" cy="${fx(pz.y + 4)}" rx="56" ry="36" fill="#cdd7e4"/></g>`
+  // A handful of drawn trees reused with <use>: hundreds of unique trees made the map svg about 2 MB.
+  const kinds: Record<string, [number, number, number, number]> = { near: [3, 0.56, 3, 0.4], mid: [3, 0.56, 3, 0.4], shrub: [3, 0.6, 2, 0.45] }
+  const defs = Object.entries(kinds)
+    .map(([k, [n, w, tiers, density]]) =>
+      Array.from(
+        { length: n },
+        (_, v) =>
+          `<g id="vt-${k}${v}">${A.tree({ seed: 700 + v * 17 + k.length * 101, cx: 50, top: 0, h: 100, w: 100 * w, tiers, pal: k === 'mid' ? 'mid' : 'near', snow: 0.85, density })}</g>`,
+      ).join(''),
+    )
+    .join('')
+  const use = (k: string, i: number, x: number, y: number, h: number) => {
+    const s = h / 100, flip = i % 2 ? -1 : 1
+    return `<use href="#vt-${k}${i % 3}" transform="translate(${fx(x - 50 * s * flip)} ${fx(y - 100 * s)}) scale(${fx(s * flip * 100) / 100} ${fx(s * 100) / 100})"/>`
+  }
+  const grown = trees.map((t, i) => ({ y: t.y, tree: use(t.pal, (i * 7) % 6, t.x, t.y, t.h) }))
+  grown.push({ y: pz.y + 6, tree: A.tree({ seed: 33, cx: pz.x, top: pz.y - 118, h: 124, w: 92, tiers: 4, snow: 0.6, density: 0.8 }) })
+  grown.sort((a, b) => a.y - b.y)
+  const baubles = ([[-16, -58, '#c63428'], [18, -40, '#f2c46d'], [-24, -20, '#3a7ca5'], [22, -10, '#c63428'], [-4, -84, '#f2c46d']] as const)
+    .map(([dx, dy, c]) => `<circle cx="${fx(pz.x + dx)}" cy="${fx(pz.y + dy)}" r="3.5" fill="${c}"/>`)
+    .join('')
+  // One crayon over it all. No tree reaches over a house in front of it, so the houses can be drawn on top.
+  return { svg: `<defs>${defs}</defs><g filter="url(#crayon)">${ground}${grown.map((t) => t.tree).join('')}</g>${baubles}${star(pz.x, pz.y - 104, 1.2)}`, W, H, rings }
+}
+
 // A number from a member's address and a spot, the same on every visit.
 const luck = (key: string, spot = 0): number => {
   let h = 2166136261 ^ Math.imul(spot + 1, 40503)
@@ -188,51 +227,19 @@ export function settle(ms: Villager[]): Villager[] {
   return out
 }
 
-// Houses and name tags carry data-go (the house's address); the empty lot carries data-lot. The lot is drawn only
-// while people can still be invited.
-export function villageMap(ms: Villager[], lot: boolean): { svg: string; W: number; cx: number; cy: number; mine: { x: number; y: number } | null; rings: number; stage: 1 | 2 } {
+// What stands on the land (villageLand), in two layers of its size. picture: the houses and all that stands still, to be
+// painted once (see Painted). svg: what is tapped and the names, over it. Houses and name tags carry data-go (the house's address); the empty lot carries
+// data-lot. The lot is drawn only while people can still be invited.
+export function villageMap(ms: Villager[], lot: boolean): { picture: string; svg: string; H: number; W: number; cx: number; cy: number; mine: { x: number; y: number } | null; rings: number; stage: 1 | 2 } {
   const V = layout(ms.length)
-  const roadD = V.roads.map((c) => `M${c.map((p) => `${fx(p[0])} ${fx(p[1])}`).join('L')}`).join('')
-  const { pond: pd } = V
-  const pz = { x: V.cx, y: V.cy }
-  const ground = `<rect width="${V.W}" height="${V.H}" fill="#0f1a2c"/>
-      <g filter="url(#crayon)"><path d="${V.clearing}" fill="#8696ae"/><path d="${V.clearing}" fill="#a4b3c8" transform="translate(${fx(V.cx * 0.12)} ${fx(V.cy * 0.12)}) scale(.88)" opacity=".7"/></g>
-      <g filter="url(#crayon)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${roadD}" stroke="#c9d4e2" stroke-width="30"/><path d="${roadD}" stroke="#eef3f8" stroke-width="16" opacity=".85"/><path d="${roadD}" stroke="#a9b7ca" stroke-width="3" stroke-dasharray="1 11"/></g>
-      <g filter="url(#crayon)"><path d="${blob(pd.x, pd.y, pd.rx + 7, pd.ry + 6, 2)}" fill="#e6edf5"/><path d="${blob(pd.x, pd.y, pd.rx, pd.ry, 2)}" fill="#2f5878"/>
-        <path d="M${fx(pd.x - pd.rx * 0.5)} ${fx(pd.y - pd.ry * 0.2)}l${fx(pd.rx * 0.35)} ${fx(-pd.ry * 0.25)}M${fx(pd.x + pd.rx * 0.1)} ${fx(pd.y + pd.ry * 0.3)}l${fx(pd.rx * 0.3)} ${fx(-pd.ry * 0.2)}" stroke="#bcd6ea" stroke-width="3" stroke-linecap="round" opacity=".7"/></g>
-      <ellipse cx="${fx(pz.x)}" cy="${fx(pz.y)}" rx="120" ry="80" fill="url(#glow)"/>
-      <g filter="url(#crayon)"><ellipse cx="${fx(pz.x)}" cy="${fx(pz.y + 4)}" rx="56" ry="36" fill="#cdd7e4"/></g>`
-  // A handful of drawn trees reused with <use>: hundreds of unique trees made the map svg about 2 MB.
-  const kinds: Record<string, [number, number, number, number]> = { near: [3, 0.56, 3, 0.4], mid: [3, 0.56, 3, 0.4], shrub: [3, 0.6, 2, 0.45] }
-  const defs = Object.entries(kinds)
-    .map(([k, [n, w, tiers, density]]) =>
-      Array.from(
-        { length: n },
-        (_, v) =>
-          `<g id="vt-${k}${v}">${A.tree({ seed: 700 + v * 17 + k.length * 101, cx: 50, top: 0, h: 100, w: 100 * w, tiers, pal: k === 'mid' ? 'mid' : 'near', snow: 0.85, density })}</g>`,
-      ).join(''),
-    )
-    .join('')
-  const use = (k: string, i: number, x: number, y: number, h: number) => {
-    const s = h / 100, flip = i % 2 ? -1 : 1
-    return `<use href="#vt-${k}${i % 3}" transform="translate(${fx(x - 50 * s * flip)} ${fx(y - 100 * s)}) scale(${fx(s * flip * 100) / 100} ${fx(s * 100) / 100})"/>`
-  }
-  const objs: { y: number; tree?: string; svg?: string }[] = []
-  V.trees.forEach((t, i) => objs.push({ y: t.y, tree: use(t.pal, (i * 7) % 6, t.x, t.y, t.h) }))
+  const objs: { y: number; svg: string }[] = []
   // The same thing on the same spot whatever the group's size.
   V.free.forEach(({ x, y }, i) => objs.push({ y, svg: PROPS[(ms.length + i) % PROPS.length](x, y) }))
-  objs.push({
-    y: pz.y + 6,
-    tree: A.tree({ seed: 33, cx: pz.x, top: pz.y - 118, h: 124, w: 92, tiers: 4, snow: 0.6, density: 0.8 }),
-    svg:
-      ([[-16, -58, '#c63428'], [18, -40, '#f2c46d'], [-24, -20, '#3a7ca5'], [22, -10, '#c63428'], [-4, -84, '#f2c46d']] as const)
-        .map(([dx, dy, c]) => `<circle cx="${fx(pz.x + dx)}" cy="${fx(pz.y + dy)}" r="3.5" fill="${c}"/>`)
-        .join('') + star(pz.x, pz.y - 104, 1.2),
-  })
+  const taps: { y: number; svg: string }[] = []
   const tags: { x: number; y: number; text: string; lot?: boolean; dot?: boolean; me?: boolean; hit: string }[] = []
   if (lot) {
     const { x, y } = V.lot
-    objs.push({ y, svg: `<g class="vlot" data-lot role="button" tabindex="0" aria-label="빈 땅, 초대하기"><rect x="${fx(x - 36)}" y="${fx(y - 46)}" width="72" height="46" rx="12" fill="rgb(255 255 255 / .12)" stroke="#eef3f8" stroke-width="2" stroke-dasharray="6 5"/><path d="M${fx(x)} ${fx(y - 32)}v18M${fx(x - 9)} ${fx(y - 23)}h18" stroke="#eef3f8" stroke-width="2.5" stroke-linecap="round"/></g>` })
+    taps.push({ y, svg: `<g class="vlot" data-lot role="button" tabindex="0" aria-label="빈 땅, 초대하기"><rect x="${fx(x - 36)}" y="${fx(y - 46)}" width="72" height="46" rx="12" fill="rgb(255 255 255 / .12)" stroke="#eef3f8" stroke-width="2" stroke-dasharray="6 5"/><path d="M${fx(x)} ${fx(y - 32)}v18M${fx(x - 9)} ${fx(y - 23)}h18" stroke="#eef3f8" stroke-width="2.5" stroke-linecap="round"/></g>` })
     tags.push({ x, y, text: '빈 땅 · 초대하기', lot: true, hit: 'data-lot' })
   }
   const homes = settle(ms)
@@ -248,25 +255,14 @@ export function villageMap(ms: Villager[], lot: boolean): { svg: string; W: numb
       .map((b, i) => A.gift(b.box, b.ribbon, 26, k * 5 + i).replace('<svg ', `<svg x="${fx(x - 38 + i * 18)}" y="${fx(y - 20 + i * 3)}" `))
       .join('')
     const label = `${m.nickname}의 집${m.isMe ? ' (내 집)' : ''}${m.sentByMe ? ', 내가 선물을 놓은 집' : ''}`
-    objs.push({ y, svg: `<a class="vhouse" href="${A.esc(m.href)}" ${go} aria-label="${A.esc(label)}"><rect x="${fx(x - 40)}" y="${fx(y - 62)}" width="80" height="70" fill="transparent"/>${house}${gifts}</a>` })
+    objs.push({ y, svg: house + gifts })
+    taps.push({ y, svg: `<a class="vhouse" href="${A.esc(m.href)}" ${go} aria-label="${A.esc(label)}"><rect x="${fx(x - 40)}" y="${fx(y - 62)}" width="80" height="70" rx="12" fill="transparent"/></a>` })
     const name = [...m.nickname]
     tags.push({ x, y, text: m.isMe ? '내 집' : name.length > 6 ? name.slice(0, 5).join('') + '…' : m.nickname, dot: m.sentByMe, me: m.isMe, hit: go })
   })
   objs.sort((a, b) => a.y - b.y)
-  // Trees go into crayon-filtered runs; houses already carry their own filter.
-  let body = '', run = ''
-  const flush = () => {
-    if (run) body += `<g filter="url(#crayon)">${run}</g>`
-    run = ''
-  }
-  objs.forEach((o) => {
-    if (o.tree) run += o.tree
-    if (o.svg) {
-      flush()
-      body += o.svg
-    }
-  })
-  flush()
+  // From the top down: the order of Tab and of a screen reader.
+  taps.sort((a, b) => a.y - b.y)
   const tagSvg = tags
     .map((t) => {
       const w = [...t.text].length * 12 + 18 + (t.dot ? 12 : 0), x0 = t.x - w / 2, y0 = t.y + 6
@@ -274,8 +270,10 @@ export function villageMap(ms: Villager[], lot: boolean): { svg: string; W: numb
     })
     .join('')
   return {
-    svg: `<svg width="${V.W}" height="${V.H}" viewBox="0 0 ${V.W} ${V.H}"><defs>${defs}</defs>${ground}${body}${tagSvg}</svg>`,
+    picture: objs.map((o) => o.svg).join(''),
+    svg: `<svg width="${V.W}" height="${V.H}" viewBox="0 0 ${V.W} ${V.H}">${taps.map((t) => t.svg).join('')}${tagSvg}</svg>`,
     W: V.W,
+    H: V.H,
     cx: V.cx,
     cy: V.cy,
     mine: V.houses[homes.findIndex((m) => m.isMe)] ?? null,

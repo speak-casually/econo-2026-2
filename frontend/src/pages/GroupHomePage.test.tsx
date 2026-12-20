@@ -163,12 +163,11 @@ test('my own house has no gift button and no report', () => {
   expect(shown).not.toContain('프로필 신고')
 })
 
-test('the map draws at most two boxes at a house and marks the house I gave to, with no number of gifts', () => {
+test('the map marks the house I gave to, with no number of gifts', () => {
   const look = (id: string) => ({ id, boxColor: 'pink', ribbonColor: 'silver', stickers: [], face: null, openedAt: null })
   const empty = { ...home({ members: [me, friend] }), sentTo: ['f'] }
   const h = { ...empty, boxes: { f: [look('a'), look('b'), look('c')] } }
   const markup = html(<GroupHomeView home={h} me="me" />)
-  expect(markup.split(`fill="${giftHex('box', 'pink')}"`).length - 1).toBe(2 * 2)
   expect(markup).toContain('산타의 집, 내가 선물을 놓은 집')
   // The words on the screen are the same with three boxes as with none.
   expect(text(<GroupHomeView home={h} me="me" />)).toBe(text(<GroupHomeView home={empty} me="me" />))
