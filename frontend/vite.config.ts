@@ -1,7 +1,23 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
+
+// index.html fetches the home's tree early by its built name, which only the bundle knows.
+const treeUrls: Plugin = {
+  name: 'tree-urls',
+  transformIndexHtml: {
+    order: 'post',
+    handler: (html, { bundle }) =>
+      html.replace(/__(tree-(?:mobile|desktop)\.webp)__/g, (_, file: string) => {
+        const source = `src/assets/${file}`
+        if (!bundle) return `/${source}`
+        const asset = Object.values(bundle).find((out) => out.type === 'asset' && out.originalFileNames.includes(source))
+        if (!asset) throw new Error(`index.html preloads ${source}, which is not in the build`)
+        return `/${asset.fileName}`
+      }),
+  },
+}
 
 export default defineConfig(({ mode }) => {
   // '' loads every variable, so VERCEL_PROJECT_PRODUCTION_URL from the Vercel build counts too.
@@ -11,7 +27,7 @@ export default defineConfig(({ mode }) => {
   // index.html's %VITE_SITE_URL% (og:image) reads the env Vite loads after this runs, so a Vercel-only build needs it here.
   process.env.VITE_SITE_URL = site
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), treeUrls],
     test: {
       // createClient throws on a missing URL, and time.ts imports the client at load.
       env: { VITE_SUPABASE_URL: 'http://localhost', VITE_SUPABASE_ANON_KEY: 'test' },

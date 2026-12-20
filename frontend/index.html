@@ -8,6 +8,18 @@
     <meta name="theme-color" content="#0b1220" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <script>
+      // The home's largest picture, fetched beside the code instead of after it. vite.config.ts fills in the built
+      // file names; the media query is TreeScene's DESKTOP_MEDIA.
+      if (location.pathname === '/') {
+        const tree = document.createElement('link')
+        tree.rel = 'preload'
+        tree.as = 'image'
+        tree.fetchPriority = 'high'
+        tree.href = matchMedia('(min-width: 960px) and (min-height: 600px)').matches ? '__tree-desktop.webp__' : '__tree-mobile.webp__'
+        document.head.append(tree)
+      }
+    </script>
     <!-- Loaded as print and switched on when it arrives, so a slow or stalled font host never holds the first paint. -->
     <link
       rel="stylesheet"
