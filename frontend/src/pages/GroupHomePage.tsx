@@ -38,7 +38,8 @@ import { matchNickname, SEARCH_FROM } from '../features/group/search'
 import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
 import { ROOM, ROOM_PILE_MAX, room, roomLayout, SLEIGH_AREA, sleighFront, soloHouse, type RoomBox, type Villager } from '../features/group/village'
 import { VillageMap } from '../features/group/VillageMap'
-import { fetchNotifyFallback, useNotifySheet, type NotifyFallback } from '../features/notify/notify'
+import { ContactBanner } from '../features/notify/ContactBanner'
+import { fetchNotifyFallback, type NotifyFallback } from '../features/notify/notify'
 import { report, REPORT_REASONS, type ReportReason, type ReportResult } from '../features/tree/api'
 import { Avatar } from '../features/tree/Avatar'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
@@ -284,7 +285,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const actions = homeActions(phase, group.id, home.myManitoBoxId).filter((a) => !(full && a.kind === 'invite'))
   const canInvite = actions.some((a) => a.kind === 'invite')
   const solo = group.members.length <= 1
-  // Set once I pick a channel here; until then the loaded value counts, which a reload may change.
+  // Set once I register a contact here; until then the loaded value counts, which a reload may change.
   const [picked, setPicked] = useState<{ fallback: NotifyFallback } | null>(null)
   // The 12/25 notice is no help once the boxes are open.
   const fallback = phase === 'opened' ? null : picked ? picked.fallback : home.notifyFallback
@@ -344,7 +345,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
               </div>
             )}
 
-            {fallback === 'banner' && <NotifyBanner me={me} onChange={(fallback) => setPicked({ fallback })} />}
+            {fallback === 'banner' && <ContactBanner me={me} onChange={(fallback) => setPicked({ fallback })} />}
 
           </div>
           <div className="deskcol villagecol">
@@ -428,30 +429,6 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
       {sheet === 'groups' && <GroupSheet current={group.id} groups={home.myGroups} openAt={home.openAt} onClose={() => setSheet(null)} />}
       {sheet === 'members' && <MemberSheet group={group} me={me} sentTo={home.sentTo} onClose={() => setSheet(null)} />}
     </>
-  )
-}
-
-// Someone who joined a group and saved nothing never met the sheet's save-time question; this button is their way in.
-function NotifyBanner({ me, onChange }: { me: string; onChange(f: NotifyFallback): void }) {
-  const openNotifySheet = useNotifySheet()
-  async function pickChannel() {
-    await openNotifySheet({ change: true })
-    try {
-      onChange(await fetchNotifyFallback(me))
-    } catch (e) {
-      console.error('notify fallback reload failed', e)
-    }
-  }
-  return (
-    <div className="notice warn" role="status">
-      <Icon name="bell" />
-      <div className="grow stack" style={{ gap: 8 }}>
-        <span>12/25 알림을 받을 곳이 없어요</span>
-        <button type="button" onClick={pickChannel} className="btn sm">
-          알림 받을 곳 정하기
-        </button>
-      </div>
-    </div>
   )
 }
 

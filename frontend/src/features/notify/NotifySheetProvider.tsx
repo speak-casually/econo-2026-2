@@ -1,11 +1,13 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
 import { useAuth } from '../../auth/auth'
-import { NotifyChannelSheet } from './NotifyChannelSheet'
+import { ContactSheet } from './ContactSheet'
 import { NotifySheetContext, type NotifySheetRequest } from './notify'
 
 // Mounted in the layout, above the routes, so a sheet opened just before a navigate stays up on the next screen.
 export function NotifySheetProvider({ children }: { children: ReactNode }) {
-  const { session } = useAuth()
+  const { session, profile } = useAuth()
+  const { pathname } = useLocation()
   const signedIn = !!session
   const [sheet, setSheet] = useState<NotifySheetRequest | null>(null)
   const [closes, setCloses] = useState(0)
@@ -24,16 +26,25 @@ export function NotifySheetProvider({ children }: { children: ReactNode }) {
   )
   const value = useMemo(() => ({ open, closes }), [open, closes])
 
+  // FE-18: once a profile exists, someone with no contact gets the locked sheet over any screen. The sheet itself
+  // closes at once for someone registered or after open time. Once per user per visit, so a skipped load-error
+  // sheet does not come back.
+  const asked = useRef<string | null>(null)
+  const userId = profile?.id
+  useEffect(() => {
+    if (!userId || asked.current === userId || pathname.startsWith('/auth') || pathname.startsWith('/profile')) return
+    asked.current = userId
+    void open()
+  }, [userId, pathname, open])
+
   return (
     <NotifySheetContext value={value}>
       {children}
       {sheet && session && (
-        <NotifyChannelSheet
+        <ContactSheet
           userId={session.user.id}
-          accountEmail={session.user.email ?? ''}
-          consent={sheet.consent}
-          returnState={sheet.returnState}
           change={sheet.change ?? false}
+          channel={sheet.channel}
           onDone={(goOn) => {
             setSheet(null)
             setCloses((n) => n + 1)

@@ -3,14 +3,18 @@ import { Link, useNavigate } from 'react-router'
 import { StopView } from '../app/pages'
 import { signOut, useAuth, type Profile } from '../auth/auth'
 import { Icon } from '../design/Svg'
+import { toast } from '../design/toast'
 import { Modal } from '../design/ui'
 import { fetchSentGifts, type SentGift } from '../features/gift/api'
 import { SentGifts } from '../features/gift/SentGifts'
 import {
+  clearContact,
+  CONTACT_FAILURE_MESSAGE,
+  contactRow,
   fetchNotifySettings,
-  notifyRow,
   useNotifySheet,
   useNotifySheetCloses,
+  type ContactChannel,
   type NotifySettings,
 } from '../features/notify/notify'
 import { ProfileEditSheet } from '../features/profile/ProfileEditSheet'
@@ -20,7 +24,7 @@ import { CardArt } from '../features/tree/CardPreview'
 import { useScreenData } from '../lib/screenData'
 import { fetchAppConfig, formatKst, phaseAt, type Phase } from '../lib/time'
 
-// notify is null while BE-01 has nowhere to save a channel.
+// notify is null when I have no settings row.
 export type MyPageData = {
   card: TreeCard | null
   // Empty until gifts open, since no reply can exist before that; null when they could not be loaded.
@@ -62,7 +66,7 @@ export function MyPage() {
 }
 
 function MyPageLoader({ profile, isAdmin }: { profile: Profile; isAdmin: boolean }) {
-  // A closed notify sheet may have saved a new channel, so the page loads again to show it.
+  // A closed notify sheet may have saved a new contact, so the page loads again to show it.
   const { state, retry } = useScreenData<MyPageData>(`me:${profile.id}`, (shown) => loadMyPage(profile.id, shown), useNotifySheetCloses())
 
   switch (state.status) {
@@ -81,17 +85,18 @@ function MyPageLoader({ profile, isAdmin }: { profile: Profile; isAdmin: boolean
         </StopView>
       )
     case 'ready':
-      return state.data && <MyPageView profile={profile} isAdmin={isAdmin} data={state.data} />
+      return state.data && <MyPageView profile={profile} isAdmin={isAdmin} data={state.data} reload={retry} />
   }
 }
 
-function MyPageView({ profile, isAdmin, data }: { profile: Profile; isAdmin: boolean; data: MyPageData }) {
+function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAdmin: boolean; data: MyPageData; reload(): void }) {
   const navigate = useNavigate()
   const openNotifySheet = useNotifySheet()
   const [editing, setEditing] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const { card } = data
-  const notify = notifyRow(data.notify, data.phase)
+  const contact = contactRow(data.notify, data.phase)
+  const [clearing, setClearing] = useState<ContactChannel | null>(null)
   const openAt = formatKst(data.openAt)
 
   async function logout() {
@@ -145,23 +150,39 @@ function MyPageView({ profile, isAdmin, data }: { profile: Profile; isAdmin: boo
       <div className="deskcol">
         <SentGifts gifts={data.sentGifts} />
 
-        {notify && (
+        {contact && (
           <section className="panel">
-            <h3>알림</h3>
-            <div className="row" style={{ alignItems: 'flex-start' }}>
-              <Icon name="bell" />
-              <div className="grow">
-                <div style={{ overflowWrap: 'anywhere' }}>
-                  알림 받을 곳 · <span className={data.notify?.channel ? undefined : 'muted'}>{notify.value}</span>
+            <h3>12/25 알림</h3>
+            <p className="muted small" style={{ margin: '0 0 6px' }}>
+              {contact.canChange
+                ? `${openAt}에 ${[contact.phone && '문자', contact.email && '메일'].filter(Boolean).join('·')}로 알려드려요`
+                : 'Merry Christmas'}
+            </p>
+            {(['sms', 'email'] as const).map((ch) => {
+              const value = ch === 'sms' ? contact.phone : contact.email
+              const other = ch === 'sms' ? contact.email : contact.phone
+              return (
+                <div key={ch} className="row" style={{ alignItems: 'center', padding: '6px 0' }}>
+                  <Icon name="bell" />
+                  <div className="grow" style={{ overflowWrap: 'anywhere' }}>
+                    {ch === 'sms' ? '문자' : '이메일'} · <span className={value ? 'tnum' : 'muted'}>{value ?? '없음'}</span>
+                  </div>
+                  {contact.canChange && (
+                    <>
+                      <button type="button" className="btn sm" onClick={() => openNotifySheet({ change: true, channel: ch })}>
+                        {value ? '변경' : '추가'}
+                      </button>
+                      {/* The last contact can only be replaced: someone registered stays registered. */}
+                      {value && other && (
+                        <button type="button" className="btn sm" onClick={() => setClearing(ch)}>
+                          삭제
+                        </button>
+                      )}
+                    </>
+                  )}
                 </div>
-                <div className="muted small">{openAt} 선물이 열렸다고 알려드려요</div>
-              </div>
-              {notify.canChange && (
-                <button type="button" className="btn sm" onClick={() => openNotifySheet({ change: true })}>
-                  변경
-                </button>
-              )}
-            </div>
+              )
+            })}
           </section>
         )}
 
@@ -194,6 +215,33 @@ function MyPageView({ profile, isAdmin, data }: { profile: Profile; isAdmin: boo
           nicknameLockedAt={data.phase === 'gifting' ? null : data.deadlineAt}
           onClose={() => setEditing(false)}
         />
+      )}
+      {clearing && (
+        <Modal aria-labelledby="clear-contact-title" onClose={() => setClearing(null)}>
+          <h2 className="hand" id="clear-contact-title">
+            {clearing === 'sms' ? '전화번호를' : '이메일을'} 지울까요?
+          </h2>
+          <p className="muted">12/25 알림이 이 연락처로는 가지 않아요</p>
+          <div className="row" style={{ marginTop: 14 }}>
+            <form method="dialog" className="contents">
+              <button type="submit" className="btn block">
+                취소
+              </button>
+            </form>
+            <button
+              type="button"
+              className="btn primary block"
+              onClick={async () => {
+                const failure = await clearContact(clearing)
+                setClearing(null)
+                if (failure) toast(CONTACT_FAILURE_MESSAGE[failure])
+                else reload()
+              }}
+            >
+              지우기
+            </button>
+          </div>
+        </Modal>
       )}
       {leaving && (
         <Modal aria-labelledby="logout-title" onClose={() => setLeaving(false)}>

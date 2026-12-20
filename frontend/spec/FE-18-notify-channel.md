@@ -1,77 +1,82 @@
-# FE-18 알림 받을 곳
+# FE-18 12/25 알림 연락처 등록
 
-- 주차: 2주차 (12/1) · 우선순위: P0 · 화면: 시트(②·⑧ 위, ⑩)
-- 근거: 요구사항 4.2·10절, [알림 받을 곳 설계](../../docs/superpowers/specs/2026-11-29-notify-channel-design.md)
-- 선행: FE-02, FE-05, BE-01, BE-16 · 이 작업을 쓰는 작업: FE-10, FE-12, FE-16 (FE-05에는 이 작업에서 연결한다)
+- 주차: 2주차 (12/1), 12/20 문자·메일 인증으로 변경 · 우선순위: P0 · 화면: 시트(모든 화면 위, ⑩)
+- 근거: 요구사항 4.2·10절, 12/20 결정(카카오톡 알림 → 문자 메인·메일 추가)
+- 선행: FE-02, FE-03, BE-01 · 이 작업을 쓰는 작업: FE-05, FE-10, FE-12, FE-16
 
 ## 목적
 
-12/25 12:25 개봉 알림을 카카오톡과 이메일 중 어디로 받을지 고르게 한다. 카드나 선물을 처음 저장한 사람은 반드시 하나를 고른다. 카카오톡 메시지 동의가 없는 사람은 여기서 동의만 따로 할 수 있다.
+12/25 12:25 개봉 알림을 받을 연락처를 등록하게 한다. 문자(휴대폰 번호)와 메일 중 **하나 이상을 인증하면 "등록됨"**이다. 연락처는 사용자가 직접 입력한다(카카오 계정 이메일은 쓰지 않는다).
 
 ## 화면과 동작
 
-**언제 띄우나** (개봉 시각 전, `notify_channel`이 `null`일 때만)
-- 저장한 카드나 선물이 아직 없는 사람이 카드(FE-05)나 선물(FE-10)을 저장하는 데 성공하면, 저장 직후 띄운다. 저장 뒤 원래 가는 화면으로 이동하고 그 위에 띄운다.
-- 이미 저장한 카드나 선물이 있는데 `null`이면(시트에서 탭을 닫은 경우 등), 카드·선물 저장 버튼을 누를 때 저장 요청 **전에** 띄운다. 받을 곳을 저장하면 시트가 닫히고 원래 저장을 이어 한다.
+**언제 띄우나** (개봉 시각 전에만)
+- 로그인했고 프로필이 있는데 등록되지 않았으면, 어느 화면이든 **닫을 수 없는 시트**를 띄운다.
+  - 프로필 설정(`/profile*`)과 로그인 콜백(`/auth*`) 화면에서는 띄우지 않는다.
+  - 한 방문에 사용자당 한 번 띄운다.
+- 카드(FE-05)·선물(FE-10) 저장 시점 시트는 유지한다(같은 시트). 등록되지 않았으면 저장 전이나 첫 저장 뒤에 띄운다.
 - 개봉 시각 이후에는 어디서도 띄우지 않는다.
 
 **시트**
-- 제목 "12/25 12:25에 선물이 열리면 어디로 알려 드릴까요?" (시각은 `app_config.open_at`을 KST로 표시)
-- 라디오 2개:
-  - "카카오톡": `kakao_message_ready()`가 `false`면 비활성. 옆에 "권한 허용" 버튼(항상 활성).
-  - "이메일": 고르면 입력란이 열린다. 기본값은 `session.user.email`(카카오계정 이메일. 필수 동의 전환(11/27) 전에 이메일을 거절한 팀·스테이징 계정은 `null`일 수 있어, 그때는 빈 입력란으로 시작한다). 형식이 틀리면 "이메일 주소를 확인해 주세요"를 보여 주고 저장 버튼을 끈다.
-- "저장"은 유효한 선택이 있을 때만 켜진다. `set_notify_channel` 성공 후 시트를 닫는다.
-- **받을 곳을 저장하기 전에는 닫히지 않는다.** 닫기 버튼이 없고, 바깥을 누르거나 Escape를 눌러도, 뒤로 가기를 눌러도 시트가 그대로 있다. 이미 받을 곳이 저장된 상태에서 연 시트(FE-12)만 닫기 버튼이 있다. 단, 받을 곳 설정을 불러오지 못하면 [다시 시도]와 [건너뛰기]를 보여 주고 뒤로 가기도 막지 않는다(막다른 화면을 피하려고).
-- 안내 "이메일은 입력한 주소로만 보내요. 주소를 다시 확인해 주세요".
-
-**권한 허용**
-- 누르면 무작위 `state`와 지금 경로를 `sessionStorage`에 두고 `https://kauth.kakao.com/oauth/authorize?client_id=<VITE_KAKAO_REST_API_KEY>&redirect_uri=<origin>/auth/kakao-consent&response_type=code&scope=talk_message&state=<state>`로 이동한다.
-- `/auth/kakao-consent`(로그인 필요): 주소의 `state`가 저장한 값과 같은지 본다. 같고 `code`가 있으면 `connect-kakao-message`에 `{ code, redirect_uri }`를 보낸다. 끝나면 저장해 둔 경로로 돌아가 시트를 다시 연다. `sessionStorage`의 값은 지운다. 저장해 둔 값이 아예 없으면(시트에서 온 게 아니면) `/`로 가고 시트를 열지 않는다. 개봉 시각 이후에 돌아오면 시트는 열자마자 닫힌다.
-- 돌아온 뒤 `talk_message: true`면 "카카오톡"이 켜지고 선택된 상태로 열린다.
-
-**마이페이지 (FE-12)**: 같은 시트를 재사용해 지금 받을 곳을 보여 주고 바꾼다. 개봉 시각 이후에는 바꿀 수 없다.
-
-## 사용하는 백엔드
-
-- `user_settings` select(`notify_channel, notify_email`), `rpc('kakao_message_ready')`, `rpc('set_notify_channel', { p_channel, p_email })` (BE-01)
-- `POST /functions/v1/connect-kakao-message` (BE-16)
-- `tree_cards`(내 카드), `gift_box_contents`(`sender_id = 나`): 저장한 카드·선물이 있는지
+- 제목: "{개봉 시각}에 선물이 열리면 알려 드릴게요"
+- 첫 화면: "받을 방법을 하나 이상 등록해 주세요", [문자로 받기] / [이메일로 받기]
+- 고른 수단의 흐름:
+  1. 수집 동의 체크: "12/25 개봉 알림 발송을 위해 {전화번호|이메일}을 수집해요. 2027-01-31에 삭제돼요". 체크해야 [인증번호 받기]가 켜진다.
+  2. 입력 → [인증번호 받기](`request-contact-code`)
+  3. 6자리 입력: 5분 남은 시간을 표시하고 [다시 받기]를 둔다.
+  4. [확인](`verify_contact`)
+- 첫 수단을 인증하면 "다른 수단도 추가할까요?"를 묻는다. [건너뛰기]로 닫힌다.
+- **하나도 인증하기 전에는 닫히지 않는다.** 닫기 버튼이 없고, 바깥 누르기·Escape·뒤로 가기도 막는다.
+- 탈출구는 둘뿐이다.
+  - 설정을 불러오지 못하면 [다시 시도]와 [건너뛰기]를 보여 준다.
+  - **불가피하게 막힌 사람에게만** [나중에 하기]를 보여 준다. 닫은 뒤에는 FE-16 배너와 마이페이지에서 다시 등록한다.
+    - 하루 상한에 걸려 그날 코드를 받을 수 없는 사람
+    - 서비스 오류(`provider_failed`, 서버 오류, 네트워크)가 2번 연속 난 사람. 코드 발송에 성공하면 다시 0부터 센다. 사용자 실수(틀린 번호, 틀린 코드)는 세지 않는다.
+- 마이페이지(FE-12)에서 연 시트는 닫을 수 있다. 고른 수단의 입력부터 시작한다.
 
 ## 예외 처리
 
-| 상황 | 문구 / 동작 |
+| 코드 | 문구 / 동작 |
 |---|---|
-| `kakao_not_ready` | "카카오톡 메시지 권한을 먼저 허용해 주세요" |
+| `invalid_phone` | "휴대폰 번호를 확인해 주세요" |
 | `invalid_email` | "이메일 주소를 확인해 주세요" |
+| `otp_mismatch` | "인증번호가 맞지 않아요" |
+| `otp_expired`, `otp_not_found` | "인증번호가 만료됐어요. 다시 받아 주세요" |
+| `otp_too_many_attempts` | "여러 번 틀렸어요. 인증번호를 다시 받아 주세요" |
+| `rate_limited_target` (같은 대상 10분 3회) | "잠시 후 다시 시도해 주세요" |
+| `rate_limited_user`, `daily_cap_reached` (하루 상한) | "인증번호 요청 한도를 넘었어요. 관리자에게 문의해 주세요" + [나중에 하기] |
+| `provider_failed`, 네트워크 | "인증번호를 보내지 못했어요. 잠시 후 다시 시도해 주세요" |
+| `deadline_passed` | 시트를 닫는다 |
 | `profile_required` | 프로필 설정으로 이동 |
-| `deadline_passed` | 시트를 닫는다(개봉 후에는 묻지 않는다) |
-| 카카오에서 취소(`error=access_denied`), `talk_message: false` | 시트로 돌아와 "메시지 전송에 동의해야 카카오톡으로 받을 수 있어요" |
-| `state` 불일치, `code` 없음 | 시트로 돌아와 "다시 시도해 주세요" |
-| `kakao_user_mismatch` | "로그인한 카카오 계정으로 허용해 주세요" |
-| `kakao_exchange_failed`, 네트워크 오류 | "카카오 연결에 실패했어요. 잠시 후 다시 시도해 주세요" |
+
+## 사용하는 백엔드
+
+- `user_settings` select(`phone, phone_verified_at, email, email_verified_at`)
+- `POST /functions/v1/request-contact-code`
+- `rpc('verify_contact', { p_channel, p_code })`, `rpc('clear_contact', { p_channel })` (BE-01)
+- `tree_cards`(내 카드), `gift_box_contents`(`sender_id = 나`): 저장한 카드·선물이 있는지
 
 ## 만드는 것
 
-- `notifyPromptTiming({ channel, beforeOpen, hasSaved }): 'before_save' | 'after_save' | null`
-- `validateEmail(raw: string): 'invalid' | null` (앞뒤 공백 제거 후, 254자 이하, BE-01 형식 검사와 같은 규칙)
-- `kakaoConsentUrl({ restKey, origin, state }): string`
-- `NotifyChannelSheet`, `KakaoConsentCallbackPage`
+- `validatePhone(raw): string | null`: 숫자만 남기고 국내 휴대폰이 아니면 `null`
+- `validateEmail`(유지), `isRegistered(settings)`, `contactPromptTiming({ registered, beforeOpen, hasSaved })`, `maskPhone`, `maskEmail`
+- `ContactSheet`, `NotifySheetProvider`(자동으로 띄우기)
+- 지운 것: 카카오톡 라디오, [권한 허용], `/auth/kakao-consent`, `kakaoConsentUrl`, `connect-kakao-message` 호출. 로그인 `talk_message` scope는 12/25 이후에 지운다.
 
 ## 완료 조건
 
 Vitest:
-- [ ] `notifyPromptTiming`: `null`·개봉 전·저장 없음 → `after_save`, `null`·개봉 전·저장 있음 → `before_save`, `'email'` → `null`, 개봉 후 → `null`
-- [ ] `validateEmail`: `" a@b.co "` → `null`, `"a@b"`·`"a b@c.d"`·`""` → `invalid`, 255자 → `invalid`
-- [ ] `kakaoConsentUrl`에 `scope=talk_message`, `response_type=code`, 인코딩된 `redirect_uri`가 있다.
+- [x] `validatePhone`: `"010-1234-5678"` → `"01012345678"`, `"02-123-4567"`·`"0101234"` → `null`
+- [x] `contactPromptTiming`: 등록 안 됨·개봉 전 → 띄움, 등록됨·개봉 후 → 안 띄움
+- [x] 서버 오류 코드 → 시트 문구 대응. 하루 상한 두 코드는 `limit_reached`
 
-직접 확인:
-- [ ] 새 계정으로 첫 카드를 걸면 시트가 뜨고, 바깥 누르기·Escape·뒤로 가기로 닫히지 않는다. 이메일을 저장하면 닫힌다.
-- [ ] 시트에서 탭을 닫고 다시 들어와 선물을 저장하려 하면 저장 전에 시트가 뜬다.
-- [ ] 메시지 동의가 없는 계정에서 "카카오톡"은 꺼져 있고, "권한 허용" → 카카오 동의 → 같은 화면으로 돌아와 시트가 다시 열리고 "카카오톡"을 고를 수 있다.
-- [ ] 개봉 시각 이후에는 카드를 걸어도 시트가 뜨지 않는다.
+직접 확인 (12/20 QA, `docs/ops/deploy-sms-email-notify.md`):
+- [x] 새 계정으로 프로필을 만든 직후 시트가 뜨고, 인증 전에는 닫히지 않는다.
+- [x] 문자만 / 메일만 / 둘 다 등록한 각각의 상태에서 시트가 뜨지 않는다.
+- [x] 틀린 코드, 만료, 다시 받기. 하루 상한에 걸린 사람에게만 [나중에 하기]가 보인다.
+- [x] 등록 후 카드·선물을 저장해도 시트가 다시 뜨지 않는다. 개봉 후에는 뜨지 않는다.
 
 ## 범위 밖
 
-- 이메일 소유 확인(하지 않기로 결정). 오타 난 주소로는 메일이 가지 않는다.
 - 구글 로그인 사용자 처리(구글 로그인은 P2)
-- 메일 발송(BE-12)
+- 메일·문자 발송(BE-01 `request-contact-code`, BE-12)

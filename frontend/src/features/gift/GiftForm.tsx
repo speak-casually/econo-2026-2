@@ -368,7 +368,6 @@ export function GiftForm({
     setSubmit({ status: 'saving' })
     let face: string | null
     try {
-      // Before the notify sheet: a trip to Kakao's consent screen carries the box, and strokes would not survive it.
       face = await faceToSend()
     } catch (e) {
       console.error('gift face upload failed', e)
@@ -377,8 +376,7 @@ export function GiftForm({
     }
     const box = toGiftBoxInput(draft, face)
     if (mode.kind !== 'entry' && mode.prompt === 'before_save') {
-      const carried: CarriedGift = { kind, box, to: picked?.userId }
-      if (!(await openNotifySheet({ returnState: { gift: carried } }))) return setSubmit({ status: 'idle' })
+      if (!(await openNotifySheet())) return setSubmit({ status: 'idle' })
     }
     try {
       if (mode.kind === 'entry') {

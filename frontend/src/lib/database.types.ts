@@ -239,14 +239,14 @@ isOneToOne: true
                   ]
                 },"user_settings": {
                   Row: {
-                    "age14_agreed_at": string,"first_home_visit_at": string | null,"kakao_notify": boolean,"privacy_agreed_at": string,"user_id": string
+                    "age14_agreed_at": string,"email": string | null,"email_verified_at": string | null,"first_home_visit_at": string | null,"kakao_notify": boolean,"phone": string | null,"phone_verified_at": string | null,"privacy_agreed_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "age14_agreed_at": string,"first_home_visit_at"?: string | null,"kakao_notify"?: boolean,"privacy_agreed_at": string,"user_id": string
+                    "age14_agreed_at": string,"email"?: string | null,"email_verified_at"?: string | null,"first_home_visit_at"?: string | null,"kakao_notify"?: boolean,"phone"?: string | null,"phone_verified_at"?: string | null,"privacy_agreed_at": string,"user_id": string
                   }
                   Update: {
-                    "age14_agreed_at"?: string,"first_home_visit_at"?: string | null,"kakao_notify"?: boolean,"privacy_agreed_at"?: string,"user_id"?: string
+                    "age14_agreed_at"?: string,"email"?: string | null,"email_verified_at"?: string | null,"first_home_visit_at"?: string | null,"kakao_notify"?: boolean,"phone"?: string | null,"phone_verified_at"?: string | null,"privacy_agreed_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -304,8 +304,14 @@ isOneToOne: true
 "check_rate_limit_for":
 { Args: { "p_kind": string,"p_max": number,"p_user_id": string,"p_window": string }; Returns: undefined
                            },
+"clear_contact":
+{ Args: { "p_channel": string }; Returns: undefined
+                           },
 "complete_profile":
 { Args: { "p_avatar_path": string,"p_kakao_notify": boolean,"p_nickname": string }; Returns: undefined
+                           },
+"verify_contact":
+{ Args: { "p_channel": string,"p_code": string }; Returns: string
                            },
 "create_group":
 { Args: { "p_all_manito": boolean,"p_manito_box"?: Json,"p_name": string }; Returns: {

@@ -300,7 +300,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
       setSide('back')
       return
     }
-    if (prompt === 'before_save' && !(await openNotifySheet({ returnState: { draft: { ...draft, steps: history.done } } }))) return
+    if (prompt === 'before_save' && !(await openNotifySheet())) return
     setSubmit({ status: 'saving' })
     try {
       const input = { template: draft.template, letter: draft.letter, stickers: draft.stickers, drawing: await picture() }
