@@ -43,9 +43,8 @@ Deno.test("개봉 시각 전에는 409, 아무것도 보내지 않는다", async
   }
 });
 
-Deno.test("토큰 조회가 실패하면 아무도 sending으로 잡지 않는다", async () => {
+Deno.test("대상 조회가 실패하면 아무도 sending으로 잡지 않는다", async () => {
   Deno.env.set("SITE_URL", "http://site.test");
-  Deno.env.set("TOKEN_ENC_KEY", btoa("k".repeat(32)));
   const realFetch = globalThis.fetch;
   const urls: string[] = [];
   globalThis.fetch = (input: string | URL | Request) => {

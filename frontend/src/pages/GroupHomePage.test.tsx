@@ -197,20 +197,20 @@ test('an undelivered manito box shows the notice once the draw ran', () => {
   expect(text(<GroupHomeView home={{ ...h, draw: null }} me="me" />)).not.toContain('전달되지 않았어요')
 })
 
-test('with nowhere to send the 12/25 notice, the banner offers the notify sheet', () => {
+test('with no contact for the 12/25 notice, the banner offers the contact sheet', () => {
   const sheet = { open: async () => true, closes: 0 }
   const shown = text(
     <NotifySheetContext value={sheet}>
       <GroupHomeView home={{ ...home(), notifyFallback: 'banner' }} me="me" />
     </NotifySheetContext>,
   )
-  expect(shown).toContain('12/25 알림을 받을 곳이 없어요')
-  expect(shown).toContain('알림 받을 곳 정하기')
+  expect(shown).toContain('12/25 알림을 받을 연락처가 없어요')
+  expect(shown).toContain('연락처 등록하기')
 })
 
-test('there is no calendar button, with or without a channel', () => {
+test('there is no calendar button, with or without a contact', () => {
   expect(text(<GroupHomeView home={home()} me="me" />)).not.toContain('캘린더')
-  expect(text(<GroupHomeView home={home()} me="me" />)).not.toContain('알림 받을 곳 정하기')
+  expect(text(<GroupHomeView home={home()} me="me" />)).not.toContain('연락처 등록하기')
 })
 
 test('boxes past the pile ride in the sleigh, each in its own colors, and only my own sleigh opens once boxes do', () => {

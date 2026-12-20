@@ -7,15 +7,6 @@ import { supabase } from './supabase'
 // interface section. When one ships: regenerate database.types.ts, delete its entry here, and move the callers
 // typecheck flags to supabase.rpc or supabase.from. Delete this file once all three maps are empty.
 export type PendingRpcs = {
-  // BE-01 change
-  set_notify_channel: {
-    args: { p_channel: 'kakao' | 'email'; p_email: string | null }
-    returns: null
-  }
-  kakao_message_ready: {
-    args: Record<string, never>
-    returns: boolean
-  }
   // BE-11
   open_gift: {
     args: { p_box_id: string }
@@ -52,10 +43,7 @@ type PendingInserts = {
 }
 
 // Columns the specs add to tables that already exist; the client only reads these.
-export type PendingColumns = {
-  // BE-01 change
-  user_settings: { notify_channel: 'kakao' | 'email' | null; notify_email: string | null }
-}
+export type PendingColumns = Record<never, never>
 
 type Public = Database['public']
 type WithPendingTables = Omit<Database, 'public'> & {

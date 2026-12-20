@@ -4,6 +4,7 @@ import { useAuth } from '../auth/auth'
 import { Icon, Snow } from '../design/Svg'
 import { toast } from '../design/toast'
 import { Modal } from '../design/ui'
+import { HomeContactBanner } from '../features/notify/ContactBanner'
 import { closeNudge, fetchNudgeState, isNudgeClosed, nudgeBanner, type NudgeBanner } from '../features/nudge/nudge'
 import { CARDS_FRESH_MS, countVisibleCards, fetchRandomCards, keptMyCard, type TreeCard } from '../features/tree/api'
 import { mergeBatch } from '../features/tree/card'
@@ -11,7 +12,7 @@ import { TreeScene } from '../features/tree/TreeScene'
 import { emptySlotNote, TREE_CARD_LIMIT } from '../features/tree/tree'
 import { keepFor, useScreenData } from '../lib/screenData'
 import { supabase } from '../lib/supabase'
-import { dDayLabel, fetchAppConfig, formatKst, isBeforeOpen, msUntilNextKstDay, type AppConfig } from '../lib/time'
+import { dDayLabel, fetchAppConfig, formatKst, isBeforeOpen, msUntilNextKstDay, phaseAt, type AppConfig } from '../lib/time'
 
 const loadTree = async (shown: { cards: TreeCard[] } | null) => ({
   cards: mergeBatch(shown?.cards ?? [], await fetchRandomCards(TREE_CARD_LIMIT)),
@@ -31,6 +32,7 @@ export function HomePage() {
   const { state: counted } = useScreenData('count', countVisibleCards, null, CARDS_FRESH_MS)
   const { config, loadedAt } = useConfig()
   const myCard = useMyCard()
+  const me = useAuth().profile?.id
 
   const cards = tree.status === 'ready' && tree.data ? tree.data.cards : null
   const count = counted.status === 'ready' ? counted.data : null
@@ -91,6 +93,7 @@ export function HomePage() {
             <span>{formatKst(config.serviceOpenAt)}에 문을 열어요. 그 전에는 트리를 구경만 할 수 있어요</span>
           </div>
         )}
+        {me && config && <HomeContactBanner me={me} beforeOpen={phaseAt(config, loadedAt) !== 'opened'} />}
         <Nudge />
         <div className="row">
           <Link to="/cards" className="btn w-full">

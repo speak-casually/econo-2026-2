@@ -1,16 +1,23 @@
 // send-open-notifications의 순수 로직. 서버·DB 없이 테스트한다.
-import { decryptToken, encryptToken } from "../_shared/crypto.ts";
-import { buildMemoTemplate, refreshKakaoToken, sendKakaoMemo } from "../_shared/kakao.ts";
+import type { ContactChannel } from "../_shared/contact.ts";
+import { sendMail } from "../_shared/resend.ts";
+import { sendSms } from "../_shared/solapi.ts";
 
 export type Mode = "all" | "retry_failed";
 
-export function isMode(m: unknown): m is Mode | "purge" {
-  return m === "all" || m === "retry_failed" || m === "purge";
+export function isMode(m: unknown): m is Mode {
+  return m === "all" || m === "retry_failed";
 }
 
+// 정보성 문구만 넣는다. 문자는 90바이트(SMS) 안이어야 한다.
 export function messageFor(isMember: boolean): string {
-  return isMember ? "🎁 크리스마스 선물이 열렸어요" : "🎄 트리에 불이 켜졌어요";
+  return isMember ? "크리스마스 선물이 열렸어요" : "트리에 불이 켜졌어요";
 }
+
+export const smsText = (isMember: boolean, siteUrl: string) => `[Eveday] ${messageFor(isMember)} ${siteUrl}`;
+export const mailSubject = (isMember: boolean) => `[Eveday] ${messageFor(isMember)}`;
+export const mailText = (isMember: boolean, siteUrl: string) =>
+  `${messageFor(isMember)}\n\n지금 확인해 보세요: ${siteUrl}`;
 
 // 동시에 limit개씩 처리한다. fn은 던지지 않는다고 가정한다(각 항목 실패가 다른 항목을 막지 않게 호출한 쪽이 잡는다).
 export async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -25,25 +32,21 @@ export async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => 
   return out;
 }
 
-// 한 사람: 복호화 → 갱신 → (새 refresh token 저장) → 발송. 실패하면 에러 원문을 돌려준다.
+export type SendResult = { ok: true; messageId: string } | { ok: false; error: string };
+
+// (사람, 채널) 하나: 그 채널의 공급자로 1통. 실패하면 에러 원문을 돌려준다.
 export async function notifyOne(
-  userId: string,
-  row: { enc_refresh_token: string; iv: string } | undefined,
-  key: CryptoKey,
+  channel: ContactChannel,
+  target: string | undefined,
   isMember: boolean,
   siteUrl: string,
-  saveRefreshToken: (userId: string, ciphertext: string, iv: string) => Promise<void>,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<SendResult> {
   try {
-    if (!row) throw new Error("no_token");
-    const refreshed = await refreshKakaoToken(await decryptToken(row.enc_refresh_token, row.iv, key, userId));
-    // 저장에 실패하면 다음 갱신에 쓸 토큰을 잃으므로 보내지 않는다
-    if (refreshed.refreshToken) {
-      const { ciphertext, iv } = await encryptToken(refreshed.refreshToken, key, userId);
-      await saveRefreshToken(userId, ciphertext, iv);
-    }
-    await sendKakaoMemo(refreshed.accessToken, buildMemoTemplate(messageFor(isMember), siteUrl));
-    return { ok: true };
+    if (!target) throw new Error("no_contact");
+    const messageId = channel === "sms"
+      ? await sendSms(target, smsText(isMember, siteUrl))
+      : await sendMail(target, mailSubject(isMember), mailText(isMember, siteUrl));
+    return { ok: true, messageId };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
