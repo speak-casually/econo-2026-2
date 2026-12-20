@@ -664,7 +664,11 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .grouphome .ghdock { position: static; padding: 0; background: none; }
   .grouphome .villagecol { grid-area: 1 / 2 / 5 / 3; }
   .grouphome .vmapbox, .grouphome .vsolo { margin: 0; border: 1px solid var(--line-strong); border-radius: 28px; overflow: hidden; }
-  .grouphome .vmap { height: calc(100vh - 236px); }
+  /* No taller than the village at its first zoom, so a tall window (a phone asking for the desktop site) has no empty
+     band above and below it. --map-r is the village's height over its width; before it is drawn the box takes the window. */
+  .grouphome .villagecol { container-type: inline-size; }
+  .grouphome .vmap { height: min(calc(100vh - 236px), calc(max(100cqw - 2px, var(--map-w, 0px)) * var(--map-r, 9))); }
+  .grouphome .vmap.far { height: min(calc(100vh - 236px), calc(max(100cqw - 2px, var(--map-w, 0px) * .84) * var(--map-r, 9))); }
   .grouphome .vmap > * { width: calc(max(100%, var(--map-w)) * var(--zoom)); }
   /* From the third ring on, seen from a little further away: all 30 houses fit a 1440x900 window. */
   .grouphome .vmap.far > * { width: calc(max(100%, var(--map-w) * .84) * var(--zoom)); }
