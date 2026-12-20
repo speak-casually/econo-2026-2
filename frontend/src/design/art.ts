@@ -141,7 +141,8 @@ export function tree({ seed = 1, cx = 100, top = 10, h = 200, w = 140, tiers = 4
 // Detailed tree: thin crayon lines. Hatched dark body, many slim branches with needles on both sides,
 // moonlit highlights from the left, and crisp snow clumps riding the upper side of branch tips.
 // Same silhouette as tree (cx, top, h, w, tiers) so anything placed on that tree still lines up.
-export function treeFine({ seed = 1, cx = 100, top = 10, h = 200, w = 140, tiers = 4, density = 1, snow = 1 }: Omit<TreeOptions, 'pal' | 'trunk'>): string {
+// trunkLength: how far the trunk reaches below the lowest branches, in the picture's own units (default: a short stub).
+export function treeFine({ seed = 1, cx = 100, top = 10, h = 200, w = 140, tiers = 4, density = 1, snow = 1, trunkLength }: Omit<TreeOptions, 'pal' | 'trunk'> & { trunkLength?: number }): string {
   const r = rng(seed);
   const u = w / 320;
   const tierH = h / (tiers - 0.35 * (tiers - 1));
@@ -149,10 +150,10 @@ export function treeFine({ seed = 1, cx = 100, top = 10, h = 200, w = 140, tiers
   const seg = (k: string, x1: number, y1: number, x2: number, y2: number) => C[k].push(`M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}`);
 
   // trunk: bundle of thin bark strokes
-  const ty = top + h, tw = w * 0.075;
+  const ty = top + h, tw = w * 0.075, tl = trunkLength ?? tierH * 0.16;
   for (let i = 0; i < 14; i++) {
     const x = cx - tw / 2 + (i / 13) * tw + (r() - 0.5) * u;
-    C[i < 5 ? 'barkLite' : 'bark'].push(`M${f(x)} ${f(ty - tierH * 0.12)}Q${f(x + (r() - 0.5) * 2 * u)} ${f(ty)} ${f(x + (x - cx) * 0.18)} ${f(ty + tierH * 0.16)}`);
+    C[i < 5 ? 'barkLite' : 'bark'].push(`M${f(x)} ${f(ty - tierH * 0.12)}Q${f(x + (r() - 0.5) * 2 * u)} ${f(ty + (tl - tierH * 0.16))} ${f(x + (x - cx) * 0.18)} ${f(ty + tl)}`);
   }
 
   // one twig with needles on both sides; layer picks depth colour, side picks moonlight
