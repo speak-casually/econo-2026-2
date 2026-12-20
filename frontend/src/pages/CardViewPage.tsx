@@ -9,7 +9,6 @@ import {
   deleteCard,
   fetchCard,
   fetchLikers,
-  fetchMyLike,
   fetchRandomCardIds,
   keptCard,
   RANDOM_BATCH,
@@ -25,7 +24,9 @@ import {
 } from '../features/tree/api'
 import { CardPreview } from '../features/tree/CardPreview'
 import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, stepDeck, type Deck } from '../features/tree/card'
+import { useMyLikes } from '../features/tree/useMyLikes'
 import { errorCode, NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
+import { useCorrected } from '../lib/screenData'
 import { fetchAppConfig, formatKst, isBeforeOpen, reactionsClosed } from '../lib/time'
 
 type ViewLoad = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ready'; card: TreeCard }
@@ -92,6 +93,15 @@ function CardView({ id }: { id: string }) {
       stale = true
     }
   }, [id, attempt])
+
+  // A like tapped here before ‹ › may fail, or turn out to be an old one, after this card was opened again.
+  useCorrected((before) => {
+    const was = keptCard(id, before)?.card.likeCount
+    const now = keptCard(id)?.card.likeCount
+    if (was === undefined || now === undefined || was === now || load.status !== 'ready') return
+    setLoad({ status: 'ready', card: { ...load.card, likeCount: load.card.likeCount + now - was } })
+    setAttempt((n) => n + 1)
+  })
 
   switch (load.status) {
     case 'loading':
@@ -225,9 +235,10 @@ function CardDetail({ card }: { card: TreeCard }) {
   const requireLogin = useLoginGate(card.id)
 
   const [flipped, setFlipped] = useState(false)
-  // null until we know whether this user already liked the card.
-  const [liked, setLiked] = useState<boolean | null>(null)
-  // The count after my tap, which a card that loads later must not undo.
+  const myLikes = useMyLikes(userId)
+  // The heart and the count after my tap, which an answer that comes later must not undo.
+  const [tappedLike, setTappedLike] = useState<boolean | null>(null)
+  const liked = tappedLike ?? myLikes.cardIds.includes(card.id)
   const [tapped, setTapped] = useState<number | null>(null)
   const likeCount = tapped ?? card.likeCount
   const addLike = (step: number) => setTapped((n) => (n ?? card.likeCount) + step)
@@ -259,30 +270,14 @@ function CardDetail({ card }: { card: TreeCard }) {
     )
   }, [isAdmin])
 
-  useEffect(() => {
-    if (!userId) return
-    let stale = false
-    fetchMyLike(card.id, userId).then(
-      (value) => !stale && setLiked(value),
-      (e) => {
-        console.error('my like load failed', e)
-        // Keep the button usable; likeCard reports an existing like, so the count stays right.
-        if (!stale) setLiked(false)
-      },
-    )
-    return () => {
-      stale = true
-    }
-  }, [card.id, userId])
-
   async function toggleLike() {
     // A page left open past the deadline closes on the next press.
     if (reactDeadline && reactionsClosed(new Date(), reactDeadline)) return setLikesClosed(true)
     const uid = requireLogin()
-    if (!uid || liked === null) return
+    if (!uid) return
     const next = !liked
     const step = next ? 1 : -1
-    setLiked(next)
+    setTappedLike(next)
     addLike(step)
     setLikeBusy(true)
     try {
@@ -292,7 +287,7 @@ function CardDetail({ card }: { card: TreeCard }) {
       setLikersVersion((n) => n + 1)
     } catch (e) {
       console.error('like toggle failed', e)
-      setLiked(!next)
+      setTappedLike(!next)
       addLike(-step)
       toast(refusedBeforeOpen(e, notOpen) ? NOT_OPEN_MESSAGE : FAILED)
     } finally {
@@ -384,8 +379,8 @@ function CardDetail({ card }: { card: TreeCard }) {
           <button
             type="button"
             onClick={toggleLike}
-            aria-pressed={liked ?? false}
-            disabled={notOpen || likesClosed || authLoading || likeBusy || (!!userId && liked === null)}
+            aria-pressed={liked}
+            disabled={notOpen || likesClosed || authLoading || likeBusy || (!!userId && !myLikes.ready)}
             className="btn sm"
           >
             <Icon name={liked ? 'heartFill' : 'heart'} style={liked ? { color: 'var(--holly)' } : undefined} />

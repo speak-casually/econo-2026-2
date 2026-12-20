@@ -182,3 +182,20 @@ test('my like shows on the kept screens from the tap, is taken back when it fail
   forgetScreens()
   expect(keptCard('c1')).toBeNull()
 })
+
+test('a like another tab already made keeps the heart, and the count is loaded again', async () => {
+  forgetScreens()
+  const at = Date.now() - 1000
+  keptScreens().set('cards:tree', { data: { cards: [{ id: 'c1', likeCount: 3 }] }, at })
+  keptScreens().set('likes:u1', { data: { userId: 'u1', cardIds: [] }, at })
+
+  result.mockReturnValueOnce({ error: { code: '23505' } })
+  expect(await likeCard('c1')).toBe(false)
+  expect(keptScreens().get('likes:u1')).toEqual({ data: { userId: 'u1', cardIds: ['c1'] }, at })
+  expect(keptCard('c1')).toMatchObject({ card: { likeCount: 3 }, fresh: false })
+
+  result.mockReturnValueOnce({ data: [], error: null })
+  expect(await unlikeCard('c1', 'u1')).toBe(false)
+  expect(keptScreens().get('likes:u1')?.data).toEqual({ userId: 'u1', cardIds: [] })
+  forgetScreens()
+})

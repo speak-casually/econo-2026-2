@@ -48,8 +48,8 @@ export const CARDS_FRESH_MS = 60_000
 type KeptCards = { cards: TreeCard[] }
 
 // A card some screen already showed, so opening it need not wait. The newest copy wins.
-export function keptCard(id: string): { card: TreeCard; fresh: boolean } | null {
-  const copies = [...keptScreens()]
+export function keptCard(id: string, screens = keptScreens()): { card: TreeCard; fresh: boolean } | null {
+  const copies = [...screens]
     .filter(([key]) => key.startsWith('cards:'))
     .flatMap(([, entry]) => {
       const card = (entry.data as KeptCards).cards.find((c) => c.id === id)
@@ -63,9 +63,9 @@ export function keptCard(id: string): { card: TreeCard; fresh: boolean } | null 
 export type KeptLikes = { userId: string; cardIds: string[] }
 
 // My like shows on the kept screens from the tap on, rather than lose every kept card. Returns what to call with the
-// result: a like that changed nothing is taken back, and what loaded meanwhile, which may count it or not, is loaded
-// again on the next visit.
-function keepLike(cardId: string, liked: boolean): (changed: boolean) => void {
+// result: 'failed' takes it back, and 'already' (done in another tab) takes back only the count, which did not know of
+// it and is loaded again. What loaded meanwhile may count the like or not, so it is loaded again too.
+function keepLike(cardId: string, liked: boolean): (result: 'changed' | 'already' | 'failed') => void {
   const tappedAt = Date.now()
   const setLike = (key: string, entry: Kept, on: boolean): Kept | undefined => {
     if (key.startsWith('me:')) return undefined
@@ -80,11 +80,13 @@ function keepLike(cardId: string, liked: boolean): (changed: boolean) => void {
     return { ...entry, data: { ...kept, cards } }
   }
   correctScreens((key, entry) => setLike(key, entry, liked))
-  return (changed) =>
+  return (result) =>
     correctScreens((key, entry) => {
       if (!/^(cards|likes):/.test(key)) return entry
       if (entry.at >= tappedAt) return { ...entry, at: 0 }
-      return changed ? entry : setLike(key, entry, !liked)
+      if (result === 'changed' || (result === 'already' && key.startsWith('likes:'))) return entry
+      const back = setLike(key, entry, !liked)
+      return back && result === 'already' ? { ...back, at: 0 } : back
     })
 }
 
@@ -144,6 +146,7 @@ export const keptMyCard = (userId: string): Promise<string | null> =>
   keepFor(`mycard:${userId}`, CARDS_FRESH_MS, () => fetchMyCard(userId))
 
 // The cards I liked show a filled heart. RLS lets a liker read their own likes.
+// ponytail: at most 1000 rows (max_rows). Past that a liked card may open unfilled, and a tap corrects it; page it then.
 export async function fetchMyLikes(userId: string): Promise<KeptLikes> {
   const { data, error } = await supabase.from('card_likes').select('card_id').eq('user_id', userId)
   if (error) throw error
@@ -212,22 +215,11 @@ export const avatarUrl = (path: string): string =>
 
 export type Liker = { userId: string; nickname: string; avatarPath: string | null }
 
-export async function fetchMyLike(cardId: string, userId: string): Promise<boolean> {
-  const { data, error } = await supabase
-    .from('card_likes')
-    .select('card_id')
-    .eq('card_id', cardId)
-    .eq('user_id', userId)
-    .maybeSingle()
-  if (error) throw error
-  return data !== null
-}
-
 // false: already liked (e.g. in another tab), which is the state we wanted but adds nothing to the count.
 export async function likeCard(cardId: string): Promise<boolean> {
   const settle = keepLike(cardId, true)
   const { error } = await supabase.from('card_likes').insert({ card_id: cardId })
-  settle(!error)
+  settle(isUniqueViolation(error) ? 'already' : error ? 'failed' : 'changed')
   if (isUniqueViolation(error)) return false
   if (error) throw error
   return true
@@ -242,7 +234,7 @@ export async function unlikeCard(cardId: string, userId: string): Promise<boolea
     .eq('card_id', cardId)
     .eq('user_id', userId)
     .select('card_id')
-  settle(!!data?.length)
+  settle(error ? 'failed' : data.length ? 'changed' : 'already')
   if (error) throw error
   return data.length > 0
 }

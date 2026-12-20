@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { forgetScreens, keepFor } from './screenData'
+import { correctScreens, forgetScreens, keepFor } from './screenData'
 
 test('keepFor asks once within the time, and again after it, after a failure, and after a write', async () => {
   vi.useFakeTimers()
@@ -15,4 +15,15 @@ test('keepFor asks once within the time, and again after it, after a failure, an
   expect(await keepFor('count', 1000, ask)).toBe(1)
   expect(ask).toHaveBeenCalledTimes(4)
   vi.useRealTimers()
+})
+
+test('keepFor asks again after a failure that a correction overlapped', async () => {
+  forgetScreens()
+  let fail: (reason: Error) => void = () => {}
+  const first = keepFor('mine', 1000, () => new Promise<number>((_, reject) => (fail = reject)))
+  correctScreens((_, entry) => entry)
+  fail(new Error('offline'))
+  await expect(first).rejects.toThrow('offline')
+  expect(await keepFor('mine', 1000, async () => 1)).toBe(1)
+  forgetScreens()
 })

@@ -4,13 +4,13 @@ import { useAuth } from '../auth/auth'
 import {
   CARDS_FRESH_MS,
   fetchCardsPage,
-  fetchMyLikes,
   fetchRandomCards,
   RANDOM_BATCH,
   type TreeCard,
 } from '../features/tree/api'
 import { mergeBatch } from '../features/tree/card'
 import { CardTile } from '../features/tree/CardTile'
+import { useMyLikes } from '../features/tree/useMyLikes'
 import { useScreenData } from '../lib/screenData'
 
 type CardSort = 'random' | 'likes' | 'latest'
@@ -42,8 +42,7 @@ export function CardListPage() {
   const param = params.get('sort')
   const sort: CardSort = isSort(param) ? param : 'random'
   const userId = useAuth().session?.user.id
-  const { state: likes } = useScreenData(userId ? `likes:${userId}` : null, async () => (userId ? fetchMyLikes(userId) : null), null, CARDS_FRESH_MS)
-  const liked = likes.status === 'ready' && likes.data && likes.data.userId === userId ? likes.data.cardIds : []
+  const { cardIds: liked } = useMyLikes(userId)
 
   return (
     <div className="pad stack deskwide cardlist">
