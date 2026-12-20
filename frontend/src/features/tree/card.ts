@@ -108,3 +108,22 @@ export const isDeck = (value: unknown): value is Deck => {
 // PostgREST or() filter for rows after (column desc, id asc) = (value, id). Quoted so timestamps parse.
 export const keysetAfter = (column: string, value: string | number, id: string): string =>
   `${column}.lt."${value}",and(${column}.eq."${value}",id.gt.${id})`
+
+export type EscapeKeyLike = {
+  key: string
+  defaultPrevented: boolean
+  isComposing?: boolean
+  altKey?: boolean
+  ctrlKey?: boolean
+  metaKey?: boolean
+  shiftKey?: boolean
+}
+
+export function shouldLeaveCardOnEscape(
+  event: EscapeKeyLike,
+  { dialogOpen, editableTarget }: { dialogOpen: boolean; editableTarget: boolean },
+): boolean {
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return false
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false
+  return !dialogOpen && !editableTarget
+}

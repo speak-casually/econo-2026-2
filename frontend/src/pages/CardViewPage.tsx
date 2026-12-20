@@ -23,7 +23,7 @@ import {
   type TreeCard,
 } from '../features/tree/api'
 import { CardPreview } from '../features/tree/CardPreview'
-import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, stepDeck, type Deck } from '../features/tree/card'
+import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, shouldLeaveCardOnEscape, stepDeck, type Deck } from '../features/tree/card'
 import { useMyLikes } from '../features/tree/useMyLikes'
 import { errorCode, NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
 import { useCorrected } from '../lib/screenData'
@@ -32,6 +32,10 @@ import { fetchAppConfig, formatKst, isBeforeOpen, reactionsClosed } from '../lib
 type ViewLoad = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ready'; card: TreeCard }
 
 const FAILED = SAVE_FAILURE_MESSAGE.failed
+
+const isEditableTarget = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
 
 // The order ‹ › walk rides in history state; a fresh visit or a stale state builds a new one on the first press.
 function useCarriedDeck(cardId: string): Deck | null {
@@ -72,6 +76,22 @@ function CardView({ id }: { id: string }) {
     const next = stepDeck(deck, dir)
     navigate(`/cards/${next.ids[next.index]}`, { state: { deck: next } })
   }
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        !shouldLeaveCardOnEscape(e, {
+          dialogOpen: !!document.querySelector('dialog[open]'),
+          editableTarget: isEditableTarget(e.target),
+        })
+      )
+        return
+      e.preventDefault()
+      navigate('/')
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [navigate])
 
   // My own card shows who liked it, so its count is always asked anew.
   const isMine = useEffectEvent((card: TreeCard) => card.userId === userId)
@@ -255,6 +275,18 @@ function CardDetail({ card }: { card: TreeCard }) {
   const cardReport = useReport(card.id, 'card', card.id, notOpen)
   const [overlay, setOverlay] = useState<'author' | 'share' | 'delete' | null>(null)
   const carried = useCarriedDeck(card.id)
+
+  const cancelReport = useEffectEvent(cardReport.cancel)
+  useEffect(() => {
+    if (!cardReport.picking) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      cancelReport()
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [cardReport.picking])
 
   useEffect(() => {
     fetchAppConfig().then(

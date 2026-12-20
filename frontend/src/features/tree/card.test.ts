@@ -1,5 +1,18 @@
 import { expect, test } from 'vitest'
-import { CardGoneError, cardTemplate, CARD_TEMPLATES, deckFrom, draftFrom, isDeck, keysetAfter, mergeBatch, saveFailure, stepDeck, validateLetter } from './card'
+import {
+  CardGoneError,
+  cardTemplate,
+  CARD_TEMPLATES,
+  deckFrom,
+  draftFrom,
+  isDeck,
+  keysetAfter,
+  mergeBatch,
+  saveFailure,
+  shouldLeaveCardOnEscape,
+  stepDeck,
+  validateLetter,
+} from './card'
 
 test.each([
   ['', 'empty'],
@@ -76,4 +89,18 @@ test('mergeBatch keeps cards where they are, updates them, and puts new ones in 
   expect(mergeBatch([], [card('b'), card('a')]).map((c) => c.id)).toEqual(['b', 'a'])
   expect(mergeBatch([card('a'), card('b'), card('c')], [card('d'), card('c', 5), card('a'), card('e')])).toEqual([card('a'), card('d'), card('c', 5), card('e')])
   expect(mergeBatch([card('a'), card('b')], [card('b')])).toEqual([card('b')])
+})
+
+test('Escape leaves card view only when unmodified and nothing else owns the key', () => {
+  const esc = { key: 'Escape', defaultPrevented: false }
+  expect(shouldLeaveCardOnEscape(esc, { dialogOpen: false, editableTarget: false })).toBe(true)
+  expect(shouldLeaveCardOnEscape({ key: 'Enter', defaultPrevented: false }, { dialogOpen: false, editableTarget: false })).toBe(false)
+  expect(shouldLeaveCardOnEscape({ key: 'Escape', defaultPrevented: true }, { dialogOpen: false, editableTarget: false })).toBe(false)
+  expect(shouldLeaveCardOnEscape({ ...esc, isComposing: true }, { dialogOpen: false, editableTarget: false })).toBe(false)
+  expect(shouldLeaveCardOnEscape({ ...esc, metaKey: true }, { dialogOpen: false, editableTarget: false })).toBe(false)
+  expect(shouldLeaveCardOnEscape({ ...esc, ctrlKey: true }, { dialogOpen: false, editableTarget: false })).toBe(false)
+  expect(shouldLeaveCardOnEscape({ ...esc, altKey: true }, { dialogOpen: false, editableTarget: false })).toBe(false)
+  expect(shouldLeaveCardOnEscape({ ...esc, shiftKey: true }, { dialogOpen: false, editableTarget: false })).toBe(false)
+  expect(shouldLeaveCardOnEscape(esc, { dialogOpen: true, editableTarget: false })).toBe(false)
+  expect(shouldLeaveCardOnEscape(esc, { dialogOpen: false, editableTarget: true })).toBe(false)
 })
