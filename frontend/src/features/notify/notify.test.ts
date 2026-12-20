@@ -83,7 +83,9 @@ test('only someone with no contact gets the banner', () => {
 
 test('the server codes map to what the sheet says; an unknown one is a plain failure', () => {
   expect(contactFailure('otp_not_found')).toBe('otp_expired')
-  expect(contactFailure('rate_limited_user')).toBe('rate_limited')
+  expect(contactFailure('rate_limited_target')).toBe('rate_limited')
+  expect(contactFailure('rate_limited_user')).toBe('limit_reached')
+  expect(contactFailure('daily_cap_reached')).toBe('limit_reached')
   expect(contactFailure('last_contact')).toBe('last_contact')
   expect(contactFailure('boom')).toBe('failed')
   expect(contactFailure(null)).toBe('failed')

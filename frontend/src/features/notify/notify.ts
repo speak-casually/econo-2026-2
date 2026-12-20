@@ -91,7 +91,7 @@ export type ContactFailure =
   | 'otp_expired'
   | 'otp_too_many_attempts'
   | 'rate_limited'
-  | 'daily_cap_reached'
+  | 'limit_reached'
   | 'last_contact'
   | 'deadline_passed'
   | 'profile_required'
@@ -104,7 +104,8 @@ export const CONTACT_FAILURE_MESSAGE: Record<ContactFailure, string> = {
   otp_expired: '인증번호가 만료됐어요. 다시 받아 주세요',
   otp_too_many_attempts: '여러 번 틀렸어요. 인증번호를 다시 받아 주세요',
   rate_limited: '잠시 후 다시 시도해 주세요',
-  daily_cap_reached: '오늘 보낼 수 있는 인증번호를 모두 썼어요. 내일 다시 시도해 주세요',
+  // A daily cap (this account, or the service for the channel): waiting a little does not help.
+  limit_reached: '인증번호 요청 한도를 넘었어요. 관리자에게 문의해 주세요',
   last_contact: '마지막 연락처는 지울 수 없어요. 다른 연락처를 먼저 등록해 주세요',
   deadline_passed: '개봉 시각이 지나 바꿀 수 없어요',
   profile_required: '프로필을 먼저 만들어 주세요',
@@ -120,8 +121,8 @@ const FAILURE_OF = new Map<unknown, ContactFailure>([
   ['otp_not_found', 'otp_expired'],
   ['otp_too_many_attempts', 'otp_too_many_attempts'],
   ['rate_limited_target', 'rate_limited'],
-  ['rate_limited_user', 'rate_limited'],
-  ['daily_cap_reached', 'daily_cap_reached'],
+  ['rate_limited_user', 'limit_reached'],
+  ['daily_cap_reached', 'limit_reached'],
   ['last_contact', 'last_contact'],
   ['deadline_passed', 'deadline_passed'],
   ['profile_required', 'profile_required'],
