@@ -9,7 +9,9 @@
 | 12/20 | 운영 DB 정리(테스트 데이터 전부 삭제) → 첫 카드 준비 | BE |
 | 12/21부터 매일 10:00·22:00 | 신고 확인·처리 | 신고 당번 |
 | 12/24 23:59 직후 | 백업 → 추첨(실행 1명 + 확인 1명) → 결과 확인. **12/25 01:00까지** (자동 실행 없음) | BE + 1명 |
-| 12/25 12:25 | 알림 발송 결과 확인 → 실패자 재발송 → **카카오 토큰 삭제**(`send-open-notifications` `purge`) | BE |
+| 12/21~12/24 매일 | 연락처 등록 현황(문자/이메일/미등록)과 솔라피 잔액 보고 ([발송 전 점검](#발송-전-점검-문자메일)) | BE |
+| 12/24 저녁, 12/25 12:20 | 공인 IP가 솔라피 허용 대역 안인지 확인, 예상 비용·잔액·메일 한도 확인 | BE |
+| 12/25 12:25 | 알림 발송 결과 확인 → 실패자 재발송. 카카오 열(`kakao_notify`)·`kakao_tokens` 삭제는 12/25 이후 마이그레이션으로 | BE |
 | 2027-01-31 | 전체 파기 → 프로젝트 삭제 | BE |
 
 ## 준비
@@ -126,21 +128,42 @@ select * from public.run_draw(<적어 둔 시드>);   -- draws 행이 없는 그
 ```
 시드를 넣어 부르면 추첨이 안 된 그룹도 함께 그 시드로 추첨되므로, 되돌린 그룹 외에 아직 추첨 안 된 그룹이 없는지 먼저 확인한다.
 
-## 12/25 12:25 알림
+## 발송 전 점검 (문자·메일)
 
-Cron이 `{"mode":"all"}`로 자동 호출한다(토큰 `Authorization: Bearer <service_role key>`만 허용, 개봉 시각 전에는 `409 not_open_yet`).
+문자는 솔라피, 메일은 Resend(eveday.space, Tokyo)로 나간다. 함수 secret: `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`, `SOLAPI_SENDER`, `RESEND_API_KEY`, `MAIL_FROM`, `OTP_DAILY_CAP_SMS`, `OTP_DAILY_CAP_EMAIL`.
 
 ```sql
--- 발송 결과 (sent/failed/sending)
-select status, count(*) from public.notification_logs group by status;
-select user_id, error, attempts from public.notification_logs where status = 'failed';
+-- 등록 현황 (매일 보고)
+select count(*) filter (where phone_verified_at is not null) as sms,
+       count(*) filter (where email_verified_at is not null) as email,
+       count(*) filter (where phone_verified_at is null and email_verified_at is null) as unregistered
+  from public.user_settings;
+-- 12/25 예상 비용: 문자 대상 × 18원(VAT 별도). 메일 대상은 Resend 무료 하루 100통 안이어야 한다
+select channel, count(*) from public.notification_targets() group by channel;
+```
+
+- **공인 IP (12/24 저녁, 12/25 12:20)**: 서버에서 `curl -s https://api.ipify.org`. 솔라피 허용 IP가 `121.147.20.0/24`라 `121.147.20.`으로 시작해야 한다. 집 회선(KT)은 고정 IP가 아니다.
+  - 대역 밖이면 솔라피 콘솔 API Key의 허용 IP에 새 IP를 추가한다. 이미 실패한 문자는 `retry_failed`로 다시 보낸다.
+  - 네이버 클라우드 ACG(eveday-vpc-default-acg)의 **TCP 22는 `121.147.20.58/32`로만 열려 있다.** IP가 바뀌면 서버에서 VPS로 SSH가 안 되므로 새 IP로 갱신한다(서비스에는 영향 없음). UDP 51820은 `0.0.0.0/0`이라 그대로 둔다.
+  - WireGuard는 집이 VPS로 먼저 연결하고(`Endpoint = 223.130.138.91:51820`, `PersistentKeepalive = 25`) VPS는 집 주소를 고정하지 않는다. IP가 바뀌어도 25초 안에 새 주소로 다시 붙는다. 확인: VPS에서 `wg show wg0`의 `latest handshake`가 2분 안쪽.
+- **솔라피 잔액**: 콘솔 또는 `GET https://api.solapi.com/cash/v1/balance`. `balance + point`가 문자 대상 × 18보다 커야 한다. 모자라면 발송 전에 충전한다.
+- **메일**: 메일 대상이 100명을 넘으면 Resend Pro로 올린다(무료는 하루 100통·월 3,000통, 넘으면 `daily_quota_exceeded`로 failed).
+
+## 12/25 12:25 알림
+
+Cron이 `{"mode":"all"}`로 자동 호출한다(토큰 `Authorization: Bearer <service_role key>`만 허용, 개봉 시각 전에는 `409 not_open_yet`). 인증된 연락처마다 1통(문자, 메일 각각)이고 기록 단위는 `(user_id, channel)`이다.
+
+```sql
+-- 발송 결과 (채널별 sent/failed/sending)
+select channel, status, count(*) from public.notification_logs group by channel, status;
+select user_id, channel, error, attempts from public.notification_logs where status = 'failed';
 -- sending으로 남은 사람은 다시 잡히지 않는다(두 번 보내지 않으려는 선택). 받았는지 DB로는 알 수 없다.
 --   1) 실행이 중간에 죽었다(시간 제한 등): 그 순간 보내던 사람(최대 5명)이 남는다. 아직 안 보낸 사람은 잡히지 않은 채라
 --      "all"을 다시 부르면 보내진다.
 --   2) 보낸 뒤 결과 기록이 실패했다: 이미 받았을 가능성이 높다. 함수 로그에 기록 실패 에러가 남는다.
 -- 함수 로그(대시보드 Edge Functions > send-open-notifications > Logs)에서 실행이 더 돌고 있지 않은 것을 확인한 뒤,
 -- 다시 보내기로 했으면 failed로 돌리고 retry_failed를 부른다. 이미 받은 사람은 두 통을 받는다.
-select user_id, attempts, updated_at from public.notification_logs where status = 'sending';
+select user_id, channel, attempts, updated_at from public.notification_logs where status = 'sending';
 update public.notification_logs set status = 'failed', error = 'stuck_sending'
  where status = 'sending' and updated_at < now() - interval '10 minutes';
 ```
@@ -155,15 +178,9 @@ curl -sS -X POST "$SUPABASE_URL/functions/v1/send-open-notifications" \
 curl -sS -X POST "$SUPABASE_URL/functions/v1/send-open-notifications" \
   -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H 'Content-Type: application/json' \
   -d '{"mode":"all"}'
-
-# 발송과 재발송이 끝난 뒤: 카카오 토큰 삭제 (kakao_tokens 전부, notification_logs는 남는다). 응답 {"deleted":n}
-curl -sS -X POST "$SUPABASE_URL/functions/v1/send-open-notifications" \
-  -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H 'Content-Type: application/json' \
-  -d '{"mode":"purge"}'
 ```
-```sql
-select count(*) from public.kakao_tokens;   -- purge 뒤 0
-```
+- `failed`는 공급자 API가 오류를 돌려준 것만이다. 접수 뒤 미도달(문자)·반송(메일)은 `sent`로 남는다. 문자 도달 결과는 솔라피 콘솔에서 `provider_message_id`로 본다.
+- `purge` 모드는 없어졌다. `kakao_tokens`와 `kakao_notify`는 12/25 이후 마이그레이션으로 지운다.
 
 ## 계정 삭제 요청 (정책 §7, 수동 처리)
 
