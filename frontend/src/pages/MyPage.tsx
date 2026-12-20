@@ -156,7 +156,7 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
             <p className="muted small" style={{ margin: '0 0 6px' }}>
               {contact.canChange
                 ? `${openAt}에 ${[contact.phone && '문자', contact.email && '메일'].filter(Boolean).join('·')}로 알려드려요`
-                : `${[contact.phone && '문자', contact.email && '메일'].filter(Boolean).join('·')}로 알려드렸어요`}
+                : 'Merry Christmas'}
             </p>
             {(['sms', 'email'] as const).map((ch) => {
               const value = ch === 'sms' ? contact.phone : contact.email
