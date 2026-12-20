@@ -4,7 +4,7 @@ import { chromeFor } from './chrome'
 test('a fixed path wins over a parameter in the same place', () => {
   expect(chromeFor('/cards/new')).toMatchObject({ title: '카드 꾸미기', tab: null })
   expect(chromeFor('/cards/abc')).toMatchObject({ title: '카드 보기', tab: 'cards' })
-  expect(chromeFor('/groups/new')).toMatchObject({ title: '그룹 만들기', back: '/me' })
+  expect(chromeFor('/groups/new')).toMatchObject({ title: '그룹 만들기', back: '/' })
   expect(chromeFor('/groups/g1')).toMatchObject({ title: '그룹', tab: 'groups' })
 })
 
@@ -32,4 +32,9 @@ test('an unknown address gets the bare 404 chrome', () => {
 test('only the admin dashboard is wide', () => {
   expect(chromeFor('/admin').wide).toBe(true)
   expect(chromeFor('/me').wide).toBeUndefined()
+})
+
+test('group create goes back to the screen it was opened from, and only it does', () => {
+  expect(chromeFor('/groups/new').backToPrevious).toBe(true)
+  for (const path of ['/groups/g1/members/u2', '/groups/g1/gifts/new', '/cards/c9/edit', '/credits']) expect(chromeFor(path).backToPrevious).toBeUndefined()
 })

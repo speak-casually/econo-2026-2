@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Outlet, useLocation } from 'react-router'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { defs, forest } from '../design/art'
 import { Art, Icon, Snow } from '../design/Svg'
 import { Toaster } from '../design/ui'
@@ -13,7 +13,8 @@ const PAGE_FOREST = forest({ seed: 5, W: 1600, G: 360 })
 // The shell of every screen: the evening scene behind, then the app bar, the screen and the tab bar in the phone
 // frame. What the bars show for a route comes from chrome.ts.
 export function Layout() {
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
+  const navigate = useNavigate()
   const [notFound, setNotFound] = useState(false)
   const chrome: Chrome = notFound ? CHROME['*'] : chromeFor(pathname)
   const [title, setTitle] = useState<string | null>(null)
@@ -45,7 +46,17 @@ export function Layout() {
         <div className={chrome.wide ? 'shell wide' : 'shell'} id="shell">
           <header className="appbar">
             {chrome.back && (
-              <Link className="iconbtn" to={chrome.back} aria-label="뒤로">
+              <Link
+                className="iconbtn"
+                to={chrome.back}
+                aria-label="뒤로"
+                onClick={(e) => {
+                  // key is 'default' only on the first screen of this visit: there is nothing in the app to go back to.
+                  if (!chrome.backToPrevious || key === 'default') return
+                  e.preventDefault()
+                  navigate(-1)
+                }}
+              >
                 <Icon name="back" />
               </Link>
             )}
