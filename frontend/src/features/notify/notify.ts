@@ -45,10 +45,10 @@ export function validateEmail(raw: string): 'invalid' | null {
 
 export const EMAIL_INVALID_MESSAGE = '이메일 주소를 확인해 주세요'
 
-// A Korean mobile number as BE-01 stores it, digits only; null when it is not one.
+// A 11-digit Korean mobile number as BE-01 stores it, digits only; null when it is not one.
 export function validatePhone(raw: string): string | null {
   const digits = raw.replace(/\D/g, '')
-  return /^01[016789]\d{7,8}$/.test(digits) ? digits : null
+  return /^01[016789]\d{8}$/.test(digits) ? digits : null
 }
 
 export function normalizeContactTarget(channel: ContactChannel, raw: string): string | null {

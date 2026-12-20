@@ -32,9 +32,12 @@ test('a verified phone, a verified email, or both count as registered', () => {
   expect(isRegistered({ phone: '01012345678', email: 'a@b.co' })).toBe(true)
 })
 
-test('a phone keeps its digits when it is a Korean mobile number', () => {
+test('a phone keeps its digits only when it is an 11-digit Korean mobile number', () => {
   expect(validatePhone('010-1234-5678')).toBe('01012345678')
-  expect(validatePhone(' 011 123 4567 ')).toBe('0111234567')
+  expect(validatePhone(' 011 1234 5678 ')).toBe('01112345678')
+  expect(validatePhone('010-123-4567')).toBeNull()
+  expect(validatePhone('011-123-4567')).toBeNull()
+  expect(validatePhone('010-1234-56789')).toBeNull()
   expect(validatePhone('02-123-4567')).toBeNull()
   expect(validatePhone('0101234')).toBeNull()
   expect(validatePhone('')).toBeNull()

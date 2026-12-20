@@ -36,6 +36,7 @@ const buttonTag = (html: string, label: string): string => {
 test('normalizeContactTarget strips phone hyphens and rejects invalid numbers', () => {
   expect(normalizeContactTarget('sms', '010-1234-5678')).toBe('01012345678')
   expect(normalizeContactTarget('sms', '010 9876 5432')).toBe('01098765432')
+  expect(normalizeContactTarget('sms', '010-123-4567')).toBeNull()
   expect(normalizeContactTarget('sms', '02-1234-5678')).toBeNull()
   expect(normalizeContactTarget('sms', '010-123')).toBeNull()
 })
@@ -57,6 +58,10 @@ test('ContactSetupView renders step badge, channel toggle, and gates send on val
 
   const validNoConsent = renderView({ target: '010-1234-5678', agreed: false })
   expect(buttonTag(validNoConsent, '인증번호 받기')).toContain('disabled=""')
+
+  const tenDigitsWithConsent = renderView({ target: '010-123-4567', agreed: true })
+  expect(buttonTag(tenDigitsWithConsent, '인증번호 받기')).toContain('disabled=""')
+  expect(tenDigitsWithConsent).toContain('휴대폰 번호를 확인해 주세요')
 
   const invalidWithConsent = renderView({ target: '02-123-4567', agreed: true })
   expect(buttonTag(invalidWithConsent, '인증번호 받기')).toContain('disabled=""')
