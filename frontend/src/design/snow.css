@@ -319,6 +319,9 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .vmap { display: grid; grid-template-columns: 100%; align-items: safe center; justify-items: safe center; }
 /* No transition: the reduced-motion rule gives everything a 1ms one, and the view is placed by the size at once. */
 .vmap svg { display: block; width: calc(var(--map-w) * var(--zoom)); height: auto; transition: none; }
+/* The village comes a moment after its box. */
+.vmap > svg { animation: vmapin .25s ease-out; }
+@keyframes vmapin { from { opacity: 0; } }
 /* Zoomed out this far a name is a smudge. Mine stays, to say where I am. */
 .vmap.tiny .vtag:not(.me) { display: none; }
 .vzoom { position: absolute; top: 12px; right: 12px; display: grid; gap: 6px; }

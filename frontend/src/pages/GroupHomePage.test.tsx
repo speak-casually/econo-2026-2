@@ -1,10 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { NotifySheetContext } from '../features/notify/notify'
 import { giftHex } from '../features/gift/gift'
 import type { Phase } from '../lib/time'
 import { GroupHomeView, HouseView, type GroupHome } from './GroupHomePage'
+
+// The map is drawn right after the rest of the screen, and a static render stops before that: draw it at once.
+vi.mock('../lib/usePainted', () => ({ usePainted: () => true }))
 
 const me = { userId: 'me', nickname: '루돌프', avatarPath: null }
 const friend = { userId: 'f', nickname: '산타', avatarPath: null }

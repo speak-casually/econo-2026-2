@@ -20,6 +20,8 @@ export const CHROME = {
   '/cards/new': { title: '카드 꾸미기', back: '/', tab: null },
   '/cards/:id': { title: '카드 보기', back: '/', tab: 'cards' },
   '/cards/:id/edit': { title: '카드 수정', back: '/cards/:id', tab: null },
+  // Finds which group to open, and is replaced by it.
+  '/groups': { title: '그룹', tab: 'groups' },
   // Opened from a group home (the + button or the 내 그룹 sheet) or from the 그룹 tab with no group yet.
   '/groups/new': { title: '그룹 만들기', back: '/', backToPrevious: true, tab: 'groups' },
   '/g/:code': { title: '초대장', tab: null },
