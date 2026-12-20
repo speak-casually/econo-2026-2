@@ -1,60 +1,49 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
-import { fetchCardsPage, fetchRandomCards, RANDOM_BATCH, type CardsPage, type TreeCard } from '../features/tree/api'
+import {
+  CARDS_FRESH_MS,
+  fetchCardsPage,
+  fetchMyLikes,
+  fetchRandomCards,
+  RANDOM_BATCH,
+  type TreeCard,
+} from '../features/tree/api'
+import { mergeBatch } from '../features/tree/card'
 import { CardTile } from '../features/tree/CardTile'
-import { supabase } from '../lib/supabase'
+import { useScreenData } from '../lib/screenData'
 
 type CardSort = 'random' | 'likes' | 'latest'
 
 const PAGE_SIZE = 20
+// PostgREST answers with at most this many rows (max_rows in backend/supabase/config.jsonc).
+const MAX_ROWS = 1000
 
-// pageSize null: one random batch with no further pages; it is shuffled anew each time the list loads.
-const SORTS: Record<CardSort, { label: string; load: (after: string | null) => Promise<CardsPage>; pageSize: number | null }> = {
-  random: { label: '무작위', load: async () => ({ cards: await fetchRandomCards(RANDOM_BATCH), after: null }), pageSize: null },
-  likes: { label: '좋아요순', load: (after) => fetchCardsPage('likes', after, PAGE_SIZE), pageSize: PAGE_SIZE },
-  latest: { label: '최신순', load: (after) => fetchCardsPage('latest', after, PAGE_SIZE), pageSize: PAGE_SIZE },
-}
+const SORTS: Record<CardSort, string> = { random: '무작위', likes: '좋아요순', latest: '최신순' }
 
 const isSort = (value: string | null): value is CardSort => value !== null && Object.hasOwn(SORTS, value)
 
-type More = 'idle' | 'loading' | 'error' | 'done'
+// after: where the next page starts, null when there is none.
+type ListData = { cards: TreeCard[]; after: string | null }
 
-type ListLoad =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'ready'; cards: TreeCard[]; after: string | null; more: More }
-
-const moreAfter = (fetched: TreeCard[], pageSize: number | null): More =>
-  pageSize !== null && fetched.length === pageSize ? 'idle' : 'done'
-
-// The cards I liked show a filled heart. RLS lets a liker read their own likes.
-async function fetchMyLikedCardIds(userId: string): Promise<Set<string>> {
-  const { data, error } = await supabase.from('card_likes').select('card_id').eq('user_id', userId)
-  if (error) throw error
-  return new Set(data.map((l) => l.card_id))
+async function loadPage(sort: 'likes' | 'latest', from: string | null, size: number): Promise<ListData> {
+  const { cards, after } = await fetchCardsPage(sort, from, size)
+  return { cards, after: cards.length === size ? after : null }
 }
 
-const NONE_LIKED: Set<string> = new Set()
+// A list already scrolled down comes back as long as it was, in one request.
+const loadList = async (sort: CardSort, shown: ListData | null): Promise<ListData> =>
+  sort === 'random'
+    ? { cards: mergeBatch(shown?.cards ?? [], await fetchRandomCards(RANDOM_BATCH)), after: null }
+    : loadPage(sort, null, Math.min(MAX_ROWS, Math.max(PAGE_SIZE, shown?.cards.length ?? 0)))
 
 export function CardListPage() {
   const [params, setParams] = useSearchParams()
   const param = params.get('sort')
   const sort: CardSort = isSort(param) ? param : 'random'
   const userId = useAuth().session?.user.id
-  const [likes, setLikes] = useState<{ userId: string; ids: Set<string> } | null>(null)
-
-  useEffect(() => {
-    if (!userId) return
-    let stale = false
-    fetchMyLikedCardIds(userId).then(
-      (ids) => !stale && setLikes({ userId, ids }),
-      (e) => console.error('my likes load failed', e),
-    )
-    return () => {
-      stale = true
-    }
-  }, [userId])
+  const { state: likes } = useScreenData(userId ? `likes:${userId}` : null, async () => (userId ? fetchMyLikes(userId) : null), null, CARDS_FRESH_MS)
+  const liked = likes.status === 'ready' && likes.data && likes.data.userId === userId ? likes.data.cardIds : []
 
   return (
     <div className="pad stack deskwide cardlist">
@@ -76,89 +65,59 @@ export function CardListPage() {
               )
             }
           >
-            {SORTS[s].label}
+            {SORTS[s]}
           </button>
         ))}
       </div>
-      <CardList key={sort} sort={sort} userId={userId} liked={likes && likes.userId === userId ? likes.ids : NONE_LIKED} />
+      <CardList key={sort} sort={sort} userId={userId} liked={new Set(liked)} />
     </div>
   )
 }
 
-// Keyed by sort, so a tab switch starts from a fresh loading state.
+// Keyed by sort, so a tab switch starts from loading, or from what that tab kept.
 function CardList({ sort, userId, liked }: { sort: CardSort; userId: string | undefined; liked: Set<string> }) {
-  const { load, pageSize } = SORTS[sort]
-  const [list, setList] = useState<ListLoad>({ status: 'loading' })
-  const [attempt, setAttempt] = useState(0)
+  const { state, retry, refreshing, update } = useScreenData<ListData>(`cards:${sort}`, (shown) => loadList(sort, shown), null, CARDS_FRESH_MS)
+  const list = state.status === 'ready' ? state.data : null
+  const [more, setMore] = useState<'idle' | 'loading' | 'error'>('idle')
   const sentinel = useRef<HTMLDivElement>(null)
+  const addPage = useEffectEvent(update)
 
   useEffect(() => {
+    if (more !== 'loading' || sort === 'random' || !list?.after) return
     let stale = false
-    load(null).then(
-      ({ cards, after }) => !stale && setList({ status: 'ready', cards, after, more: moreAfter(cards, pageSize) }),
-      (e) => {
-        console.error('card list load failed', e)
-        if (!stale) setList({ status: 'error' })
-      },
-    )
-    return () => {
-      stale = true
-    }
-  }, [load, pageSize, attempt])
-
-  const nextAfter = list.status === 'ready' && list.more === 'loading' ? list.after : null
-
-  useEffect(() => {
-    if (nextAfter === null) return
-    let stale = false
-    load(nextAfter).then(
-      ({ cards: fetched, after }) => {
+    loadPage(sort, list.after, PAGE_SIZE).then(
+      (page) => {
         if (stale) return
-        setList((l) => {
-          if (l.status !== 'ready') return l
-          // A card liked past the cursor can come back on a later page; React keys must stay unique.
-          const seen = new Set(l.cards.map((c) => c.id))
-          const cards = [...l.cards, ...fetched.filter((c) => !seen.has(c.id))]
-          return { status: 'ready', cards, after, more: moreAfter(fetched, pageSize) }
-        })
+        // A card liked past the cursor can come back on a later page; React keys must stay unique.
+        const seen = new Set(list.cards.map((c) => c.id))
+        addPage({ cards: [...list.cards, ...page.cards.filter((c) => !seen.has(c.id))], after: page.after })
+        setMore('idle')
       },
       (e) => {
         console.error('card page load failed', e)
-        if (!stale) setList((l) => (l.status === 'ready' ? { ...l, more: 'error' } : l))
+        if (!stale) setMore('error')
       },
     )
     return () => {
       stale = true
     }
-  }, [load, pageSize, nextAfter])
+  }, [sort, more, list])
 
-  const idle = list.status === 'ready' && list.more === 'idle'
+  const idle = !!list?.after && more === 'idle' && !refreshing
 
   useEffect(() => {
     const el = sentinel.current
     if (!idle || !el) return
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) setList((l) => (l.status === 'ready' && l.more === 'idle' ? { ...l, more: 'loading' } : l))
-      },
-      { rootMargin: '200px' },
-    )
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && setMore('loading'), { rootMargin: '200px' })
     observer.observe(el)
     return () => observer.disconnect()
   }, [idle])
 
-  function reload() {
-    setList({ status: 'loading' })
-    setAttempt((n) => n + 1)
-  }
-
-  const deckIds = list.status === 'ready' ? list.cards.map((c) => c.id) : []
-
-  const loadMore = () => setList((l) => (l.status === 'ready' ? { ...l, more: 'loading' } : l))
+  const deckIds = list ? list.cards.map((c) => c.id) : []
 
   return (
     <>
-      {list.status === 'loading' && (
+      {state.status === 'loading' && (
         <div className="cardgrid" role="status" aria-label="카드를 불러오는 중이에요">
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="mini">
@@ -168,28 +127,28 @@ function CardList({ sort, userId, liked }: { sort: CardSort; userId: string | un
           ))}
         </div>
       )}
-      {list.status === 'error' && (
+      {state.status === 'error' && (
         <div className="stack justify-items-center py-16">
           <p className="m-0">카드를 불러오지 못했어요</p>
-          <button type="button" onClick={reload} className="btn sm">
+          <button type="button" onClick={retry} className="btn sm">
             다시 시도
           </button>
         </div>
       )}
-      {list.status === 'ready' && list.cards.length === 0 && <p className="muted py-16 text-center">아직 걸린 카드가 없어요</p>}
-      {list.status === 'ready' && list.cards.length > 0 && (
+      {list?.cards.length === 0 && <p className="muted py-16 text-center">아직 걸린 카드가 없어요</p>}
+      {!!list?.cards.length && (
         <>
           <div className="cardgrid">
             {list.cards.map((card, i) => (
               <CardTile key={card.id} card={card} deck={{ ids: deckIds, index: i }} mine={card.userId === userId} liked={liked.has(card.id)} />
             ))}
           </div>
-          {list.more === 'idle' && <div ref={sentinel} />}
-          {list.more === 'loading' && <p className="muted small m-0 text-center">더 불러오는 중이에요</p>}
-          {list.more === 'error' && (
+          {idle && <div ref={sentinel} />}
+          {list.after && more === 'loading' && <p className="muted small m-0 text-center">더 불러오는 중이에요</p>}
+          {list.after && more === 'error' && (
             <div className="stack justify-items-center">
               <p className="small m-0">더 불러오지 못했어요</p>
-              <button type="button" onClick={loadMore} className="btn sm">
+              <button type="button" onClick={() => setMore('loading')} className="btn sm">
                 다시 시도
               </button>
             </div>

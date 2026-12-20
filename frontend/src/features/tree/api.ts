@@ -1,5 +1,6 @@
 import type { Tables } from '../../lib/database.types'
 import { errorCode, isUniqueViolation, raisedMessage } from '../../lib/errors'
+import { correctScreens, isFresh, keepFor, keptScreens, type Kept } from '../../lib/screenData'
 import { supabase } from '../../lib/supabase'
 import { CardGoneError, keysetAfter, type StoredTemplate } from './card'
 import { parseStickers, type CardSticker } from './stickers'
@@ -39,6 +40,53 @@ const toTreeCard = (row: CardRow): TreeCard => ({
 
 // FE-13's random list and FE-06's deck draw this many; the tree shows TREE_CARD_LIMIT, sized to its art.
 export const RANDOM_BATCH = 50
+
+// The tree and the card lists are not loaded again within this time.
+export const CARDS_FRESH_MS = 60_000
+
+// Screens that show cards keep them under `cards:…`, as { cards }.
+type KeptCards = { cards: TreeCard[] }
+
+// A card some screen already showed, so opening it need not wait. The newest copy wins.
+export function keptCard(id: string): { card: TreeCard; fresh: boolean } | null {
+  const copies = [...keptScreens()]
+    .filter(([key]) => key.startsWith('cards:'))
+    .flatMap(([, entry]) => {
+      const card = (entry.data as KeptCards).cards.find((c) => c.id === id)
+      return card ? [{ card, entry }] : []
+    })
+    .sort((a, b) => b.entry.at - a.entry.at)
+  return copies.length > 0 ? { card: copies[0].card, fresh: isFresh(copies[0].entry, CARDS_FRESH_MS) } : null
+}
+
+// The cards I liked, kept under `likes:…`.
+export type KeptLikes = { userId: string; cardIds: string[] }
+
+// My like shows on the kept screens from the tap on, rather than lose every kept card. Returns what to call with the
+// result: a like that changed nothing is taken back, and what loaded meanwhile, which may count it or not, is loaded
+// again on the next visit.
+function keepLike(cardId: string, liked: boolean): (changed: boolean) => void {
+  const tappedAt = Date.now()
+  const setLike = (key: string, entry: Kept, on: boolean): Kept | undefined => {
+    if (key.startsWith('me:')) return undefined
+    if (key.startsWith('likes:')) {
+      const likes = entry.data as KeptLikes
+      const others = likes.cardIds.filter((id) => id !== cardId)
+      return { ...entry, data: { ...likes, cardIds: on ? [...others, cardId] : others } }
+    }
+    if (!key.startsWith('cards:')) return entry
+    const kept = entry.data as KeptCards
+    const cards = kept.cards.map((c) => (c.id === cardId ? { ...c, likeCount: c.likeCount + (on ? 1 : -1) } : c))
+    return { ...entry, data: { ...kept, cards } }
+  }
+  correctScreens((key, entry) => setLike(key, entry, liked))
+  return (changed) =>
+    correctScreens((key, entry) => {
+      if (!/^(cards|likes):/.test(key)) return entry
+      if (entry.at >= tappedAt) return { ...entry, at: 0 }
+      return changed ? entry : setLike(key, entry, !liked)
+    })
+}
 
 export async function fetchRandomCards(limit: number): Promise<TreeCard[]> {
   const { data, error } = await supabase.rpc('random_tree_cards', { p_limit: limit }).select(CARD_SELECT)
@@ -89,6 +137,17 @@ export async function fetchMyCard(userId: string): Promise<string | null> {
   const { data, error } = await supabase.from('tree_cards').select('id').eq('user_id', userId).maybeSingle()
   if (error) throw error
   return data?.id ?? null
+}
+
+// For the home, where an answer up to a minute old will do; the editors ask anew.
+export const keptMyCard = (userId: string): Promise<string | null> =>
+  keepFor(`mycard:${userId}`, CARDS_FRESH_MS, () => fetchMyCard(userId))
+
+// The cards I liked show a filled heart. RLS lets a liker read their own likes.
+export async function fetchMyLikes(userId: string): Promise<KeptLikes> {
+  const { data, error } = await supabase.from('card_likes').select('card_id').eq('user_id', userId)
+  if (error) throw error
+  return { userId, cardIds: data.map((l) => l.card_id) }
 }
 
 const cardImages = () => supabase.storage.from('card-images')
@@ -166,7 +225,9 @@ export async function fetchMyLike(cardId: string, userId: string): Promise<boole
 
 // false: already liked (e.g. in another tab), which is the state we wanted but adds nothing to the count.
 export async function likeCard(cardId: string): Promise<boolean> {
+  const settle = keepLike(cardId, true)
   const { error } = await supabase.from('card_likes').insert({ card_id: cardId })
+  settle(!error)
   if (isUniqueViolation(error)) return false
   if (error) throw error
   return true
@@ -174,12 +235,14 @@ export async function likeCard(cardId: string): Promise<boolean> {
 
 // false: there was no like to remove.
 export async function unlikeCard(cardId: string, userId: string): Promise<boolean> {
+  const settle = keepLike(cardId, false)
   const { data, error } = await supabase
     .from('card_likes')
     .delete()
     .eq('card_id', cardId)
     .eq('user_id', userId)
     .select('card_id')
+  settle(!!data?.length)
   if (error) throw error
   return data.length > 0
 }

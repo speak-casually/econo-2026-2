@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { CardGoneError, cardTemplate, CARD_TEMPLATES, deckFrom, draftFrom, isDeck, keysetAfter, saveFailure, stepDeck, validateLetter } from './card'
+import { CardGoneError, cardTemplate, CARD_TEMPLATES, deckFrom, draftFrom, isDeck, keysetAfter, mergeBatch, saveFailure, stepDeck, validateLetter } from './card'
 
 test.each([
   ['', 'empty'],
@@ -69,4 +69,11 @@ test('keysetAfter', () => {
   expect(keysetAfter('created_at', '2026-12-01T00:00:00.123456+00:00', 'abc')).toBe(
     'created_at.lt."2026-12-01T00:00:00.123456+00:00",and(created_at.eq."2026-12-01T00:00:00.123456+00:00",id.gt.abc)',
   )
+})
+
+test('mergeBatch keeps cards where they are, updates them, and puts new ones in the places of those gone', () => {
+  const card = (id: string, likeCount = 0) => ({ id, likeCount })
+  expect(mergeBatch([], [card('b'), card('a')]).map((c) => c.id)).toEqual(['b', 'a'])
+  expect(mergeBatch([card('a'), card('b'), card('c')], [card('d'), card('c', 5), card('a'), card('e')])).toEqual([card('a'), card('d'), card('c', 5), card('e')])
+  expect(mergeBatch([card('a'), card('b')], [card('b')])).toEqual([card('b')])
 })
