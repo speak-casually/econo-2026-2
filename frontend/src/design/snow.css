@@ -176,6 +176,8 @@ a.listrow, button.listrow { width: 100%; background: none; border-left: 0; borde
   transform: translateY(100%); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
 .sheet.on { transform: none; }
 .sheet .grab { width: 40px; height: 4px; border-radius: 4px; background: var(--line-strong); margin: 0 auto 12px; }
+.sheetclose { position: sticky; top: 12px; z-index: 1; height: 0; margin: -14px -6px 14px; }
+.sheetclose .iconbtn { width: 44px; height: 44px; margin-left: auto; background: var(--card-2); }
 .sheet h2, .modal h2 { margin: 0 0 12px; font-size: 24px; line-height: 1.2; }
 .modal { position: absolute; z-index: 21; left: 20px; right: 20px; top: 50%; padding: 20px; border-radius: 22px; background: var(--card);
   border: 1px solid var(--line-strong); box-shadow: var(--shadow-pop); transform: translateY(-46%); opacity: 0; transition: transform .22s ease-out, opacity .2s; }
@@ -317,10 +319,12 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .vmap::-webkit-scrollbar { display: none; }
 .vmap.dragging { cursor: grabbing; }
 .vmap { display: grid; grid-template-columns: 100%; align-items: safe center; justify-items: safe center; }
-/* No transition: the reduced-motion rule gives everything a 1ms one, and the view is placed by the size at once. */
-.vmap svg { display: block; width: calc(var(--map-w) * var(--zoom)); height: auto; transition: none; }
+/* The land, the houses on it and, on top, what is tapped: one place, one size. No transition: the reduced-motion rule gives everything
+   a 1ms one, and the view is placed by the size at once. */
+.vmap > * { display: block; grid-area: 1 / 1; max-width: none; width: calc(var(--map-w) * var(--zoom)); height: auto; transition: none; }
+.vpic > * { display: block; width: 100%; height: 100%; }
 /* The village comes a moment after its box. */
-.vmap > svg { animation: vmapin .25s ease-out; }
+.vpic > * { animation: vmapin .25s ease-out; }
 @keyframes vmapin { from { opacity: 0; } }
 /* Zoomed out this far a name is a smudge. Mine stays, to say where I am. */
 .vmap.tiny .vtag:not(.me) { display: none; }
@@ -330,7 +334,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .vzoom .iconbtn:disabled { opacity: .45; }
 .vmap a, .vmap .vlot, .vmap .vtag { cursor: pointer; -webkit-user-drag: none; }
 .vmap a:focus-visible, .vmap .vlot:focus-visible { outline: 2px solid var(--accent); }
-.vhouse:hover > svg, .vhouse:focus-visible > svg { filter: brightness(1.15); }
+@media (hover: hover) { .vhouse:hover rect { fill: rgb(255 255 255 / .14); } }
 .vlot:hover rect { fill: rgb(242 196 109 / .16); stroke: var(--accent); }
 .vtag rect { fill: rgb(11 18 32 / .82); stroke: rgb(255 255 255 / .14); }
 .vtag text { font-family: var(--pen); font-size: 18px; fill: var(--ink); }
@@ -658,9 +662,9 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .grouphome .villagecol { grid-area: 1 / 2 / 5 / 3; }
   .grouphome .vmapbox, .grouphome .vsolo { margin: 0; border: 1px solid var(--line-strong); border-radius: 28px; overflow: hidden; }
   .grouphome .vmap { height: calc(100vh - 236px); }
-  .grouphome .vmap svg { width: calc(max(100%, var(--map-w)) * var(--zoom)); }
+  .grouphome .vmap > * { width: calc(max(100%, var(--map-w)) * var(--zoom)); }
   /* From the third ring on, seen from a little further away: all 30 houses fit a 1440x900 window. */
-  .grouphome .vmap.far svg { width: calc(max(100%, var(--map-w) * .84) * var(--zoom)); }
+  .grouphome .vmap.far > * { width: calc(max(100%, var(--map-w) * .84) * var(--zoom)); }
   /* In the corner, off the lowest houses. */
   .grouphome .vhint { left: auto; right: 14px; bottom: 14px; transform: none; }
   .grouphome .vsolo { align-content: center; min-height: calc(100vh - 160px); }

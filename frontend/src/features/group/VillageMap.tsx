@@ -1,7 +1,17 @@
-import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { useNavigate } from 'react-router'
+import land1 from '../../assets/village-1.webp'
+import land2 from '../../assets/village-2.webp'
+import land3 from '../../assets/village-3.webp'
+import land4 from '../../assets/village-4.webp'
+import land5 from '../../assets/village-5.webp'
+import land6 from '../../assets/village-6.webp'
+import { paint, Painted } from '../../design/Painted'
 import { Art } from '../../design/Svg'
 import { FOREST, villageMap, type Villager } from './village'
+
+// By ring count, made by scripts/tree-images.mjs from villageLand.
+const LAND = [land1, land2, land3, land4, land5, land6]
 
 const ZOOM_STEP = 1.3
 const ZOOM_MAX = 1.7
@@ -10,7 +20,22 @@ const ZOOM_MAX = 1.7
 export function VillageMap({ name, villagers, onInvite }: { name: string; villagers: Villager[]; onInvite: (() => void) | null }) {
   const navigate = useNavigate()
   const lot = onInvite !== null
-  const map = useMemo(() => villageMap(villagers, lot), [villagers, lot])
+  const latest = useMemo(() => villageMap(villagers, lot), [villagers, lot])
+  // A reload's village waits until its picture and land are ready, so names never stand at the houses of the one before.
+  const [map, setMap] = useState(latest)
+  useEffect(() => {
+    if (latest === map) return
+    let gone = false
+    const land = new Image()
+    land.src = LAND[latest.rings - 1]
+    // Shown even if one fails: Painted has its own way out.
+    Promise.allSettled([paint(latest.picture, latest.W, latest.H), land.decode()]).then(() => {
+      if (!gone) setMap(latest)
+    })
+    return () => {
+      gone = true
+    }
+  }, [latest, map])
   const box = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; l: number; t: number; moved: boolean } | null>(null)
   // Outlives the drag: the click that ends a drag comes after pointerup.
@@ -25,7 +50,7 @@ export function VillageMap({ name, villagers, onInvite }: { name: string; villag
   // Screen pixels per unit of the map: a desktop stretches a small village to fill the box and steps back from a big one.
   function view() {
     const el = box.current!
-    const svg = el.querySelector('svg')!
+    const svg = el.querySelector<SVGSVGElement>(':scope > svg')!
     const k = svg.clientWidth / svg.viewBox.baseVal.width || 1
     return { el, svg, k, look: (x: number, y: number) => el.scrollTo(x * k - el.clientWidth / 2, y * k - el.clientHeight / 2) }
   }
@@ -125,6 +150,8 @@ export function VillageMap({ name, villagers, onInvite }: { name: string; villag
         onClick={tap}
         onKeyDown={key}
       >
+        <img src={LAND[map.rings - 1]} width={map.W} height={map.H} alt="" draggable={false} />
+        <Painted className="vpic" svg={map.picture} w={map.W} h={map.H} />
         <Art html={map.svg} />
       </div>
       <span className="chip vstage">{map.stage === 2 ? '2단계 · 큰 숲속 마을' : '1단계 · 아늑한 숲속 마을'}</span>

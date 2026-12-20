@@ -432,10 +432,22 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   )
 }
 
+// Stays in the corner while a long list scrolls.
+function SheetClose() {
+  return (
+    <form method="dialog" className="sheetclose">
+      <button type="submit" aria-label="닫기" className="iconbtn">
+        <Icon name="close" />
+      </button>
+    </form>
+  )
+}
+
 // My groups, moved here from the my page: each with its member count, and the way to make another.
 function GroupSheet({ current, groups, openAt, onClose }: { current: string; groups: MyGroup[]; openAt: Date; onClose(): void }) {
   return (
     <Sheet aria-label="내 그룹" onClose={onClose}>
+      <SheetClose />
       <h2 className="hand">내 그룹</h2>
       <p className="muted small" style={{ margin: '-4px 0 6px' }}>
         이동할 그룹을 선택하거나 새 그룹을 만들어 보세요
@@ -465,6 +477,7 @@ function MemberSheet({ group, me, sentTo, onClose }: { group: Group; me: string;
   const found = matchNickname(group.members, query, (m) => m.nickname)
   return (
     <Sheet aria-label="멤버 목록" onClose={onClose}>
+      <SheetClose />
       <h2 className="hand">멤버 목록</h2>
       <div className="legend" style={{ margin: '-4px 0 6px' }}>
         <span>
