@@ -30,6 +30,7 @@ const TARGETS = [
   { file: 'tree-mobile.webp', w: 390, h: 560, dpr: 2, quality: 80, bg: MOBILE_BG, svg: `${trees}${glow}${main}${star}${drift}${gifts}` },
   { file: 'tree-desktop.webp', w: 390, h: 560, dpr: 1.5, quality: 80, bg: null, svg: `${glow}${main}${star}${gifts}` },
   { file: 'page-forest.webp', w: 1600, h: 420, dpr: 1, quality: 80, bg: null, svg: forest({ seed: 5, W: 1600, G: 360 }) },
+  { file: 'hero-forest.webp', w: 390, h: 380, dpr: 2, quality: 80, bg: null, svg: forest({ seed: 88, W: 390, G: 350, rows: [['far', 10, 110], ['mid', 7, 140], ['near', 3, 170]] }) },
 ]
 
 // The group home's land, one image per ring count up to a full group of 100. Through vite, as village.ts imports without

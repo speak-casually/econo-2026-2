@@ -197,7 +197,12 @@ dialog.sheet { inset: auto 0 var(--shell-gap) 0; width: min(100%, var(--shell-w)
   border-radius: 26px 26px var(--shell-r) var(--shell-r); }
 dialog.modal { inset: 50% 0 auto 0; width: min(calc(100% - 40px), calc(var(--shell-w) - 40px)); border: 1px solid var(--line-strong); }
 dialog.sheet:not([open]), dialog.modal:not([open]) { display: none; }
+/* A kept sheet slides back down, staying in the top layer (overlay) until it is gone. It takes no taps on the way. */
+dialog.sheet.kept { transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .28s, visibility .28s, overlay .28s allow-discrete; }
 dialog.sheet.kept:not([open]) { display: block; visibility: hidden; transform: translateY(100%); }
+dialog.sheet.kept:not([open]), dialog.sheet.kept:not([open])::backdrop { pointer-events: none; }
+dialog.sheet.kept::backdrop { transition: opacity .28s ease-out, overlay .28s allow-discrete, display .28s allow-discrete; }
+dialog.sheet.kept:not([open])::backdrop { opacity: 0; }
 dialog.sheet[open] { transform: none; }
 dialog.modal[open] { transform: translateY(-50%); opacity: 1; }
 @starting-style {
@@ -607,7 +612,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .desksplit { grid-template-columns: minmax(0, 1fr) 420px; align-items: center; gap: 64px; width: min(1120px, 100%); }
   /* The band's own little forest would repeat the one behind the page. These undo inline sizes set for a phone. */
   :is(.deskstand, .desksplit) .treehero { height: auto !important; overflow: visible; background: none; }
-  :is(.deskstand, .desksplit) .treehero > :is(svg, canvas) { display: none; }
+  :is(.deskstand, .desksplit) .treehero > :is(svg, img, canvas) { display: none; }
   :is(.deskstand, .desksplit) .herotext { position: static !important; }
   .desksplit .herotext { text-align: left !important; }
   .desksplit .herotext .hand { font-size: min(136px, 9.4vw) !important; }
