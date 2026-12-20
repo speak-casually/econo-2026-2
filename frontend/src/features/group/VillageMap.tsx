@@ -138,7 +138,7 @@ export function VillageMap({ name, villagers, onInvite }: { name: string; villag
       <div
         ref={box}
         className={`vmap${map.rings > 2 ? ' far' : ''}${zoom < 0.6 ? ' tiny' : ''}`}
-        style={{ '--map-w': `${map.W}px`, '--zoom': zoom } as CSSProperties}
+        style={{ '--map-w': `${map.W}px`, '--map-r': map.H / map.W, '--zoom': zoom } as CSSProperties}
         tabIndex={0}
         role="region"
         aria-label={`${name} 숲속 마을 지도, 끌거나 스크롤해서 둘러보기`}
