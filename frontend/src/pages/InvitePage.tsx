@@ -254,6 +254,7 @@ function InviteCard({
             <br />
             초대받았어요
           </h2>
+          <p style={{ margin: 0, fontSize: 14, textWrap: 'balance' }}>편지·사진·노래를 담은 선물 상자를 친구끼리 주고받는 그룹이에요</p>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 8, margin: '14px 0' }}>
             <div>
               <div className="small" style={{ color: '#6b6256' }}>

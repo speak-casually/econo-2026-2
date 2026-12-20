@@ -5,6 +5,7 @@ import { Icon, Snow } from '../design/Svg'
 import { toast } from '../design/toast'
 import { Modal } from '../design/ui'
 import { HomeContactBanner } from '../features/notify/ContactBanner'
+import { IntroButton } from '../features/intro'
 import { closeNudge, fetchNudgeState, isNudgeClosed, nudgeBanner, type NudgeBanner } from '../features/nudge/nudge'
 import { CARDS_FRESH_MS, countVisibleCards, fetchRandomCards, keptMyCard, type TreeCard } from '../features/tree/api'
 import { mergeBatch } from '../features/tree/card'
@@ -50,7 +51,7 @@ export function HomePage() {
         <div className="hud">
           <div className="pen dday tnum">
             {config && formatKst(config.openAt)}
-            <small>크리스마스에 마음을 나눠보세요</small>
+            <small>트리에 편지를 걸고, 친구와 선물을 나눠요</small>
           </div>
           {count !== null && <Chip count={count} />}
         </div>
@@ -95,6 +96,7 @@ export function HomePage() {
         )}
         {me && config && <HomeContactBanner me={me} beforeOpen={phaseAt(config, loadedAt) !== 'opened'} />}
         <Nudge />
+        <IntroButton />
         <div className="row">
           <Link to="/cards" className="btn w-full">
             <Icon name="cards" /> 전체 보기

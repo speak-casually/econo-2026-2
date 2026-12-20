@@ -243,9 +243,17 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .spark.sm { width: 1.74%; }
 @keyframes twinkle { 0%,100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.1); } }
 .treehero .dday { font-size: 24px; }
+/* Two short lines beside the count chip, which would wrap next to one long one. */
+.treehero .dday small { max-width: 130px; }
 .homepanel { margin-top: -6px; }
 .nametip { display: none; }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
+.introlink { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-block: -8px; padding: 0 8px; border: 0; background: none; color: var(--accent); font-size: 13px; cursor: pointer; }
+.introlink svg { width: 16px; height: 16px; flex: none; }
+.intro { display: grid; gap: 14px; margin: 0 0 18px; padding: 0; list-style: none; }
+.intro li { display: flex; gap: 12px; }
+.intro svg { width: 20px; height: 20px; flex: none; margin-top: 2px; color: var(--accent); }
+.intro p { margin: 2px 0 0; color: var(--ink-2); font-size: 14px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 
 /* ---------- cards ---------- */
@@ -628,7 +636,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
      moves nothing above it. */
   .treehero .hud { left: var(--panel-x); right: auto; top: auto; bottom: 50%; width: 320px; flex-direction: column; gap: 20px; padding-bottom: 8px; }
   .treehero .hud .dday { font-size: 72px; white-space: nowrap; }
-  .treehero .hud .dday small { font-size: 16px; margin-top: 10px; }
+  .treehero .hud .dday small { font-size: 16px; margin-top: 10px; max-width: none; }
   .treehero .hud .chip { font-size: 14px; min-height: 32px; padding-inline: 14px; text-align: left; }
   main.view > .homepanel { position: absolute; z-index: 3; left: var(--panel-x); top: 50%; width: 320px; margin: 0; padding: 8px 0 0; }
 

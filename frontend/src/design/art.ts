@@ -475,6 +475,7 @@ export const icon = {
   heartFill: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z" fill="#ec6a62"/></svg>`,
   flag: I('<path d="M5 21V4h11l-2 4 2 4H5"/>'),
   share: I('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.6M8.2 13.2l7.6 4.6"/>'),
+  gift: I('<rect x="4" y="11" width="16" height="10" rx="1"/><path d="M3 7h18v4H3zM12 7v14M12 7c-5 0-5-5-2-4 1.5.5 2 4 2 4s.5-3.5 2-4c3-1 3 4-2 4z"/>'),
   info: I('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
   lock: I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   bell: I('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'),
