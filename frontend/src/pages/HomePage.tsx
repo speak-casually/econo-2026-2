@@ -14,11 +14,12 @@ import { dDayLabel, fetchAppConfig, formatKst, isBeforeOpen, msUntilNextKstDay, 
 // count is null when only the count query failed; the tree still shows without the chip.
 type TreeLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; cards: TreeCard[]; count: number | null }
 
-const SPARKLE_LEGEND = [
-  { range: '0~4', style: { background: '#5c6a80' } },
-  { range: '5~19', style: { background: '#c9a75f' } },
-  { range: '20~49', style: { background: '#f2c46d', boxShadow: '0 0 6px #f2c46d' } },
-  { range: '50+', style: { background: '#fff0c0', boxShadow: '0 0 10px 2px #f2c46d' } },
+// The four brightness steps of a card, dimmest first; the sentence beside them says what lights them.
+const SPARKLE_STEPS = [
+  { background: '#5c6a80' },
+  { background: '#c9a75f' },
+  { background: '#f2c46d', boxShadow: '0 0 6px #f2c46d' },
+  { background: '#fff0c0', boxShadow: '0 0 10px 2px #f2c46d' },
 ]
 
 export function HomePage() {
@@ -93,14 +94,13 @@ export function HomePage() {
       </section>
       <div className="pad stack homepanel">
         {!!cards?.length && (
-          <div className="legend" aria-label="좋아요 반짝임 단계">
-            <span>반짝임</span>
-            {SPARKLE_LEGEND.map(({ range, style }) => (
-              <span key={range}>
-                <i style={style} />
-                {range}
-              </span>
-            ))}
+          <div className="legend">
+            <span>좋아요가 많을수록 카드가 빛나요</span>
+            <span aria-hidden="true">
+              {SPARKLE_STEPS.map((style, i) => (
+                <i key={i} style={style} />
+              ))}
+            </span>
           </div>
         )}
         {preOpen && (
