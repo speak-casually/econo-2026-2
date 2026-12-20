@@ -120,7 +120,7 @@ export function OpenView({ data, onUnlock }: { data: OpenData; onUnlock?(): void
     const id = setTimeout(onUnlock, Math.random() * 2000)
     return () => clearTimeout(id)
   }, [unlocked, onUnlock])
-  useAppBarTitle(left.done ? 'Merry Christmas' : null)
+  useAppBarTitle(left.done ? 'Eveday' : null)
   const { group } = data
   if (!left.done) return <Locked left={left} data={data} />
   if (data.boxes.length === 0) return <NothingReceived data={data} />
