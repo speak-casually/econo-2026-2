@@ -1,11 +1,11 @@
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
 import { forest, gift } from '../design/art'
 import { Art, Icon, Snow } from '../design/Svg'
 import { toast } from '../design/toast'
-import { Modal } from '../design/ui'
+import { Modal, Sheet } from '../design/ui'
 import { fetchReceivedGifts, fetchReply, giftFaceUrl, lookupYoutube, openGift, reportGift, sendReply, signGiftPhotos, type ReceivedGift } from '../features/gift/api'
 import type { GiftMusic } from '../features/gift/gift'
 import { GiftBoxArt } from '../features/gift/GiftBoxArt'
@@ -293,10 +293,12 @@ function ReceivedBoxes({ initial, openAt }: { initial: ReceivedGift[]; openAt: D
     if (start.open) void load(start.id)
   })
   useEffect(() => loadFirst(), [])
+  const wide = useWide()
+  const music = opening.status === 'opened' ? opening.gift : null
 
   return (
     <>
-      <div className="deskcol">
+      <div className="deskcol openside">
         <div className="giftrow flex-wrap" ref={row}>
           {boxes.map((b, i) => {
             const { shown, rest } = boxButtonName(b.kind, senders[b.id], i + 1, !!b.openedAt)
@@ -343,21 +345,51 @@ function ReceivedBoxes({ initial, openAt }: { initial: ReceivedGift[]; openAt: D
             <span>{openFailureMessage(opening.failure, openAt)}</span>
           </div>
         )}
+        {/* A wide screen keeps the record beside the letter, in view while the letter scrolls. */}
+        {wide && music?.youtubeId && <GiftMusic key={music.boxId} videoId={music.youtubeId} />}
       </div>
       {opening.status === 'opened' && (
         <div className="deskcol giftcontents">
-          <GiftContents key={opening.gift.boxId} gift={opening.gift} />
+          <GiftContents key={opening.gift.boxId} gift={opening.gift} musicHere={!wide} />
         </div>
       )}
     </>
   )
 }
 
-function GiftContents({ gift }: { gift: OpenedGift }) {
+// The desk layout's breakpoint in snow.css: the two columns side by side.
+const WIDE = '(min-width: 1024px) and (min-height: 600px)'
+
+function useWide() {
+  return useSyncExternalStore(
+    (change) => {
+      const query = matchMedia(WIDE)
+      query.addEventListener('change', change)
+      return () => query.removeEventListener('change', change)
+    },
+    () => matchMedia(WIDE).matches,
+    () => false,
+  )
+}
+
+function GiftMusic({ videoId }: { videoId: string }) {
+  const [song, setSong] = useState<GiftMusic['meta']>(null)
+  useEffect(() => {
+    let stale = false
+    // The title is not stored with the box, so it is looked up again; the player works without it.
+    void lookupYoutube(`https://youtu.be/${videoId}`).then((r) => !stale && 'music' in r && setSong(r.music.meta))
+    return () => {
+      stale = true
+    }
+  }, [videoId])
+  return <YoutubePlayer videoId={videoId} title={song?.title ?? null} author={song?.author} />
+}
+
+// The letter comes first. On a phone the record follows the photos; on a wide screen it sits in the left column.
+function GiftContents({ gift, musicHere }: { gift: OpenedGift; musicHere: boolean }) {
   const me = useAuth().profile
   // null while signing; a photo the bucket would not sign keeps its placeholder.
   const [photos, setPhotos] = useState<ReadonlyMap<string, string> | null>(null)
-  const [song, setSong] = useState<GiftMusic['meta']>(null)
   const [zoomed, setZoomed] = useState<number | null>(null)
 
   useEffect(() => {
@@ -369,9 +401,6 @@ function GiftContents({ gift }: { gift: OpenedGift }) {
         if (!stale) setPhotos(new Map())
       },
     )
-    // The title is not stored with the box, so it is looked up again; the player works without it.
-    if (gift.youtubeId)
-      void lookupYoutube(`https://youtu.be/${gift.youtubeId}`).then((r) => !stale && 'music' in r && setSong(r.music.meta))
     return () => {
       stale = true
     }
@@ -386,40 +415,43 @@ function GiftContents({ gift }: { gift: OpenedGift }) {
           {openTitle(gift.kind, gift.sender.nickname)}
         </h2>
       </div>
-      {gift.letter && (
-        <div className="paper">
-          <div className="to">To. {me?.nickname}</div>
-          <p className="lines">{gift.letter}</p>
-          <div className="from">from. {gift.sender.nickname}</div>
-        </div>
-      )}
-      {gift.photoPaths.length > 0 && (
-        <div className="grid grid-cols-2" style={{ gap: 8 }}>
-          {gift.photoPaths.map((path, i) => {
-            const url = photos?.get(path)
-            return url ? (
-              <button
-                key={path}
-                type="button"
-                className="photo border-0 bg-cover bg-center"
-                aria-label={`사진 ${i + 1} 크게 보기`}
-                style={{ backgroundImage: `url("${url}")`, cursor: 'zoom-in' }}
-                onClick={() => setZoomed(shown.indexOf(url))}
-              >
-                <span className="zoomhint">
-                  <Icon name="photo" />
-                </span>
-              </button>
-            ) : (
-              <div key={path} className="photo muted bg-white/5">
-                사진
-              </div>
-            )
-          })}
-        </div>
-      )}
-      {gift.youtubeId && <YoutubePlayer videoId={gift.youtubeId} title={song?.title ?? null} author={song?.author} />}
-      <Reply boxId={gift.boxId} />
+      {/* One box for all the reply bar may float over: a sticky child of a grid is held inside its own cell. */}
+      <div className="giftflow">
+        {gift.letter && (
+          <div className="paper">
+            <div className="to">To. {me?.nickname}</div>
+            <p className="lines">{gift.letter}</p>
+            <div className="from">from. {gift.sender.nickname}</div>
+          </div>
+        )}
+        {gift.photoPaths.length > 0 && (
+          <div className="giftphotos grid grid-cols-2" style={{ gap: 8 }}>
+            {gift.photoPaths.map((path, i) => {
+              const url = photos?.get(path)
+              return url ? (
+                <button
+                  key={path}
+                  type="button"
+                  className="photo border-0 bg-cover bg-center"
+                  aria-label={`사진 ${i + 1} 크게 보기`}
+                  style={{ backgroundImage: `url("${url}")`, cursor: 'zoom-in' }}
+                  onClick={() => setZoomed(shown.indexOf(url))}
+                >
+                  <span className="zoomhint">
+                    <Icon name="photo" />
+                  </span>
+                </button>
+              ) : (
+                <div key={path} className="photo muted bg-white/5">
+                  사진
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {musicHere && gift.youtubeId && <GiftMusic videoId={gift.youtubeId} />}
+        <Reply boxId={gift.boxId} to={gift.sender.nickname} />
+      </div>
       <ReportGift boxId={gift.boxId} />
       {zoomed !== null && shown[zoomed] && <PhotoZoom urls={shown} index={zoomed} onIndex={setZoomed} onClose={() => setZoomed(null)} />}
     </>
@@ -469,9 +501,12 @@ type ReplyState =
   | { status: 'sent'; message: string }
 
 // One thank-you line per box (BE-11, P2). It cannot be changed once sent, so the form goes away.
-function Reply({ boxId }: { boxId: string }) {
+// Writing is a bar that stays at the bottom of the screen while the letter scrolls, and the form opens in a sheet,
+// so a long letter need not be read to its end to say thanks.
+function Reply({ boxId, to }: { boxId: string; to: string }) {
   const [state, setState] = useState<ReplyState>({ status: 'loading' })
   const [draft, setDraft] = useState('')
+  const [writing, setWriting] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -536,25 +571,43 @@ function Reply({ boxId }: { boxId: string }) {
   }
 
   return (
-    <form onSubmit={send} className="stack">
-      <label className="field">
-        <span>
-          고마워요 한 줄 ({REPLY_MAX}자)
-          <span className={`count tnum ${problem === 'too_long' ? 'over' : ''}`}>
-            {countChars(draft.trim())} / {REPLY_MAX}
-          </span>
-        </span>
-        <input className="input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="고마운 마음을 전해요" />
-      </label>
-      {state.error && (
-        <p role="alert" className="small" style={{ color: 'var(--holly)', margin: 0 }}>
-          {state.error}
-        </p>
+    <>
+      <div className="replybar">
+        <div className="grow">
+          {to}님에게 고마워요 남기기
+          <small>한 줄이면 충분해요 · {REPLY_MAX}자</small>
+        </div>
+        <button type="button" className="btn primary sm" onClick={() => setWriting(true)}>
+          쓰기
+        </button>
+      </div>
+      {writing && (
+        <Sheet aria-labelledby="reply-title" onClose={() => setWriting(false)}>
+          <h2 className="hand" id="reply-title">
+            {to}님에게 고마워요
+          </h2>
+          <form onSubmit={send} className="stack">
+            <label className="field">
+              <span>
+                고마워요 한 줄 ({REPLY_MAX}자)
+                <span className={`count tnum ${problem === 'too_long' ? 'over' : ''}`}>
+                  {countChars(draft.trim())} / {REPLY_MAX}
+                </span>
+              </span>
+              <input className="input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="고마운 마음을 전해요" />
+            </label>
+            {state.error && (
+              <p role="alert" className="small" style={{ color: 'var(--holly)', margin: 0 }}>
+                {state.error}
+              </p>
+            )}
+            <button type="submit" className="btn primary block" disabled={!!problem || state.sending}>
+              보내기
+            </button>
+          </form>
+        </Sheet>
       )}
-      <button type="submit" className="btn primary block" disabled={!!problem || state.sending}>
-        보내기
-      </button>
-    </form>
+    </>
   )
 }
 

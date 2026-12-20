@@ -449,6 +449,13 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .tt-player { position: relative; z-index: 1; width: 220px; height: 220px; border-radius: 10px; background: linear-gradient(135deg, #7a2e46, #233d5a); display: grid; place-items: center; color: #fff; box-shadow: 0 8px 20px rgb(0 0 0 / .45); }
 .tt-yt { position: absolute; left: 10px; top: 8px; font-size: 11px; letter-spacing: .04em; opacity: .75; }
 @media (prefers-reduced-motion: reduce) { .tt-record.on { animation: none; } .tt-arm { transition: none; } }
+/* opened gift (FE-11): the letter first, photos laid out by count, a thank-you bar that stays in view */
+.giftflow { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.giftphotos > :first-child:nth-last-child(odd) { grid-column: span 2; aspect-ratio: 16/9; }
+.replybar { position: sticky; bottom: 12px; z-index: 6; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 18px; font-size: 14px; line-height: 1.35;
+  background: rgb(16 26 46 / .94); backdrop-filter: blur(10px); border: 1px solid var(--line-strong); box-shadow: 0 14px 30px -8px rgb(0 0 0 / .8); }
+.replybar small { display: block; color: var(--muted); font-size: 12px; }
+.replybar .btn { flex: none; }
 /* gift drop after saving (FE-10, 1.5 s) */
 .giftdrop { position: absolute; inset: 0; z-index: 60; background: rgb(8 13 24 / .86); display: grid; place-items: center; cursor: pointer; }
 .giftdrop .gd-tree { position: absolute; bottom: 24%; width: 170px; }
@@ -567,6 +574,8 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   main.view > .deskwide { flex: none; display: grid; align-items: start; align-content: start; gap: 16px 48px; width: min(1120px, 100%); margin: 0 auto; padding: 0; }
   .deskwide .deskcol { display: grid; gap: 14px; min-width: 0; }
   .deskcol:has(> .panel:last-child) + .deskcol > .panel:first-child { margin-top: 0; }
+  /* The boxes and the record stay beside a long letter; a tall column scrolls on its own. */
+  .deskwide .openside { position: sticky; top: 0; align-self: start; max-height: calc(100dvh - 140px); overflow-y: auto; padding-top: 4px; scrollbar-width: thin; }
 
   /* title over the scene, card under or beside it */
   .deskstand, .desksplit { flex: none; display: grid; gap: 28px; width: min(560px, 100%); margin: auto; }
