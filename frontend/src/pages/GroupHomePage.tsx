@@ -322,9 +322,6 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
                   </span>
                 </div>
                 <VillageMap name={group.name} villagers={villagers} onInvite={canInvite ? () => setSheet('invite') : null} />
-                <p {...CENTER_NOTE} style={{ ...CENTER_NOTE.style, marginTop: -4 }}>
-                  집 앞 상자는 겉모습만 보여요
-                </p>
               </>
             )}
 
