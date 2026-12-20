@@ -27,7 +27,7 @@ const renderTree = (cards: TreeCard[] | null, onEmpty: (() => void) | null = nul
 test('renders responsive desktop and mobile tree artwork without inline svg filters', () => {
   const html = renderTree(null)
   expect(html).toMatch(/<picture[^>]*class="treeart"/)
-  expect(html).toMatch(/<source media="\(min-width: 1024px\) and \(min-height: 600px\)"/)
+  expect(html).toMatch(/<source media="\(min-width: 960px\) and \(min-height: 600px\)"/)
   expect(html).toMatch(/<img[^>]*width="390"[^>]*height="560"/)
   expect(html).not.toContain('filter="url(#crayon')
 })

@@ -6,7 +6,7 @@ import { avatarUrl, type TreeCard } from './api'
 import { cardTemplate } from './card'
 import { hangCards, sparkleLevel, TREE_SLOTS, TREE_VIEW, type TreeSlot } from './tree'
 
-const DESKTOP_MEDIA = '(min-width: 1024px) and (min-height: 600px)'
+const DESKTOP_MEDIA = '(min-width: 960px) and (min-height: 600px)'
 const TONES = ['#2E6F5E', '#7A2E46', '#233D5A', '#C88D32', '#5a4a7a', '#8c3b4a']
 const HALO = [
   null,

@@ -358,7 +358,7 @@ function ReceivedBoxes({ initial, openAt }: { initial: ReceivedGift[]; openAt: D
 }
 
 // The desk layout's breakpoint in snow.css: the two columns side by side.
-const WIDE = '(min-width: 1024px) and (min-height: 600px)'
+const WIDE = '(min-width: 960px) and (min-height: 600px)'
 
 function useWide() {
   return useSyncExternalStore(
