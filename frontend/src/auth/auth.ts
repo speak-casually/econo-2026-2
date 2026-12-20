@@ -133,7 +133,7 @@ export const contactSetupPath = (returnTo: string | null): string => setupPath('
 export const profileSetupPath = (returnTo: string | null): string => setupPath('/profile/setup', returnTo)
 
 export const postLoginPath = (profile: Profile | null, returnTo: string | null): string =>
-  profile ? safeReturnTo(returnTo) : contactSetupPath(returnTo)
+  profile ? safeReturnTo(returnTo) : profileSetupPath(returnTo)
 
 // Supabase reports a failed or cancelled OAuth login as ?error= or #error= on the callback URL.
 export const authErrorFrom = ({ search, hash }: { search: string; hash: string }): boolean =>

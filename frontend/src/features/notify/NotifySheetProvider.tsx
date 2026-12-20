@@ -1,11 +1,13 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
 import { useAuth } from '../../auth/auth'
 import { ContactSheet } from './ContactSheet'
 import { NotifySheetContext, type NotifySheetRequest } from './notify'
 
 // Mounted in the layout, above the routes, so a sheet opened just before a navigate stays up on the next screen.
 export function NotifySheetProvider({ children }: { children: ReactNode }) {
-  const { session } = useAuth()
+  const { session, profile } = useAuth()
+  const { pathname } = useLocation()
   const signedIn = !!session
   const [sheet, setSheet] = useState<NotifySheetRequest | null>(null)
   const [closes, setCloses] = useState(0)
@@ -23,6 +25,18 @@ export function NotifySheetProvider({ children }: { children: ReactNode }) {
     [signedIn],
   )
   const value = useMemo(() => ({ open, closes }), [open, closes])
+
+  // FE-18: someone with a profile and no contact (they left sign-up at /contact/setup) gets the locked sheet over any
+  // screen. The sheet itself
+  // closes at once for someone registered or after open time. Once per user per visit, so a skipped load-error
+  // sheet does not come back.
+  const asked = useRef<string | null>(null)
+  const userId = profile?.id
+  useEffect(() => {
+    if (!userId || asked.current === userId || /^\/(auth|profile|contact)/.test(pathname)) return
+    asked.current = userId
+    void open()
+  }, [userId, pathname, open])
 
   return (
     <NotifySheetContext value={value}>

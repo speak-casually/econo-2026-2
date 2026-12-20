@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
-import { StopView } from '../app/pages'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { profileSetupPath, useAuth } from '../auth/auth'
 import { Icon } from '../design/Svg'
 import {
@@ -15,8 +14,6 @@ import {
   type ContactChannel,
   type ContactFailure,
 } from '../features/notify/notify'
-import { useCountdown } from '../lib/countdown'
-import { NOT_OPEN_MESSAGE } from '../lib/errors'
 import { safeReturnTo } from '../lib/returnTo'
 import { fetchAppConfig, formatKst, phaseAt, type AppConfig } from '../lib/time'
 
@@ -35,8 +32,6 @@ export type ContactStep =
       code: string
       busy: 'idle' | 'resending' | 'verifying'
     }
-
-const OPEN_UNKNOWN = new Date(0)
 
 function formatRemaining(ms: number): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000))
@@ -94,7 +89,7 @@ export function ContactSetupView({
     <div className="pad stack">
       <div style={{ textAlign: 'center', marginTop: 4 }}>
         <span className="chip gold tnum" style={{ marginBottom: 8 }}>
-          1 / 2 단계
+          2 / 2 단계
         </span>
         <h2 className="hand" style={{ fontSize: 26, margin: 0 }}>
           알림 받을 곳 등록
@@ -204,7 +199,7 @@ export function ContactSetupView({
             </button>
           </div>
           <button type="submit" className="btn primary block" disabled={!canVerify}>
-            {step.busy === 'verifying' ? '확인 중…' : '인증하고 프로필 설정으로'}
+            {step.busy === 'verifying' ? '확인 중…' : '인증하고 시작하기'}
           </button>
         </form>
       )}
@@ -223,7 +218,6 @@ export function ContactSetupPage() {
   const { session, profile } = useAuth()
   const navigate = useNavigate()
   const returnTo = safeReturnTo(useSearchParams()[0].get('returnTo'))
-  const nextProfilePath = profileSetupPath(returnTo)
 
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -236,10 +230,10 @@ export function ContactSetupPage() {
   const codeInputRef = useRef<HTMLInputElement>(null)
 
   const userId = session?.user.id
-  const isAdmin = session?.user.app_metadata.role === 'admin'
+  const hasProfile = !!profile
 
   useEffect(() => {
-    if (!userId || profile) return
+    if (!userId || !hasProfile) return
     let stale = false
     Promise.all([
       fetchNotifySettings(userId),
@@ -262,7 +256,7 @@ export function ContactSetupPage() {
     return () => {
       stale = true
     }
-  }, [userId, profile, attempt])
+  }, [userId, hasProfile, attempt])
 
   const inCodeStep = step.kind === 'code'
   useEffect(() => {
@@ -276,21 +270,19 @@ export function ContactSetupPage() {
     if (codeFocusKey) codeInputRef.current?.focus()
   }, [codeFocusKey])
 
-  const serviceOpenAt = load.status === 'ready' && load.config ? load.config.serviceOpenAt : OPEN_UNKNOWN
-  const serviceOpened = useCountdown(serviceOpenAt).done
-
   if (!session) return null
-  if (profile) return <Navigate to={returnTo} replace />
+  // The server sends no code to someone without a profile (profile_required).
+  if (!profile) return <Navigate to={profileSetupPath(returnTo)} replace />
   if (load.status === 'loading') return null
 
-  const goToProfile = () => navigate(nextProfilePath, { replace: true, state: { contactVerified: true } })
+  const finish = () => navigate(returnTo, { replace: true })
 
   if (load.status === 'error')
     return (
       <div className="pad stack">
         <div style={{ textAlign: 'center', marginTop: 4 }}>
           <span className="chip gold tnum" style={{ marginBottom: 8 }}>
-            1 / 2 단계
+            2 / 2 단계
           </span>
           <h2 className="hand" style={{ fontSize: 26, margin: 0 }}>
             알림 받을 곳 등록
@@ -313,16 +305,7 @@ export function ContactSetupPage() {
       </div>
     )
 
-  if (!isAdmin && !serviceOpened)
-    return (
-      <StopView title={NOT_OPEN_MESSAGE} text="12/21 00:00부터 프로필을 만들고 카드를 걸 수 있어요" icon="cal">
-        <Link to="/" className="btn primary">
-          홈으로
-        </Link>
-      </StopView>
-    )
-
-  if (load.skip) return <Navigate to={nextProfilePath} replace />
+  if (load.skip) return <Navigate to={returnTo} replace />
 
   function handleChannelChange(next: ContactChannel) {
     if (next === channel) return
@@ -359,7 +342,7 @@ export function ContactSetupPage() {
     } catch (e) {
       const failure: ContactFailure = typeof e === 'string' && e in CONTACT_FAILURE_MESSAGE ? (e as ContactFailure) : 'failed'
       if (failure === 'deadline_passed') {
-        goToProfile()
+        finish()
         return
       }
       setNote(CONTACT_FAILURE_MESSAGE[failure])
@@ -381,7 +364,7 @@ export function ContactSetupPage() {
     })
 
     if (!failure || failure === 'deadline_passed') {
-      goToProfile()
+      finish()
       return
     }
 

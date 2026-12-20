@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { StopView } from '../app/pages'
 import { contactSetupPath, useAuth } from '../auth/auth'
-import { fetchNotifySettings, isRegistered } from '../features/notify/notify'
 import {
   AVATAR_MAX_EDGE,
   completeProfile,
@@ -21,7 +20,7 @@ import { useCountdown } from '../lib/countdown'
 import { resizeImage } from '../lib/image'
 import { safeReturnTo } from '../lib/returnTo'
 import { NOT_OPEN_MESSAGE } from '../lib/errors'
-import { fetchAppConfig, phaseAt } from '../lib/time'
+import { fetchAppConfig } from '../lib/time'
 
 // path is set once uploaded, so a retry after a failed save does not upload the same photo twice.
 type Photo = { blob: Blob; url: string; path: string | null }
@@ -39,10 +38,8 @@ type Submit =
 
 export function ProfileSetupPage() {
   const { session, profile, refreshProfile } = useAuth()
-  const location = useLocation()
   const navigate = useNavigate()
   const returnTo = safeReturnTo(useSearchParams()[0].get('returnTo'))
-  const contactVerified = Boolean((location.state as { contactVerified?: boolean } | null)?.contactVerified)
 
   const [nickname, setNickname] = useState('')
   const [photo, setPhoto] = useState<Photo | null>(null)
@@ -57,42 +54,29 @@ export function ProfileSetupPage() {
   useEffect(() => (photoUrl ? () => URL.revokeObjectURL(photoUrl) : undefined), [photoUrl])
 
   const isAdmin = session?.user.app_metadata.role === 'admin'
-  const userId = session?.user.id
-  const [gate, setGate] = useState<{ openAt: Date; needsContact: boolean } | undefined>()
+  // complete_profile and the avatar upload refuse everyone but admins until service_open_at (BE-01).
+  // undefined until the open time is known. If it cannot be read the form shows; the server refuses a save before the open.
+  const [openAt, setOpenAt] = useState<Date | undefined>()
   useEffect(() => {
-    if (!userId || profile) return
     let stale = false
-    Promise.all([
-      fetchAppConfig().catch((e: unknown) => {
+    fetchAppConfig().then(
+      (config) => !stale && setOpenAt(config.serviceOpenAt),
+      (e: unknown) => {
         console.error('app config load failed', e)
-        return null
-      }),
-      contactVerified
-        ? Promise.resolve(true)
-        : fetchNotifySettings(userId).then(
-            (settings) => settings !== null && isRegistered(settings),
-            (e: unknown) => {
-              console.error('notify settings load failed', e)
-              return false
-            },
-          ),
-    ]).then(([config, registered]) => {
-      if (stale) return
-      const beforeBoxOpen = !config || phaseAt(config, new Date()) !== 'opened'
-      setGate({
-        openAt: config?.serviceOpenAt ?? OPEN_UNKNOWN,
-        needsContact: beforeBoxOpen && !registered,
-      })
-    })
+        if (!stale) setOpenAt(OPEN_UNKNOWN)
+      },
+    )
     return () => {
       stale = true
     }
-  }, [userId, profile, contactVerified])
-  const opened = useCountdown(gate?.openAt ?? OPEN_UNKNOWN).done
+  }, [])
+  // Ticks while closed, so a page left open past the open time shows the form without a reload.
+  const opened = useCountdown(openAt ?? OPEN_UNKNOWN).done
 
+  // RequireAuth guarantees a session. A finished profile goes on to the contact, which passes a registered user along.
   if (!session) return null
-  if (profile) return <Navigate to={returnTo} replace />
-  if (!gate) return null
+  if (profile) return <Navigate to={contactSetupPath(returnTo)} replace />
+  if (!openAt) return null
   if (!isAdmin && !opened)
     return (
       <StopView title={NOT_OPEN_MESSAGE} text="12/21 00:00부터 프로필을 만들고 카드를 걸 수 있어요" icon="cal">
@@ -101,8 +85,7 @@ export function ProfileSetupPage() {
         </Link>
       </StopView>
     )
-  if (gate.needsContact) return <Navigate to={contactSetupPath(returnTo)} replace />
-  const currentUserId = session.user.id
+  const userId = session.user.id
   const kakaoNotify = session.user.app_metadata.provider === 'kakao'
 
   const problem = validateNickname(nickname)
@@ -136,7 +119,7 @@ export function ProfileSetupPage() {
     let avatarPath: string | null = null
     if (photo) {
       try {
-        avatarPath = photo.path ?? (await uploadAvatar(currentUserId, photo.blob))
+        avatarPath = photo.path ?? (await uploadAvatar(userId, photo.blob))
         const path = avatarPath
         setPhoto((p) => p && { ...p, path })
       } catch (err) {
@@ -148,7 +131,7 @@ export function ProfileSetupPage() {
     try {
       await completeProfile(nickname, avatarPath, kakaoNotify)
       await refreshProfile()
-      navigate(returnTo, { replace: true })
+      navigate(contactSetupPath(returnTo), { replace: true })
     } catch (err) {
       console.error('complete_profile failed', err)
       const reason = profileSaveFailure(err)
@@ -171,7 +154,7 @@ export function ProfileSetupPage() {
     <div className="pad stack">
       <div style={{ textAlign: 'center', marginTop: 4 }}>
         <span className="chip gold tnum" style={{ marginBottom: 8 }}>
-          2 / 2 단계
+          1 / 2 단계
         </span>
         <h2 className="hand" style={{ fontSize: 26, margin: 0 }}>
           프로필 설정
@@ -251,7 +234,7 @@ export function ProfileSetupPage() {
       )}
 
       <button type="button" className="btn primary block" onClick={start} disabled={!ready}>
-        {submit.status === 'saving' ? '저장 중…' : '시작하기'}
+        {submit.status === 'saving' ? '저장 중…' : '다음'}
       </button>
     </div>
   )

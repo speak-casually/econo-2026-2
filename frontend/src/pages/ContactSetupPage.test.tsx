@@ -48,7 +48,7 @@ test('normalizeContactTarget trims and lowercases valid emails and rejects inval
 
 test('ContactSetupView renders step badge, channel toggle, and gates send on valid target and consent', () => {
   const emptyHtml = renderView()
-  expect(emptyHtml).toContain('1 / 2 단계')
+  expect(emptyHtml).toContain('2 / 2 단계')
   expect(emptyHtml).toContain('전화번호 (문자)')
   expect(emptyHtml).toContain('이메일')
   expect(buttonTag(emptyHtml, '전화번호 (문자)')).toContain('aria-pressed="true"')
@@ -78,14 +78,14 @@ test('ContactSetupView hides top submit in code step and gates verification on 6
   expect(shortCode).toContain('010-****-5678(으)로 보낸 6자리를 입력해 주세요')
   expect(shortCode).toContain('남은 시간 2:05')
   expect(buttonTag(shortCode, '다시 받기')).not.toContain('disabled=""')
-  expect(buttonTag(shortCode, '인증하고 프로필 설정으로')).toContain('disabled=""')
+  expect(buttonTag(shortCode, '인증하고 시작하기')).toContain('disabled=""')
 
   const readyCode = renderView({
     target: '010-1234-5678',
     agreed: true,
     step: { kind: 'code', channel: 'sms', target: '01012345678', expiresAt: future, code: '123456', busy: 'idle' },
   })
-  expect(buttonTag(readyCode, '인증하고 프로필 설정으로')).not.toContain('disabled=""')
+  expect(buttonTag(readyCode, '인증하고 시작하기')).not.toContain('disabled=""')
 
   const expiredCode = renderView({
     target: '010-1234-5678',
@@ -100,7 +100,7 @@ test('ContactSetupView hides top submit in code step and gates verification on 6
     },
   })
   expect(expiredCode).toContain('인증번호가 만료됐어요')
-  expect(buttonTag(expiredCode, '인증하고 프로필 설정으로')).toContain('disabled=""')
+  expect(buttonTag(expiredCode, '인증하고 시작하기')).toContain('disabled=""')
 })
 
 test('ContactSetupView renders alert notice and never offers a skip or later bypass', () => {
