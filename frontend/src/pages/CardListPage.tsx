@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
-import { countVisibleCards, fetchCardsPage, fetchRandomCards, RANDOM_BATCH, type CardsPage, type TreeCard } from '../features/tree/api'
+import { fetchCardsPage, fetchRandomCards, RANDOM_BATCH, type CardsPage, type TreeCard } from '../features/tree/api'
 import { CardTile } from '../features/tree/CardTile'
 import { supabase } from '../lib/supabase'
 
@@ -41,20 +41,8 @@ export function CardListPage() {
   const [params, setParams] = useSearchParams()
   const param = params.get('sort')
   const sort: CardSort = isSort(param) ? param : 'random'
-  const [count, setCount] = useState<number | null>(null)
   const userId = useAuth().session?.user.id
   const [likes, setLikes] = useState<{ userId: string; ids: Set<string> } | null>(null)
-
-  useEffect(() => {
-    let stale = false
-    countVisibleCards().then(
-      (n) => !stale && setCount(n),
-      (e) => console.error('card count failed', e),
-    )
-    return () => {
-      stale = true
-    }
-  }, [])
 
   useEffect(() => {
     if (!userId) return
@@ -92,13 +80,13 @@ export function CardListPage() {
           </button>
         ))}
       </div>
-      <CardList key={sort} sort={sort} count={count} userId={userId} liked={likes && likes.userId === userId ? likes.ids : NONE_LIKED} />
+      <CardList key={sort} sort={sort} userId={userId} liked={likes && likes.userId === userId ? likes.ids : NONE_LIKED} />
     </div>
   )
 }
 
 // Keyed by sort, so a tab switch starts from a fresh loading state.
-function CardList({ sort, count, userId, liked }: { sort: CardSort; count: number | null; userId: string | undefined; liked: Set<string> }) {
+function CardList({ sort, userId, liked }: { sort: CardSort; userId: string | undefined; liked: Set<string> }) {
   const { load, pageSize } = SORTS[sort]
   const [list, setList] = useState<ListLoad>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -170,7 +158,6 @@ function CardList({ sort, count, userId, liked }: { sort: CardSort; count: numbe
 
   return (
     <>
-      <span className="muted small tnum">{count !== null && `공개 트리에 걸린 마음 ${count}개`}</span>
       {list.status === 'loading' && (
         <div className="cardgrid" role="status" aria-label="카드를 불러오는 중이에요">
           {Array.from({ length: 6 }, (_, i) => (
