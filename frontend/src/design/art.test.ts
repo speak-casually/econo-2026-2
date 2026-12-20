@@ -3,10 +3,10 @@ import { esc, gift, house, icon, motif, rng, snow, svgRoot } from './art'
 
 afterEach(() => vi.unstubAllGlobals())
 
-// A browser with a frame clock the test advances, a reduced-motion switch and a tab that can be hidden.
-function fakeBrowser(reduced: boolean) {
+function fakeBrowser(reduced: boolean, width = 300, height = 300) {
   let frames = new Map<number, FrameRequestCallback>()
   let id = 0
+  let onResize: ResizeObserverCallback | null = null
   const reduce = new EventTarget() as EventTarget & { matches: boolean }
   reduce.matches = reduced
   const doc = new EventTarget() as EventTarget & { hidden: boolean }
@@ -14,12 +14,23 @@ function fakeBrowser(reduced: boolean) {
   vi.stubGlobal('matchMedia', () => reduce)
   vi.stubGlobal('document', doc)
   vi.stubGlobal('devicePixelRatio', 1)
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(cb: ResizeObserverCallback) {
+        onResize = cb
+      }
+      observe() {}
+      disconnect() {
+        onResize = null
+      }
+    },
+  )
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => (frames.set(++id, cb), id))
   vi.stubGlobal('cancelAnimationFrame', (n: number) => frames.delete(n))
   const draws = vi.fn()
   const ctx = { setTransform() {}, clearRect: draws, beginPath() {}, arc() {}, fill() {} }
-  const canvas = { clientWidth: 300, clientHeight: 300, getContext: () => ctx } as unknown as HTMLCanvasElement
+  const canvas = { clientWidth: width, clientHeight: height, getContext: () => ctx } as unknown as HTMLCanvasElement
   return {
     canvas,
     draws,
@@ -37,6 +48,11 @@ function fakeBrowser(reduced: boolean) {
     setHidden(on: boolean) {
       doc.hidden = on
       doc.dispatchEvent(new Event('visibilitychange'))
+    },
+    setSize(w: number, h: number) {
+      ;(canvas as unknown as { clientWidth: number; clientHeight: number }).clientWidth = w
+      ;(canvas as unknown as { clientWidth: number; clientHeight: number }).clientHeight = h
+      onResize?.([], {} as ResizeObserver)
     },
   }
 }
@@ -66,6 +82,19 @@ test('the snow stops while the tab is hidden, comes back when it is shown, and s
   expect(b.tick(64)).toBe(0)
   b.setHidden(false)
   expect(b.tick(80)).toBe(0)
+})
+
+test('a zero-sized snow canvas runs no frame loop until it becomes visible, and pauses again when hidden', () => {
+  const b = fakeBrowser(false, 0, 0)
+  const stop = snow(b.canvas)
+  expect(b.draws).not.toHaveBeenCalled()
+  expect(b.tick(16)).toBe(0)
+  b.setSize(390, 560)
+  expect(b.draws).toHaveBeenCalledTimes(1)
+  expect(b.tick(32)).toBe(1)
+  b.setSize(0, 0)
+  expect(b.tick(48)).toBe(0)
+  stop()
 })
 
 test('the same seed draws the same picture', () => {
