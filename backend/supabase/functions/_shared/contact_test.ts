@@ -12,6 +12,7 @@ Deno.test("normalizePhone: 하이픈·공백을 없애고 국내 휴대폰만 �
 
 Deno.test("normalizeEmail: 앞뒤 공백을 없애고 형식·254자를 본다", () => {
   assertEquals(normalizeEmail(" a@b.co "), "a@b.co");
+  assertEquals(normalizeEmail("Ab@Gmail.COM"), "ab@gmail.com");
   assertEquals(normalizeEmail("a@b"), null);
   assertEquals(normalizeEmail("a b@c.d"), null);
   assertEquals(normalizeEmail(`${"a".repeat(250)}@b.co`), null);

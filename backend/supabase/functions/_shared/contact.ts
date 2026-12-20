@@ -12,9 +12,9 @@ export function normalizePhone(raw: string): string | null {
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-// 앞뒤 공백을 없앤 주소, 틀리면 null
+// 앞뒤 공백을 없애고 소문자로 바꾼 주소, 틀리면 null. 대소문자만 다른 주소가 대상별 상한을 따로 세지 않게 한다.
 export function normalizeEmail(raw: string): string | null {
-  const email = raw.trim();
+  const email = raw.trim().toLowerCase();
   return [...email].length <= 254 && EMAIL_PATTERN.test(email) ? email : null;
 }
 

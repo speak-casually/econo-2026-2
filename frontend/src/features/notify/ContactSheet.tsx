@@ -59,8 +59,10 @@ export function ContactSheet({
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
-  // A daily cap was hit: no code can come today, so the locked sheet offers a way out.
+  // A daily cap was hit, or the service failed twice in a row: no code can come for now, so the locked sheet
+  // offers a way out. A wrong number or code never counts.
   const [limited, setLimited] = useState(false)
+  const [systemFailures, setSystemFailures] = useState(0)
   const [now, setNow] = useState(() => Date.now())
 
   const skip = useEffectEvent(() => onDone(true))
@@ -115,14 +117,18 @@ export function ContactSheet({
       return navigate('/profile/setup')
     }
     if (failure === 'limit_reached') setLimited(true)
+    if (failure === 'failed') systemFailed()
     setNote(CONTACT_FAILURE_MESSAGE[failure])
   }
+
+  const systemFailed = () => setSystemFailures((n) => n + 1)
 
   async function send(ch: ContactChannel, value: string) {
     setBusy(true)
     setNote(null)
     try {
       const expiresAt = await requestContactCode(ch, value)
+      setSystemFailures(0)
       setCode('')
       setNow(Date.now())
       setStep({ kind: 'code', channel: ch, target: value, expiresAt })
@@ -141,7 +147,10 @@ export function ContactSheet({
       return 'failed'
     })
     setBusy(false)
-    if (failure === 'failed') return setNote('인증번호를 확인하지 못했어요. 잠시 후 다시 시도해 주세요')
+    if (failure === 'failed') {
+      systemFailed()
+      return setNote('인증번호를 확인하지 못했어요. 잠시 후 다시 시도해 주세요')
+    }
     if (failure) {
       setCode('')
       return failed(failure)
@@ -199,7 +208,7 @@ export function ContactSheet({
               <span>{note}</span>
             </div>
           )}
-          {limited && required && (
+          {(limited || systemFailures >= 2) && required && (
             <button type="button" className="btn block" onClick={() => onDone(true)} style={{ marginBottom: 8 }}>
               나중에 하기
             </button>
