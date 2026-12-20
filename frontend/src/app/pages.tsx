@@ -1,8 +1,9 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import carolCredits from '../../public/carols/CREDITS.md?raw'
-import { forest, type IconName } from '../design/art'
-import { Art, Icon, Snow } from '../design/Svg'
+import heroForest from '../assets/hero-forest.webp'
+import type { IconName } from '../design/art'
+import { Icon, Snow } from '../design/Svg'
 import { Sheet } from '../design/ui'
 import { PrivacyNotice } from '../features/profile/ProfileFields'
 import { parseCarolCredits } from './carolCredits'
@@ -11,32 +12,17 @@ const HERO_SHADOW = '0 2px 18px rgb(0 0 0 / .6)'
 
 // The snowy forest band across the top of the login and 404 screens; children sit over it, centred.
 export function SceneHeader({ height, children }: { height: number; children: ReactNode }) {
-  const trees = useMemo(
-    () =>
-      forest({
-        seed: 88,
-        W: 390,
-        G: height - 30,
-        rows: [
-          ['far', 10, Math.min(110, height * 0.3)],
-          ['mid', 7, Math.min(140, height * 0.38)],
-          ['near', 3, Math.min(170, height * 0.46)],
-        ],
-      }),
-    [height],
-  )
   return (
     <section className="treehero" style={{ height }}>
       <Snow density={1.1} />
-      <svg
-        className="treesvg"
-        viewBox={`0 0 390 ${height}`}
-        preserveAspectRatio="xMidYMax slice"
-        style={{ position: 'absolute', inset: 0, height: '100%' }}
-        aria-hidden="true"
-      >
-        <Art html={trees} />
-      </svg>
+      {/* An image: as SVG the trees were restyled and repainted on every tap that opens or closes a sheet. */}
+      <img
+        src={heroForest}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center bottom' }}
+      />
       <div
         className="herotext"
         style={{
