@@ -27,7 +27,7 @@ import {
   type BoxLook,
   type Draw,
   type Group,
-  type GroupSummary,
+  type MyGroup,
   type Member,
 } from '../features/group/home'
 import { GROUP_MEMBER_MAX } from '../features/group/group'
@@ -56,7 +56,7 @@ import {
 
 export type GroupHome = {
   group: Group
-  myGroups: GroupSummary[]
+  myGroups: MyGroup[]
   myManitoBoxId: string | null
   // Box outsides by the member they sit in front of, and the members I put a designated box at.
   boxes: Record<string, BoxLook[]>
@@ -261,24 +261,18 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
             </div>
             <div>
               <h2 className="ghtitle hand">
-                {home.myGroups.length < 2 ? (
-                  group.name
-                ) : (
-                  <button type="button" aria-haspopup="dialog" onClick={() => setSheet('groups')}>
-                    {group.name}
-                    <Icon name="chev" />
-                    <span className="sr">다른 그룹으로 이동</span>
-                  </button>
-                )}
+                <button type="button" aria-haspopup="dialog" onClick={() => setSheet('groups')}>
+                  {group.name}
+                  <Icon name="chev" />
+                  <span className="sr">{home.myGroups.length > 1 ? '다른 그룹으로 이동' : '그룹 만들기'}</span>
+                </button>
                 <svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
                   <path d="M3 8 C 40 3, 70 11, 105 6 S 170 3, 197 7" filter="url(#crayon)" />
                 </svg>
               </h2>
-              {home.myGroups.length > 1 && (
-                <div className="small" style={{ marginTop: 6 }}>
-                  그룹 이름을 눌러 다른 그룹을 선택할 수 있어요
-                </div>
-              )}
+              <div className="small" style={{ marginTop: 6 }}>
+                {home.myGroups.length > 1 ? '그룹 이름을 눌러 다른 그룹을 선택할 수 있어요' : '그룹 이름을 눌러 새 그룹을 만들 수 있어요'}
+              </div>
               <div className="muted tnum" style={{ marginTop: 6 }}>
                 멤버 {group.members.length}명{phase === 'gifting' && !solo && !home.notOpen && ' · 집을 눌러 선물 상자를 놓아 보세요'}
               </div>
@@ -371,7 +365,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
       {sheet === 'invite' && (
         <InviteSheet title="친구를 초대해요" code={group.inviteCode} groupName={group.name} onClose={() => setSheet(null)} />
       )}
-      {sheet === 'groups' && <GroupSheet current={group.id} groups={home.myGroups} onClose={() => setSheet(null)} />}
+      {sheet === 'groups' && <GroupSheet current={group.id} groups={home.myGroups} openAt={home.openAt} onClose={() => setSheet(null)} />}
       {sheet === 'members' && <MemberSheet group={group} me={me} sentTo={home.sentTo} onClose={() => setSheet(null)} />}
     </>
   )
@@ -401,19 +395,30 @@ function NotifyBanner({ me, onChange }: { me: string; onChange(f: NotifyFallback
   )
 }
 
-function GroupSheet({ current, groups, onClose }: { current: string; groups: GroupSummary[]; onClose(): void }) {
+// My groups, moved here from the my page: each with its member count, and the way to make another.
+function GroupSheet({ current, groups, openAt, onClose }: { current: string; groups: MyGroup[]; openAt: Date; onClose(): void }) {
   return (
     <Sheet aria-label="내 그룹" onClose={onClose}>
       <h2 className="hand">내 그룹</h2>
       <p className="muted small" style={{ margin: '-4px 0 6px' }}>
-        이동할 그룹을 선택해 주세요
+        이동할 그룹을 선택하거나 새 그룹을 만들어 보세요
       </p>
       {groups.map((g) => (
         <Link key={g.id} to={`/groups/${g.id}`} className="listrow" aria-current={g.id === current ? 'page' : undefined} onClick={onClose}>
-          <span className="grow">{g.name}</span>
+          <span className="grow">
+            {g.name}
+            <br />
+            <span className="muted small tnum">
+              멤버 {g.memberCount}명 · {formatKst(openAt)} 개봉
+            </span>
+          </span>
           {g.id === current ? <span className="chip gold">지금 그룹</span> : <Icon name="right" />}
         </Link>
       ))}
+      <Link to="/groups/new" className="listrow" style={{ color: 'var(--accent)' }} onClick={onClose}>
+        <span style={{ width: 20, textAlign: 'center', flex: 'none' }}>+</span>
+        <span className="grow">그룹 만들기</span>
+      </Link>
     </Sheet>
   )
 }

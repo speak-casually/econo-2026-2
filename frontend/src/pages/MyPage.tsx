@@ -6,7 +6,6 @@ import { Icon } from '../design/Svg'
 import { Modal } from '../design/ui'
 import { fetchSentGifts, type SentGift } from '../features/gift/api'
 import { SentGifts } from '../features/gift/SentGifts'
-import { fetchMyGroups, type MyGroup } from '../features/group/home'
 import {
   fetchNotifySettings,
   notifyRow,
@@ -24,7 +23,6 @@ import { fetchAppConfig, formatKst, phaseAt, type Phase } from '../lib/time'
 // notify is null while BE-01 has nowhere to save a channel.
 export type MyPageData = {
   card: TreeCard | null
-  groups: MyGroup[]
   // Empty until gifts open, since no reply can exist before that; null when they could not be loaded.
   sentGifts: SentGift[] | null
   notify: NotifySettings | null
@@ -34,13 +32,12 @@ export type MyPageData = {
 }
 
 async function loadMyPage(userId: string, shown: MyPageData | null): Promise<MyPageData> {
-  const [{ config, phase, sentGifts }, card, groups, notify] = await Promise.all([
+  const [{ config, phase, sentGifts }, card, notify] = await Promise.all([
     loadSentGifts(userId, shown),
     fetchCardBy(userId),
-    fetchMyGroups(userId),
     fetchNotifySettings(userId),
   ])
-  return { card, groups, notify, sentGifts, phase, deadlineAt: config.deadlineAt, openAt: config.openAt }
+  return { card, notify, sentGifts, phase, deadlineAt: config.deadlineAt, openAt: config.openAt }
 }
 
 // Sent gifts show only once the boxes are open, so they alone wait for the config.
@@ -93,7 +90,7 @@ function MyPageView({ profile, isAdmin, data }: { profile: Profile; isAdmin: boo
   const openNotifySheet = useNotifySheet()
   const [editing, setEditing] = useState(false)
   const [leaving, setLeaving] = useState(false)
-  const { card, groups } = data
+  const { card } = data
   const notify = notifyRow(data.notify, data.phase)
   const openAt = formatKst(data.openAt)
 
@@ -146,32 +143,6 @@ function MyPageView({ profile, isAdmin, data }: { profile: Profile; isAdmin: boo
 
       </div>
       <div className="deskcol">
-        <section className="panel" style={{ paddingBottom: 4 }}>
-          <h3>내 그룹</h3>
-          {groups.length === 0 && (
-            <p className="muted small" style={{ margin: '0 0 4px' }}>
-              아직 참여한 그룹이 없어요
-            </p>
-          )}
-          {groups.map((g) => (
-            <Link className="listrow" key={g.id} to={`/groups/${g.id}`}>
-              <Icon name="group" />
-              <span className="grow">
-                {g.name}
-                <br />
-                <span className="muted small tnum">
-                  멤버 {g.memberCount}명 · {openAt} 개봉
-                </span>
-              </span>
-              <Icon name="right" />
-            </Link>
-          ))}
-          <Link className="listrow" to="/groups/new" style={{ color: 'var(--accent)' }}>
-            <span style={{ width: 20, textAlign: 'center', flex: 'none' }}>+</span>
-            <span className="grow">그룹 만들기</span>
-          </Link>
-        </section>
-
         <SentGifts gifts={data.sentGifts} />
 
         {notify && (
