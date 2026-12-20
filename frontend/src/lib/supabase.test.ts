@@ -72,13 +72,15 @@ test('a write forgets the kept screens, whether or not it succeeds; a read keeps
   const { keptScreens } = await import('./screenData')
   const api = 'http://127.0.0.1:54321'
   const keeps = async (path: string, method?: string) => {
-    keptScreens().set('me', 1)
+    keptScreens().set('me', { data: 1, at: 0 })
     await fetchWithTimeout(api + path, { method }).catch(() => {})
     return keptScreens().has('me')
   }
   expect(await keeps('/rest/v1/groups?select=id')).toBe(true)
   expect(await keeps('/rest/v1/tree_cards', 'HEAD')).toBe(true)
   expect(await keeps('/rest/v1/rpc/kakao_message_ready', 'POST')).toBe(true)
+  expect(await keeps('/rest/v1/rpc/mark_home_visit', 'POST')).toBe(true)
+  expect(await keeps('/rest/v1/card_likes', 'POST')).toBe(true)
   expect(await keeps('/rest/v1/rpc/place_gift', 'POST')).toBe(false)
   expect(await keeps('/rest/v1/profiles?id=eq.1', 'PATCH')).toBe(false)
   expect(await keeps('/functions/v1/connect-kakao-message', 'POST')).toBe(false)
@@ -86,14 +88,14 @@ test('a write forgets the kept screens, whether or not it succeeds; a read keeps
   expect(await keeps('/rest/v1/rpc/place_gift', 'POST')).toBe(false)
 
   // Forgotten from the start of the write, not only once it is answered.
-  keptScreens().set('me', 1)
-  const write = fetchWithTimeout(api + '/rest/v1/card_likes', { method: 'POST' })
+  keptScreens().set('me', { data: 1, at: 0 })
+  const write = fetchWithTimeout(api + '/rest/v1/tree_cards', { method: 'POST' })
   expect(keptScreens().has('me')).toBe(false)
   await write
 
   // A load that started before the write writes into the map it started with.
   const before = keptScreens()
   await fetchWithTimeout(api + '/rest/v1/rpc/delete_gift', { method: 'POST' })
-  before.set('me', 'old')
+  before.set('me', { data: 'old', at: 0 })
   expect(keptScreens().has('me')).toBe(false)
 })

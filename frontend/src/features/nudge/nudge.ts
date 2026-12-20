@@ -1,7 +1,7 @@
 import { fetchAppConfig, kstDay, phaseAt, type Phase } from '../../lib/time'
 import { fetchMyGroups, type MyGroup } from '../group/home'
 import { hasSentGift } from '../notify/notify'
-import { fetchMyCard } from '../tree/api'
+import { keptMyCard } from '../tree/api'
 
 export type Nudge = 'card' | 'gift' | 'open'
 
@@ -40,7 +40,7 @@ export function nudgeBanner(state: NudgeState, closed?: (nudge: Nudge) => boolea
 export async function fetchNudgeState(userId: string): Promise<NudgeState> {
   const [config, card, groups, sentGift] = await Promise.all([
     fetchAppConfig(),
-    fetchMyCard(userId),
+    keptMyCard(userId),
     fetchMyGroups(userId),
     hasSentGift(userId),
   ])

@@ -21,6 +21,15 @@ export const CARD_TEMPLATES: readonly CardTemplate[] = [
 export const cardTemplate = (id: StoredTemplate): CardTemplate =>
   CARD_TEMPLATES.find((t) => t.id === id) ?? CARD_TEMPLATES[0]
 
+// A new random batch over the one on screen: a card in both stays where it is, and the others fill the rest, so the
+// screen does not reshuffle under a finger.
+export function mergeBatch<T extends { id: string }>(shown: T[], batch: T[]): T[] {
+  const ids = new Set(shown.map((c) => c.id))
+  const now = new Map(batch.map((c) => [c.id, c]))
+  const rest = batch.filter((c) => !ids.has(c.id))
+  return [...shown.map((c) => now.get(c.id) ?? rest.shift()).filter((c) => c !== undefined), ...rest]
+}
+
 // Keeps a stored id this build doesn't know, so saving only the letter doesn't overwrite it with the fallback.
 export const draftFrom = (card: { template: StoredTemplate; letter: string } | null) => ({
   template: card?.template ?? CARD_TEMPLATES[0].id,

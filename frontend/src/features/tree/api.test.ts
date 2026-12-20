@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
+import { forgetScreens, keptScreens } from '../../lib/screenData'
 import { supabase } from '../../lib/supabase'
-import { createCard, deleteCard, downloadCardImage, likeCard, report, unlikeCard, updateCard } from './api'
+import { createCard, deleteCard, downloadCardImage, keptCard, likeCard, report, unlikeCard, updateCard } from './api'
 import { CardGoneError } from './card'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), storage: { from: vi.fn() } } }))
@@ -147,4 +148,37 @@ test('a picture that will not download means the card is gone only when its row 
   await expect(downloadCardImage({ id: 'c1', drawingPath: 'u1/old.png' })).rejects.toBeInstanceOf(CardGoneError)
   result.mockReturnValueOnce({ data: { id: 'c1' }, error: null })
   await expect(downloadCardImage({ id: 'c1', drawingPath: 'u1/old.png' })).rejects.toBe(missing)
+})
+
+test('my like shows on the kept screens from the tap, is taken back when it fails, and is checked again', async () => {
+  forgetScreens()
+  const keep = (key: string, data: unknown, at = Date.now() - 1000) => keptScreens().set(key, { data, at })
+  keep('cards:tree', { cards: [{ id: 'c1', likeCount: 3 }, { id: 'c2', likeCount: 8 }] })
+  keep('likes:u1', { userId: 'u1', cardIds: ['c2'] })
+  keep('me:u1', { card: { id: 'c1', likeCount: 3 } })
+  keep('home:g1', 'group')
+  const before = keptScreens()
+  const likedIds = () => (keptScreens().get('likes:u1')?.data as { cardIds: string[] } | undefined)?.cardIds
+  expect(keptCard('c1')?.fresh).toBe(true)
+
+  result.mockReturnValueOnce({ error: null })
+  const like = likeCard('c1')
+  expect(keptCard('c1')).toMatchObject({ card: { likeCount: 4 }, fresh: true })
+  expect(likedIds()).toEqual(['c2', 'c1'])
+  // A list that loads while the like is on its way and already counts it.
+  keep('cards:latest', { cards: [{ id: 'c1', likeCount: 4 }] }, Date.now())
+  await like
+  expect(keptScreens().get('cards:latest')).toEqual({ data: { cards: [{ id: 'c1', likeCount: 4 }] }, at: 0 })
+  expect(keptCard('c1')).toMatchObject({ card: { likeCount: 4 }, fresh: true })
+  expect(keptCard('c2')?.card.likeCount).toBe(8)
+  expect(keptScreens().has('me:u1')).toBe(false)
+  expect(keptScreens().get('home:g1')?.at).toBeGreaterThan(0)
+  expect(keptScreens()).not.toBe(before)
+
+  result.mockReturnValueOnce({ data: null, error: { code: '42501', message: 'service_not_open' } })
+  await expect(unlikeCard('c1', 'u1')).rejects.toMatchObject({ code: '42501' })
+  expect(keptCard('c1')?.card.likeCount).toBe(4)
+  expect(likedIds()).toEqual(['c2', 'c1'])
+  forgetScreens()
+  expect(keptCard('c1')).toBeNull()
 })

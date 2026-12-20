@@ -16,9 +16,13 @@ export const UPLOAD_TIMEOUT_MS = 60_000
 // RPCs that only read, though supabase-js sends them as POST. One missing here only costs a kept screen.
 const READS = /\/rpc\/(kakao_message_ready|random_tree_cards|get_invite)\b/
 
+// Writes that leave the kept screens true: no screen shows a report or a home visit, and likeCard and unlikeCard
+// correct the kept screens themselves.
+const KEEPS = /\/(rpc\/mark_home_visit|reports|card_likes)\b/
+
 // What I just changed must not show in its old form when I go back to a screen.
 const changesData = (href: string, method = 'GET') =>
-  /\/(rest|functions)\/v1\//.test(href) && !/^(GET|HEAD)$/i.test(method) && !READS.test(href)
+  /\/(rest|functions)\/v1\//.test(href) && !/^(GET|HEAD)$/i.test(method) && !READS.test(href) && !KEEPS.test(href)
 
 // AbortSignal.timeout and AbortSignal.any are missing from older iOS Safari and in-app browsers.
 export function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {

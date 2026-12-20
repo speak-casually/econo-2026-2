@@ -5,14 +5,17 @@ import { Icon, Snow } from '../design/Svg'
 import { toast } from '../design/toast'
 import { Modal } from '../design/ui'
 import { closeNudge, fetchNudgeState, isNudgeClosed, nudgeBanner, type NudgeBanner } from '../features/nudge/nudge'
-import { countVisibleCards, fetchMyCard, fetchRandomCards, type TreeCard } from '../features/tree/api'
+import { CARDS_FRESH_MS, countVisibleCards, fetchRandomCards, keptMyCard, type TreeCard } from '../features/tree/api'
+import { mergeBatch } from '../features/tree/card'
 import { TreeScene } from '../features/tree/TreeScene'
 import { emptySlotNote, TREE_CARD_LIMIT } from '../features/tree/tree'
+import { keepFor, useScreenData } from '../lib/screenData'
 import { supabase } from '../lib/supabase'
 import { dDayLabel, fetchAppConfig, formatKst, isBeforeOpen, msUntilNextKstDay, type AppConfig } from '../lib/time'
 
-// count is null when only the count query failed; the tree still shows without the chip.
-type TreeLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; cards: TreeCard[]; count: number | null }
+const loadTree = async (shown: { cards: TreeCard[] } | null) => ({
+  cards: mergeBatch(shown?.cards ?? [], await fetchRandomCards(TREE_CARD_LIMIT)),
+})
 
 // The four brightness steps of a card, dimmest first; the sentence beside them says what lights them.
 const SPARKLE_STEPS = [
@@ -23,35 +26,14 @@ const SPARKLE_STEPS = [
 ]
 
 export function HomePage() {
-  const [tree, setTree] = useState<TreeLoad>({ status: 'loading' })
-  const [attempt, setAttempt] = useState(0)
+  const { state: tree, retry } = useScreenData('cards:tree', loadTree, null, CARDS_FRESH_MS)
+  // Apart from the tree: the tree still shows without the chip when only the count fails.
+  const { state: counted } = useScreenData('count', countVisibleCards, null, CARDS_FRESH_MS)
   const { config, loadedAt } = useConfig()
   const myCard = useMyCard()
 
-  useEffect(() => {
-    let stale = false
-    Promise.allSettled([fetchRandomCards(TREE_CARD_LIMIT), countVisibleCards()]).then(([cards, count]) => {
-      if (count.status === 'rejected') console.error('card count failed', count.reason)
-      if (cards.status === 'rejected') console.error('tree load failed', cards.reason)
-      if (stale) return
-      setTree(
-        cards.status === 'fulfilled'
-          ? { status: 'ready', cards: cards.value, count: count.status === 'fulfilled' ? count.value : null }
-          : { status: 'error' },
-      )
-    })
-    return () => {
-      stale = true
-    }
-  }, [attempt])
-
-  function retry() {
-    setTree({ status: 'loading' })
-    setAttempt((n) => n + 1)
-  }
-
-  const cards = tree.status === 'ready' ? tree.cards : null
-  const count = tree.status === 'ready' ? tree.count : null
+  const cards = tree.status === 'ready' && tree.data ? tree.data.cards : null
+  const count = counted.status === 'ready' ? counted.data : null
   const preOpen = config !== null && isBeforeOpen(config.serviceOpenAt, loadedAt, myCard.isAdmin)
   const [emptySlot, setEmptySlot] = useState(false)
   // Unknown until my card is: the slots stay decoration rather than say something that may be untrue.
@@ -164,7 +146,7 @@ function Nudge() {
   useEffect(() => {
     if (!userId) return
     let stale = false
-    fetchNudgeState(userId).then(
+    keepFor(`nudge:${userId}`, CARDS_FRESH_MS, () => fetchNudgeState(userId)).then(
       (state) => {
         const now = new Date()
         const banner = nudgeBanner(state, (n) => isNudgeClosed(n, now))
@@ -248,7 +230,7 @@ function useMyCard() {
   useEffect(() => {
     if (!userId) return
     let stale = false
-    fetchMyCard(userId).then(
+    keptMyCard(userId).then(
       (id) => !stale && setMyCard({ userId, status: 'ready', id }),
       (e) => {
         console.error('my card load failed', e)

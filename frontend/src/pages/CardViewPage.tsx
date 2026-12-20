@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { postLoginPath, useAuth } from '../auth/auth'
 import { Icon } from '../design/Svg'
@@ -11,6 +11,7 @@ import {
   fetchLikers,
   fetchMyLike,
   fetchRandomCardIds,
+  keptCard,
   RANDOM_BATCH,
   likeCard,
   report,
@@ -57,7 +58,11 @@ export function CardViewPage() {
 }
 
 function CardView({ id }: { id: string }) {
-  const [load, setLoad] = useState<ViewLoad>({ status: 'loading' })
+  // Opened from the tree, a list or ‹ ›, the card is usually here already.
+  const [load, setLoad] = useState<ViewLoad>(() => {
+    const kept = keptCard(id)
+    return kept ? { status: 'ready', card: kept.card } : { status: 'loading' }
+  })
   const [attempt, setAttempt] = useState(0)
   const navigate = useNavigate()
   const carried = useCarriedDeck(id)
@@ -67,13 +72,20 @@ function CardView({ id }: { id: string }) {
     navigate(`/cards/${next.ids[next.index]}`, { state: { deck: next } })
   }
 
+  // My own card shows who liked it, so its count is always asked anew.
+  const isMine = useEffectEvent((card: TreeCard) => card.userId === userId)
+
   useEffect(() => {
+    const kept = keptCard(id)
+    if (kept?.fresh && !isMine(kept.card)) return
     let stale = false
     loadCard(id).then(
       (next) => !stale && setLoad(next),
       (e) => {
         console.error('card load failed', e)
-        if (!stale) setLoad({ status: 'error' })
+        if (stale) return
+        if (kept) toast('최신 내용을 불러오지 못했어요')
+        else setLoad({ status: 'error' })
       },
     )
     return () => {
@@ -215,7 +227,10 @@ function CardDetail({ card }: { card: TreeCard }) {
   const [flipped, setFlipped] = useState(false)
   // null until we know whether this user already liked the card.
   const [liked, setLiked] = useState<boolean | null>(null)
-  const [likeCount, setLikeCount] = useState(card.likeCount)
+  // The count after my tap, which a card that loads later must not undo.
+  const [tapped, setTapped] = useState<number | null>(null)
+  const likeCount = tapped ?? card.likeCount
+  const addLike = (step: number) => setTapped((n) => (n ?? card.likeCount) + step)
   const [likeBusy, setLikeBusy] = useState(false)
   const [likersVersion, setLikersVersion] = useState(0)
   // Unknown until app_config loads; the server still rejects late likes if it never does.
@@ -268,17 +283,17 @@ function CardDetail({ card }: { card: TreeCard }) {
     const next = !liked
     const step = next ? 1 : -1
     setLiked(next)
-    setLikeCount((n) => n + step)
+    addLike(step)
     setLikeBusy(true)
     try {
       const changed = next ? await likeCard(card.id) : await unlikeCard(card.id, uid)
       // Another tab already did it, so the count we showed already included it.
-      if (!changed) setLikeCount((n) => n - step)
+      if (!changed) addLike(-step)
       setLikersVersion((n) => n + 1)
     } catch (e) {
       console.error('like toggle failed', e)
       setLiked(!next)
-      setLikeCount((n) => n - step)
+      addLike(-step)
       toast(refusedBeforeOpen(e, notOpen) ? NOT_OPEN_MESSAGE : FAILED)
     } finally {
       setLikeBusy(false)
