@@ -318,7 +318,7 @@ export function room(n: number): string {
     <path d="M100 40V160M40 100H160" stroke="#6b4a33" stroke-width="5"/>
     <path d="M36 160H164" stroke="#eef3f8" stroke-width="6" stroke-linecap="round" filter="url(#crayon)"/>
     <ellipse cx="290" cy="170" rx="120" ry="140" fill="url(#glow)"/>
-    ${A.treeFine({ seed: 33, cx: 290, top: 40, h: 220, w: 170, tiers: 4, density: 1, snow: 0.35 })}
+    ${A.treeFine({ seed: 33, cx: 290, top: 40, h: 220, w: 170, tiers: 4, density: 1, snow: 0.35, trunkLength: 42 })}
     ${([[260, 110, '#c63428'], [312, 140, '#f2c46d'], [272, 186, '#3a7ca5'], [320, 214, '#f2c46d'], [250, 230, '#c63428']] as const).map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="5" fill="${c}"/>`).join('')}
     <path d="M290 30l4 9 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1z" fill="#f6cf7a"/>
     <ellipse cx="200" cy="${318 - (rows > 1 ? (rows - 1) * 13 : 0)}" rx="170" ry="${16 + (rows > 1 ? (rows - 1) * 13 : 0)}" fill="#2a1a12" opacity=".5"/>
