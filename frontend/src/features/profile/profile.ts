@@ -4,7 +4,7 @@ import { countChars } from '../../lib/text'
 import type { Profile } from '../../auth/auth'
 
 export const NICKNAME_MAX = 12
-export const AVATAR_MAX_EDGE = 512
+export const AVATAR_MAX_EDGE = 256
 
 export const PHOTO_FAILED_MESSAGE = '사진을 올리지 못했어요. 다시 시도하거나 건너뛰어 주세요'
 
