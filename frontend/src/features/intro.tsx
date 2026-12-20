@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { IconName } from '../design/art'
 import { Icon } from '../design/Svg'
 import { Sheet } from '../design/ui'
@@ -12,20 +12,9 @@ const PARTS: { icon: IconName; title: string; text: string }[] = [
 ]
 
 // "Eveday가 처음인가요?" and the sheet it opens. It never opens by itself, so it stays out of the way of regulars.
+// The sheet is kept: built on the tap, it made a phone wait for its fonts and text layout.
 export function IntroButton() {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button type="button" className="introlink" onClick={() => setOpen(true)}>
-        <Icon name="info" />
-        Eveday가 처음인가요?
-      </button>
-      {open && <IntroSheet onClose={() => setOpen(false)} />}
-    </>
-  )
-}
-
-function IntroSheet({ onClose }: { onClose(): void }) {
+  const sheet = useRef<HTMLDialogElement>(null)
   // Left out when app_config cannot be read: the open time never comes from the code.
   const [openAt, setOpenAt] = useState<Date | null>(null)
   useEffect(() => {
@@ -39,26 +28,32 @@ function IntroSheet({ onClose }: { onClose(): void }) {
     ? [...PARTS, { icon: 'cal' as const, title: formatKst(openAt), text: '모든 선물이 함께 열려요. 그 전에는 누가 보냈는지, 무엇이 들었는지 볼 수 없어요.' }]
     : PARTS
   return (
-    <Sheet aria-labelledby="intro-title" onClose={onClose}>
-      <h2 id="intro-title" className="hand">
-        Eveday는 이런 곳이에요
-      </h2>
-      <ul className="intro">
-        {parts.map((p) => (
-          <li key={p.title}>
-            <Icon name={p.icon} />
-            <div>
-              <b>{p.title}</b>
-              <p>{p.text}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <form method="dialog">
-        <button type="submit" className="btn primary block">
-          알겠어요
-        </button>
-      </form>
-    </Sheet>
+    <>
+      <button type="button" className="introlink" onClick={() => sheet.current?.showModal()}>
+        <Icon name="info" />
+        Eveday가 처음인가요?
+      </button>
+      <Sheet aria-labelledby="intro-title" keptRef={sheet}>
+        <h2 id="intro-title" className="hand">
+          Eveday는 이런 곳이에요
+        </h2>
+        <ul className="intro">
+          {parts.map((p) => (
+            <li key={p.title}>
+              <Icon name={p.icon} />
+              <div>
+                <b>{p.title}</b>
+                <p>{p.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <form method="dialog">
+          <button type="submit" className="btn primary block">
+            알겠어요
+          </button>
+        </form>
+      </Sheet>
+    </>
   )
 }

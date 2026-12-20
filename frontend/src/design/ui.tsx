@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { onToast, raiseToast } from './toast'
 
 type Label = { 'aria-label': string } | { 'aria-labelledby': string }
@@ -6,8 +6,13 @@ type Label = { 'aria-label': string } | { 'aria-labelledby': string }
 // locked: nothing but the overlay's own buttons closes it (no Escape, no backdrop tap).
 type OverlayProps = { children: ReactNode; locked?: boolean; onClose(): void } & Label
 
-// Opens as a modal as soon as it mounts. Escape, a backdrop tap and a <form method="dialog"> inside all call onClose.
-function Overlay({ kind, children, locked = false, onClose, ...label }: OverlayProps & { kind: 'sheet' | 'modal' }) {
+// keptRef: the overlay stays mounted, laid out unseen, and the caller opens it with keptRef.current.showModal(). Its fonts
+// and text are then ready before the tap.
+type KeptProps = { children: ReactNode; keptRef: RefObject<HTMLDialogElement | null>; locked?: undefined; onClose?: undefined } & Label
+
+// Opens as a modal as soon as it mounts, unless kept. Escape, a backdrop tap and a <form method="dialog"> inside all
+// close it and call onClose.
+function Overlay({ kind, keptRef, children, locked = false, onClose, ...label }: ((OverlayProps & { keptRef?: undefined }) | KeptProps) & { kind: 'sheet' | 'modal' }) {
   const self = useRef<HTMLDialogElement | null>(null)
   const opener = useRef<Element | null>(null)
   // Closing with close() puts focus back on the opener, but a screen that unmounts the open dialog (a 닫기 button
@@ -25,15 +30,19 @@ function Overlay({ kind, children, locked = false, onClose, ...label }: OverlayP
     <dialog
       {...label}
       ref={(dialog) => {
+        if (keptRef) {
+          keptRef.current = dialog
+          return
+        }
         if (!dialog || dialog.open) return
         self.current = dialog
         opener.current = document.activeElement
         dialog.showModal()
       }}
-      className={kind}
+      className={keptRef ? `${kind} kept` : kind}
       onCancel={(e) => locked && e.preventDefault()}
       // Chromium may skip cancel on a repeated Escape and close anyway; a locked overlay opens itself again.
-      onClose={(e) => (locked ? e.currentTarget.showModal() : onClose())}
+      onClose={(e) => (locked ? e.currentTarget.showModal() : onClose?.())}
       onClick={(e) => {
         // A click on the backdrop lands on the dialog element itself, and so does one on the dialog's own padding.
         const box = e.currentTarget.getBoundingClientRect()
@@ -47,7 +56,7 @@ function Overlay({ kind, children, locked = false, onClose, ...label }: OverlayP
   )
 }
 
-export function Sheet(props: OverlayProps) {
+export function Sheet(props: OverlayProps | KeptProps) {
   return <Overlay kind="sheet" {...props} />
 }
 
