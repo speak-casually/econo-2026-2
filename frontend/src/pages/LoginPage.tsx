@@ -4,6 +4,7 @@ import { postLoginPath, signInWithKakao, useAuth } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
 import { SceneHeader } from '../app/pages'
 import { Icon } from '../design/Svg'
+import { IntroButton } from '../features/intro'
 import { detectInAppBrowser, kakaoExternalUrl } from '../lib/inApp'
 import { supabase } from '../lib/supabase'
 
@@ -51,8 +52,8 @@ export function LoginPage() {
           <h2 className="hand" style={{ fontSize: 26, margin: 0 }}>
             시작하기
           </h2>
-          <p className="muted" style={{ margin: '2px 0 0' }}>
-            로그인하고 트리에 마음을 걸어요
+          <p className="muted" style={{ margin: '2px 0 0', textWrap: 'balance' }}>
+            모두가 보는 트리에 편지를 걸고, 친구끼리 선물 상자를 주고받아요
           </p>
         </div>
         {kakaoFailed && (
@@ -70,6 +71,7 @@ export function LoginPage() {
           </svg>
           카카오로 시작하기
         </button>
+        <IntroButton />
         {detectInAppBrowser(navigator.userAgent) === 'kakaotalk' && (
           <a className="small" href={kakaoExternalUrl(withoutError(location.href))} style={{ textAlign: 'center', color: 'var(--ink-2)' }}>
             다른 브라우저로 열기
