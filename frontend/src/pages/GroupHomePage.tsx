@@ -284,8 +284,6 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const actions = homeActions(phase, group.id, home.myManitoBoxId).filter((a) => !(full && a.kind === 'invite'))
   const canInvite = actions.some((a) => a.kind === 'invite')
   const solo = group.members.length <= 1
-  // Drawing a village takes long enough to look frozen on a phone, so the rest of the screen comes first.
-  const drawVillage = usePainted()
   // Set once I pick a channel here; until then the loaded value counts, which a reload may change.
   const [picked, setPicked] = useState<{ fallback: NotifyFallback } | null>(null)
   // The 12/25 notice is no help once the boxes are open.
@@ -301,6 +299,8 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
       })),
     [group, home.boxes, home.sentTo, me],
   )
+  // Drawing a village takes long enough to look frozen on a phone, so the rest of the screen comes first.
+  const drawVillage = usePainted()
 
   return (
     <>
