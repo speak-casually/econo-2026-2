@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { GROUP_MEMBER_MAX } from './group'
-import { layout, ROOM, roomSpots, settle, villageMap, type Villager } from './village'
+import { layout, room, ROOM, ROOM_PILE_MAX, roomLayout, settle, villageMap, type Villager } from './village'
 
 const villager = (over: Partial<Villager> = {}): Villager => ({
   nickname: '산타',
@@ -73,21 +73,39 @@ test('my house is tagged 내 집, a long nickname is cut, and user text is escap
 test('boxes stay inside the room, however many one house gets in a full group', () => {
   // Everyone else's designated box and one manito box.
   for (let n = 1; n <= GROUP_MEMBER_MAX; n++) {
-    const spots = roomSpots(n)
-    expect(spots.map((s) => s.k).sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, k) => k))
-    for (const { x, y, size } of spots) {
-      expect(x).toBeGreaterThanOrEqual(0)
-      expect(x + size).toBeLessThanOrEqual(ROOM.w)
-      expect(y, `n=${n}`).toBeGreaterThanOrEqual(80)
-      expect(y + size).toBeLessThanOrEqual(ROOM.h)
+    const { pile, sleigh } = roomLayout(n)
+    const inPile = Math.min(n, ROOM_PILE_MAX)
+    expect(pile.map((s) => s.k).sort((a, b) => a - b)).toEqual(Array.from({ length: inPile }, (_, k) => k))
+    // The sleigh shows the first boxes that did not fit under the tree, never more than there are.
+    for (const [i, s] of (sleigh ?? []).entries()) expect(s.k).toBe(ROOM_PILE_MAX + i)
+    expect(sleigh?.length ?? 0).toBeLessThanOrEqual(n - inPile)
+    for (const { x, y, size } of [...pile, ...(sleigh ?? [])]) {
+      expect(x, `n=${n}`).toBeGreaterThanOrEqual(0)
+      expect(x + size, `n=${n}`).toBeLessThanOrEqual(ROOM.w)
+      expect(y, `n=${n}`).toBeGreaterThanOrEqual(160)
+      expect(y + size, `n=${n}`).toBeLessThanOrEqual(ROOM.h)
     }
   }
 })
 
-test('the front row of a room is drawn last, so it lies on top of the rows behind it', () => {
-  const ys = roomSpots(9).map((s) => s.y)
-  expect(ys).toEqual([...ys].sort((a, b) => a - b))
-  expect(roomSpots(9).at(-1)!.k).toBeLessThan(4)
+test('the front of the pile is drawn last, so it lies on top of the boxes behind it', () => {
+  const { pile } = roomLayout(ROOM_PILE_MAX)
+  const foot = ({ y, size }: { y: number; size: number }) => y + size
+  const front = pile.slice(-4)
+  expect(Math.min(...front.map(foot))).toBeGreaterThan(Math.max(...pile.slice(0, -4).map(foot)))
+})
+
+test('the sleigh comes only once the pile under the tree is full, and does not give the count away', () => {
+  const sleighBack = 'fill="#5a1417"'
+  expect(roomLayout(ROOM_PILE_MAX).sleigh).toBeNull()
+  expect(room(ROOM_PILE_MAX)).not.toContain(sleighBack)
+  expect(roomLayout(ROOM_PILE_MAX + 1).sleigh).toHaveLength(1)
+  expect(room(ROOM_PILE_MAX + 1)).toContain(sleighBack)
+  // Past a few, more boxes look the same: the load grows in steps, not one box at a time.
+  const shown = (n: number) => roomLayout(n).sleigh!.length
+  expect(shown(ROOM_PILE_MAX + 6)).toBe(shown(ROOM_PILE_MAX + 20))
+  expect(shown(ROOM_PILE_MAX + 21)).toBe(shown(GROUP_MEMBER_MAX))
+  expect(room(ROOM_PILE_MAX + 1)).toBe(room(GROUP_MEMBER_MAX))
 })
 
 test('a nickname with a quote and a tag stays inside the house label', () => {

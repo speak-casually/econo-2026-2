@@ -34,7 +34,7 @@ import { GROUP_MEMBER_MAX } from '../features/group/group'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { matchNickname, SEARCH_FROM } from '../features/group/search'
 import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
-import { ROOM, room, roomSpots, soloHouse, type Villager } from '../features/group/village'
+import { ROOM, ROOM_PILE_MAX, room, roomLayout, SLEIGH_AREA, sleighFront, soloHouse, type RoomBox, type Villager } from '../features/group/village'
 import { VillageMap } from '../features/group/VillageMap'
 import { fetchNotifyFallback, useNotifySheet, type NotifyFallback } from '../features/notify/notify'
 import { report, REPORT_REASONS, type ReportReason, type ReportResult } from '../features/tree/api'
@@ -466,6 +466,8 @@ export function HouseView({ house, me }: { house: House; me: string }) {
   // By id: a reload may bring in a box ahead of it.
   const [pickedId, setPickedId] = useState<string | null>(null)
   const picked = house.boxes.findIndex((b) => b.id === pickedId)
+  const [sleighOpen, setSleighOpen] = useState(false)
+  const layout = roomLayout(house.boxes.length)
   const canOpen = mine && phase === 'opened'
 
   if (!owner)
@@ -484,43 +486,47 @@ export function HouseView({ house, me }: { house: House; me: string }) {
         <Art html={room(house.boxes.length)} aria-hidden />
         {house.boxes.length > 0 && (
           // One picture for the whole pile, so a screen reader does not count the boxes either. Once the boxes are
-          // open, each box in my own house is mine to open, so each is a button.
+          // open, each box in my own house is mine to open, so each is a button, and so is the sleigh.
           <div {...(canOpen ? { role: 'group', 'aria-label': '트리 아래 놓인 내 선물 상자들' } : { role: 'img', 'aria-label': '트리 아래 놓인 선물 상자들' })}>
-            {roomSpots(house.boxes.length).map(({ k, x, y, size }) => {
-              const b = house.boxes[k]
-              const art = (
-                <GiftBoxArt
-                  boxColor={b.boxColor}
-                  ribbonColor={b.ribbonColor}
-                  stickers={b.stickers}
-                  art={b.face ? giftFaceUrl(b.face) : ''}
-                  seed={k + 9}
-                />
-              )
-              const place = {
-                position: 'absolute',
-                left: `${(x / ROOM.w) * 100}%`,
-                top: `${(y / ROOM.h) * 100}%`,
-                width: `${(size / ROOM.w) * 100}%`,
-              } as const
+            {layout.sleigh?.map((spot) => (
+              <div key={house.boxes[spot.k].id} style={roomPlace(spot)}>
+                <RoomBoxArt box={house.boxes[spot.k]} k={spot.k} />
+              </div>
+            ))}
+            {layout.sleigh && <Art html={sleighFront()} className="roomlayer" aria-hidden />}
+            {layout.sleigh && canOpen && (
+              <button type="button" className="roomsleigh" style={roomArea(SLEIGH_AREA)} aria-label="썰매에 실린 선물 상자들" onClick={() => setSleighOpen(true)} />
+            )}
+            {layout.pile.map((spot) => {
+              const b = house.boxes[spot.k]
               return canOpen ? (
                 <button
                   key={b.id}
                   type="button"
                   className="roombox"
-                  style={place}
-                  aria-label={`선물 상자 ${k + 1}${b.openedAt ? ', 열어 봄' : ''}`}
+                  style={roomPlace(spot)}
+                  aria-label={`선물 상자 ${spot.k + 1}${b.openedAt ? ', 열어 봄' : ''}`}
                   onClick={() => setPickedId(b.id)}
                 >
-                  {art}
+                  <RoomBoxArt box={b} k={spot.k} />
                 </button>
               ) : (
-                <div key={b.id} style={place}>
-                  {art}
+                <div key={b.id} style={roomPlace(spot)}>
+                  <RoomBoxArt box={b} k={spot.k} />
                 </div>
               )
             })}
           </div>
+        )}
+        {sleighOpen && (
+          <SleighSheet
+            boxes={house.boxes.slice(ROOM_PILE_MAX)}
+            onPick={(id) => {
+              setSleighOpen(false)
+              setPickedId(id)
+            }}
+            onClose={() => setSleighOpen(false)}
+          />
         )}
         {picked >= 0 && (
           <BoxSheet house={house} box={house.boxes[picked]} seed={picked + 9} onClose={() => setPickedId(null)} />
@@ -570,6 +576,48 @@ export function HouseView({ house, me }: { house: House; me: string }) {
 }
 
 // A box in my own house once the boxes are open: it leads straight to that box on the open page.
+// A box as it stands in the room: its spot as a share of the picture, and its own tilt on top of the art's.
+const roomPlace = ({ x, y, size, tilt }: RoomBox) =>
+  ({ position: 'absolute', left: `${(x / ROOM.w) * 100}%`, top: `${(y / ROOM.h) * 100}%`, width: `${(size / ROOM.w) * 100}%`, rotate: `${tilt}deg` }) as const
+
+const roomArea = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =>
+  ({ position: 'absolute', left: `${(x / ROOM.w) * 100}%`, top: `${(y / ROOM.h) * 100}%`, width: `${(w / ROOM.w) * 100}%`, height: `${(h / ROOM.h) * 100}%` }) as const
+
+// Each box looks the way its sender decorated it. k, its place in the house's list, also seeds its tilt.
+function RoomBoxArt({ box, k }: { box: BoxLook; k: number }) {
+  return (
+    <GiftBoxArt boxColor={box.boxColor} ribbonColor={box.ribbonColor} stickers={box.stickers} art={box.face ? giftFaceUrl(box.face) : ''} seed={k + 9} />
+  )
+}
+
+// The boxes that did not fit under the tree, laid out to be picked one by one. Opened only in my own house once the
+// boxes can be opened; like the room, it does not count them.
+function SleighSheet({ boxes, onPick, onClose }: { boxes: BoxLook[]; onPick(id: string): void; onClose(): void }) {
+  return (
+    <Sheet aria-labelledby="sleigh-title" onClose={onClose}>
+      <h2 className="hand" id="sleigh-title">
+        썰매 속 선물
+      </h2>
+      <p className="muted" style={{ margin: '-6px 0 14px' }}>
+        하나씩 눌러서 열어 보세요
+      </p>
+      <div className="sleighgrid">
+        {boxes.map((b, i) => (
+          <button
+            key={b.id}
+            type="button"
+            className={`roombox${b.openedAt ? ' opened' : ''}`}
+            aria-label={`선물 상자 ${ROOM_PILE_MAX + i + 1}${b.openedAt ? ', 열어 봄' : ''}`}
+            onClick={() => onPick(b.id)}
+          >
+            <RoomBoxArt box={b} k={ROOM_PILE_MAX + i} />
+          </button>
+        ))}
+      </div>
+    </Sheet>
+  )
+}
+
 function BoxSheet({ house, box, seed, onClose }: { house: House; box: BoxLook; seed: number; onClose(): void }) {
   return (
     <Sheet aria-label="선물 상자" onClose={onClose}>
