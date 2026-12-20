@@ -154,7 +154,9 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
           <section className="panel">
             <h3>12/25 알림</h3>
             <p className="muted small" style={{ margin: '0 0 6px' }}>
-              {openAt}에 {[contact.phone && '문자', contact.email && '메일'].filter(Boolean).join('·')}로 알려드려요
+              {contact.canChange
+                ? `${openAt}에 ${[contact.phone && '문자', contact.email && '메일'].filter(Boolean).join('·')}로 알려드려요`
+                : `${[contact.phone && '문자', contact.email && '메일'].filter(Boolean).join('·')}로 알려드렸어요`}
             </p>
             {(['sms', 'email'] as const).map((ch) => {
               const value = ch === 'sms' ? contact.phone : contact.email
