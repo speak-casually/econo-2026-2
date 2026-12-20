@@ -1,8 +1,9 @@
 // POST /functions/v1/save-kakao-token
 // 카카오 로그인 직후 프론트가 provider refresh token을 보내면, 진짜인지 확인하고 암호화해서 저장한다.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { encryptToken, importTokenKey } from "../_shared/crypto.ts";
+import { importTokenKey } from "../_shared/crypto.ts";
 import { fetchKakaoUserId, hasTalkMessageScope, refreshKakaoToken } from "../_shared/kakao.ts";
+import { storeKakaoToken } from "../_shared/kakao-tokens.ts";
 import { corsHeaders, getCaller, json } from "../_shared/http.ts";
 
 Deno.serve(async (req) => {
@@ -53,12 +54,7 @@ Deno.serve(async (req) => {
 
   // 4. 새 refresh token이 왔으면 그것을, 아니면 받은 것을 암호화해 저장 (사용자당 1행)
   try {
-    const { ciphertext, iv } = await encryptToken(refreshed.refreshToken ?? refreshToken, key, user.id);
-    const { error } = await admin.from("kakao_tokens").upsert(
-      { user_id: user.id, kakao_user_id: kakaoUserId, enc_refresh_token: ciphertext, iv, updated_at: new Date().toISOString() },
-      { onConflict: "user_id" },
-    );
-    if (error) throw error;
+    await storeKakaoToken(admin, key, user.id, kakaoUserId, refreshed.refreshToken ?? refreshToken);
   } catch (e) {
     console.error(e);
     return json(500, { error: "save_failed" });

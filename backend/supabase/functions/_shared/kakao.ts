@@ -30,6 +30,28 @@ export async function refreshKakaoToken(
   return { accessToken: body.access_token, refreshToken: body.refresh_token ?? null };
 }
 
+// 메시지 동의 화면이 돌려준 인가 코드를 토큰으로 바꾼다. redirectUri는 authorize 때와 같아야 한다(카카오가 검사).
+export async function exchangeKakaoCode(
+  code: string,
+  redirectUri: string,
+  timeoutMs = TIMEOUT_MS,
+): Promise<{ accessToken: string; refreshToken: string }> {
+  const res = await fetch(`${KAUTH}/oauth/token`, {
+    method: "POST",
+    signal: AbortSignal.timeout(timeoutMs),
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      client_id: Deno.env.get("KAKAO_REST_API_KEY") ?? "",
+      client_secret: Deno.env.get("KAKAO_CLIENT_SECRET") ?? "",
+      redirect_uri: redirectUri,
+      code,
+    }),
+  });
+  if (!res.ok) await failWith("kakao code exchange", res);
+  const body = await res.json();
+  return { accessToken: body.access_token, refreshToken: body.refresh_token };
+}
+
 export async function fetchKakaoUserId(accessToken: string, timeoutMs = TIMEOUT_MS): Promise<string> {
   const res = await fetch(`${KAPI}/v2/user/me`, {
     headers: { Authorization: `Bearer ${accessToken}` },

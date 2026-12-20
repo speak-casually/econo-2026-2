@@ -1,5 +1,12 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { buildMemoTemplate, fetchKakaoUserId, hasTalkMessageScope, refreshKakaoToken, sendKakaoMemo } from "./kakao.ts";
+import {
+  buildMemoTemplate,
+  exchangeKakaoCode,
+  fetchKakaoUserId,
+  hasTalkMessageScope,
+  refreshKakaoToken,
+  sendKakaoMemo,
+} from "./kakao.ts";
 
 Deno.test("memo template", () => {
   const t = JSON.parse(buildMemoTemplate("선물이 열렸어요", "https://example.com"));
@@ -47,6 +54,7 @@ Deno.test({
   fn: () =>
     withHangingKakao(async () => {
       assertEquals(await settledWithin(refreshKakaoToken("rt", 20), 500), "rejected");
+      assertEquals(await settledWithin(exchangeKakaoCode("code", "https://x/auth/kakao-consent", 20), 500), "rejected");
       assertEquals(await settledWithin(sendKakaoMemo("at", "{}", 20), 500), "rejected");
       assertEquals(await settledWithin(fetchKakaoUserId("at", 20), 500), "rejected");
       assertEquals(await settledWithin(hasTalkMessageScope("at", 20), 500), "rejected");
