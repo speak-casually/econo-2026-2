@@ -19,20 +19,15 @@
         tree.href = matchMedia('(min-width: 960px) and (min-height: 600px)').matches ? '__tree-desktop.webp__' : '__tree-mobile.webp__'
         document.head.append(tree)
       }
+      // Google's font list alone is about 90 KB: fetched once the first screen is up, so on a slow phone it does not
+      // hold back the code or the tree. Text shows in the system font until then.
+      addEventListener('load', () => {
+        const fonts = document.createElement('link')
+        fonts.rel = 'stylesheet'
+        fonts.href = 'https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap'
+        document.head.append(fonts)
+      })
     </script>
-    <!-- Loaded as print and switched on when it arrives, so a slow or stalled font host never holds the first paint. -->
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap"
-      media="print"
-      onload="this.media = 'all'"
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap"
-      />
-    </noscript>
     <title>Eveday</title>
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Eveday" />
