@@ -276,7 +276,7 @@ function InviteCard({
           </div>
           {invite.allManito && (
             <div style={{ background: '#efe5d2', borderRadius: 12, padding: '10px 12px', fontSize: 13, textAlign: 'left' }}>
-              이 그룹은 모두 마니또예요. 마니또 선물을 1개 만들어야 들어갈 수 있어요
+              이 그룹은 마니또 그룹이에요. 마니또 선물을 1개 만들어야 들어갈 수 있어요
             </div>
           )}
         </div>

@@ -260,7 +260,7 @@ export const GIFT_FAILURE: Record<GiftFailure, { message: string; settled: boole
   invalid_recipient: { message: '받을 수 없는 사람이에요', settled: false },
   invalid_photo_path: { message: '사진을 다시 올려 주세요', settled: false },
   not_sender: { message: '내가 보낸 선물만 고칠 수 있어요', settled: true },
-  manito_box_locked: { message: '모두 마니또 선물은 지울 수 없어요', settled: true },
+  manito_box_locked: { message: '이 그룹의 마니또 선물은 지울 수 없어요', settled: true },
   manito_box_required: { message: '마니또 선물을 먼저 만들어 주세요', settled: false },
   not_member: { message: '이 그룹의 멤버가 아니에요', settled: true },
   deadline_passed: { message: '마감됐어요', settled: true },
