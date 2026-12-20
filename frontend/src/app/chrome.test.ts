@@ -17,12 +17,14 @@ test('back leads to the parent with this address filled in', () => {
 })
 
 test('top-level screens have no back button', () => {
-  for (const path of ['/', '/cards', '/me', '/login', '/groups/g1', '/g/ab12cd34']) expect(chromeFor(path).back).toBeUndefined()
+  for (const path of ['/', '/cards', '/me', '/login', '/contact/setup', '/profile/setup', '/groups/g1', '/g/ab12cd34'])
+    expect(chromeFor(path).back).toBeUndefined()
 })
 
 test('the tab bar is hidden where a screen is a task of its own', () => {
-  for (const path of ['/login', '/auth/callback', '/profile/setup', '/cards/new', '/g/ab12cd34', '/groups/g1/gifts/new', '/admin'])
+  for (const path of ['/login', '/auth/callback', '/contact/setup', '/profile/setup', '/cards/new', '/g/ab12cd34', '/groups/g1/gifts/new', '/admin'])
     expect(chromeFor(path).tab).toBeNull()
+  expect(chromeFor('/contact/setup')).toEqual({ title: '알림 연락처 등록', tab: null, back: undefined })
 })
 
 test('an unknown address gets the bare 404 chrome', () => {

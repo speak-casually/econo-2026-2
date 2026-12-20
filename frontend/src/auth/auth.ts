@@ -124,11 +124,16 @@ export async function signOut(): Promise<void> {
   if (error) console.warn('sign-out revoke failed', error)
 }
 
-export const postLoginPath = (profile: Profile | null, returnTo: string | null): string => {
+const setupPath = (base: '/contact/setup' | '/profile/setup', returnTo: string | null): string => {
   const target = safeReturnTo(returnTo)
-  if (profile) return target
-  return target === '/' ? '/profile/setup' : `/profile/setup?returnTo=${encodeURIComponent(target)}`
+  return target === '/' ? base : `${base}?returnTo=${encodeURIComponent(target)}`
 }
+
+export const contactSetupPath = (returnTo: string | null): string => setupPath('/contact/setup', returnTo)
+export const profileSetupPath = (returnTo: string | null): string => setupPath('/profile/setup', returnTo)
+
+export const postLoginPath = (profile: Profile | null, returnTo: string | null): string =>
+  profile ? safeReturnTo(returnTo) : contactSetupPath(returnTo)
 
 // Supabase reports a failed or cancelled OAuth login as ?error= or #error= on the callback URL.
 export const authErrorFrom = ({ search, hash }: { search: string; hash: string }): boolean =>

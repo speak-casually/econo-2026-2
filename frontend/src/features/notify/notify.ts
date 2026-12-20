@@ -51,6 +51,11 @@ export function validatePhone(raw: string): string | null {
   return /^01[016789]\d{7,8}$/.test(digits) ? digits : null
 }
 
+export function normalizeContactTarget(channel: ContactChannel, raw: string): string | null {
+  if (channel === 'sms') return validatePhone(raw)
+  return validateEmail(raw) ? null : raw.trim().toLowerCase()
+}
+
 export const maskPhone = (phone: string): string =>
   `${phone.slice(0, 3)}-${'*'.repeat(phone.length - 7)}-${phone.slice(-4)}`
 

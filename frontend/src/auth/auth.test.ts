@@ -1,7 +1,18 @@
 import type { Session } from '@supabase/supabase-js'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { supabase } from '../lib/supabase'
-import { authErrorFrom, forgetKakaoToken, keepProfile, keptProfile, postLoginPath, refreshedLoad, saveKakaoToken, type ProfileLoad } from './auth'
+import {
+  authErrorFrom,
+  contactSetupPath,
+  forgetKakaoToken,
+  keepProfile,
+  keptProfile,
+  postLoginPath,
+  profileSetupPath,
+  refreshedLoad,
+  saveKakaoToken,
+  type ProfileLoad,
+} from './auth'
 
 vi.mock('../lib/supabase', () => ({ supabase: { functions: { invoke: vi.fn() } } }))
 const invoke = vi.mocked(supabase.functions.invoke)
@@ -54,9 +65,15 @@ test('email login does not call the function', async () => {
   expect(invoke).not.toHaveBeenCalled()
 })
 
-test('a user without a profile keeps the destination through profile setup', () => {
-  expect(postLoginPath(null, '/g/abc?join=1')).toBe('/profile/setup?returnTo=%2Fg%2Fabc%3Fjoin%3D1')
-  expect(postLoginPath(null, '/')).toBe('/profile/setup')
+test('a user without a profile keeps the destination through contact and profile setup', () => {
+  expect(contactSetupPath('/g/abc?join=1')).toBe('/contact/setup?returnTo=%2Fg%2Fabc%3Fjoin%3D1')
+  expect(contactSetupPath('/')).toBe('/contact/setup')
+  expect(contactSetupPath(null)).toBe('/contact/setup')
+  expect(profileSetupPath('/g/abc?join=1')).toBe('/profile/setup?returnTo=%2Fg%2Fabc%3Fjoin%3D1')
+  expect(profileSetupPath('/')).toBe('/profile/setup')
+  expect(postLoginPath(null, '/g/abc?join=1')).toBe('/contact/setup?returnTo=%2Fg%2Fabc%3Fjoin%3D1')
+  expect(postLoginPath(null, '/')).toBe('/contact/setup')
+  expect(postLoginPath({ id: 'u1', nickname: '눈', avatarPath: null }, '/g/abc?join=1')).toBe('/g/abc?join=1')
 })
 
 test.each([
