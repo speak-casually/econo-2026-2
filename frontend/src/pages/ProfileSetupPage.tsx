@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { StopView } from '../app/pages'
-import { useAuth } from '../auth/auth'
+import { contactSetupPath, useAuth } from '../auth/auth'
 import {
   AVATAR_MAX_EDGE,
   completeProfile,
@@ -73,9 +73,9 @@ export function ProfileSetupPage() {
   // Ticks while closed, so a page left open past the open time shows the form without a reload.
   const opened = useCountdown(openAt ?? OPEN_UNKNOWN).done
 
-  // RequireAuth guarantees a session; a finished profile has nothing to set up.
+  // RequireAuth guarantees a session. A finished profile goes on to the contact, which passes a registered user along.
   if (!session) return null
-  if (profile) return <Navigate to={returnTo} replace />
+  if (profile) return <Navigate to={contactSetupPath(returnTo)} replace />
   if (!openAt) return null
   if (!isAdmin && !opened)
     return (
@@ -131,7 +131,7 @@ export function ProfileSetupPage() {
     try {
       await completeProfile(nickname, avatarPath, kakaoNotify)
       await refreshProfile()
-      navigate(returnTo, { replace: true })
+      navigate(contactSetupPath(returnTo), { replace: true })
     } catch (err) {
       console.error('complete_profile failed', err)
       const reason = profileSaveFailure(err)
@@ -153,6 +153,9 @@ export function ProfileSetupPage() {
   return (
     <div className="pad stack">
       <div style={{ textAlign: 'center', marginTop: 4 }}>
+        <span className="chip gold tnum" style={{ marginBottom: 8 }}>
+          1 / 2 단계
+        </span>
         <h2 className="hand" style={{ fontSize: 26, margin: 0 }}>
           프로필 설정
         </h2>
@@ -231,7 +234,7 @@ export function ProfileSetupPage() {
       )}
 
       <button type="button" className="btn primary block" onClick={start} disabled={!ready}>
-        {submit.status === 'saving' ? '저장 중…' : '시작하기'}
+        {submit.status === 'saving' ? '저장 중…' : '다음'}
       </button>
     </div>
   )

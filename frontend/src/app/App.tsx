@@ -6,6 +6,7 @@ import { AuthCallbackPage } from '../pages/AuthCallbackPage'
 import { CardEditorPage } from '../pages/CardEditorPage'
 import { CardListPage } from '../pages/CardListPage'
 import { CardViewPage } from '../pages/CardViewPage'
+import { ContactSetupPage } from '../pages/ContactSetupPage'
 import { GiftEditorPage } from '../pages/GiftEditorPage'
 import { GroupCreatePage } from '../pages/GroupCreatePage'
 import { GroupHomePage, GroupsPage, HousePage } from '../pages/GroupHomePage'
@@ -34,6 +35,7 @@ const screens: { path: Exclude<RoutePattern, '*'>; access: Access; element: Reac
   { path: '/', access: 'public', element: <HomePage /> },
   { path: '/login', access: 'public', element: <LoginPage /> },
   { path: '/auth/callback', access: 'public', element: <AuthCallbackPage /> },
+  { path: '/contact/setup', access: 'auth', element: <ContactSetupPage /> },
   { path: '/profile/setup', access: 'auth', element: <ProfileSetupPage /> },
   { path: '/cards', access: 'public', element: <CardListPage /> },
   { path: '/cards/new', access: 'profile', element: <CardEditorPage /> },

@@ -15,6 +15,7 @@ export const CHROME = {
   '/': { title: 'Eveday', tab: 'home' },
   '/login': { title: '로그인', tab: null },
   '/auth/callback': { title: '', tab: null },
+  '/contact/setup': { title: '알림 연락처 등록', tab: null },
   '/profile/setup': { title: '프로필 설정', tab: null },
   '/cards': { title: '전체 카드', tab: 'cards' },
   '/cards/new': { title: '카드 꾸미기', back: '/', tab: null },

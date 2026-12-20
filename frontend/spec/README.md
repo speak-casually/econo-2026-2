@@ -66,6 +66,7 @@ P2 트리 점등은 동작이 정해지지 않아 명세가 없다. 시간이 �
 | `/auth/callback` | 로그인 콜백 | FE-02 | - |
 | `/auth/kakao-consent` | 카카오 메시지 동의 콜백 | FE-18 | 예 |
 | `/profile/setup` | ①-a 프로필 설정 | FE-03 | 예 |
+| `/contact/setup` | 알림 연락처 등록 (가입 2단계) | FE-18 | 예 |
 | `/cards` | ④ 카드 목록 | FE-13 | 아니오 |
 | `/cards/new`, `/cards/:id/edit` | ② 카드 꾸미기 | FE-05 | 예 |
 | `/cards/:id` | ③ 카드 보기 | FE-06 | 아니오 |
