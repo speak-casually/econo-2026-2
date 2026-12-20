@@ -65,7 +65,7 @@ export function HomePage() {
         <div className="hud">
           <div className="pen dday tnum">
             {config && formatKst(config.openAt)}
-            <small>함께 개봉</small>
+            <small>크리스마스에 마음을 나눠보세요</small>
           </div>
           {count !== null && <Chip count={count} />}
         </div>
