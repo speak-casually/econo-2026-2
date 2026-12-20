@@ -50,18 +50,21 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select is(public.verify_contact('email', '222222'), 'otp_expired', 'expired code');
 reset role;
 
--- 상한: 같은 대상 10분 3회, 같은 사용자 하루 5회 (c1은 위에서 2번 발급했다)
+-- 상한: 같은 대상 10분 3회, 같은 사용자 하루 8회(문자·메일 합산, 거부된 요청은 세지 않는다)
 select lives_ok($$ select * from public.issue_contact_otp('00000000-0000-0000-0000-0000000000c2', 'sms', '01012340002', '1');
                    select * from public.issue_contact_otp('00000000-0000-0000-0000-0000000000c2', 'sms', '01012340002', '1');
                    select * from public.issue_contact_otp('00000000-0000-0000-0000-0000000000c2', 'sms', '01012340002', '1') $$,
   'three codes to one number');
 select throws_ok($$ select * from public.issue_contact_otp('00000000-0000-0000-0000-0000000000c2', 'sms', '01012340002', '1') $$,
   'P0001', 'rate_limited_target', 'fourth code to the same number in 10 minutes');
-select lives_ok($$ select * from public.issue_contact_otp('00000000-0000-0000-0000-0000000000c2', 'email', 'x@mail.test', '1');
-                   select * from public.issue_contact_otp('00000000-0000-0000-0000-0000000000c2', 'email', 'y@mail.test', '1') $$,
-  'five codes in a day');
-select throws_ok($$ select * from public.issue_contact_otp('00000000-0000-0000-0000-0000000000c2', 'email', 'z@mail.test', '1') $$,
-  'P0001', 'rate_limited_user', 'sixth code in a day');
+select lives_ok($$ select * from public.issue_contact_otp('00000000-0000-0000-0000-0000000000c2', 'email', 'v@mail.test', '1');
+                   select * from public.issue_contact_otp('00000000-0000-0000-0000-0000000000c2', 'email', 'w@mail.test', '1');
+                   select * from public.issue_contact_otp('00000000-0000-0000-0000-0000000000c2', 'email', 'x@mail.test', '1');
+                   select * from public.issue_contact_otp('00000000-0000-0000-0000-0000000000c2', 'email', 'y@mail.test', '1');
+                   select * from public.issue_contact_otp('00000000-0000-0000-0000-0000000000c2', 'email', 'z@mail.test', '1') $$,
+  'eight codes in a day');
+select throws_ok($$ select * from public.issue_contact_otp('00000000-0000-0000-0000-0000000000c2', 'email', 'q@mail.test', '1') $$,
+  'P0001', 'rate_limited_user', 'ninth code in a day');
 
 -- 개봉 후에는 발급·인증·삭제 모두 막힌다
 update public.app_config set open_at = now() - interval '1 minute';

@@ -25,7 +25,7 @@ ls -lt ~/backups/econo-supabase | head -3               # 방금 만든 파일 �
 ```
 export MAIL_FROM=noreply@eveday.space
 export OTP_DAILY_CAP_SMS=300
-export OTP_DAILY_CAP_EMAIL=80
+export OTP_DAILY_CAP_EMAIL=300
 ```
 
 `~/econo-2026-2/backend/supabase/config.jsonc`(로컬 전용, 커밋하지 않는다)의 `edge_runtime.secrets`에 아래 4줄을 넣는다.

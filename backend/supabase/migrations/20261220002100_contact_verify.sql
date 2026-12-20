@@ -45,7 +45,7 @@ revoke execute on function public._kst_today_start() from public, anon, authenti
 grant execute on function public._kst_today_start() to postgres, service_role;
 
 -- 코드를 저장한다. request-contact-code(service_role)만 부른다. 발송은 함수가 한다.
--- 상한(인증 메시지에만 적용, 개봉 발송과 별개): 같은 대상 10분 3회, 같은 사용자 하루(KST) 5회.
+-- 상한(인증 메시지에만 적용, 개봉 발송과 별개): 같은 대상 10분 3회, 같은 사용자 하루(KST) 8회(문자·메일 합산).
 -- 채널별 전역 하루 상한은 env 값이라 함수가 contact_otps_sent_today로 센다.
 create function public.issue_contact_otp(p_user uuid, p_channel text, p_target text, p_code text)
   returns table (otp_id uuid, expires_at timestamptz)
@@ -64,7 +64,7 @@ begin
     raise exception 'rate_limited_target';
   end if;
   if (select count(*) from public.contact_otps
-       where user_id = p_user and created_at >= public._kst_today_start()) >= 5 then
+       where user_id = p_user and created_at >= public._kst_today_start()) >= 8 then
     raise exception 'rate_limited_user';
   end if;
   update public.contact_otps set consumed_at = now()
