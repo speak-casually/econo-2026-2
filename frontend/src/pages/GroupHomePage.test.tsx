@@ -19,7 +19,7 @@ const at = (phase: Phase) => {
 
 const home = (over: Partial<GroupHome['group']> = {}, phase: Phase = 'gifting'): GroupHome => ({
   group: { id: 'g1', name: '우리 동아리', inviteCode: 'ab12cd34', allManito: false, members: [me], ...over },
-  myGroups: [{ id: 'g1', name: '우리 동아리' }],
+  myGroups: [{ id: 'g1', name: '우리 동아리', memberCount: 1 }],
   myManitoBoxId: null,
   boxes: {},
   sentTo: [],
@@ -171,14 +171,16 @@ test('the map draws at most two boxes at a house and marks the house I gave to, 
   expect(text(<GroupHomeView home={h} me="me" />)).toBe(text(<GroupHomeView home={empty} me="me" />))
 })
 
-test('the group name opens the group list only with a second group', () => {
+test('the group name always opens my groups: to switch with a second group, or to make one with the first', () => {
   const one = text(<GroupHomeView home={home()} me="me" />)
+  expect(one).toContain('그룹 만들기')
+  expect(one).toContain('그룹 이름을 눌러 새 그룹을 만들 수 있어요')
   expect(one).not.toContain('다른 그룹으로 이동')
-  expect(one).not.toContain('다른 그룹을 선택할 수 있어요')
-  const two = { ...home(), myGroups: [{ id: 'g1', name: '우리 동아리' }, { id: 'g2', name: '단짝들' }] }
+  const two = { ...home(), myGroups: [{ id: 'g1', name: '우리 동아리', memberCount: 1 }, { id: 'g2', name: '단짝들', memberCount: 3 }] }
   const shown = text(<GroupHomeView home={two} me="me" />)
   expect(shown).toContain('다른 그룹으로 이동')
   expect(shown).toContain('그룹 이름을 눌러 다른 그룹을 선택할 수 있어요')
+  // The list itself waits in the sheet.
   expect(shown).not.toContain('단짝들')
 })
 
