@@ -23,7 +23,7 @@ React 앱의 뼈대, 라우트, Supabase 클라이언트, 그리고 여러 화�
   - `fetchAppConfig(): Promise<AppConfig>` (앱 시작 시 한 번 읽고 공유)
   - `dDayKst(now: Date, target = 12/25 00:00 KST): number`: KST 달력 기준으로 `target`(보통 `openAt`)의 날짜까지 남은 날 수
 - `src/lib/text.ts`: `countChars(s: string): number` (코드 포인트 수, `[...s].length`)
-- `vercel.json`: `/assets/`를 뺀 모든 경로를 `index.html`로 rewrite. `/assets/` 파일은 이름에 해시가 붙으므로 브라우저가 1년 동안 다시 확인하지 않는다
+- `vercel.json`: 파일이 있으면 그 파일을, 없으면 `/assets/`는 404, 나머지 경로는 `index.html`을 돌려준다. `/assets/` 파일은 이름에 해시가 붙으므로 브라우저가 1년 동안 다시 확인하지 않는다. 이 캐시는 실제로 있는 파일에만 붙여서, 없는 파일의 404가 1년 동안 캐시되지 않게 한다
 - `.env.example`: 변수 이름만
 - CI(`.github/workflows/ci.yml`): `frontend/**` 또는 `ci.yml` 변경 시 `npm ci`, `lint`, `typecheck`, `test`, `build`
 - Vercel 프로젝트: Root Directory `frontend`, Production Branch `main`, `develop`은 스테이징 주소. 환경 변수는 BE-05의 스테이징 값

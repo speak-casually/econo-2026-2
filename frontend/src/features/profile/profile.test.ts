@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { profileSaveFailure, removeAvatar, updateProfile, validateNickname } from './profile'
+import { followNewerProfile, profileSaveFailure, removeAvatar, updateProfile, validateNickname } from './profile'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), storage: { from: vi.fn() } } }))
 
@@ -60,4 +60,14 @@ test('a save refused before the service opens is told apart from a retryable fai
 test('updateProfile sends nothing when nothing changed, so it cannot undo an edit from another device', async () => {
   await updateProfile('u1', {})
   expect(supabase.from).not.toHaveBeenCalled()
+})
+
+test('a newer profile reaches the fields the user has not touched, and only those', () => {
+  const kept = { id: 'u1', nickname: '루돌프', avatarPath: null }
+  const saved = { id: 'u1', nickname: '산타', avatarPath: 'u1/a.jpg' }
+  // Untouched: the sheet shows what is saved now, so choosing the default image afterwards removes the photo.
+  expect(followNewerProfile(kept, saved, '루돌프', 'default')).toEqual({ nickname: '산타', photo: 'keep' })
+  // Touched: what the user typed or picked stays.
+  expect(followNewerProfile(kept, saved, '눈사람', 'new')).toEqual({ nickname: '눈사람', photo: null })
+  expect(followNewerProfile(saved, kept, '산타', 'default')).toEqual({ nickname: '루돌프', photo: null })
 })

@@ -23,6 +23,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         keepProfile(null)
         forgetAllEntryDrafts()
       }
+      // A session can be gone without a SIGNED_OUT here (storage cleared, signed out while the page was closed), and the
+      // kept profile should not outlive it on a shared device.
+      if (event === 'INITIAL_SESSION' && !s) keepProfile(null)
       // Deferred: awaiting another supabase call inside this callback deadlocks the auth lock.
       if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && s) setTimeout(() => void saveKakaoToken(s))
     })

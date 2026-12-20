@@ -11,6 +11,8 @@ import {
   AVATAR_MAX_EDGE,
   NICKNAME_MAX,
   NICKNAME_RESERVED_MESSAGE,
+  followNewerProfile,
+  photoChoiceOf,
   profileSaveFailure,
   updateProfile,
   uploadAvatar,
@@ -44,12 +46,20 @@ export function ProfileEditSheet({
   onClose(): void
 }) {
   const { refreshProfile } = useAuth()
-  // What the fields started from; profile itself may still change behind the sheet.
-  const [opened] = useState(profile)
+  // What the fields started from; a save sends only what differs from it.
+  const [opened, setOpened] = useState(profile)
   const [nickname, setNickname] = useState(profile.nickname)
-  const [photo, setPhoto] = useState<PhotoEdit>({ kind: profile.avatarPath ? 'keep' : 'default' })
+  const [photo, setPhoto] = useState<PhotoEdit>({ kind: photoChoiceOf(profile) })
   const [picking, setPicking] = useState(false)
   const [submit, setSubmit] = useState<Submit>('idle')
+
+  // A newer profile arriving while the sheet is open: see followNewerProfile.
+  if (submit !== 'saving' && (profile.nickname !== opened.nickname || profile.avatarPath !== opened.avatarPath)) {
+    const next = followNewerProfile(opened, profile, nickname, photo.kind)
+    setOpened(profile)
+    setNickname(next.nickname)
+    if (next.photo && next.photo !== photo.kind) setPhoto({ kind: next.photo })
+  }
 
   const newUrl = photo.kind === 'new' ? photo.url : null
   useEffect(() => (newUrl ? () => URL.revokeObjectURL(newUrl) : undefined), [newUrl])
