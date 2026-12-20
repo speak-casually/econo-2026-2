@@ -50,6 +50,9 @@ body {
   background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 45%, var(--sky-low) 100%) fixed;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  /* Korean breaks between words, not syllables; a long unbroken string (an email, a URL) still wraps. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -205,7 +208,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .toast[popover] { position: fixed; inset: auto auto calc(var(--shell-gap) + 92px) 50%; margin: 0; border: 0; overflow: visible; }
 
 /* Login on a phone: the forest takes the height the page leaves over, so the button sits low, within a thumb's reach. */
-@media not all and (min-width: 1024px) and (min-height: 600px) {
+@media not all and (min-width: 960px) and (min-height: 600px) {
   main.view:has(> .desksplit) { display: flex; flex-direction: column; }
   .desksplit > .treehero { flex: 1 0 min(360px, 95vw); height: auto !important; }
   .desksplit .herotext { top: 14% !important; }
@@ -549,7 +552,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .desk, .deskcol { display: contents; }
 /* Two panels in a row keep their gap (.panel + .panel) where a column ends between them. */
 .deskcol:has(> .panel:last-child) + .deskcol > .panel:first-child { margin-top: 12px; }
-@media (min-width: 1024px) and (min-height: 600px) {
+@media (min-width: 960px) and (min-height: 600px) {
   /* Sheets, modals and toasts are placed by these; the shell itself fills the window. */
   :root { --shell-w: 480px; --shell-h: 100vh; --shell-gap: 0px; --shell-r: 26px; }
   .stage { padding: 0; }
@@ -692,7 +695,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .openpage:has(> .giftcontents) > .deskcol:not(.giftcontents) { position: sticky; top: 0; }
 
   /* my page */
-  main.view > .mypage { grid-template-columns: 400px 520px; justify-content: center; }
+  main.view > .mypage { grid-template-columns: minmax(0, 400px) minmax(0, 520px); justify-content: center; }
 
   /* admin */
   main.view > .adminpage { display: block; width: min(1240px, 100%); }
@@ -704,4 +707,4 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   @starting-style { dialog.sheet[open] { transform: translateY(16px); opacity: 0; } }
 }
 /* No empty corner left for the moon beside a wide page. */
-@media (min-width: 1024px) and (max-width: 1359px) and (min-height: 600px) { #scene:has(~ .stage .deskwide) .moon { display: none; } }
+@media (min-width: 960px) and (max-width: 1359px) and (min-height: 600px) { #scene:has(~ .stage .deskwide) .moon { display: none; } }
