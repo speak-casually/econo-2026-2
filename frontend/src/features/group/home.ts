@@ -77,8 +77,7 @@ export function houseAction(
 }
 
 // myGroups is null when signed out.
-export function myGroupsTarget(myGroups: GroupSummary[] | null): string {
-  if (!myGroups) return '/login'
+export function myGroupsTarget(myGroups: GroupSummary[]): string {
   return myGroups.length ? `/groups/${myGroups[0].id}` : '/groups/new'
 }
 

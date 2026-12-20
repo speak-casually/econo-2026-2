@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { AppBarExtra, useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
 import { Art, Icon } from '../design/Svg'
@@ -22,6 +22,8 @@ import {
   houseAction,
   openBoxHref,
   isUndelivered,
+  lastGroupId,
+  myGroupsTarget,
   rememberGroup,
   sentHouseIds,
   type BoxLook,
@@ -42,6 +44,7 @@ import { Avatar } from '../features/tree/Avatar'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
 import { NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
 import { useScreenData } from '../lib/screenData'
+import { usePainted } from '../lib/usePainted'
 import {
   dDayLabel,
   fetchAppConfig,
@@ -134,6 +137,21 @@ async function loadHouse(groupId: string, userId: string, me: string, isAdmin: b
   }
 }
 
+// The 그룹 tab lands here when it knows of no last group, so the tap answers at once while my groups load. The tap may
+// have come before the session was ready, so the last group is looked up again. Keyed by the visit: another tap retries.
+export function GroupsPage() {
+  const me = useAuth().profile?.id
+  const { key } = useLocation()
+  if (!me) return null
+  const last = lastGroupId(me)
+  if (last) return <Navigate to={`/groups/${last}`} replace />
+  return (
+    <GroupLoader key={key} load={() => fetchMyGroups(me)} loading={<GroupHomeFrame />}>
+      {(groups) => <Navigate to={myGroupsTarget(groups)} replace />}
+    </GroupLoader>
+  )
+}
+
 export function GroupHomePage() {
   const { groupId = '' } = useParams()
   const { profile, session } = useAuth()
@@ -141,7 +159,7 @@ export function GroupHomePage() {
   if (!me) return null
   const isAdmin = session?.user.app_metadata.role === 'admin'
   return (
-    <GroupLoader<GroupHome> key={groupId} keep={`group:${me}:${groupId}`} load={(shown) => loadGroupHome(groupId, me, isAdmin, shown)}>
+    <GroupLoader<GroupHome> key={groupId} keep={`group:${me}:${groupId}`} load={(shown) => loadGroupHome(groupId, me, isAdmin, shown)} loading={<GroupHomeFrame />}>
       {(home) => <GroupHomeView home={home} me={me} />}
     </GroupLoader>
   )
@@ -162,12 +180,22 @@ export function HousePage() {
 
 // Callers key it by the URL params, so a new group or house starts from loading, or from what `keep` names. load
 // returns null when I am not a member of the group.
-export function GroupLoader<T>({ keep = null, load, children }: { keep?: string | null; load(shown: T | null): Promise<T | null>; children(data: T): ReactNode }) {
+export function GroupLoader<T>({
+  keep = null,
+  load,
+  loading = <Loading>불러오는 중이에요</Loading>,
+  children,
+}: {
+  keep?: string | null
+  load(shown: T | null): Promise<T | null>
+  loading?: ReactNode
+  children(data: T): ReactNode
+}) {
   const { state, retry } = useScreenData(keep, load)
 
   switch (state.status) {
     case 'loading':
-      return <Loading>불러오는 중이에요</Loading>
+      return loading
     case 'error':
       return (
         <StopView icon="info" title="그룹을 불러오지 못했어요">
@@ -200,6 +228,35 @@ function usePhase(times: PhaseTimes): Phase {
     return () => clearTimeout(timer)
   }, [times, now])
   return phaseAt(times, now)
+}
+
+// The village's place on the screen before it is drawn: the same box, so nothing moves when the map comes.
+const VILLAGE_SPACE = (
+  <div className="vmapbox">
+    <div className="vmap" />
+  </div>
+)
+
+// The group home before its data, with the heights it will have on a phone so the map stays where it was.
+function GroupHomeFrame() {
+  return (
+    <div className="desk deskwide grouphome" role="status" aria-label="그룹을 불러오는 중이에요">
+      <div className="pad stack gh">
+        <div className="deskcol">
+          <div className="skel" style={{ height: 26, width: 141 }} />
+          <div style={{ height: 96 }}>
+            <div className="skel" style={{ height: 40, width: '60%' }} />
+            <div className="skel" style={{ height: 14, width: '70%', marginTop: 12 }} />
+            <div className="skel" style={{ height: 14, width: '80%', marginTop: 10 }} />
+          </div>
+        </div>
+        <div className="deskcol villagecol">
+          <div className="skel" style={{ height: 19, width: 115 }} />
+          {VILLAGE_SPACE}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 type OpenSheet = 'invite' | 'members' | 'groups' | null
@@ -242,6 +299,8 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
       })),
     [group, home.boxes, home.sentTo, me],
   )
+  // Drawing a village takes long enough to look frozen on a phone, so the rest of the screen comes first.
+  const drawVillage = usePainted()
 
   return (
     <>
@@ -321,7 +380,11 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
                     {SENT_LEGEND}
                   </span>
                 </div>
-                <VillageMap name={group.name} villagers={villagers} onInvite={canInvite ? () => setSheet('invite') : null} />
+                {drawVillage ? (
+                  <VillageMap name={group.name} villagers={villagers} onInvite={canInvite ? () => setSheet('invite') : null} />
+                ) : (
+                  VILLAGE_SPACE
+                )}
               </>
             )}
 
