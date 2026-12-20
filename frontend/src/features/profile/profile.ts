@@ -1,11 +1,24 @@
 import { raisedMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import { countChars } from '../../lib/text'
+import type { Profile } from '../../auth/auth'
 
 export const NICKNAME_MAX = 12
 export const AVATAR_MAX_EDGE = 512
 
 export const PHOTO_FAILED_MESSAGE = '사진을 올리지 못했어요. 다시 시도하거나 건너뛰어 주세요'
+
+// The edit sheet can open on the profile kept from the last visit while a newer one loads. When it arrives, what the
+// user has not touched follows it, so the sheet shows and compares against what is saved now.
+export const photoChoiceOf = (profile: Profile): 'keep' | 'default' => (profile.avatarPath ? 'keep' : 'default')
+
+// photo is null when the user's own choice stays.
+export function followNewerProfile(opened: Profile, next: Profile, nickname: string, photo: 'keep' | 'default' | 'new') {
+  return {
+    nickname: nickname === opened.nickname ? next.nickname : nickname,
+    photo: photo === photoChoiceOf(opened) ? photoChoiceOf(next) : null,
+  }
+}
 
 export type NicknameProblem = 'empty' | 'too_long'
 
@@ -31,11 +44,13 @@ export function profileSaveFailure(e: unknown): 'deadline_passed' | 'nickname_re
   return code === 'deadline_passed' || code === 'nickname_reserved' || code === 'service_not_open' ? code : 'failed'
 }
 
+// What changed only: another device may have changed the rest since this one last loaded the profile.
 // RLS hides rows I may not update, so single() turns an update that matched nothing into an error.
-export async function updateProfile(userId: string, nickname: string, avatarPath: string | null): Promise<void> {
+export async function updateProfile(userId: string, changes: { nickname?: string; avatar_path?: string | null }): Promise<void> {
+  if (Object.keys(changes).length === 0) return
   const { error } = await supabase
     .from('profiles')
-    .update({ nickname: nickname.trim(), avatar_path: avatarPath })
+    .update(changes)
     .eq('id', userId)
     .select('id')
     .single()

@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { supabase } from '../lib/supabase'
-import { authErrorFrom, forgetKakaoToken, postLoginPath, refreshedLoad, saveKakaoToken, type ProfileLoad } from './auth'
+import { authErrorFrom, forgetKakaoToken, keepProfile, keptProfile, postLoginPath, refreshedLoad, saveKakaoToken, type ProfileLoad } from './auth'
 
 vi.mock('../lib/supabase', () => ({ supabase: { functions: { invoke: vi.fn() } } }))
 const invoke = vi.mocked(supabase.functions.invoke)
@@ -73,4 +73,20 @@ test('a failed refresh keeps a loaded profile but not a missing one', () => {
   // Right after complete_profile a kept "no profile" would send the user back to setup.
   expect(refreshedLoad({ userId: 'u1', status: 'ready', profile: null }, failed)).toBe(failed)
   expect(refreshedLoad({ userId: 'u0', status: 'ready', profile: loaded.profile }, failed)).toBe(failed)
+})
+
+test('the profile is kept for the next visit until it is gone or I sign out, and a failed load leaves it', () => {
+  const ready: ProfileLoad = { userId: 'u1', status: 'ready', profile: { id: 'u1', nickname: '루돌프', avatarPath: null } }
+  expect(keptProfile()).toBeNull()
+  keepProfile(ready)
+  expect(keptProfile()).toEqual(ready)
+  keepProfile({ userId: 'u1', status: 'error' })
+  expect(keptProfile()).toEqual(ready)
+  keepProfile({ userId: 'u1', status: 'ready', profile: null })
+  expect(keptProfile()).toBeNull()
+  keepProfile(ready)
+  keepProfile(null)
+  expect(keptProfile()).toBeNull()
+  localStorage.setItem('profile', '{broken')
+  expect(keptProfile()).toBeNull()
 })
