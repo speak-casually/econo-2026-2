@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
-import { Icon } from '../design/Svg'
 import { countVisibleCards, fetchCardsPage, fetchRandomCards, RANDOM_BATCH, type CardsPage, type TreeCard } from '../features/tree/api'
 import { CardTile } from '../features/tree/CardTile'
 import { supabase } from '../lib/supabase'
@@ -10,7 +9,7 @@ type CardSort = 'random' | 'likes' | 'latest'
 
 const PAGE_SIZE = 20
 
-// pageSize null: one random batch with no further pages, reshuffled on demand instead.
+// pageSize null: one random batch with no further pages; it is shuffled anew each time the list loads.
 const SORTS: Record<CardSort, { label: string; load: (after: string | null) => Promise<CardsPage>; pageSize: number | null }> = {
   random: { label: '무작위', load: async () => ({ cards: await fetchRandomCards(RANDOM_BATCH), after: null }), pageSize: null },
   likes: { label: '좋아요순', load: (after) => fetchCardsPage('likes', after, PAGE_SIZE), pageSize: PAGE_SIZE },
@@ -171,13 +170,7 @@ function CardList({ sort, count, userId, liked }: { sort: CardSort; count: numbe
 
   return (
     <>
-      <div className="row between">
-        <span className="muted small tnum">{count !== null && `공개 트리에 걸린 마음 ${count}개`}</span>
-        <button type="button" onClick={reload} disabled={pageSize !== null || list.status === 'loading'} className="btn sm">
-          <Icon name="shuffle" />
-          다시 섞기
-        </button>
-      </div>
+      <span className="muted small tnum">{count !== null && `공개 트리에 걸린 마음 ${count}개`}</span>
       {list.status === 'loading' && (
         <div className="cardgrid" role="status" aria-label="카드를 불러오는 중이에요">
           {Array.from({ length: 6 }, (_, i) => (
