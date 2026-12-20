@@ -18,20 +18,32 @@ export const forgetScreens = (): void => {
 // For a write that changes little, instead of forgetting it all: fix returns each entry as it should now be, or
 // undefined to forget it. at: 0 shows it but loads it again on the next visit. A new map, for the same reason as above.
 export const correctScreens = (fix: (key: string, entry: Kept) => Kept | undefined): void => {
-  kept = new Map([...kept].flatMap(([key, entry]): [string, Kept][] => {
+  const before = kept
+  kept = new Map([...before].flatMap(([key, entry]): [string, Kept][] => {
     const next = fix(key, entry)
     return next ? [[key, next]] : []
   }))
+  onCorrected.forEach((tell) => tell(before))
+}
+
+// Screens copy what was kept when they open, so a correction also has to reach the ones already open.
+const onCorrected = new Set<(before: Map<string, Kept>) => void>()
+export function useCorrected(tell: (before: Map<string, Kept>) => void): void {
+  const told = useEffectEvent(tell)
+  useEffect(() => {
+    const listener = (before: Map<string, Kept>) => told(before)
+    onCorrected.add(listener)
+    return () => void onCorrected.delete(listener)
+  }, [])
 }
 
 // Asks once per `ms` for a small answer that several screens share; a failure is asked again next time.
 export function keepFor<T>(key: string, ms: number, ask: () => Promise<T>): Promise<T> {
   const held = kept.get(key)
   if (held && isFresh(held, ms)) return held.data as Promise<T>
-  const into = kept
   const answer = ask()
-  into.set(key, { data: answer, at: Date.now() })
-  answer.catch(() => into.get(key)?.data === answer && into.delete(key))
+  kept.set(key, { data: answer, at: Date.now() })
+  answer.catch(() => kept.get(key)?.data === answer && kept.delete(key))
   return answer
 }
 
@@ -53,13 +65,14 @@ export function useScreenData<T>(key: string | null, load: (shown: T | null) => 
   const loadNow = useEffectEvent(() => load(state.status === 'ready' ? state.data : null))
   const show = useEffectEvent((data: T | null, into: Map<string, Kept>) => {
     setRefreshing(false)
-    if (key !== null) {
-      if (data === null) into.delete(key)
-      else into.set(key, { data, at: Date.now() })
-    }
     // Nothing new: keep the same object, so the screen does not draw again.
-    if (state.status === 'ready' && JSON.stringify(state.data) === JSON.stringify(data)) return
-    setState({ status: 'ready', data })
+    const same = state.status === 'ready' && JSON.stringify(state.data) === JSON.stringify(data)
+    const shown = same ? state.data : data
+    if (key !== null) {
+      if (shown === null) into.delete(key)
+      else into.set(key, { data: shown, at: Date.now() })
+    }
+    if (!same) setState({ status: 'ready', data: shown })
   })
   const fail = useEffectEvent(() => {
     setRefreshing(false)
@@ -82,6 +95,19 @@ export function useScreenData<T>(key: string | null, load: (shown: T | null) => 
       stale = true
     }
   }, [key, freshMs, attempt, again])
+
+  useCorrected((before) => {
+    const was = key === null ? undefined : before.get(key)
+    const now = key === null ? undefined : kept.get(key)
+    if (!was || !now || state.status !== 'ready' || (was.data === now.data && now.at !== 0)) return
+    // A reload that began before the correction may have shown newer data that was not kept: do not go back to the old.
+    const newer = state.data !== was.data
+    if (!newer) setState({ status: 'ready', data: now.data as T })
+    if (now.at === 0 || (newer && !isFresh(now, freshMs))) {
+      setRefreshing(true)
+      setAttempt((n) => n + 1)
+    }
+  })
 
   function retry() {
     setState({ status: 'loading' })
