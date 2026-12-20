@@ -8,7 +8,7 @@ import { CardListPage } from '../pages/CardListPage'
 import { CardViewPage } from '../pages/CardViewPage'
 import { GiftEditorPage } from '../pages/GiftEditorPage'
 import { GroupCreatePage } from '../pages/GroupCreatePage'
-import { GroupHomePage, HousePage } from '../pages/GroupHomePage'
+import { GroupHomePage, GroupsPage, HousePage } from '../pages/GroupHomePage'
 import { HomePage } from '../pages/HomePage'
 import { InvitePage } from '../pages/InvitePage'
 import { KakaoConsentCallbackPage } from '../pages/KakaoConsentCallbackPage'
@@ -41,6 +41,7 @@ const screens: { path: Exclude<RoutePattern, '*'>; access: Access; element: Reac
   { path: '/cards/new', access: 'profile', element: <CardEditorPage /> },
   { path: '/cards/:id', access: 'public', element: <CardViewPage /> },
   { path: '/cards/:id/edit', access: 'profile', element: <CardEditorPage /> },
+  { path: '/groups', access: 'profile', element: <GroupsPage /> },
   { path: '/groups/new', access: 'profile', element: <GroupCreatePage /> },
   { path: '/g/:code', access: 'public', element: <InvitePage /> },
   { path: '/groups/:groupId', access: 'profile', element: <GroupHomePage /> },

@@ -135,8 +135,7 @@ test('house button', () => {
   expect(houseAction('opened', 'g1', 'b', 'me', 'x1')).toBeNull()
 })
 
-test('내 그룹 goes to login, group create, or straight into the first group', () => {
-  expect(myGroupsTarget(null)).toBe('/login')
+test('내 그룹 goes to group create, or straight into the first group', () => {
   expect(myGroupsTarget([])).toBe('/groups/new')
   expect(myGroupsTarget([{ id: 'g1', name: 'A' }])).toBe('/groups/g1')
   const two = [{ id: 'g1', name: 'A' }, { id: 'g2', name: 'B' }]
