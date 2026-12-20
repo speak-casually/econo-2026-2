@@ -197,6 +197,7 @@ dialog.sheet { inset: auto 0 var(--shell-gap) 0; width: min(100%, var(--shell-w)
   border-radius: 26px 26px var(--shell-r) var(--shell-r); }
 dialog.modal { inset: 50% 0 auto 0; width: min(calc(100% - 40px), calc(var(--shell-w) - 40px)); border: 1px solid var(--line-strong); }
 dialog.sheet:not([open]), dialog.modal:not([open]) { display: none; }
+dialog.sheet.kept:not([open]) { display: block; visibility: hidden; transform: translateY(100%); }
 dialog.sheet[open] { transform: none; }
 dialog.modal[open] { transform: translateY(-50%); opacity: 1; }
 @starting-style {
@@ -250,6 +251,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .legend { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
 .introlink { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-block: -8px; padding: 0 8px; border: 0; background: none; color: var(--accent); font-size: 13px; cursor: pointer; }
 .introlink svg { width: 16px; height: 16px; flex: none; }
+.introlink:active { opacity: .6; }
 .intro { display: grid; gap: 14px; margin: 0 0 18px; padding: 0; list-style: none; }
 .intro li { display: flex; gap: 12px; }
 .intro svg { width: 20px; height: 20px; flex: none; margin-top: 2px; color: var(--accent); }
@@ -716,6 +718,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   dialog.sheet { inset: 0; height: fit-content; margin: auto; max-height: 80vh; padding: 24px; border: 1px solid var(--line-strong); }
   .sheet .grab { display: none; }
   .toast[popover] { bottom: 48px; }
+  dialog.sheet.kept:not([open]) { transform: translateY(16px); opacity: 0; }
   @starting-style { dialog.sheet[open] { transform: translateY(16px); opacity: 0; } }
 }
 /* No empty corner left for the moon beside a wide page. */
