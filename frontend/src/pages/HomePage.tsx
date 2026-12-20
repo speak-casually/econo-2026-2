@@ -93,8 +93,9 @@ export function HomePage() {
       </section>
       <div className="pad stack homepanel">
         {!!cards?.length && (
-          <div className="legend" aria-label="좋아요 반짝임 단계">
-            <span>반짝임</span>
+          <div className="legend" aria-label="좋아요 수에 따른 카드 밝기">
+            {/* A line of its own, so the steps below read as its key. */}
+            <span style={{ flexBasis: '100%' }}>좋아요가 많을수록 카드가 빛나요</span>
             {SPARKLE_LEGEND.map(({ range, style }) => (
               <span key={range}>
                 <i style={style} />
