@@ -289,29 +289,103 @@ export const soloHouse = (): string => A.house(5, ROOFS[0]).replace(MY_WALL, '$1
 
 export const ROOM = { w: 390, h: 360 }
 
-// Rows of four full-size boxes fit under the tree up to 28 of them. A fuller house gets more and smaller boxes to a row.
-const roomRow = (n: number) => [4, 5, 6, 7].find((row) => n <= row * 7) ?? Math.max(8, Math.ceil(n / 13))
+// Up to this many boxes sit under the tree. The rest ride in the sleigh beside it, where only the top of the load
+// shows above its side, so a full house never buries the tree and the count stays hidden.
+export const ROOM_PILE_MAX = 10
 
-// Where each of n boxes sits under the tree, as the top-left corner and side of a square in the room's own units.
-// k is the box's place in the list given; the spots come back row first, so drawing them in order puts the front
-// row on top.
-export function roomSpots(n: number): { k: number; x: number; y: number; size: number }[] {
-  const perRow = roomRow(n), s = 4 / perRow, size = fx(64 * s)
-  return Array.from({ length: n }, (_, k) => {
-    const row = Math.floor(k / perRow)
-    const inRow = Math.min(perRow, n - row * perRow)
-    // Odd rows shift left: to the right a full row would leave the picture.
-    const mid = 252 + ((k % perRow) - (inRow - 1) / 2) * 62 * s - (row % 2) * 31 * s
-    return { k, row, x: fx(mid - size / 2), y: fx(322 - size - row * 26 * s), size }
-  })
-    .sort((a, b) => b.row - a.row)
-    .map(({ k, x, y, size }) => ({ k, x, y, size }))
+// cx and bottom: where a box's body meets the floor, in the room's own units. tilt in degrees. depth: 0 back row,
+// 1 boxes resting on it, 2 front row; the deeper a box, the earlier it is drawn.
+type Spot = { cx: number; bottom: number; size: number; tilt: number; depth: number }
+const spot = (cx: number, bottom: number, size: number, tilt: number, depth = 0): Spot => ({ cx, bottom, size, tilt, depth })
+
+// A loose, hand-stacked pile, in the order boxes fill it: the front first, then the row behind, then on top.
+const PILE: readonly Spot[] = [
+  spot(262, 326, 64, -3, 2),
+  spot(322, 324, 58, 2, 2),
+  spot(292, 298, 60, 3),
+  spot(362, 325, 46, -6, 2),
+  spot(238, 301, 52, -5),
+  spot(346, 300, 52, -2),
+  spot(212, 324, 52, 6, 2),
+  spot(270, 264, 44, 9, 1),
+  spot(326, 261, 44, -7, 1),
+  spot(214, 300, 42, -9),
+]
+
+// The load the sleigh shows, from a few boxes to many, each listed back to front. The stages, not the boxes, decide
+// how full it looks: past a few, one more box changes nothing.
+const SLEIGH_LOADS: readonly (readonly Spot[])[] = [
+  [spot(150, 276, 42, -6), spot(190, 272, 44, 5)],
+  [spot(124, 270, 40, -8), spot(158, 268, 46, 5), spot(196, 262, 44, -4), spot(140, 248, 34, 10), spot(178, 244, 38, -7), spot(208, 236, 32, 6)],
+  [
+    spot(120, 268, 40, -10), spot(154, 266, 46, 5), spot(192, 260, 46, -4), spot(214, 246, 36, 8), spot(136, 244, 38, 12),
+    spot(172, 240, 42, -6), spot(204, 228, 38, 4), spot(152, 222, 34, -9), spot(186, 212, 34, 7), spot(168, 196, 28, -3),
+  ],
+]
+const sleighLoad = (over: number) => SLEIGH_LOADS[over <= 4 ? 0 : over <= 20 ? 1 : 2]
+
+// The sleigh is drawn around x = 160 and stands this far left of that, clear of the pile under the tree.
+const SLEIGH_DX = -34
+
+// The box art's body ends this far down its square.
+const BOX_FOOT = 0.93
+
+// A box as drawn: k is its place in the list given, x and y the top-left corner of its square.
+export type RoomBox = { k: number; x: number; y: number; size: number; tilt: number }
+const placed = (k: number, s: Spot): RoomBox => ({ k, x: fx(s.cx - s.size / 2), y: fx(s.bottom - BOX_FOOT * s.size), size: s.size, tilt: s.tilt })
+
+// Where n boxes go, each list in drawing order. sleigh is null until the pile under the tree is full; it holds only
+// the boxes whose tops show, the first of those that did not fit under the tree.
+export function roomLayout(n: number): { pile: RoomBox[]; sleigh: RoomBox[] | null } {
+  const inPile = Math.min(n, ROOM_PILE_MAX)
+  const pile = PILE.slice(0, inPile)
+    .map((s, k) => ({ s, k }))
+    .sort((a, b) => a.s.depth - b.s.depth)
+    .map(({ s, k }) => placed(k, s))
+  const over = n - inPile
+  const sleigh = over ? sleighLoad(over).slice(0, over).map((s, i) => placed(ROOM_PILE_MAX + i, { ...s, cx: s.cx + SLEIGH_DX })) : null
+  return { pile, sleigh }
 }
 
-// Inside a house: the window, the tree and the floor that n boxes stand on. The boxes themselves are drawn over it
-// at roomSpots, by the gift unit's GiftBoxArt. Nothing here counts the boxes.
+// Where the sleigh stands, as the area a tap on it covers once the boxes can be opened.
+export const SLEIGH_AREA = { x: 58 + SLEIGH_DX, y: 190, w: 196, h: 134 }
+
+const pineSprig = Array.from({ length: 9 }, (_, i) => {
+  const a = -2.4 + i * 0.42
+  return `<path d="M214 272l${fx(Math.cos(a) * 20)} ${fx(Math.sin(a) * 14)}"/>`
+}).join('')
+
+// The sleigh's far side and seat rail, behind its load. Part of the room picture.
+const sleighBack = `<g filter="url(#crayon)" transform="translate(${SLEIGH_DX} 0)">
+    <path d="M106 236Q160 246 214 222L216 270L106 270Z" fill="#5a1417"/>
+    <path d="M150 238L212 220" stroke="#efe4cc" stroke-width="3" stroke-linecap="round"/>
+    ${[160, 176, 192, 206].map((x) => `<path d="M${x} ${fx(236 - (x - 150) * 0.29)}V${fx(250 - (x - 150) * 0.2)}" stroke="#efe4cc" stroke-width="2.2" stroke-linecap="round"/>`).join('')}
+  </g>`
+
+// The sleigh's near side, runners and trim, drawn over its load so that only the top of the boxes shows.
+export const sleighFront = (): string => `<svg viewBox="0 0 ${ROOM.w} ${ROOM.h}"><g filter="url(#crayon)" transform="translate(${SLEIGH_DX} 0)">
+    <path d="M104 300L96 318M140 302L136 318M184 302L186 318M222 300L228 318" stroke="#6f5a48" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M84 318H238Q252 318 250 306" stroke="#4e3322" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M84 318Q60 318 60 300Q60 288 72 290Q80 292 76 300" stroke="#4e3322" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M62 296Q62 286 72 288" stroke="#eef3f8" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M150 317H178M206 317H226" stroke="#eef3f8" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M90 248C88 278 98 302 124 302H222Q240 302 240 284V214Q240 196 226 196Q212 198 216 210Q220 218 228 214L228 226Q196 250 156 256Q122 260 102 244Z" fill="#b8282d" stroke="#5a1417" stroke-width="2.5"/>
+    <path d="M102 244Q122 260 156 256Q196 250 228 226" stroke="#f1e7d2" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M106 266Q150 276 232 258M110 284Q170 292 234 280" stroke="#d9564e" stroke-width="3" fill="none" stroke-linecap="round" opacity=".75"/>
+    <path d="M216 210Q214 198 226 196Q240 196 240 212" stroke="#f1e7d2" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <path d="M102 246C84 246 72 236 76 222C80 210 98 212 98 224C98 232 88 232 88 226" fill="none" stroke="#b8282d" stroke-width="12" stroke-linecap="round"/>
+    <path d="M78 216C84 208 98 212 99 222" fill="none" stroke="#eef3f8" stroke-width="5" stroke-linecap="round"/>
+    <path d="M128 302Q150 296 172 302" stroke="#eef3f8" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <g stroke="#1b5e43" stroke-width="2.4" stroke-linecap="round">${pineSprig}</g>
+    <circle cx="210" cy="270" r="3.4" fill="#d9383a"/><circle cx="217" cy="266" r="3" fill="#d9383a"/><circle cx="219" cy="274" r="3" fill="#d9383a"/>
+    <ellipse cx="224" cy="276" rx="5" ry="6" fill="#7a5236"/>
+  </g></svg>`
+
+// Inside a house: the window, the tree, the floor that n boxes stand on and, once the pile is full, the back of the
+// sleigh. The boxes are drawn over it at roomLayout by the gift unit's GiftBoxArt, and sleighFront over the sleigh's
+// boxes. Nothing here counts the boxes.
 export function room(n: number): string {
-  const rows = Math.ceil(((Math.ceil(n / roomRow(n)) || 0) * 4) / roomRow(n))
+  const shadow = n > 3 ? { cy: 310, ry: 28 } : { cy: 318, ry: 16 }
   return `<svg viewBox="0 0 ${ROOM.w} ${ROOM.h}">
     <rect x="40" y="40" width="120" height="120" rx="6" fill="#0d1628" stroke="#6b4a33" stroke-width="8"/>
     <g clip-path="inset(0)"><svg x="44" y="44" width="112" height="112" viewBox="0 0 112 112">${A.forest({ seed: 4, W: 112, G: 100, rows: [['far', 4, 50], ['mid', 3, 70]] })}<circle cx="86" cy="22" r="8" fill="#f6e7b8"/></svg></g>
@@ -321,6 +395,7 @@ export function room(n: number): string {
     ${A.treeFine({ seed: 33, cx: 290, top: 40, h: 220, w: 170, tiers: 4, density: 1, snow: 0.35, trunkLength: 42 })}
     ${([[260, 110, '#c63428'], [312, 140, '#f2c46d'], [272, 186, '#3a7ca5'], [320, 214, '#f2c46d'], [250, 230, '#c63428']] as const).map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="5" fill="${c}"/>`).join('')}
     <path d="M290 30l4 9 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1z" fill="#f6cf7a"/>
-    <ellipse cx="200" cy="${318 - (rows > 1 ? (rows - 1) * 13 : 0)}" rx="170" ry="${16 + (rows > 1 ? (rows - 1) * 13 : 0)}" fill="#2a1a12" opacity=".5"/>
+    <ellipse cx="200" cy="${shadow.cy}" rx="170" ry="${shadow.ry}" fill="#2a1a12" opacity=".5"/>
+    ${n > ROOM_PILE_MAX ? sleighBack : ''}
   </svg>`
 }

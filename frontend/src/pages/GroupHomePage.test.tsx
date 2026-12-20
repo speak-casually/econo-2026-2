@@ -210,3 +210,18 @@ test('there is no calendar button, with or without a channel', () => {
   expect(text(<GroupHomeView home={home()} me="me" />)).not.toContain('캘린더')
   expect(text(<GroupHomeView home={home()} me="me" />)).not.toContain('알림 받을 곳 정하기')
 })
+
+test('boxes past the pile ride in the sleigh, each in its own colors, and only my own sleigh opens once boxes do', () => {
+  const look = (i: number) => ({ id: `b${i}`, boxColor: i === 10 ? 'ochre' : 'green', ribbonColor: 'red', stickers: [], face: null, openedAt: null })
+  const boxes = Array.from({ length: 15 }, (_, i) => look(i))
+  const mine = { ...houseOf('opened', { boxes }), owner: me }
+  const markup = html(<HouseView house={mine} me="me" />)
+  // The first box past the pile shows in the sleigh as its sender made it.
+  expect(markup).toContain(`fill="${giftHex('box', 'ochre')}"`)
+  expect(markup).toContain('aria-label="썰매에 실린 선물 상자들"')
+  // Only the pile's boxes are buttons in the room; the sleigh's open from its sheet.
+  expect(markup.match(/class="roombox"/g)).toHaveLength(10)
+  // A friend's house, or mine before the boxes open, shows the sleigh but nothing to press.
+  expect(html(<HouseView house={houseOf('opened', { boxes })} me="me" />)).not.toContain('썰매에 실린')
+  expect(html(<HouseView house={{ ...houseOf('gifting', { boxes }), owner: me }} me="me" />)).not.toContain('썰매에 실린')
+})
