@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
-import { defs, forest } from '../design/art'
+import pageForest from '../assets/page-forest.webp'
+import { defs } from '../design/art'
 import { Art, Icon, Snow } from '../design/Svg'
 import { Toaster } from '../design/ui'
 import { CarolButton } from '../features/carol/CarolButton'
 import { MyGroupsButton } from '../features/group/MyGroupsButton'
 import { NotifySheetProvider } from '../features/notify/NotifySheetProvider'
 import { AppBarContext, CHROME, chromeFor, type Chrome } from './chrome'
-
-const PAGE_FOREST = forest({ seed: 5, W: 1600, G: 360 })
 
 // The shell of every screen: the evening scene behind, then the app bar, the screen and the tab bar in the phone
 // frame. What the bars show for a route comes from chrome.ts.
@@ -35,9 +34,7 @@ export function Layout() {
       <div id="scene" aria-hidden="true">
         <div className="moon" />
         <Snow density={0.9} speed={0.8} />
-        <svg className="forest" viewBox="0 0 1600 420" preserveAspectRatio="xMidYMax slice">
-          <Art html={PAGE_FOREST} />
-        </svg>
+        <img className="forest" src={pageForest} alt="" loading="lazy" decoding="async" />
       </div>
       {/* The crayon filters and the glow every piece of art refers to by id. Mounted once, here. */}
       <Art html={defs} />

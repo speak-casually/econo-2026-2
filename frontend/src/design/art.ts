@@ -321,13 +321,14 @@ export function snow(canvas: HTMLCanvasElement, { density = 1, speed = 1 }: { de
   const dpr = Math.min(2, devicePixelRatio || 1);
   function size() {
     w = canvas.clientWidth; h = canvas.clientHeight;
-    if (!w || !h) return;
+    if (!w || !h) { sync(); return; }
     canvas.width = w * dpr; canvas.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const n = Math.round((w * h) / 9000 * density);
     const r = rng(42);
     flakes = Array.from({ length: n }, () => ({ x: r() * w, y: r() * h, z: 0.3 + r() * 0.7, ph: r() * 6.28 }));
     draw(0);
+    sync();
   }
   function draw(dt: number) {
     ctx.clearRect(0, 0, w, h);
@@ -350,16 +351,14 @@ export function snow(canvas: HTMLCanvasElement, { density = 1, speed = 1 }: { de
     draw(dt);
     raf = requestAnimationFrame(loop);
   }
-  // The loop runs only while it has something to animate, and picks up again when motion or the tab comes back.
   function sync() {
     cancelAnimationFrame(raf);
     raf = 0; last = 0;
-    if (!reduce.matches && !document.hidden) raf = requestAnimationFrame(loop);
+    if (!reduce.matches && !document.hidden && w > 0 && h > 0) raf = requestAnimationFrame(loop);
   }
   const ro = new ResizeObserver(size);
   ro.observe(canvas);
   size();
-  sync();
   reduce.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   return () => {

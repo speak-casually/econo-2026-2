@@ -1,32 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { forest, gift, treeFine } from '../../design/art'
-import { Art } from '../../design/Svg'
+import treeDesktop from '../../assets/tree-desktop.webp'
+import treeMobile from '../../assets/tree-mobile.webp'
 import { avatarUrl, type TreeCard } from './api'
 import { cardTemplate } from './card'
 import { hangCards, sparkleLevel, TREE_SLOTS, TREE_VIEW, type TreeSlot } from './tree'
 
-// Everything on the home tree that does not depend on data: forest, glow, the fir, its star, the snow drift, gifts.
-const SCENE = (() => {
-  const trees = forest({ seed: 31, W: 390, G: 500, rows: [['far', 9, 150], ['mid', 6, 190]] })
-  const main = treeFine({ seed: 1225, cx: 195, top: 66, h: 400, w: 320, tiers: 5, density: 1.35 })
-  const star = `<g filter="url(#crayon)" transform="translate(195 70)"><circle r="26" fill="url(#glow)"/><path d="M0 -17l4.6 10 11 1-8.2 7.4 2.4 10.8L0 6.6-9.8 12.2-7.4 1.4-15.6-6l11-1z" fill="#f6cf7a" stroke="#b88a2e" stroke-width="1.5" stroke-linejoin="round"/></g>`
-  const glow = `<ellipse cx="195" cy="300" rx="190" ry="230" fill="url(#glow)" opacity=".55"/>`
-  const gifts = (
-    [
-      ['#c63428', '#f2c94c', 120, 470, 46],
-      ['#1b5e43', '#faf6ee', 248, 474, 40],
-      ['#233d5a', '#e6b84c', 278, 480, 34],
-      ['#7a2e46', '#f2d0a4', 92, 486, 30],
-    ] as const
-  )
-    .map(([b, r, x, y, s], k) => `<g transform="translate(${x - s / 2} ${y - s * 0.85})">${gift(b, r, s, k + 3).replace('<svg ', '<svg overflow="visible" ')}</g>`)
-    .join('')
-  const drift = `<path d="M0 492Q60 470 130 486T260 480T390 488V560H0Z" fill="#dfe7f1" filter="url(#crayon)"/><path d="M0 506Q90 494 200 504T390 500" stroke="#c6d2e1" stroke-width="3" fill="none" filter="url(#crayon)"/>`
-  // .ground is hidden where the tree stands in the page scene, which has its own forest and snow.
-  return `<g class="ground">${trees}</g>${glow}${main}${star}<g class="ground">${drift}</g>${gifts}`
-})()
-
+const DESKTOP_MEDIA = '(min-width: 1024px) and (min-height: 600px)'
 const TONES = ['#2E6F5E', '#7A2E46', '#233D5A', '#C88D32', '#5a4a7a', '#8c3b4a']
 const HALO = [
   null,
@@ -34,6 +14,24 @@ const HALO = [
   { r: 16, opacity: 0.9 },
   { r: 21, opacity: 1 },
 ] as const
+
+type Spark = { key: string; x: number; y: number; delay: string; small: boolean }
+
+function sparksFor(hungCards: (TreeCard | null)[] | null): Spark[] {
+  if (!hungCards) return []
+  const out: Spark[] = []
+  hungCards.forEach((card, index) => {
+    if (!card) return
+    const sparkle = sparkleLevel(card.likeCount)
+    if (sparkle < 2) return
+    const slot = TREE_SLOTS[index]
+    out.push({ key: `${card.id}-a`, x: slot.x + 9, y: slot.y - 9.8, delay: `${(index % 5) * 0.4}s`, small: false })
+    if (sparkle === 3) {
+      out.push({ key: `${card.id}-b`, x: slot.x - 11, y: slot.y - 0.6, delay: `${(index % 3) * 0.7 + 0.3}s`, small: true })
+    }
+  })
+  return out
+}
 
 function Ornament({
   card,
@@ -95,22 +93,6 @@ function Ornament({
             </>
           )}
         </g>
-        {sparkle >= 2 && (
-          <path
-            className="spark"
-            d="M9 -14l1.2 3 3 1.2-3 1.2L9 -5.6l-1.2-3-3-1.2 3-1.2z"
-            fill="#fff3c9"
-            style={{ animationDelay: `${(index % 5) * 0.4}s` }}
-          />
-        )}
-        {sparkle === 3 && (
-          <path
-            className="spark"
-            d="M-11 -4l1 2.4 2.4 1-2.4 1L-11 3l-1-2.4-2.4-1 2.4-1z"
-            fill="#fff3c9"
-            style={{ animationDelay: `${(index % 3) * 0.7 + 0.3}s` }}
-          />
-        )}
       </g>
     </Link>
   )
@@ -133,50 +115,67 @@ export function TreeScene({
 }) {
   const hung = cards?.length ?? 0
   const hungCards = cards && hangCards(cards)
+  const sparks = sparksFor(hungCards)
   const [pointed, setPointed] = useState<number | null>(null)
   const pointedCard = pointed === null ? null : hungCards?.[pointed]
   const label = !cards ? '공개 트리' : hung === 0 ? '공개 트리, 아직 걸린 카드 없음' : `공개 트리, ${TREE_SLOTS.length}칸 중 ${hung}칸에 카드${count !== null && count > hung ? `, 전체 ${count}장` : ''}`
   return (
-    <svg className="treesvg" viewBox={`0 0 ${TREE_VIEW.w} ${TREE_VIEW.h}`} role="group" aria-label={label}>
-      <Art html={SCENE} />
-      {hung > 0 && (
-        <g>
-          {hungCards!.map((card, i) =>
-            card ? (
-              <Ornament key={card.id} card={card} slot={TREE_SLOTS[i]} index={i} mine={card.id === myCardId} onPoint={setPointed} />
-            ) : onEmpty ? (
-              <g
-                key={i}
-                className="slot"
-                role="button"
-                tabIndex={0}
-                aria-label="빈 자리"
-                transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)})`}
-                onClick={onEmpty}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Enter' && e.key !== ' ') return
-                  e.preventDefault()
-                  onEmpty()
-                }}
-              >
-                {/* The dashed ring alone is too thin a target to tap. */}
-                <circle r="9" fill="transparent" />
-                {EMPTY_SLOT}
-              </g>
-            ) : (
-              <g key={i} transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)})`}>
-                {EMPTY_SLOT}
-              </g>
-            ),
-          )}
-        </g>
+    <div className="treesvg">
+      <picture className="treeart" aria-hidden="true">
+        <source media={DESKTOP_MEDIA} srcSet={treeDesktop} />
+        <img src={treeMobile} width={TREE_VIEW.w} height={TREE_VIEW.h} alt="" decoding="async" fetchPriority="high" />
+      </picture>
+      <svg className="treeoverlay" viewBox={`0 0 ${TREE_VIEW.w} ${TREE_VIEW.h}`} role="group" aria-label={label}>
+        {hung > 0 && (
+          <g>
+            {hungCards!.map((card, i) =>
+              card ? (
+                <Ornament key={card.id} card={card} slot={TREE_SLOTS[i]} index={i} mine={card.id === myCardId} onPoint={setPointed} />
+              ) : onEmpty ? (
+                <g
+                  key={i}
+                  className="slot"
+                  role="button"
+                  tabIndex={0}
+                  aria-label="빈 자리"
+                  transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)})`}
+                  onClick={onEmpty}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return
+                    e.preventDefault()
+                    onEmpty()
+                  }}
+                >
+                  {/* The dashed ring alone is too thin a target to tap. */}
+                  <circle r="9" fill="transparent" />
+                  {EMPTY_SLOT}
+                </g>
+              ) : (
+                <g key={i} transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)})`}>
+                  {EMPTY_SLOT}
+                </g>
+              ),
+            )}
+          </g>
+        )}
+        {/* Whose card the pointer is on, over every ornament. The link's aria-label says it to screen readers. */}
+        {pointed !== null && pointedCard && (
+          <text className="nametip" x={TREE_SLOTS[pointed].x} y={TREE_SLOTS[pointed].y - 15} aria-hidden="true">
+            {pointedCard.author.nickname}
+          </text>
+        )}
+      </svg>
+      {sparks.length > 0 && (
+        <div className="treesparks" aria-hidden="true">
+          {sparks.map((s) => (
+            <span
+              key={s.key}
+              className={s.small ? 'spark sm' : 'spark'}
+              style={{ left: `${(s.x / TREE_VIEW.w) * 100}%`, top: `${(s.y / TREE_VIEW.h) * 100}%`, animationDelay: s.delay }}
+            />
+          ))}
+        </div>
       )}
-      {/* Whose card the pointer is on, over every ornament. The link's aria-label says it to screen readers. */}
-      {pointed !== null && pointedCard && (
-        <text className="nametip" x={TREE_SLOTS[pointed].x} y={TREE_SLOTS[pointed].y - 15} aria-hidden="true">
-          {pointedCard.author.nickname}
-        </text>
-      )}
-    </svg>
+    </div>
   )
 }
