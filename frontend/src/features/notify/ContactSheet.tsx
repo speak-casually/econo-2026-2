@@ -59,6 +59,8 @@ export function ContactSheet({
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  // A daily cap was hit: no code can come today, so the locked sheet offers a way out.
+  const [limited, setLimited] = useState(false)
   const [now, setNow] = useState(() => Date.now())
 
   const skip = useEffectEvent(() => onDone(true))
@@ -112,6 +114,7 @@ export function ContactSheet({
       onDone(false)
       return navigate('/profile/setup')
     }
+    if (failure === 'limit_reached') setLimited(true)
     setNote(CONTACT_FAILURE_MESSAGE[failure])
   }
 
@@ -195,6 +198,11 @@ export function ContactSheet({
               <Icon name="info" />
               <span>{note}</span>
             </div>
+          )}
+          {limited && required && (
+            <button type="button" className="btn block" onClick={() => onDone(true)} style={{ marginBottom: 8 }}>
+              나중에 하기
+            </button>
           )}
 
           {step.kind === 'choose' && (
