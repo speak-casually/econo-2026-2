@@ -4,9 +4,11 @@ import { generatePath, matchRoutes } from 'react-router'
 
 export type Tab = 'home' | 'cards' | 'groups' | 'me'
 
-// back: the parent route's pattern, filled in with this route's params. tab: the lit tab, or null to hide the tab
-// bar. wide: the shell takes the full width on a desktop (the admin dashboard).
-export type Chrome = { title: string; back?: string; tab: Tab | null; wide?: boolean }
+// back: the parent route's pattern, filled in with this route's params. backToPrevious: a screen with no one parent
+// (opened from more than one place), whose back button returns to the screen it came from and falls back to back
+// only when it was opened directly. tab: the lit tab, or null to hide the tab bar. wide: the shell takes the full
+// width on a desktop (the admin dashboard).
+export type Chrome = { title: string; back?: string; backToPrevious?: true; tab: Tab | null; wide?: boolean }
 
 // The app bar and tab bar of every route in App.tsx, keyed by its path. '*' is the 404 screen.
 export const CHROME = {
@@ -19,8 +21,8 @@ export const CHROME = {
   '/cards/new': { title: '카드 꾸미기', back: '/', tab: null },
   '/cards/:id': { title: '카드 보기', back: '/', tab: 'cards' },
   '/cards/:id/edit': { title: '카드 수정', back: '/cards/:id', tab: null },
-  // No group to go back to yet; the list of my groups is on the my page.
-  '/groups/new': { title: '그룹 만들기', back: '/me', tab: 'groups' },
+  // Opened from a group home (the + button or the 내 그룹 sheet) or from the 그룹 tab with no group yet.
+  '/groups/new': { title: '그룹 만들기', back: '/', backToPrevious: true, tab: 'groups' },
   '/g/:code': { title: '초대장', tab: null },
   '/groups/:groupId': { title: '그룹', tab: 'groups' },
   '/groups/:groupId/members/:userId': { title: '집', back: '/groups/:groupId', tab: 'groups' },
