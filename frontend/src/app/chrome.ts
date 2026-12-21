@@ -31,6 +31,7 @@ export const CHROME = {
   '/groups/:groupId/gifts/new': { title: '선물상자 꾸미기', back: '/groups/:groupId', tab: null },
   '/groups/:groupId/gifts/:boxId/edit': { title: '선물상자 꾸미기', back: '/groups/:groupId', tab: null },
   '/groups/:groupId/open': { title: '개봉까지', back: '/groups/:groupId', tab: 'groups' },
+  '/open': { title: '개봉까지', back: '/', backToPrevious: true, tab: 'groups' },
   '/me': { title: '마이페이지', tab: 'me' },
   '/credits': { title: '캐롤 출처', back: '/me', tab: 'me' },
   '/admin': { title: '관리', back: '/me', tab: null, wide: true },

@@ -49,6 +49,7 @@ const screens: { path: Exclude<RoutePattern, '*'>; access: Access; element: Reac
   { path: '/groups/:groupId/gifts/new', access: 'profile', element: <GiftEditorPage /> },
   { path: '/groups/:groupId/gifts/:boxId/edit', access: 'profile', element: <GiftEditorPage /> },
   { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage /> },
+  { path: '/open', access: 'profile', element: <OpenPage /> },
   { path: '/me', access: 'profile', element: <MyPage /> },
   { path: '/credits', access: 'public', element: <CarolCreditsPage /> },
   // AdminPage guards itself: anyone but an admin, signed out included, gets the 404.

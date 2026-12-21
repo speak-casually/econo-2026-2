@@ -1,5 +1,18 @@
 import { expect, test } from 'vitest'
-import { boxButtonName, carolOnPlayerState, countdownParts, openFailure, openTitle, replyFailureMessage, reportSettled, startingBox, validateReply } from './open'
+import {
+  boxButtonName,
+  buildOpenGroups,
+  carolOnPlayerState,
+  countdownParts,
+  giftContentTabs,
+  openFailure,
+  openTitle,
+  replyFailureMessage,
+  reportSettled,
+  startingBox,
+  stepGiftTab,
+  validateReply,
+} from './open'
 
 test('openTitle reveals a manito sender and names a designated one', () => {
   expect(openTitle('manito', '서준')).toBe('🎁 마니또는 서준님이었어요')
@@ -70,4 +83,42 @@ test('startingBox opens the box asked for by link, else picks the first', () => 
   expect(startingBox(boxes, null)).toEqual({ id: 'a', open: false })
   expect(startingBox(boxes, 'gone')).toEqual({ id: 'a', open: false })
   expect(startingBox([boxes[2], boxes[0]], null)).toEqual({ id: 'c', open: true })
+})
+
+test('buildOpenGroups groups boxes by group, puts non-empty groups first, and prioritizes focusGroupId within its bucket', () => {
+  const myGroups = [
+    { id: 'g1', name: '강성윤 컴ㄴ온' },
+    { id: 'g2', name: '에코노베이션' },
+    { id: 'g3', name: '가족' },
+    { id: 'g4', name: '동아리' },
+  ]
+  const boxes = [
+    { id: 'b1', groupId: 'g2' },
+    { id: 'b2', groupId: 'g4' },
+    { id: 'b3', groupId: 'g2' },
+    { id: 'stray', groupId: 'unknown' },
+  ]
+  const undelivered = new Set(['g1', 'g4'])
+
+  const all = buildOpenGroups(myGroups, boxes, undelivered)
+  expect(all).toEqual([
+    { id: 'g2', name: '에코노베이션', boxes: [{ id: 'b1', groupId: 'g2' }, { id: 'b3', groupId: 'g2' }], undelivered: false },
+    { id: 'g4', name: '동아리', boxes: [{ id: 'b2', groupId: 'g4' }], undelivered: true },
+    { id: 'g1', name: '강성윤 컴ㄴ온', boxes: [], undelivered: true },
+    { id: 'g3', name: '가족', boxes: [], undelivered: false },
+  ])
+
+  expect(buildOpenGroups(myGroups, boxes, undelivered, 'g4').map((g) => g.id)).toEqual(['g4', 'g2', 'g1', 'g3'])
+  expect(buildOpenGroups(myGroups, boxes, undelivered, 'g3').map((g) => g.id)).toEqual(['g2', 'g4', 'g3', 'g1'])
+})
+
+test('giftContentTabs returns only present categories in letter, photo, music order and stepGiftTab wraps', () => {
+  expect(giftContentTabs({ letter: '안녕', photoPaths: ['a.jpg'], youtubeId: 'E8gmARGvPlI' })).toEqual(['letter', 'photo', 'music'])
+  expect(giftContentTabs({ letter: '안녕', photoPaths: [], youtubeId: 'E8gmARGvPlI' })).toEqual(['letter', 'music'])
+  expect(giftContentTabs({ letter: null, photoPaths: ['a.jpg'], youtubeId: null })).toEqual(['photo'])
+
+  const all = ['letter', 'photo', 'music'] as const
+  expect(stepGiftTab(all, 'letter', 1)).toBe('photo')
+  expect(stepGiftTab(all, 'music', 1)).toBe('letter')
+  expect(stepGiftTab(all, 'letter', -1)).toBe('music')
 })

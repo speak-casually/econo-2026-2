@@ -31,7 +31,7 @@ test('past the gift deadline a missing gift no longer nudges, and a closed tree 
   expect(pickNudge(state({ phase: 'opened', groups: [], hasCard: false, treeClosed: true }))).toBeNull()
 })
 
-test('the banners carry the spec copy and point at the first group', () => {
+test('the banners carry the spec copy, pointing gift at the first group and open at /open', () => {
   expect(nudgeBanner(state({ hasCard: false }))).toMatchObject({ text: '아직 카드를 걸지 않았어요', action: '카드 걸기', to: '/cards/new' })
   expect(nudgeBanner(state({ sentGift: false }))).toMatchObject({
     text: '우리 동아리에 아직 선물을 놓지 않았어요',
@@ -41,7 +41,7 @@ test('the banners carry the spec copy and point at the first group', () => {
   expect(nudgeBanner(state({ phase: 'opened' }))).toMatchObject({
     text: '🎁 선물이 열렸어요!',
     action: '열어보기',
-    to: '/groups/g1/open',
+    to: '/open',
   })
   expect(nudgeBanner(state({}))).toBeNull()
 })

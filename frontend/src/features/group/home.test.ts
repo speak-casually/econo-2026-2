@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { supabase } from '../../lib/supabase'
-import { fetchGroupBoxes, fetchMyGroups, fetchReceivedBoxes, fetchSentBoxes, forgetGroup, lastGroupId, rememberGroup, findMySentBox, giftCandidates, homeActions, houseAction, isUndelivered, myGroupsTarget, openBoxHref, sentHouseIds, sentToMembers, type SentBox } from './home'
+import { fetchDraws, fetchGroupBoxes, fetchMyGroups, fetchReceivedBoxes, fetchSentBoxes, forgetGroup, lastGroupId, rememberGroup, findMySentBox, giftCandidates, homeActions, houseAction, isUndelivered, myGroupsTarget, openBoxHref, sentHouseIds, sentToMembers, type SentBox } from './home'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
 
@@ -167,4 +167,32 @@ test('fetchReceivedBoxes finds no box for a member id in the URL that is not a u
 
 test('openBoxHref starts the open page on that box', () => {
   expect(openBoxHref('g1', 'b 1')).toBe('/groups/g1/open?box=b%201')
+})
+
+test('fetchDraws maps draws by group id and returns an empty map when the pending table is missing', async () => {
+  const okChain = {
+    select: () => ({
+      then: (f: (v: unknown) => unknown) =>
+        f({
+          data: [
+            { group_id: 'g1', undelivered_box_ids: ['m1'] },
+            { group_id: 'g2', undelivered_box_ids: [] },
+          ],
+          error: null,
+        }),
+    }),
+  }
+  vi.mocked(supabase.from).mockReturnValueOnce(okChain as never)
+  expect(await fetchDraws()).toEqual({
+    g1: { undeliveredBoxIds: ['m1'] },
+    g2: { undeliveredBoxIds: [] },
+  })
+
+  const missingChain = {
+    select: () => ({
+      then: (f: (v: unknown) => unknown) => f({ data: null, error: { code: 'PGRST205', message: 'missing' } }),
+    }),
+  }
+  vi.mocked(supabase.from).mockReturnValueOnce(missingChain as never)
+  expect(await fetchDraws()).toEqual({})
 })

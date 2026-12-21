@@ -96,3 +96,66 @@ export const countdownParts = ({ h, m, s }: { h: number; m: number; s: number })
     [two(s), '초'],
   ]
 }
+
+export type GiftContentTab = 'letter' | 'photo' | 'music'
+
+export const GIFT_CONTENT_LABEL: Record<GiftContentTab, string> = {
+  letter: '편지',
+  photo: '사진',
+  music: '음악',
+}
+
+export function giftContentTabs(gift: Pick<OpenedGift, 'letter' | 'photoPaths' | 'youtubeId'>): GiftContentTab[] {
+  const tabs: GiftContentTab[] = []
+  if (gift.letter) tabs.push('letter')
+  if (gift.photoPaths.length > 0) tabs.push('photo')
+  if (gift.youtubeId) tabs.push('music')
+  return tabs
+}
+
+export function stepGiftTab(tabs: readonly GiftContentTab[], current: GiftContentTab, delta: -1 | 1): GiftContentTab {
+  if (tabs.length === 0) return current
+  const idx = tabs.indexOf(current)
+  const next = ((idx < 0 ? 0 : idx) + delta + tabs.length) % tabs.length
+  return tabs[next]
+}
+
+export type OpenGroup<B extends { groupId: string } = { groupId: string }> = {
+  id: string
+  name: string
+  boxes: B[]
+  undelivered: boolean
+}
+
+export function buildOpenGroups<B extends { groupId: string }>(
+  myGroups: { id: string; name: string }[],
+  boxes: B[],
+  undeliveredGroupIds: ReadonlySet<string>,
+  focusGroupId?: string | null,
+): OpenGroup<B>[] {
+  const byGroup = new Map<string, B[]>()
+  for (const box of boxes) {
+    const list = byGroup.get(box.groupId)
+    if (list) list.push(box)
+    else byGroup.set(box.groupId, [box])
+  }
+  const withBoxes: OpenGroup<B>[] = []
+  const withoutBoxes: OpenGroup<B>[] = []
+  for (const g of myGroups) {
+    const groupBoxes = byGroup.get(g.id) ?? []
+    const entry: OpenGroup<B> = {
+      id: g.id,
+      name: g.name,
+      boxes: groupBoxes,
+      undelivered: undeliveredGroupIds.has(g.id),
+    }
+    if (groupBoxes.length > 0) withBoxes.push(entry)
+    else withoutBoxes.push(entry)
+  }
+  const prioritize = (list: OpenGroup<B>[]) => {
+    if (!focusGroupId) return list
+    const idx = list.findIndex((g) => g.id === focusGroupId)
+    return idx > 0 ? [list[idx], ...list.slice(0, idx), ...list.slice(idx + 1)] : list
+  }
+  return [...prioritize(withBoxes), ...prioritize(withoutBoxes)]
+}
