@@ -6,7 +6,6 @@ import { forest, sticker } from '../design/art'
 import { Art, Icon, Snow } from '../design/Svg'
 import { emptyDraft, entryDraftKey } from '../features/gift/gift'
 import { GiftForm } from '../features/gift/GiftForm'
-import { countdownParts } from '../features/gift/open'
 import {
   fetchInvite,
   GROUP_MEMBER_MAX,
@@ -22,7 +21,7 @@ import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
 import { useNotifySheet } from '../features/notify/notify'
 import { NOT_OPEN_MESSAGE, raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
-import { useCountdown } from '../lib/countdown'
+import { formatCountdown, useCountdown } from '../lib/countdown'
 import { fetchAppConfig, isBeforeOpen, phaseAt } from '../lib/time'
 
 type Landing =
@@ -301,7 +300,7 @@ function DeadlineLeft({ deadlineAt }: { deadlineAt: Date }) {
         선물 마감까지
       </div>
       <b className="tnum" role="timer" style={{ fontSize: 18 }}>
-        {left.done ? '마감됐어요' : countdownParts(left).map(([value, unit]) => `${value}${unit}`).join(' ')}
+        {left.done ? '마감됐어요' : formatCountdown(left).split(':').map((n, i) => n + ['시간', '분', '초'][i]).join(' ')}
       </b>
     </div>
   )
