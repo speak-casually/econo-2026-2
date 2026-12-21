@@ -21,14 +21,15 @@ import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
 import { useNotifySheet } from '../features/notify/notify'
 import { NOT_OPEN_MESSAGE, raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
-import { fetchAppConfig, formatKst, isBeforeOpen, phaseAt } from '../lib/time'
+import { formatCountdown, useCountdown } from '../lib/countdown'
+import { fetchAppConfig, isBeforeOpen, phaseAt } from '../lib/time'
 
 type Landing =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'not_found' }
   | { status: 'member'; groupId: string }
-  | { status: 'ready'; invite: Invite; notOpen: boolean; closed: boolean; openAt: Date }
+  | { status: 'ready'; invite: Invite; notOpen: boolean; closed: boolean; deadlineAt: Date }
 
 type Join = { status: 'idle' } | { status: 'joining' } | { status: 'failed'; reason: JoinFailure }
 
@@ -42,7 +43,7 @@ async function loadLanding(code: string, isAdmin: boolean): Promise<Landing> {
     invite,
     notOpen: isBeforeOpen(config.serviceOpenAt, now, isAdmin),
     closed: phaseAt(config, now) !== 'gifting',
-    openAt: config.openAt,
+    deadlineAt: config.deadlineAt,
   }
 }
 
@@ -119,7 +120,7 @@ function InviteLanding({ code, isAdmin }: { code: string; isAdmin: boolean }) {
       return <Navigate to={`/groups/${landing.groupId}`} replace />
     case 'ready':
       return (
-        <InviteCard code={code} invite={landing.invite} notOpen={landing.notOpen} closed={landing.closed} openAt={landing.openAt} />
+        <InviteCard code={code} invite={landing.invite} notOpen={landing.notOpen} closed={landing.closed} deadlineAt={landing.deadlineAt} />
       )
   }
 }
@@ -129,13 +130,13 @@ function InviteCard({
   invite,
   notOpen,
   closed,
-  openAt,
+  deadlineAt,
 }: {
   code: string
   invite: Invite
   notOpen: boolean
   closed: boolean
-  openAt: Date
+  deadlineAt: Date
 }) {
   const { profile, session } = useAuth()
   const navigate = useNavigate()
@@ -257,26 +258,14 @@ function InviteCard({
             초대받았어요
           </h2>
           <p style={{ margin: 0, fontSize: 14, textWrap: 'balance' }}>
-            마음을 담아 선물 상자를 꾸미고,
+            마음을 담아 꾸민 선물 상자를 서로 주고받고,
             <br />
-            크리스마스에 친구들과 함께 열어요
+            크리스마스에 다 함께 열어요
           </p>
           <div className="invite-rule" aria-hidden="true">
             <Art html={sticker('star')} />
           </div>
-          <div style={{ margin: '14px 0' }}>
-            <div className="small" style={{ color: '#6b6256' }}>
-              개봉
-            </div>
-            <b className="tnum" style={{ fontSize: 16 }}>
-              {formatKst(openAt)}에 선물이 열려요
-            </b>
-          </div>
-          {invite.allManito && (
-            <div style={{ background: '#efe5d2', borderRadius: 12, padding: '10px 12px', fontSize: 13, textAlign: 'left' }}>
-              이 그룹은 마니또 그룹이에요. 마니또 선물을 1개 만들어야 들어갈 수 있어요
-            </div>
-          )}
+          <DeadlineLeft deadlineAt={deadlineAt} />
         </div>
         <div className="stack" style={{ marginTop: 16 }}>
           {closed ? (
@@ -285,11 +274,6 @@ function InviteCard({
             <>
               {full && warn(JOIN_FAILURE_MESSAGE.group_full)}
               {join.status === 'failed' && warn(JOIN_FAILURE_MESSAGE[join.reason])}
-              <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
-                {invite.allManito
-                  ? '참여하면 나갈 수 없어요 · 마니또 선물은 고칠 수만 있고 취소할 수 없어요'
-                  : '참여하면 나갈 수 없어요'}
-              </p>
               {notOpen ? (
                 <button type="button" disabled className="btn primary w-full">
                   {NOT_OPEN_MESSAGE}
@@ -303,6 +287,21 @@ function InviteCard({
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+// Its own component so the one-second tick re-renders this line, not the whole card.
+function DeadlineLeft({ deadlineAt }: { deadlineAt: Date }) {
+  const left = useCountdown(deadlineAt)
+  return (
+    <div style={{ margin: '14px 0' }}>
+      <div className="small" style={{ color: '#6b6256' }}>
+        선물 마감까지
+      </div>
+      <b className="tnum" role="timer" style={{ fontSize: 18 }}>
+        {left.done ? '마감됐어요' : formatCountdown(left)}
+      </b>
     </div>
   )
 }
