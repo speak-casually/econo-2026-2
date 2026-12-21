@@ -16,9 +16,9 @@ export const UPLOAD_TIMEOUT_MS = 60_000
 // RPCs and functions that only read, though supabase-js sends them as POST. One missing here only costs a kept screen.
 const READS = /(\/rpc\/(kakao_message_ready|random_tree_cards|get_invite)|\/functions\/v1\/youtube-meta)\b/
 
-// Writes that leave the kept screens true: no screen shows a report or a home visit, and likeCard, unlikeCard,
-// openGift and sendReply update their own caches directly.
-const KEEPS = /\/(rpc\/mark_home_visit|rpc\/open_gift|reports|card_likes|gift_replies)\b/
+// Writes that leave the kept screens true: no screen keeps a report, a home visit or an inquiry, likeCard, unlikeCard,
+// openGift and sendReply update their own caches directly, and the my page loads its inquiry dot again on every visit.
+const KEEPS = /\/(rpc\/mark_home_visit|rpc\/open_gift|rpc\/send_inquiry|rpc\/mark_inquiry_read|reports|card_likes|gift_replies)\b/
 
 // What I just changed must not show in its old form when I go back to a screen.
 const changesData = (href: string, method = 'GET') =>
