@@ -8,10 +8,10 @@ import { Avatar } from '../features/tree/Avatar'
 import {
   deleteCard,
   fetchCard,
+  cardImageUrl,
+  deckCards,
   fetchLikers,
-  fetchRandomCardIds,
   keptCard,
-  RANDOM_BATCH,
   likeCard,
   report,
   REPORT_REASONS,
@@ -284,6 +284,24 @@ function CardDetail({ card }: { card: TreeCard }) {
   const [overlay, setOverlay] = useState<'author' | 'share' | 'delete' | null>(null)
   const carried = useCarriedDeck(card.id)
 
+  // The cards on either side, ready before ‹ › is pressed: the deck, when this card came without one, and the pictures
+  // of its neighbours, which would otherwise start loading only once the next card shows.
+  useEffect(() => {
+    let stale = false
+    ;(async () => {
+      const deck = carried ?? deckFrom((await deckCards()).map((c) => c.id), card.id)
+      if (stale || deck.ids.length < 2) return
+      for (const dir of [1, -1] as const) {
+        const next = stepDeck(deck, dir)
+        const path = keptCard(next.ids[next.index])?.card.drawingPath
+        if (path) new Image().src = cardImageUrl(path)
+      }
+    })().catch(() => {})
+    return () => {
+      stale = true
+    }
+  }, [carried, card.id])
+
   const cancelReport = useEffectEvent(cardReport.cancel)
   useEffect(() => {
     if (!cardReport.picking) return
@@ -349,7 +367,7 @@ function CardDetail({ card }: { card: TreeCard }) {
   async function move(dir: 1 | -1) {
     setBusy(true)
     try {
-      const deck = carried ?? deckFrom(await fetchRandomCardIds(RANDOM_BATCH), card.id)
+      const deck = carried ?? deckFrom((await deckCards()).map((c) => c.id), card.id)
       if (deck.ids.length < 2) {
         toast('아직 다른 카드가 없어요')
         return

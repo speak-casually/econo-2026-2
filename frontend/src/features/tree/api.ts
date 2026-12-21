@@ -278,8 +278,21 @@ export async function report(targetType: ReportTarget, targetId: string, reason:
   return 'ok'
 }
 
-export async function fetchRandomCardIds(limit: number): Promise<string[]> {
-  const { data, error } = await supabase.rpc('random_tree_cards', { p_limit: limit }).select('id')
-  if (error) throw error
-  return data.map((c) => c.id)
+let drawing: Promise<TreeCard[]> | null = null
+
+// The cards ‹ › walk when a card was opened without an order (from the tree or a link). Drawn whole, not as ids, and
+// kept like a list's cards, so each next card shows from here at once instead of being asked for after the tap.
+export function deckCards(): Promise<TreeCard[]> {
+  const held = keptScreens().get('cards:deck')
+  if (held && isFresh(held, CARDS_FRESH_MS)) return Promise.resolve((held.data as KeptCards).cards)
+  const into = keptScreens()
+  drawing ??= fetchRandomCards(RANDOM_BATCH)
+    .then((cards) => {
+      into.set('cards:deck', { data: { cards }, at: Date.now() })
+      return cards
+    })
+    .finally(() => {
+      drawing = null
+    })
+  return drawing
 }
