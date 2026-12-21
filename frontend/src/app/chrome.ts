@@ -33,6 +33,8 @@ export const CHROME = {
   '/groups/:groupId/open': { title: '개봉까지', back: '/groups/:groupId', tab: 'groups' },
   '/open': { title: '개봉까지', back: '/', backToPrevious: true, tab: 'groups' },
   '/me': { title: '마이페이지', tab: 'me' },
+  // A chat: the message box takes the tab bar's place at the bottom.
+  '/inquiry': { title: '문의하기', back: '/me', tab: null },
   '/credits': { title: '캐롤 출처', back: '/me', tab: 'me' },
   '/admin': { title: '관리', back: '/me', tab: null, wide: true },
   '*': { title: '', tab: null },

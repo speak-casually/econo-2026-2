@@ -7,6 +7,7 @@ import { toast } from '../design/toast'
 import { Modal } from '../design/ui'
 import { fetchSentGifts, type SentGift } from '../features/gift/api'
 import { SentGifts } from '../features/gift/SentGifts'
+import { fetchInquiryUnread } from '../features/inquiry/inquiry'
 import {
   clearContact,
   CONTACT_FAILURE_MESSAGE,
@@ -30,18 +31,25 @@ export type MyPageData = {
   // Empty until gifts open, since no reply can exist before that; null when they could not be loaded.
   sentGifts: SentGift[] | null
   notify: NotifySettings | null
+  // An operator reply I have not read: a dot on 문의하기.
+  inquiryUnread: boolean
   phase: Phase
   deadlineAt: Date
   openAt: Date
 }
 
 async function loadMyPage(userId: string, shown: MyPageData | null): Promise<MyPageData> {
-  const [{ config, phase, sentGifts }, card, notify] = await Promise.all([
+  const [{ config, phase, sentGifts }, card, notify, inquiryUnread] = await Promise.all([
     loadSentGifts(userId, shown),
     fetchCardBy(userId),
     fetchNotifySettings(userId),
+    // Only a dot: without it the page still shows.
+    fetchInquiryUnread().catch((e: unknown) => {
+      console.error('inquiry unread load failed', e)
+      return false
+    }),
   ])
-  return { card, notify, sentGifts, phase, deadlineAt: config.deadlineAt, openAt: config.openAt }
+  return { card, notify, inquiryUnread, sentGifts, phase, deadlineAt: config.deadlineAt, openAt: config.openAt }
 }
 
 // Sent gifts show only once the boxes are open, so they alone wait for the config.
@@ -191,6 +199,12 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
         )}
 
         <section className="panel" style={{ padding: '4px 14px' }}>
+          <Link className="listrow" to="/inquiry">
+            <Icon name="help" />
+            <span className="grow">문의하기</span>
+            {data.inquiryUnread && <i className="vdot" role="img" aria-label="새 답장" />}
+            <Icon name="right" />
+          </Link>
           <Link className="listrow" to="/credits">
             <Icon name="music" />
             <span className="grow">캐롤 출처</span>

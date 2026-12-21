@@ -11,6 +11,7 @@ import { GiftEditorPage } from '../pages/GiftEditorPage'
 import { GroupCreatePage } from '../pages/GroupCreatePage'
 import { GroupHomePage, GroupsPage, HousePage } from '../pages/GroupHomePage'
 import { HomePage } from '../pages/HomePage'
+import { InquiryPage } from '../pages/InquiryPage'
 import { InvitePage } from '../pages/InvitePage'
 import { LoginPage } from '../pages/LoginPage'
 import { MyPage } from '../pages/MyPage'
@@ -51,6 +52,7 @@ const screens: { path: Exclude<RoutePattern, '*'>; access: Access; element: Reac
   { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage /> },
   { path: '/open', access: 'profile', element: <OpenPage /> },
   { path: '/me', access: 'profile', element: <MyPage /> },
+  { path: '/inquiry', access: 'profile', element: <InquiryPage /> },
   { path: '/credits', access: 'public', element: <CarolCreditsPage /> },
   // AdminPage guards itself: anyone but an admin, signed out included, gets the 404.
   { path: '/admin', access: 'public', element: <AdminPage /> },
