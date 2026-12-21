@@ -272,11 +272,6 @@ function InviteCard({
               {formatKst(openAt)}에 선물이 열려요
             </b>
           </div>
-          {invite.allManito && (
-            <div style={{ background: '#efe5d2', borderRadius: 12, padding: '10px 12px', fontSize: 13, textAlign: 'left' }}>
-              이 그룹은 마니또 그룹이에요. 마니또 선물을 1개 만들어야 들어갈 수 있어요
-            </div>
-          )}
         </div>
         <div className="stack" style={{ marginTop: 16 }}>
           {closed ? (
@@ -285,11 +280,6 @@ function InviteCard({
             <>
               {full && warn(JOIN_FAILURE_MESSAGE.group_full)}
               {join.status === 'failed' && warn(JOIN_FAILURE_MESSAGE[join.reason])}
-              {invite.allManito && (
-                <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
-                  마니또 선물은 고칠 수만 있고 취소할 수 없어요
-                </p>
-              )}
               {notOpen ? (
                 <button type="button" disabled className="btn primary w-full">
                   {NOT_OPEN_MESSAGE}
