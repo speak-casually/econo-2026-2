@@ -34,7 +34,7 @@ export function nudgeBanner(state: NudgeState, closed?: (nudge: Nudge) => boolea
   if (!nudge || !first) return null
   return nudge === 'gift'
     ? { nudge, text: `${first.name}에 아직 선물을 놓지 않았어요`, action: null, to: `/groups/${first.id}` }
-    : { nudge, text: '🎁 선물이 열렸어요!', action: '열어보기', to: `/groups/${first.id}/open` }
+    : { nudge, text: '🎁 선물이 열렸어요!', action: '열어보기', to: '/open' }
 }
 
 export async function fetchNudgeState(userId: string): Promise<NudgeState> {

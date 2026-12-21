@@ -143,6 +143,7 @@ export async function lookupYoutube(raw: string): Promise<{ music: GiftMusic } |
 // kind is part of the outside. openedAt is set once I open it.
 export type ReceivedGift = {
   id: string
+  groupId: string
   kind: GiftKind
   boxColor: string
   ribbonColor: string
@@ -151,17 +152,17 @@ export type ReceivedGift = {
   openedAt: string | null
 }
 
-export async function fetchReceivedGifts(groupId: string, recipientId: string): Promise<ReceivedGift[]> {
+export async function fetchReceivedGifts(recipientId: string): Promise<ReceivedGift[]> {
   const { data, error } = await supabase
     .from('gift_boxes')
-    .select('id, kind, box_color, ribbon_color, stickers, faces, opened_at')
-    .eq('group_id', groupId)
+    .select('id, group_id, kind, box_color, ribbon_color, stickers, faces, opened_at')
     .eq('recipient_id', recipientId)
     // created_at is not readable: it equals the sender's joined_at in an all-manito group (BE-02).
     .order('id')
   if (error) throw error
   return data.map((b) => ({
     id: b.id,
+    groupId: b.group_id,
     kind: b.kind === 'manito' ? 'manito' : 'designated',
     boxColor: b.box_color,
     ribbonColor: b.ribbon_color,

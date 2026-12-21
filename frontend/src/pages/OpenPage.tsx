@@ -1,4 +1,14 @@
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
@@ -11,7 +21,10 @@ import type { GiftMusic } from '../features/gift/gift'
 import { GiftBoxArt } from '../features/gift/GiftBoxArt'
 import {
   boxButtonName,
+  buildOpenGroups,
   countdownParts,
+  GIFT_CONTENT_LABEL,
+  giftContentTabs,
   openFailure,
   openFailureMessage,
   openTitle,
@@ -20,13 +33,16 @@ import {
   replyFailureMessage,
   reportSettled,
   startingBox,
+  stepGiftTab,
   validateReply,
+  type GiftContentTab,
   type OpenedGift,
   type OpenFailure,
+  type OpenGroup,
   type ReportOutcome,
 } from '../features/gift/open'
 import { YoutubePlayer } from '../features/gift/YoutubePlayer'
-import { fetchDraw, fetchGroup, fetchSentBoxes, findMyManitoBox, isUndelivered, sentToMembers, type Group, type Member } from '../features/group/home'
+import { fetchDraws, fetchMyGroups, fetchSentBoxes, findMyManitoBox, isUndelivered } from '../features/group/home'
 import { REPORT_REASONS, type ReportReason } from '../features/tree/api'
 import { useCountdown, type Countdown } from '../lib/countdown'
 import { countChars } from '../lib/text'
@@ -34,40 +50,39 @@ import { fetchAppConfig, formatKst, reactionsClosed } from '../lib/time'
 import { GroupLoader } from './GroupHomePage'
 
 export type OpenData = {
-  group: Group
+  groups: OpenGroup<ReceivedGift>[]
   openAt: Date
-  boxes: ReceivedGift[]
-  // Who got the boxes I sent here, for the screen with nothing received.
-  sentTo: Member[]
-  undelivered: boolean
+  hasSent: boolean
 }
 
-async function loadOpen(groupId: string, me: string): Promise<OpenData | null> {
-  const [config, group, boxes, sent, draw] = await Promise.all([
+export async function loadOpen(groupId: string | undefined, me: string): Promise<OpenData | null> {
+  const [config, myGroups, boxes, sent, draws] = await Promise.all([
     fetchAppConfig(),
-    fetchGroup(groupId),
-    fetchReceivedGifts(groupId, me),
+    fetchMyGroups(me),
+    fetchReceivedGifts(me),
     fetchSentBoxes(me),
-    fetchDraw(groupId),
+    fetchDraws(),
   ])
-  if (!group) return null
+  if (groupId && !myGroups.some((g) => g.id === groupId)) return null
+  const undeliveredGroupIds = new Set(
+    myGroups
+      .filter((g) => isUndelivered(draws[g.id] ?? null, findMyManitoBox(sent, g.id)))
+      .map((g) => g.id),
+  )
   return {
-    group,
+    groups: buildOpenGroups(myGroups, boxes, undeliveredGroupIds, groupId),
     openAt: config.openAt,
-    boxes,
-    sentTo: sentToMembers(sent, group),
-    undelivered: isUndelivered(draw, findMyManitoBox(sent, groupId)),
+    hasSent: sent.some((b) => Boolean(b.recipientId)),
   }
 }
 
 export function OpenPage() {
-  const { groupId = '' } = useParams()
+  const { groupId } = useParams()
   const me = useAuth().profile?.id
-  // Bumped when the countdown ends, so gifts sent while the page sat locked show up.
   const [round, setRound] = useState(0)
   if (!me) return null
   return (
-    <GroupLoader key={`${groupId}:${round}`} load={() => loadOpen(groupId, me)}>
+    <GroupLoader key={`${groupId ?? 'all'}:${round}`} load={() => loadOpen(groupId, me)}>
       {(data) => <OpenView data={data} onUnlock={() => setRound((n) => n + 1)} />}
     </GroupLoader>
   )
@@ -103,10 +118,10 @@ function SceneHeader({ height, children }: { height: number; children: ReactNode
   )
 }
 
-const Undelivered = () => (
+const Undelivered = ({ groupName }: { groupName?: string }) => (
   <div role="status" className="notice">
     <Icon name="info" />
-    <span>내 마니또 선물은 받을 친구가 없어 전달되지 않았어요</span>
+    <span>{groupName ? `${groupName} · ` : ''}내 마니또 선물은 받을 친구가 없어 전달되지 않았어요</span>
   </div>
 )
 
@@ -121,16 +136,17 @@ export function OpenView({ data, onUnlock }: { data: OpenData; onUnlock?(): void
     return () => clearTimeout(id)
   }, [unlocked, onUnlock])
   useAppBarTitle(left.done ? 'Eveday' : null)
-  const { group } = data
+  const allBoxes = data.groups.flatMap((g) => g.boxes)
   if (!left.done) return <Locked left={left} data={data} />
-  if (data.boxes.length === 0) return <NothingReceived data={data} />
+  if (allBoxes.length === 0) return <NothingReceived data={data} />
+  const single = data.groups.length === 1 ? data.groups[0] : null
   return (
     <div className="pad stack deskwide openpage">
       <h2 className="hand" style={{ fontSize: 26, textAlign: 'center', color: 'var(--accent)', margin: 0 }}>
-        {group.name} · 받은 선물
+        {single ? `${single.name} · 받은 선물` : '받은 선물'}
       </h2>
-      {data.undelivered && <Undelivered />}
-      <ReceivedBoxes initial={data.boxes} openAt={data.openAt} />
+      {single?.undelivered && <Undelivered />}
+      <ReceivedBoxes groups={data.groups} openAt={data.openAt} />
     </div>
   )
 }
@@ -139,19 +155,22 @@ export function OpenView({ data, onUnlock }: { data: OpenData; onUnlock?(): void
 const ROW_SIZES = [92, 74, 66]
 const rowSize = (i: number) => ROW_SIZES[Math.min(i, ROW_SIZES.length - 1)]
 
-const boxArt = (b: ReceivedGift, i: number) => (
+const boxArt = (b: ReceivedGift, i: number, groupIndex = 0) => (
   <GiftBoxArt
     boxColor={b.boxColor}
     ribbonColor={b.ribbonColor}
     stickers={b.stickers}
     art={b.face ? giftFaceUrl(b.face) : ''}
     size={rowSize(i)}
-    seed={i + 20}
+    seed={groupIndex * 31 + i + 20}
   />
 )
 
 function Locked({ left, data }: { left: Countdown; data: OpenData }) {
   const parts = countdownParts(left)
+  const multiple = data.groups.length > 1
+  const allBoxes = data.groups.flatMap((g) => g.boxes)
+  const undeliveredGroups = data.groups.filter((g) => g.undelivered)
   return (
     <div className="desk deskstand">
       <SceneHeader height={230}>
@@ -163,7 +182,8 @@ function Locked({ left, data }: { left: Countdown; data: OpenData }) {
         </div>
       </SceneHeader>
       <div className="pad stack">
-        {data.undelivered && <Undelivered />}
+        {(!multiple || allBoxes.length === 0) &&
+          undeliveredGroups.map((g) => <Undelivered key={g.id} groupName={multiple ? g.name : undefined} />)}
         <div className="panel">
           <h3 style={{ textAlign: 'center' }}>남은 시간</h3>
           <div className="countdown" role="timer" aria-label={`개봉까지 ${parts.map(([v, unit]) => `${Number(v)}${unit}`).join(' ')}`}>
@@ -175,18 +195,38 @@ function Locked({ left, data }: { left: Countdown; data: OpenData }) {
             ))}
           </div>
         </div>
-        {data.boxes.length > 0 ? (
+        {allBoxes.length === 0 ? (
+          <p className="muted" style={{ textAlign: 'center', margin: 0 }}>
+            아직 도착한 선물이 없어요
+          </p>
+        ) : multiple ? (
+          data.groups.map((g, gi) => (
+            <section key={g.id} className="panel opengroup" aria-label={g.name}>
+              <h3 className="hand opengroup-title">{g.name}</h3>
+              {g.undelivered && <Undelivered />}
+              {g.boxes.length > 0 ? (
+                <div className="giftrow flex-wrap" role="img" aria-label="잠긴 선물">
+                  {g.boxes.map((b, i) => (
+                    <div key={b.id} className="giftbtn shrink-0">
+                      {boxArt(b, i, gi)}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+                  아직 도착한 선물이 없어요
+                </p>
+              )}
+            </section>
+          ))
+        ) : (
           <div className="giftrow flex-wrap" role="img" aria-label="잠긴 선물">
-            {data.boxes.map((b, i) => (
+            {allBoxes.map((b, i) => (
               <div key={b.id} className="giftbtn shrink-0">
                 {boxArt(b, i)}
               </div>
             ))}
           </div>
-        ) : (
-          <p className="muted" style={{ textAlign: 'center', margin: 0 }}>
-            아직 도착한 선물이 없어요
-          </p>
         )}
         <div className="notice">
           <Icon name="lock" />
@@ -199,25 +239,33 @@ function Locked({ left, data }: { left: Countdown; data: OpenData }) {
 
 // Opening day's saddest screen, so it points somewhere instead of ending on "nothing".
 function NothingReceived({ data }: { data: OpenData }) {
-  const { group, sentTo } = data
+  const { groups, hasSent } = data
+  const multiple = groups.length > 1
+  const singleName = groups.length === 1 ? groups[0].name : null
   return (
     <div className="desk deskstand">
       <SceneHeader height={230}>
         <h2 className="hand" style={{ fontSize: 30, color: 'var(--snow)', margin: 0, lineHeight: 1.5 }}>
           메리 크리스마스
         </h2>
-        <div className="pen" style={{ fontSize: 22, color: 'var(--accent)' }}>
-          {group.name}
-        </div>
+        {singleName && (
+          <div className="pen" style={{ fontSize: 22, color: 'var(--accent)' }}>
+            {singleName}
+          </div>
+        )}
       </SceneHeader>
       <div className="pad stack" style={{ textAlign: 'center' }}>
-        {data.undelivered && <Undelivered />}
+        {groups
+          .filter((g) => g.undelivered)
+          .map((g) => (
+            <Undelivered key={g.id} groupName={multiple ? g.name : undefined} />
+          ))}
         <div className="grid place-items-center opacity-55">
           <Art html={GREY_BOX} />
         </div>
         <div className="hand" style={{ fontSize: 24, lineHeight: 1.35 }}>
           이번엔 도착한 선물이 없어요.
-          {sentTo.length > 0 && (
+          {hasSent && (
             <>
               <br />
               내가 보낸 선물은 친구들이 열어 보고 있어요
@@ -225,14 +273,14 @@ function NothingReceived({ data }: { data: OpenData }) {
           )}
         </div>
         <p className="muted" style={{ margin: 0 }}>
-          {sentTo.length > 0 && '올해 마음을 건넨 것만으로도 충분히 따뜻한 크리스마스예요. '}
+          {hasSent && '올해 마음을 건넨 것만으로도 충분히 따뜻한 크리스마스예요. '}
           공개 트리에 걸린 마음들도 둘러보세요.
         </p>
-        {sentTo.map((m) => (
-          <Link key={m.userId} to={`/groups/${group.id}/members/${m.userId}`} className="btn w-full">
-            {m.nickname}님에게 보낸 선물 보기
+        {hasSent && (
+          <Link to="/me" className="btn w-full">
+            내가 보낸 선물 보기
           </Link>
-        ))}
+        )}
         <Link to="/" className="btn primary w-full">
           공개 트리 보러 가기
         </Link>
@@ -250,23 +298,29 @@ type Opening =
   | { status: 'failed'; failure: OpenFailure }
   | { status: 'opened'; gift: OpenedGift }
 
-function ReceivedBoxes({ initial, openAt }: { initial: ReceivedGift[]; openAt: Date }) {
+function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; openAt: Date }) {
   const [params] = useSearchParams()
-  const [start] = useState(() => startingBox(initial, params.get('box')))
-  const [boxes, setBoxes] = useState(initial)
+  const wanted = params.get('box')
+  const allBoxes = groups.flatMap((g) => g.boxes)
+  const wide = useWide()
+  const [start] = useState(() => startingBox(allBoxes, wanted))
+  const [openedAt, setOpenedAt] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState(start.id)
-  // The box asked for from the house, else the first, is picked on arrival; one opened on an earlier visit shows without a tap.
-  const [opening, setOpening] = useState<Opening>(() => (start.open ? { status: 'opening', boxId: start.id } : { status: 'idle' }))
-  // Senders of the boxes opened in this visit, for the labels under the row.
+  const [sheetOpen, setSheetOpen] = useState(() => Boolean(wanted))
+  const [opening, setOpening] = useState<Opening>(() =>
+    start.open && (wide || wanted) ? { status: 'opening', boxId: start.id } : { status: 'idle' },
+  )
   const [senders, setSenders] = useState<Record<string, string>>({})
   const row = useRef<HTMLDivElement>(null)
+
+  const isOpened = (box: ReceivedGift) => Boolean(box.openedAt || openedAt[box.id])
 
   function load(boxId: string) {
     // Only the last box asked for may fill the card; an earlier answer arriving late is dropped.
     const settle = (next: Opening) => setOpening((cur) => (cur.status === 'opening' && cur.boxId === boxId ? next : cur))
     return openGift(boxId).then(
       (gift) => {
-        setBoxes((bs) => bs.map((b) => (b.id === boxId && !b.openedAt ? { ...b, openedAt: gift.openedAt } : b)))
+        setOpenedAt((cur) => (cur[boxId] ? cur : { ...cur, [boxId]: gift.openedAt }))
         setSenders((s) => ({ ...s, [boxId]: gift.sender.nickname }))
         settle({ status: 'opened', gift })
       },
@@ -284,74 +338,152 @@ function ReceivedBoxes({ initial, openAt }: { initial: ReceivedGift[]; openAt: D
 
   function pick(box: ReceivedGift) {
     setPicked(box.id)
-    // A box opened before shows its contents at once; a closed one waits for 상자 열기.
-    if (box.openedAt) open(box.id)
+    if (!wide) setSheetOpen(true)
+    if (isOpened(box)) open(box.id)
     else setOpening({ status: 'idle' })
   }
 
   const loadFirst = useEffectEvent(() => {
-    if (start.open) void load(start.id)
+    if (start.open && (wide || wanted)) void load(start.id)
   })
   useEffect(() => loadFirst(), [])
-  const wide = useWide()
-  const music = opening.status === 'opened' ? opening.gift : null
+  const multiple = groups.length > 1
+  const openedGroupName =
+    multiple && opening.status === 'opened'
+      ? groups.find((g) => g.boxes.some((b) => b.id === opening.gift.boxId))?.name
+      : undefined
 
-  return (
-    <>
-      <div className="deskcol openside">
-        <div className="giftrow flex-wrap" ref={row}>
-          {boxes.map((b, i) => {
-            const { shown, rest } = boxButtonName(b.kind, senders[b.id], i + 1, !!b.openedAt)
-            return (
-              <button
-                key={b.id}
-                type="button"
-                className={`giftbtn shrink-0 [&_svg]:overflow-visible ${b.openedAt ? 'opened' : ''}`}
-                aria-pressed={picked === b.id}
-                onClick={() => pick(b)}
-              >
-                {boxArt(b, i)}
-                <span>{shown}</span>
-                <span className="sr-only">{rest}</span>
-              </button>
-            )
-          })}
+  const pickedEntry = (() => {
+    for (let gi = 0; gi < groups.length; gi++) {
+      const g = groups[gi]
+      const bi = g.boxes.findIndex((b) => b.id === picked)
+      if (bi >= 0) return { group: g, groupIndex: gi, box: g.boxes[bi], boxIndex: bi }
+    }
+    return { group: groups[0], groupIndex: 0, box: allBoxes[0], boxIndex: 0 }
+  })()
+
+  const renderBox = (b: ReceivedGift, i: number, groupIndex: number) => {
+    const opened = isOpened(b)
+    const { shown, rest } = boxButtonName(b.kind, senders[b.id], i + 1, opened)
+    return (
+      <button
+        key={b.id}
+        type="button"
+        className={`giftbtn shrink-0 [&_svg]:overflow-visible ${opened ? 'opened' : ''}`}
+        aria-pressed={wide || sheetOpen ? picked === b.id : false}
+        onClick={() => pick(b)}
+      >
+        {boxArt(b, i, groupIndex)}
+        <span>{shown}</span>
+        <span className="sr-only">{rest}</span>
+      </button>
+    )
+  }
+
+  const stage =
+    opening.status === 'opened' ? (
+      <GiftContents key={opening.gift.boxId} gift={opening.gift} groupName={openedGroupName} />
+    ) : (
+      <div className="panel giftpreview">
+        {multiple && <div className="muted small">{pickedEntry.group.name}</div>}
+        <h3 className="hand" style={{ fontSize: 26, color: 'var(--accent)', margin: 0 }}>
+          {pickedEntry.box.kind === 'manito' ? '마니또 선물' : '도착한 선물'}
+        </h3>
+        <div className="giftpreview-art">
+          <GiftBoxArt
+            boxColor={pickedEntry.box.boxColor}
+            ribbonColor={pickedEntry.box.ribbonColor}
+            stickers={pickedEntry.box.stickers}
+            art={pickedEntry.box.face ? giftFaceUrl(pickedEntry.box.face) : ''}
+            size={144}
+            seed={pickedEntry.groupIndex * 31 + pickedEntry.boxIndex + 20}
+          />
         </div>
-        <p className="muted small" style={{ textAlign: 'center', margin: '-6px 0 0' }}>
-          상자를 눌러 열어 보세요
-        </p>
         {opening.status === 'idle' && (
-          <button
-            type="button"
-            className="btn primary block"
-            style={{ height: 52 }}
-            onClick={() => {
-              // This button goes away while the box opens; the box itself stays, with the contents after it.
-              row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
-              open(picked)
-            }}
-          >
-            상자 열기
-          </button>
+          <>
+            <p className="muted small" style={{ margin: 0 }}>
+              상자를 열어 담긴 마음을 확인해 보세요
+            </p>
+            <button
+              type="button"
+              className="btn primary block"
+              style={{ height: 52 }}
+              onClick={() => {
+                if (wide) row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
+                open(picked)
+              }}
+            >
+              선물 개봉하기
+            </button>
+          </>
         )}
         {opening.status === 'opening' && (
-          <p className="muted" style={{ textAlign: 'center', margin: 0 }}>
+          <p className="muted" style={{ margin: 0 }}>
             상자를 여는 중이에요
           </p>
         )}
         {opening.status === 'failed' && (
-          <div className="notice warn" role="alert">
-            <Icon name="info" />
-            <span>{openFailureMessage(opening.failure, openAt)}</span>
-          </div>
+          <>
+            <div className="notice warn w-full" role="alert">
+              <Icon name="info" />
+              <span>{openFailureMessage(opening.failure, openAt)}</span>
+            </div>
+            <button type="button" className="btn primary block" style={{ height: 52 }} onClick={() => open(picked)}>
+              선물 개봉하기
+            </button>
+          </>
         )}
-        {/* A wide screen keeps the record beside the letter, in view while the letter scrolls. */}
-        {wide && music?.youtubeId && <GiftMusic key={music.boxId} videoId={music.youtubeId} />}
       </div>
-      {opening.status === 'opened' && (
-        <div className="deskcol giftcontents">
-          <GiftContents key={opening.gift.boxId} gift={opening.gift} musicHere={!wide} />
-        </div>
+    )
+
+  return (
+    <>
+      <div className="deskcol openside">
+        {multiple ? (
+          <>
+            <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+              상자를 눌러 열어 보세요
+            </p>
+            <div className="stack" ref={row}>
+              {groups.map((g, gi) => (
+                <section key={g.id} className="panel opengroup" aria-label={g.name}>
+                  <h3 className="hand opengroup-title">{g.name}</h3>
+                  {g.undelivered && <Undelivered />}
+                  {g.boxes.length > 0 ? (
+                    <div className="giftrow flex-wrap">{g.boxes.map((b, i) => renderBox(b, i, gi))}</div>
+                  ) : (
+                    <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+                      이번엔 도착한 선물이 없어요
+                    </p>
+                  )}
+                </section>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="giftrow flex-wrap" ref={row}>
+              {groups[0].boxes.map((b, i) => renderBox(b, i, 0))}
+            </div>
+            <p className="muted small" style={{ textAlign: 'center', margin: '-6px 0 0' }}>
+              상자를 눌러 열어 보세요
+            </p>
+          </>
+        )}
+      </div>
+      {wide ? (
+        <div className="deskcol giftcontents">{stage}</div>
+      ) : (
+        sheetOpen && (
+          <Sheet aria-label={pickedEntry.group.name} onClose={() => setSheetOpen(false)}>
+            <form method="dialog" className="sheetclose">
+              <button type="submit" aria-label="닫기" className="iconbtn">
+                <Icon name="close" />
+              </button>
+            </form>
+            <div className="stack giftsheet">{stage}</div>
+          </Sheet>
+        )
       )}
     </>
   )
@@ -363,11 +495,12 @@ const WIDE = '(min-width: 960px) and (min-height: 600px)'
 function useWide() {
   return useSyncExternalStore(
     (change) => {
+      if (typeof matchMedia !== 'function') return () => {}
       const query = matchMedia(WIDE)
       query.addEventListener('change', change)
       return () => query.removeEventListener('change', change)
     },
-    () => matchMedia(WIDE).matches,
+    () => (typeof matchMedia === 'function' ? matchMedia(WIDE).matches : false),
     () => false,
   )
 }
@@ -385,12 +518,18 @@ function GiftMusic({ videoId }: { videoId: string }) {
   return <YoutubePlayer videoId={videoId} title={song?.title ?? null} author={song?.author} />
 }
 
-// The letter comes first. On a phone the record follows the photos; on a wide screen it sits in the left column.
-function GiftContents({ gift, musicHere }: { gift: OpenedGift; musicHere: boolean }) {
+export function GiftContents({ gift, groupName }: { gift: OpenedGift; groupName?: string }) {
   const me = useAuth().profile
   // null while signing; a photo the bucket would not sign keeps its placeholder.
   const [photos, setPhotos] = useState<ReadonlyMap<string, string> | null>(null)
   const [zoomed, setZoomed] = useState<number | null>(null)
+  const tabs = giftContentTabs(gift)
+  const [tab, setTab] = useState<GiftContentTab>(() => tabs[0] ?? 'letter')
+  const track = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ x: number; y: number; left: number; active: boolean } | null>(null)
+  const dragged = useRef(false)
+  const scrollTarget = useRef<number | null>(null)
+  const activeTab = tabs.includes(tab) ? tab : (tabs[0] ?? 'letter')
 
   useEffect(() => {
     let stale = false
@@ -408,48 +547,201 @@ function GiftContents({ gift, musicHere }: { gift: OpenedGift; musicHere: boolea
 
   const shown = gift.photoPaths.flatMap((path) => photos?.get(path) ?? [])
 
+  function goTo(next: GiftContentTab) {
+    setTab(next)
+    const el = track.current
+    const idx = tabs.indexOf(next)
+    if (!el || idx < 0 || !el.clientWidth) return
+    const left = idx * el.clientWidth
+    scrollTarget.current = left
+    el.scrollTo({ left, behavior: 'smooth' })
+  }
+
+  const move = (delta: -1 | 1) => goTo(stepGiftTab(tabs, activeTab, delta))
+
+  function onTabKeyDown(e: KeyboardEvent<HTMLElement>) {
+    if (tabs.length <= 1) return
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      move(-1)
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      move(1)
+    }
+  }
+
+  function onSlideScroll() {
+    const el = track.current
+    if (!el || !el.clientWidth) return
+    if (scrollTarget.current !== null) {
+      if (Math.abs(el.scrollLeft - scrollTarget.current) < 2) scrollTarget.current = null
+      return
+    }
+    const idx = Math.max(0, Math.min(tabs.length - 1, Math.round(el.scrollLeft / el.clientWidth)))
+    const next = tabs[idx]
+    if (next && next !== activeTab) setTab(next)
+  }
+
+  function onSlideDown(e: PointerEvent<HTMLDivElement>) {
+    if (tabs.length <= 1 || e.pointerType !== 'mouse' || e.button !== 0) return
+    if ((e.target as HTMLElement).closest('iframe')) return
+    const el = track.current
+    if (!el) return
+    scrollTarget.current = null
+    drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, active: false }
+    dragged.current = false
+  }
+
+  function onSlideMove(e: PointerEvent<HTMLDivElement>) {
+    const d = drag.current
+    const el = track.current
+    if (!d || !el) return
+    const dx = e.clientX - d.x
+    const dy = e.clientY - d.y
+    if (!d.active) {
+      if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return
+      d.active = true
+      dragged.current = true
+      el.classList.add('dragging')
+      el.setPointerCapture(e.pointerId)
+    }
+    el.scrollLeft = d.left - dx
+  }
+
+  function onSlideUp(e: PointerEvent<HTMLDivElement>) {
+    const d = drag.current
+    const el = track.current
+    drag.current = null
+    if (!d?.active || !el) return
+    el.classList.remove('dragging')
+    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
+    const dx = e.clientX - d.x
+    const curIdx = tabs.indexOf(activeTab)
+    const targetIdx =
+      dx <= -40
+        ? Math.min(tabs.length - 1, curIdx + 1)
+        : dx >= 40
+          ? Math.max(0, curIdx - 1)
+          : Math.max(0, Math.min(tabs.length - 1, Math.round(el.scrollLeft / (el.clientWidth || 1))))
+    const next = tabs[targetIdx] ?? activeTab
+    setTab(next)
+    requestAnimationFrame(() => goTo(next))
+  }
+
+  function renderCategory(id: GiftContentTab) {
+    if (id === 'letter' && gift.letter) {
+      return (
+        <div className="paper">
+          <div className="to">To. {me?.nickname}</div>
+          <p className="lines">{gift.letter}</p>
+          <div className="from">from. {gift.sender.nickname}</div>
+        </div>
+      )
+    }
+    if (id === 'photo' && gift.photoPaths.length > 0) {
+      return (
+        <div className="giftphotos grid grid-cols-2" style={{ gap: 8 }}>
+          {gift.photoPaths.map((path, i) => {
+            const url = photos?.get(path)
+            return url ? (
+              <button
+                key={path}
+                type="button"
+                className="photo border-0 bg-cover bg-center"
+                aria-label={`사진 ${i + 1} 크게 보기`}
+                style={{ backgroundImage: `url("${url}")`, cursor: 'zoom-in' }}
+                onClick={() => setZoomed(shown.indexOf(url))}
+              >
+                <span className="zoomhint">
+                  <Icon name="photo" />
+                </span>
+              </button>
+            ) : (
+              <div key={path} className="photo muted bg-white/5">
+                사진
+              </div>
+            )
+          })}
+        </div>
+      )
+    }
+    if (id === 'music' && gift.youtubeId) {
+      return activeTab === 'music' ? <GiftMusic videoId={gift.youtubeId} /> : <div className="panel turntable" aria-hidden="true" />
+    }
+    return null
+  }
+
   return (
     <>
       <div className="panel" style={{ textAlign: 'center' }}>
+        {groupName && (
+          <div className="muted small" style={{ marginBottom: 4 }}>
+            {groupName}
+          </div>
+        )}
         <h2 className="hand" style={{ fontSize: 26, color: 'var(--accent)', margin: 0 }}>
           {openTitle(gift.kind, gift.sender.nickname)}
         </h2>
       </div>
       {/* One box for all the reply bar may float over: a sticky child of a grid is held inside its own cell. */}
       <div className="giftflow">
-        {gift.letter && (
-          <div className="paper">
-            <div className="to">To. {me?.nickname}</div>
-            <p className="lines">{gift.letter}</p>
-            <div className="from">from. {gift.sender.nickname}</div>
-          </div>
-        )}
-        {gift.photoPaths.length > 0 && (
-          <div className="giftphotos grid grid-cols-2" style={{ gap: 8 }}>
-            {gift.photoPaths.map((path, i) => {
-              const url = photos?.get(path)
-              return url ? (
+        {tabs.length > 1 && (
+          <div className="gifttabs" onKeyDown={onTabKeyDown}>
+            <button type="button" className="iconbtn" aria-label="이전 카테고리" onClick={() => move(-1)}>
+              <Icon name="left" />
+            </button>
+            <div className="seg grow" role="tablist" aria-label="선물 내용">
+              {tabs.map((id) => (
                 <button
-                  key={path}
+                  key={id}
                   type="button"
-                  className="photo border-0 bg-cover bg-center"
-                  aria-label={`사진 ${i + 1} 크게 보기`}
-                  style={{ backgroundImage: `url("${url}")`, cursor: 'zoom-in' }}
-                  onClick={() => setZoomed(shown.indexOf(url))}
+                  role="tab"
+                  aria-selected={activeTab === id}
+                  onClick={() => goTo(id)}
                 >
-                  <span className="zoomhint">
-                    <Icon name="photo" />
-                  </span>
+                  {GIFT_CONTENT_LABEL[id]}
                 </button>
-              ) : (
-                <div key={path} className="photo muted bg-white/5">
-                  사진
-                </div>
-              )
-            })}
+              ))}
+            </div>
+            <button type="button" className="iconbtn" aria-label="다음 카테고리" onClick={() => move(1)}>
+              <Icon name="right" />
+            </button>
           </div>
         )}
-        {musicHere && gift.youtubeId && <GiftMusic videoId={gift.youtubeId} />}
+        {tabs.length > 1 ? (
+          <div
+            ref={track}
+            className="giftslides"
+            onScroll={onSlideScroll}
+            onTouchStart={() => {
+              scrollTarget.current = null
+            }}
+            onPointerDown={onSlideDown}
+            onPointerMove={onSlideMove}
+            onPointerUp={onSlideUp}
+            onPointerCancel={onSlideUp}
+            onClickCapture={(e) => {
+              if (!dragged.current) return
+              dragged.current = false
+              e.preventDefault()
+              e.stopPropagation()
+            }}
+          >
+            {tabs.map((id) => (
+              <div
+                key={id}
+                className="giftslide giftpanel"
+                role="tabpanel"
+                aria-label={GIFT_CONTENT_LABEL[id]}
+                aria-hidden={activeTab !== id}
+              >
+                {renderCategory(id)}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="giftpanel">{renderCategory(activeTab)}</div>
+        )}
         <Reply boxId={gift.boxId} to={gift.sender.nickname} />
       </div>
       <ReportGift boxId={gift.boxId} />

@@ -248,5 +248,12 @@ export async function fetchDraw(groupId: string): Promise<Draw | null> {
   return data && { undeliveredBoxIds: data.undelivered_box_ids }
 }
 
+export async function fetchDraws(): Promise<Record<string, Draw>> {
+  const { data, error } = await pendingFrom('draws').select('group_id, undelivered_box_ids')
+  if (errorCode(error) === PENDING_TABLE_MISSING) return {}
+  if (error) throw error
+  return Object.fromEntries(data.map((d) => [d.group_id, { undeliveredBoxIds: d.undelivered_box_ids }]))
+}
+
 // The open page, starting on this box and opening it (see startingBox).
 export const openBoxHref = (groupId: string, boxId: string): string => `/groups/${groupId}/open?box=${encodeURIComponent(boxId)}`

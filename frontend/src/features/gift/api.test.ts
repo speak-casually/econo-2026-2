@@ -3,17 +3,35 @@ import { expect, test, vi } from 'vitest'
 const invoke = vi.fn()
 const insert = vi.fn()
 const boxesShowing = vi.fn()
+const selectSpy = vi.fn()
+const eqSpy = vi.fn()
+const orderSpy = vi.fn()
 const upload = vi.fn()
 const remove = vi.fn()
+const fromSpy = vi.fn((table: string) => ({
+  insert,
+  select: (cols: string) => {
+    selectSpy(table, cols)
+    const chain = {
+      eq: (col: string, val: unknown) => {
+        eqSpy(col, val)
+        return chain
+      },
+      limit: boxesShowing,
+      order: orderSpy,
+    }
+    return chain
+  },
+}))
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     functions: { invoke },
-    from: () => ({ insert, select: () => ({ eq: () => ({ limit: boxesShowing }) }) }),
+    from: fromSpy,
     storage: { from: () => ({ upload, remove }) },
   },
 }))
 
-const { lookupYoutube, removeGiftFace, reportGift, uploadGiftFace } = await import('./api')
+const { fetchReceivedGifts, lookupYoutube, removeGiftFace, reportGift, uploadGiftFace } = await import('./api')
 
 test('a link already checked this session is not sent to youtube-meta again', async () => {
   invoke.mockResolvedValue({ data: { video_id: 'dQw4w9WgXcQ', title: '캐롤', author_name: '산타' }, error: null })
@@ -71,4 +89,62 @@ test('a drawing no box shows is deleted', async () => {
   boxesShowing.mockResolvedValueOnce({ data: [], error: null })
   await removeGiftFace('stray.png')
   expect(remove).toHaveBeenCalledWith(['stray.png'])
+})
+
+test('fetchReceivedGifts loads boxes across all groups with groupId and without group_id filter or created_at', async () => {
+  selectSpy.mockReset()
+  eqSpy.mockReset()
+  orderSpy.mockReset()
+  orderSpy.mockResolvedValueOnce({
+    data: [
+      {
+        id: 'b1',
+        group_id: 'g2',
+        kind: 'manito',
+        box_color: 'red',
+        ribbon_color: 'gold',
+        stickers: [],
+        faces: { front: 'draw.png' },
+        opened_at: null,
+      },
+      {
+        id: 'b2',
+        group_id: 'g1',
+        kind: 'designated',
+        box_color: 'green',
+        ribbon_color: 'silver',
+        stickers: [],
+        faces: {},
+        opened_at: '2026-12-25T04:00:00Z',
+      },
+    ],
+    error: null,
+  })
+  const boxes = await fetchReceivedGifts('me')
+  expect(selectSpy).toHaveBeenCalledWith('gift_boxes', 'id, group_id, kind, box_color, ribbon_color, stickers, faces, opened_at')
+  expect(eqSpy).toHaveBeenCalledTimes(1)
+  expect(eqSpy).toHaveBeenCalledWith('recipient_id', 'me')
+  expect(orderSpy).toHaveBeenCalledWith('id')
+  expect(boxes).toEqual([
+    {
+      id: 'b1',
+      groupId: 'g2',
+      kind: 'manito',
+      boxColor: 'red',
+      ribbonColor: 'gold',
+      stickers: [],
+      face: 'draw.png',
+      openedAt: null,
+    },
+    {
+      id: 'b2',
+      groupId: 'g1',
+      kind: 'designated',
+      boxColor: 'green',
+      ribbonColor: 'silver',
+      stickers: [],
+      face: null,
+      openedAt: '2026-12-25T04:00:00Z',
+    },
+  ])
 })

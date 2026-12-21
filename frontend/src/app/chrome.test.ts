@@ -12,6 +12,7 @@ test('back leads to the parent with this address filled in', () => {
   expect(chromeFor('/groups/g1/members/u2').back).toBe('/groups/g1')
   expect(chromeFor('/groups/g1/gifts/b3/edit').back).toBe('/groups/g1')
   expect(chromeFor('/groups/g1/open').back).toBe('/groups/g1')
+  expect(chromeFor('/open')).toMatchObject({ title: '개봉까지', back: '/', backToPrevious: true, tab: 'groups' })
   expect(chromeFor('/cards/c9/edit').back).toBe('/cards/c9')
   expect(chromeFor('/credits').back).toBe('/me')
 })
@@ -36,7 +37,9 @@ test('only the admin dashboard is wide', () => {
   expect(chromeFor('/me').wide).toBeUndefined()
 })
 
-test('group create goes back to the screen it was opened from, and only it does', () => {
+test('group create and open go back to the screen they were opened from', () => {
   expect(chromeFor('/groups/new').backToPrevious).toBe(true)
-  for (const path of ['/groups/g1/members/u2', '/groups/g1/gifts/new', '/cards/c9/edit', '/credits']) expect(chromeFor(path).backToPrevious).toBeUndefined()
+  expect(chromeFor('/open').backToPrevious).toBe(true)
+  for (const path of ['/groups/g1/members/u2', '/groups/g1/gifts/new', '/groups/g1/open', '/cards/c9/edit', '/credits'])
+    expect(chromeFor(path).backToPrevious).toBeUndefined()
 })
