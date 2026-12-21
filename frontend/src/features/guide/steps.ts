@@ -21,3 +21,22 @@ export function guideSteps(openAt: Date | null): GuideStep[] {
     },
   ]
 }
+
+const SEEN_KEY = 'guide'
+
+// Storage can throw (private mode, blocked site data); the guide then counts as unseen.
+export function guideSeen(): boolean {
+  try {
+    return localStorage.getItem(SEEN_KEY) === 'seen'
+  } catch {
+    return false
+  }
+}
+
+export function markGuideSeen(): void {
+  try {
+    localStorage.setItem(SEEN_KEY, 'seen')
+  } catch {
+    /* not saved */
+  }
+}

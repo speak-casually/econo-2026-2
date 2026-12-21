@@ -1,23 +1,39 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import { Art, Icon } from '../../design/Svg'
 import { Sheet } from '../../design/ui'
 import { fetchAppConfig } from '../../lib/time'
-import { guideSteps } from './steps'
+import { guideSeen, guideSteps, markGuideSeen } from './steps'
 
 // The ? in the app bar and the step-by-step guide it opens. The sheet is kept, like the intro sheet, so its fonts and
-// drawings are laid out before the tap.
+// drawings are laid out before the tap. The guide also opens by itself the first time someone sees home.
 export function GuideButton() {
   const sheet = useRef<HTMLDialogElement>(null)
-  const [openAt, setOpenAt] = useState<Date | null>(null)
+  // undefined while app_config loads, null when it failed.
+  const [openAt, setOpenAt] = useState<Date | null | undefined>(undefined)
   const [step, setStep] = useState(0)
+  const { pathname } = useLocation()
+  const autoOpened = useRef(false)
   useEffect(() => {
     fetchAppConfig().then(
       (config) => setOpenAt(config.openAt),
-      (e) => console.error('app config load failed', e),
+      (e) => {
+        console.error('app config load failed', e)
+        setOpenAt(null)
+      },
     )
   }, [])
+  // Wait for app_config so the first step's text already has the open time. The ref keeps it to once per page load
+  // even when storage throws.
+  useEffect(() => {
+    if (pathname !== '/' || openAt === undefined || autoOpened.current || guideSeen()) return
+    autoOpened.current = true
+    markGuideSeen()
+    setStep(0)
+    sheet.current?.showModal()
+  }, [pathname, openAt])
 
-  const steps = guideSteps(openAt)
+  const steps = guideSteps(openAt ?? null)
   const last = steps.length - 1
   const go = (next: number) => setStep(Math.max(0, Math.min(last, next)))
   const swipeFrom = useRef<number | null>(null)
