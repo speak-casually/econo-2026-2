@@ -25,3 +25,8 @@ export async function resizeImage(file: File, maxEdge: number): Promise<Blob> {
     bitmap.close()
   }
 }
+
+// For a picture uploaded to a path of its own ({uid}/{uuid}.ext), so browsers keep it a year without asking the home
+// server again. This holds only while no path is written twice: a new picture always goes to a new path, never over
+// an old one (no upsert), or browsers would keep showing the old picture.
+export const PICTURE_CACHE_SECONDS = '31536000'

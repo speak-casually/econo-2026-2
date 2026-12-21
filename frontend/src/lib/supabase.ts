@@ -13,11 +13,6 @@ if (!url || !anonKey) {
 export const REQUEST_TIMEOUT_MS = 15_000
 export const UPLOAD_TIMEOUT_MS = 60_000
 
-// For a picture uploaded to a path of its own ({uid}/{uuid}.ext), so browsers keep it a year without asking the home
-// server again. This holds only while no path is written twice: a new picture always goes to a new path, never over
-// an old one (no upsert), or browsers would keep showing the old picture.
-export const PICTURE_CACHE_SECONDS = '31536000'
-
 // RPCs that only read, though supabase-js sends them as POST. One missing here only costs a kept screen.
 const READS = /\/rpc\/(kakao_message_ready|random_tree_cards|get_invite)\b/
 

@@ -1,5 +1,6 @@
 import { raisedMessage } from '../../lib/errors'
-import { PICTURE_CACHE_SECONDS, supabase } from '../../lib/supabase'
+import { PICTURE_CACHE_SECONDS } from '../../lib/image'
+import { supabase } from '../../lib/supabase'
 import { countChars } from '../../lib/text'
 import type { Profile } from '../../auth/auth'
 

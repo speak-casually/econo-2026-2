@@ -1,7 +1,8 @@
 import type { Tables } from '../../lib/database.types'
 import { errorCode, isUniqueViolation, raisedMessage } from '../../lib/errors'
 import { correctScreens, isFresh, keepFor, keptScreens, type Kept } from '../../lib/screenData'
-import { PICTURE_CACHE_SECONDS, supabase } from '../../lib/supabase'
+import { PICTURE_CACHE_SECONDS } from '../../lib/image'
+import { supabase } from '../../lib/supabase'
 import { CardGoneError, keysetAfter, type StoredTemplate } from './card'
 import { parseStickers, type CardSticker } from './stickers'
 
