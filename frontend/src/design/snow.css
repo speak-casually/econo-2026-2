@@ -266,6 +266,45 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .intro li { display: flex; gap: 12px; }
 .intro svg { width: 20px; height: 20px; flex: none; margin-top: 2px; color: var(--accent); }
 .intro p { margin: 2px 0 0; color: var(--ink-2); font-size: 14px; }
+
+/* The ? guide (features/guide). A sheet on a phone; a centred card with the drawing beside the words on a desk. */
+.guide { position: relative; user-select: none; }
+.guide .sheetclose { margin-bottom: 0; }
+.guide-step { display: flex; flex-direction: column; }
+.guide-step[hidden] { display: none; }
+.guide-copy { text-align: center; padding: 4px 8px 0; }
+.guide-count { margin: 0 0 8px; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+.guide h2 { margin: 0; font-size: 27px; line-height: 1.25; }
+.guide-text { margin: 10px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+.guide-art { margin-top: 18px; border-radius: 20px; overflow: hidden; border: 1px solid var(--line);
+  background: radial-gradient(120% 90% at 50% 0%, #1c2a48 0%, #0b1220 70%); }
+.guide-art svg { display: block; width: 100%; height: auto; }
+.guide-dots { display: flex; justify-content: center; gap: 2px; margin: 14px 0 4px; }
+.guide-dots button { width: 24px; height: 24px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.guide-dots button::before { content: ""; width: 7px; height: 7px; border-radius: 4px; background: var(--line-strong); transition: width .2s, background .2s; }
+.guide-dots button[aria-current]::before { width: 18px; background: var(--accent); }
+.guide-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.guide-nav form, .guide-nav .btn { width: 100%; }
+.guide-nav .btn:disabled { opacity: .4; }
+@media (min-width: 960px) and (min-height: 600px) {
+  dialog.sheet:has(> .guide) { inset: 50% 0 auto 0; width: min(880px, calc(100% - 64px)); max-height: calc(100vh - 64px);
+    border-radius: 26px; border: 1px solid var(--line-strong); padding: 40px 72px 40px 40px; }
+  dialog.sheet:has(> .guide) > .grab { display: none; }
+  dialog.sheet:has(> .guide)[open] { transform: translateY(-50%); }
+  dialog.sheet.kept:has(> .guide):not([open]) { transform: translateY(-46%); opacity: 0; }
+  @starting-style { dialog.sheet:has(> .guide)[open] { transform: translateY(-46%); opacity: 0; } }
+  .guide { display: grid; grid-template-columns: 1.1fr 1fr; grid-template-areas: "copy art" "dots art" "nav art";
+    grid-template-rows: 1fr auto 1fr; column-gap: 32px; }
+  .guide .sheetclose { position: absolute; top: -18px; right: -22px; height: auto; margin: 0; }
+  .guide-step:not([hidden]) { display: contents; }
+  .guide-copy { grid-area: copy; align-self: end; text-align: left; padding: 0 0 0 8px; }
+  .guide h2 { font-size: 36px; line-height: 1.2; white-space: nowrap; }
+  .guide-text { font-size: 15px; }
+  .guide-art { grid-area: art; margin-top: 0; align-self: center; }
+  .guide-dots { grid-area: dots; justify-content: flex-start; margin: 18px 0 0; }
+  .guide-nav { grid-area: nav; align-self: start; grid-template-columns: auto auto; justify-content: start; margin: 14px 0 0 8px; }
+  .guide-nav .btn { width: auto; padding-inline: 22px; }
+}
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 
 /* ---------- cards ---------- */

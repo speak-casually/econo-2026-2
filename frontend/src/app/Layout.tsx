@@ -5,6 +5,7 @@ import { defs } from '../design/art'
 import { Art, Icon, Snow } from '../design/Svg'
 import { Toaster } from '../design/ui'
 import { CarolButton } from '../features/carol/CarolButton'
+import { GuideButton } from '../features/guide/GuideButton'
 import { MyGroupsButton } from '../features/group/MyGroupsButton'
 import { NotifySheetProvider } from '../features/notify/NotifySheetProvider'
 import { AppBarContext, CHROME, chromeFor, type Chrome } from './chrome'
@@ -60,6 +61,7 @@ export function Layout() {
             {/* The screen's one h1. A screen with no bar title (the 404) carries its own. */}
             {barTitle ? <h1 className="t hand">{barTitle}</h1> : <div className="t" />}
             <span ref={setExtra} className="contents" />
+            <GuideButton />
             <CarolButton />
           </header>
 
