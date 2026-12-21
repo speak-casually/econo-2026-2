@@ -219,9 +219,11 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
               <span />
             </label>
           </div>
-          <p className="muted small" style={{ margin: '8px 0 0' }}>
-            {allManito ? '그룹은 나갈 수 없어요 · 마니또 선물은 고칠 수만 있고 취소할 수 없어요' : '그룹은 나갈 수 없어요'}
-          </p>
+          {allManito && (
+            <p className="muted small" style={{ margin: '8px 0 0' }}>
+              마니또 선물은 고칠 수만 있고 취소할 수 없어요
+            </p>
+          )}
         </div>
 
         <div className="notice">
