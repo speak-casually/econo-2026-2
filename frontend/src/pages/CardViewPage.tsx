@@ -16,7 +16,6 @@ import {
   report,
   REPORT_REASONS,
   unlikeCard,
-  type Liker,
   type ReportReason,
   type ReportResult,
   type ReportTarget,
@@ -26,7 +25,7 @@ import { CardPreview } from '../features/tree/CardPreview'
 import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, shouldLeaveCardOnEscape, stepDeck, type Deck } from '../features/tree/card'
 import { useMyLikes } from '../features/tree/useMyLikes'
 import { errorCode, NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
-import { useCorrected } from '../lib/screenData'
+import { keptScreens, useCorrected, useScreenData } from '../lib/screenData'
 import { fetchAppConfig, formatKst, isBeforeOpen, reactionsClosed } from '../lib/time'
 
 type ViewLoad = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ready'; card: TreeCard }
@@ -100,8 +99,13 @@ function CardView({ id }: { id: string }) {
     const kept = keptCard(id)
     if (kept?.fresh && !isMine(kept.card)) return
     let stale = false
+    const into = keptScreens()
     loadCard(id).then(
-      (next) => !stale && setLoad(next),
+      (next) => {
+        // Kept like a list's cards, so coming back to this card shows it, and my likers, at once.
+        if (next.status === 'ready') into.set(`cards:view:${id}`, { data: { cards: [next.card] }, at: Date.now() })
+        if (!stale) setLoad(next)
+      },
       (e) => {
         console.error('card load failed', e)
         if (stale) return
@@ -455,7 +459,7 @@ function CardDetail({ card }: { card: TreeCard }) {
                 삭제
               </button>
             </div>
-            <Likers cardId={card.id} version={likersVersion} />
+            <Likers cardId={card.id} userId={card.userId} version={likersVersion} />
           </>
         )}
 
@@ -546,33 +550,18 @@ function ShareSheet({ cardId, onClose }: { cardId: string; onClose(): void }) {
   )
 }
 
-type LikersLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; likers: Liker[] }
-
-function Likers({ cardId, version }: { cardId: string; version: number }) {
-  const [load, setLoad] = useState<LikersLoad>({ status: 'loading' })
-
-  useEffect(() => {
-    let stale = false
-    fetchLikers(cardId).then(
-      (likers) => !stale && setLoad({ status: 'ready', likers }),
-      (e) => {
-        console.error('likers load failed', e)
-        if (!stale) setLoad({ status: 'error' })
-      },
-    )
-    return () => {
-      stale = true
-    }
-  }, [cardId, version])
+// Kept per card, so opening my card again shows its likers at once while they are asked anew.
+function Likers({ cardId, userId, version }: { cardId: string; userId: string; version: number }) {
+  const { state: load } = useScreenData(`likers:${userId}:${cardId}`, () => fetchLikers(cardId), version)
 
   return (
     <section className="panel">
       <h3>좋아요를 누른 사람</h3>
       {load.status === 'loading' && <p className="muted small m-0">불러오는 중이에요</p>}
       {load.status === 'error' && <p className="muted small m-0">목록을 불러오지 못했어요</p>}
-      {load.status === 'ready' && load.likers.length === 0 && <p className="muted small m-0">아직 없어요</p>}
+      {load.status === 'ready' && load.data?.length === 0 && <p className="muted small m-0">아직 없어요</p>}
       {load.status === 'ready' &&
-        load.likers.map((liker) => (
+        load.data?.map((liker) => (
           <div key={liker.userId} className="listrow">
             <span className="avatar overflow-hidden">
               <Avatar author={liker} />
