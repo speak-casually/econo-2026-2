@@ -94,6 +94,11 @@ export const stepDeck = ({ ids, index }: Deck, dir: 1 | -1): Deck => ({
   index: (index + dir + ids.length) % ids.length,
 })
 
+// A finger moved sideways far enough, and more sideways than up or down (a scroll), turns the deck: left is the next
+// card, as on a phone's photos.
+export const swipeStep = (dx: number, dy: number): 1 | -1 | null =>
+  Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5 ? (dx < 0 ? 1 : -1) : null
+
 export const isDeck = (value: unknown): value is Deck => {
   const deck = value as Deck | null
   return (

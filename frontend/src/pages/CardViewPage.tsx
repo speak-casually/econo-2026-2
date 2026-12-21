@@ -22,7 +22,7 @@ import {
   type TreeCard,
 } from '../features/tree/api'
 import { CardPreview } from '../features/tree/CardPreview'
-import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, shouldLeaveCardOnEscape, stepDeck, type Deck } from '../features/tree/card'
+import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, shouldLeaveCardOnEscape, stepDeck, swipeStep, type Deck } from '../features/tree/card'
 import { useMyLikes } from '../features/tree/useMyLikes'
 import { errorCode, NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
 import { keptScreens, useCorrected, useScreenData } from '../lib/screenData'
@@ -364,6 +364,18 @@ function CardDetail({ card }: { card: TreeCard }) {
     sendingLike.current = false
   }
 
+  // The finger on the card: where it went down, and whether it has turned out to move sideways (the card follows) or
+  // up and down (the page scrolls, the card stays). The card is moved through its style, not state, so a drag does not
+  // draw the card again on every move.
+  const touchStart = useRef<{ x: number; y: number; sideways: boolean | null } | null>(null)
+  const swipeCard = useRef<HTMLDivElement>(null)
+  const slide = (dx: number, animate: boolean) => {
+    const el = swipeCard.current
+    if (!el) return
+    el.style.transition = animate ? 'transform .18s ease-out' : 'none'
+    el.style.transform = dx ? `translateX(${dx}px) rotate(${dx / 40}deg)` : ''
+  }
+
   async function move(dir: 1 | -1) {
     setBusy(true)
     try {
@@ -399,15 +411,48 @@ function CardDetail({ card }: { card: TreeCard }) {
   return (
     <div className="pad stack deskwide cardview">
       <div className="deskcol">
-        <CardPreview
-          template={card.template}
-          drawingPath={card.drawingPath}
-          stickers={card.stickers}
-          letter={card.letter}
-          from={card.author.nickname}
-          flipped={flipped}
-          onFlip={() => setFlipped((f) => !f)}
-        />
+        <div
+          ref={swipeCard}
+          className="cardswipe"
+          onTouchStart={(e) => {
+            const t = e.touches[0]
+            touchStart.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, sideways: null } : null
+          }}
+          onTouchMove={(e) => {
+            const from = touchStart.current
+            if (!from) return
+            const t = e.touches[0]
+            const dx = t.clientX - from.x
+            const dy = t.clientY - from.y
+            if (from.sideways === null && Math.hypot(dx, dy) > 8) from.sideways = Math.abs(dx) > Math.abs(dy)
+            if (from.sideways) slide(dx, false)
+          }}
+          onTouchEnd={(e) => {
+            const from = touchStart.current
+            touchStart.current = null
+            if (!from?.sideways) return
+            const t = e.changedTouches[0]
+            const dir = swipeStep(t.clientX - from.x, t.clientY - from.y)
+            if (!dir || busy) return slide(0, true)
+            // Off the side it was pushed, then the next card; back to the middle if there is none.
+            slide(-dir * window.innerWidth, true)
+            setTimeout(() => void move(dir).finally(() => slide(0, true)), 180)
+          }}
+          onTouchCancel={() => {
+            touchStart.current = null
+            slide(0, true)
+          }}
+        >
+          <CardPreview
+            template={card.template}
+            drawingPath={card.drawingPath}
+            stickers={card.stickers}
+            letter={card.letter}
+            from={card.author.nickname}
+            flipped={flipped}
+            onFlip={() => setFlipped((f) => !f)}
+          />
+        </div>
         <div className="row between">
           <button type="button" onClick={() => move(-1)} disabled={busy} aria-label="이전 카드" className="iconbtn">
             <Icon name="left" />
@@ -419,7 +464,7 @@ function CardDetail({ card }: { card: TreeCard }) {
             <Icon name="right" />
           </button>
         </div>
-        <p className="muted small m-0 text-center">탭하면 뒤집혀 편지가 보여요</p>
+        <p className="muted small m-0 text-center">탭하면 뒤집혀 편지가 보이고, 옆으로 밀면 다음 카드예요</p>
 
       </div>
       <div className="deskcol deskcard">

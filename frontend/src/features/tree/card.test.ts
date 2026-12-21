@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import {
+  swipeStep,
   CardGoneError,
   cardTemplate,
   CARD_TEMPLATES,
@@ -103,4 +104,11 @@ test('Escape leaves card view only when unmodified and nothing else owns the key
   expect(shouldLeaveCardOnEscape({ ...esc, shiftKey: true }, { dialogOpen: false, editableTarget: false })).toBe(false)
   expect(shouldLeaveCardOnEscape(esc, { dialogOpen: true, editableTarget: false })).toBe(false)
   expect(shouldLeaveCardOnEscape(esc, { dialogOpen: false, editableTarget: true })).toBe(false)
+})
+
+test('a sideways swipe turns the deck, a short or upward one does not', () => {
+  expect(swipeStep(-80, 10)).toBe(1)
+  expect(swipeStep(80, -10)).toBe(-1)
+  expect(swipeStep(-30, 0)).toBeNull()
+  expect(swipeStep(-80, 70)).toBeNull()
 })
