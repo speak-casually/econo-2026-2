@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { picturesIn } from '../app/warmTabs'
 import { useAuth } from '../auth/auth'
 import {
   CARDS_FRESH_MS,
@@ -85,6 +86,18 @@ function CardList({ sort, userId, liked }: { sort: CardSort; userId: string | un
   const [more, setMore] = useState<'idle' | 'loading' | 'error'>('idle')
   const sentinel = useRef<HTMLDivElement>(null)
   const addPage = useEffectEvent(update)
+  const shown = state.status === 'ready'
+
+  // The other orders, loaded once this one shows (so they never slow it), with the pictures they show first: switching
+  // to one then shows at once instead of after the server.
+  useEffect(() => {
+    if (!shown) return
+    for (const other of Object.keys(SORTS) as CardSort[])
+      if (other !== sort)
+        void warmScreen(listKey(other), () => loadList(other, null)).then((data) => {
+          for (const url of picturesIn(data)) new Image().src = url
+        })
+  }, [shown, sort])
 
   useEffect(() => {
     if (more !== 'loading' || sort === 'random' || !list?.after) return
