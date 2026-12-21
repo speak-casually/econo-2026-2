@@ -81,6 +81,15 @@ test('a new card uploads its drawing into my folder and stores that path with th
   expect(remove).not.toHaveBeenCalled()
 })
 
+test('a WebP drawing goes up as .webp with its type', async () => {
+  const webp = new Blob(['webp'], { type: 'image/webp' })
+  result.mockReturnValueOnce({ data: { id: 'c1' }, error: null })
+  await createCard('u1', { ...letter, drawing: webp })
+  const [path, , options] = upload.mock.calls.at(-1)!
+  expect(path).toMatch(/^u1\/[0-9a-f-]{36}\.webp$/)
+  expect(options).toEqual({ contentType: 'image/webp', cacheControl: '31536000' })
+})
+
 test('a card the database refuses does not leave its drawing behind', async () => {
   result.mockReturnValueOnce({ data: null, error: { code: '23505', message: 'dup' } }).mockReturnValueOnce(unused)
   await expect(createCard('u1', { ...letter, drawing: png })).rejects.toMatchObject({ code: '23505' })

@@ -226,6 +226,10 @@ const svgImage = (svg: string, width: number, height: number) =>
     )}`,
   )
 
+// WebP at 0.9 is about a fifth of the PNG (136 KB to 28 KB for a real card) and shows no change after three edits,
+// each of which decodes and encodes it again. A browser without a WebP encoder (Safari before 16.4) returns a PNG.
+const DRAWING_QUALITY = 0.9
+
 // The picture that replaces the template: the base with the strokes on it, flattened. The strokes are painted on a
 // layer of their own first so the eraser removes strokes and not the base. base: an SVG string, or the stored PNG.
 export async function renderDrawing(base: string | Blob, steps: readonly Step[]): Promise<Blob> {
@@ -237,6 +241,6 @@ export async function renderDrawing(base: string | Blob, steps: readonly Step[])
   paintAll(layer.getContext('2d')!, width, height, steps)
   ctx.drawImage(layer, 0, 0)
   return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('png export failed'))), 'image/png'),
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('drawing export failed'))), 'image/webp', DRAWING_QUALITY),
   )
 }
