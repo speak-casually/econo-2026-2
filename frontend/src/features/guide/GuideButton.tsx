@@ -1,23 +1,58 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
+import { useAuth } from '../../auth/auth'
 import { Art, Icon } from '../../design/Svg'
 import { Sheet } from '../../design/ui'
 import { fetchAppConfig } from '../../lib/time'
-import { guideSteps } from './steps'
+import { useContactCheckedFor } from '../notify/notify'
+import { guideSeen, guideSteps, markGuideSeen } from './steps'
 
 // The ? in the app bar and the step-by-step guide it opens. The sheet is kept, like the intro sheet, so its fonts and
-// drawings are laid out before the tap.
+// drawings are laid out before the tap. The guide also opens by itself the first time each signed-in account sees home on this device.
 export function GuideButton() {
   const sheet = useRef<HTMLDialogElement>(null)
-  const [openAt, setOpenAt] = useState<Date | null>(null)
+  // undefined while app_config loads, null when it failed.
+  const [openAt, setOpenAt] = useState<Date | null | undefined>(undefined)
   const [step, setStep] = useState(0)
+  const { pathname } = useLocation()
+  // A profile, not just a session: someone still in sign-up has none and is not shown it yet.
+  const userId = useAuth().profile?.id
+  // The account it opened for this page load, so it shows once even when storage throws.
+  const autoOpened = useRef<string | null>(null)
+  // The locked contact sheet comes first: it draws nothing while it loads, so an open dialog alone cannot tell.
+  const contactChecked = useContactCheckedFor() === userId
   useEffect(() => {
     fetchAppConfig().then(
       (config) => setOpenAt(config.openAt),
-      (e) => console.error('app config load failed', e),
+      (e) => {
+        console.error('app config load failed', e)
+        setOpenAt(null)
+      },
     )
   }, [])
+  // Wait for app_config so the first step's text already has the open time.
+  useEffect(() => {
+    if (!userId || !contactChecked || pathname !== '/' || openAt === undefined || autoOpened.current === userId || guideSeen(userId)) return
+    const open = () => {
+      // Opened with ? meanwhile: that was the first look, so it must not open again when closed.
+      const already = sheet.current?.open
+      if (!already && document.querySelector('dialog[open]')) return false
+      autoOpened.current = userId
+      markGuideSeen(userId)
+      if (!already) {
+        setStep(0)
+        sheet.current?.showModal()
+      }
+      return true
+    }
+    if (open()) return
+    // Another overlay is up (the locked contact sheet): wait for it to close, so the guide never covers it.
+    const watch = new MutationObserver(() => open() && watch.disconnect())
+    watch.observe(document.body, { subtree: true, childList: true, attributeFilter: ['open'] })
+    return () => watch.disconnect()
+  }, [userId, contactChecked, pathname, openAt])
 
-  const steps = guideSteps(openAt)
+  const steps = guideSteps(openAt ?? null)
   const last = steps.length - 1
   const go = (next: number) => setStep(Math.max(0, Math.min(last, next)))
   const swipeFrom = useRef<number | null>(null)
@@ -30,6 +65,7 @@ export function GuideButton() {
         aria-label="이용 가이드"
         title="이용 가이드"
         onClick={() => {
+          if (userId) markGuideSeen(userId)
           setStep(0)
           sheet.current?.showModal()
         }}

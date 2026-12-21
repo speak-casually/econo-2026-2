@@ -24,7 +24,8 @@ export function NotifySheetProvider({ children }: { children: ReactNode }) {
       }),
     [signedIn],
   )
-  const value = useMemo(() => ({ open, closes }), [open, closes])
+  const [checkedFor, setCheckedFor] = useState<string | null>(null)
+  const value = useMemo(() => ({ open, closes, checkedFor }), [open, closes, checkedFor])
 
   // FE-18: someone with a profile and no contact (they left sign-up at /contact/setup) gets the locked sheet over any
   // screen. The sheet itself
@@ -35,7 +36,7 @@ export function NotifySheetProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId || asked.current === userId || /^\/(auth|profile|contact)/.test(pathname)) return
     asked.current = userId
-    void open()
+    void open().then(() => setCheckedFor(userId))
   }, [userId, pathname, open])
 
   return (

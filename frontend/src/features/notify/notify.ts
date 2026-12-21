@@ -181,8 +181,9 @@ export type NotifySheetRequest = { change?: boolean; channel?: ContactChannel }
 // contact is registered, or asking no longer applies), false when the sheet sent the user elsewhere or was closed.
 export type OpenNotifySheet = (request?: NotifySheetRequest) => Promise<boolean>
 
-// closes counts closed sheets, so a screen that shows the contacts knows when to read them again.
-export const NotifySheetContext = createContext<{ open: OpenNotifySheet; closes: number } | null>(null)
+// closes counts closed sheets, so a screen that shows the contacts knows when to read them again. checkedFor: the
+// user whose sign-in contact check is over (the sheet closed, or was never needed), so the guide does not open under it.
+export const NotifySheetContext = createContext<{ open: OpenNotifySheet; closes: number; checkedFor: string | null } | null>(null)
 
 function useNotifySheetContext() {
   const sheet = useContext(NotifySheetContext)
@@ -193,6 +194,8 @@ function useNotifySheetContext() {
 export const useNotifySheet = (): OpenNotifySheet => useNotifySheetContext().open
 
 export const useNotifySheetCloses = (): number => useNotifySheetContext().closes
+
+export const useContactCheckedFor = (): string | null => useNotifySheetContext().checkedFor
 
 // The my page's 12/25 rows, masked. null hides them when I have no settings row. Open time locks them.
 export function contactRow(
