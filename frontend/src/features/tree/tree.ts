@@ -10,7 +10,7 @@ export const sparkleLevel = (likes: number): SparkleLevel =>
 // The home tree is drawn in this viewBox; ornament positions are in its units.
 export const TREE_VIEW = { w: 390, h: 560 }
 
-// How much bigger than its drawing (a 12x15 tag) an ornament hangs, so a card reads as a card on a phone.
+// How much bigger than its drawing (a 12x16 card) an ornament hangs, so a card reads as a card on a phone.
 export const ORNAMENT_SCALE = 2.4
 
 export type TreeSlot = { x: number; y: number; rot: number }

@@ -54,7 +54,7 @@ test('cards past the last slot are left off', () => {
   expect(slots.every((s) => s !== null && s < TREE_CARD_LIMIT)).toBe(true)
 })
 
-// A tag is 12x15 with its string 6 above it, scaled. Side by side they need a tag's width; a row down, a string must
+// A tag is 12x16 with its string 6 above it, scaled. Side by side they need a tag's width; a row down, a string must
 // clear the tag above, so half a tag's width is enough there.
 test('no hung card covers another', () => {
   const w = 12 * ORNAMENT_SCALE
@@ -62,6 +62,6 @@ test('no hung card covers another', () => {
     for (const b of TREE_SLOTS.slice(i + 1)) {
       const dx = Math.abs(a.x - b.x)
       const dy = Math.abs(a.y - b.y)
-      if (dy < 15 * ORNAMENT_SCALE) expect(dx, `${a.x},${a.y} and ${b.x},${b.y}`).toBeGreaterThan(dy < 10 ? w + 8 : w / 2 + 4)
+      if (dy < 16 * ORNAMENT_SCALE) expect(dx, `${a.x},${a.y} and ${b.x},${b.y}`).toBeGreaterThan(dy < 10 ? w + 8 : w / 2 + 4)
     }
 })
