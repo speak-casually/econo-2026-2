@@ -364,7 +364,17 @@ function CardDetail({ card }: { card: TreeCard }) {
     sendingLike.current = false
   }
 
-  const touchStart = useRef<{ x: number; y: number } | null>(null)
+  // The finger on the card: where it went down, and whether it has turned out to move sideways (the card follows) or
+  // up and down (the page scrolls, the card stays). The card is moved through its style, not state, so a drag does not
+  // draw the card again on every move.
+  const touchStart = useRef<{ x: number; y: number; sideways: boolean | null } | null>(null)
+  const swipeCard = useRef<HTMLDivElement>(null)
+  const slide = (dx: number, animate: boolean) => {
+    const el = swipeCard.current
+    if (!el) return
+    el.style.transition = animate ? 'transform .18s ease-out' : 'none'
+    el.style.transform = dx ? `translateX(${dx}px) rotate(${dx / 40}deg)` : ''
+  }
 
   async function move(dir: 1 | -1) {
     setBusy(true)
@@ -402,17 +412,35 @@ function CardDetail({ card }: { card: TreeCard }) {
     <div className="pad stack deskwide cardview">
       <div className="deskcol">
         <div
+          ref={swipeCard}
           className="cardswipe"
           onTouchStart={(e) => {
             const t = e.touches[0]
-            touchStart.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null
+            touchStart.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, sideways: null } : null
+          }}
+          onTouchMove={(e) => {
+            const from = touchStart.current
+            if (!from) return
+            const t = e.touches[0]
+            const dx = t.clientX - from.x
+            const dy = t.clientY - from.y
+            if (from.sideways === null && Math.hypot(dx, dy) > 8) from.sideways = Math.abs(dx) > Math.abs(dy)
+            if (from.sideways) slide(dx, false)
           }}
           onTouchEnd={(e) => {
             const from = touchStart.current
             touchStart.current = null
+            if (!from?.sideways) return
             const t = e.changedTouches[0]
-            const dir = from && swipeStep(t.clientX - from.x, t.clientY - from.y)
-            if (dir && !busy) void move(dir)
+            const dir = swipeStep(t.clientX - from.x, t.clientY - from.y)
+            if (!dir || busy) return slide(0, true)
+            // Off the side it was pushed, then the next card; back to the middle if there is none.
+            slide(-dir * window.innerWidth, true)
+            setTimeout(() => void move(dir).finally(() => slide(0, true)), 180)
+          }}
+          onTouchCancel={() => {
+            touchStart.current = null
+            slide(0, true)
           }}
         >
           <CardPreview

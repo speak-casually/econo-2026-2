@@ -775,4 +775,4 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 /* No empty corner left for the moon beside a wide page. */
 @media (min-width: 960px) and (max-width: 1359px) and (min-height: 600px) { #scene:has(~ .stage .deskwide) .moon { display: none; } }
 /* Sideways swipes on the card turn the deck, so the browser keeps only the vertical scroll. */
-.cardswipe { touch-action: pan-y; }
+.cardswipe { touch-action: pan-y; will-change: transform; }
