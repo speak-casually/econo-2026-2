@@ -6,10 +6,13 @@ import { warmGroupHome } from '../pages/GroupHomePage'
 import { warmHome } from '../pages/HomePage'
 import { warmMyPage } from '../pages/MyPage'
 
-// Late enough that the screen opened first has its answer, so warming does not slow it.
+// Late enough that the screen opened first has its answer, so warming does not slow it. The random part spreads the
+// warming of everyone who opens the app at once from the same notification (the 12/25 opening) over five seconds.
 const WARM_AFTER_MS = 1500
-// About what the first screenful of a tab shows.
-const PICTURES = 12
+const WARM_SPREAD_MS = 5000
+// What a phone shows of a tab before scrolling (7 on the card list at 390x844). Pictures, not the API, are what the
+// home server's upload runs out of first under load.
+const PICTURES = 8
 
 // The pictures a screen's data names: a card's drawing and a person's avatar. Asked for now, the browser has them
 // (max-age=3600) when the screen draws.
@@ -45,7 +48,7 @@ export function useWarmTabs(on: boolean): void {
         if (stopped) return
         for (const url of picturesIn(await warm())) new Image().src = url
       }
-    }, WARM_AFTER_MS)
+    }, WARM_AFTER_MS + Math.random() * WARM_SPREAD_MS)
     return () => {
       stopped = true
       clearTimeout(timer)
