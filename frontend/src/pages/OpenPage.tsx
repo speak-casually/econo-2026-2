@@ -121,7 +121,7 @@ function SceneHeader({ height, children }: { height: number; children: ReactNode
 const Undelivered = ({ groupName }: { groupName?: string }) => (
   <div role="status" className="notice">
     <Icon name="info" />
-    <span>{groupName ? `${groupName} · ` : ''}내 마니또 선물은 받을 친구가 없어 전달되지 않았어요</span>
+    <span>{groupName ? `${groupName}에 보낸` : '내'} 마니또 선물은 받을 친구가 없어 전달되지 않았어요</span>
   </div>
 )
 

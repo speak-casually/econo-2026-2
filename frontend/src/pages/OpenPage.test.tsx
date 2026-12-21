@@ -185,7 +185,7 @@ test('multi-group NothingReceived view omits the joined group subtitle and links
   const markup = html(<OpenView data={data} />)
   const shown = visibleText(markup)
   expect(shown).not.toContain('강성윤 컴ㄴ온 · 에코노베이션')
-  expect(shown).toContain('강성윤 컴ㄴ온 · 내 마니또 선물은 받을 친구가 없어 전달되지 않았어요')
+  expect(shown).toContain('강성윤 컴ㄴ온에 보낸 마니또 선물은 받을 친구가 없어 전달되지 않았어요')
   expect(markup).toContain('href="/me"')
   expect(shown).toContain('내가 보낸 선물 보기')
   expect(shown).toContain('공개 트리 보러 가기')
