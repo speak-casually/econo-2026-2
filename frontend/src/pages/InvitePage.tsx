@@ -269,7 +269,7 @@ function InviteCard({
               개봉
             </div>
             <b className="tnum" style={{ fontSize: 16 }}>
-              {formatKst(openAt)}에 선물이 열려요
+              {formatKst(openAt)}
             </b>
           </div>
         </div>
