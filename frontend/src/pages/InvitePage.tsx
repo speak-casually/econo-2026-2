@@ -257,9 +257,9 @@ function InviteCard({
             초대받았어요
           </h2>
           <p style={{ margin: 0, fontSize: 14, textWrap: 'balance' }}>
-            마음을 담아 선물 상자를 꾸미고,
+            마음을 담아 꾸민 선물 상자를 서로 주고받고,
             <br />
-            크리스마스에 친구들과 함께 열어요
+            크리스마스에 다 함께 열어요
           </p>
           <div className="invite-rule" aria-hidden="true">
             <Art html={sticker('star')} />
