@@ -264,7 +264,7 @@ function InviteCard({
           <div className="invite-rule" aria-hidden="true">
             <Art html={sticker('star')} />
           </div>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 56, margin: '14px 0' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 'clamp(56px, 12vw, 120px)', margin: '14px 0' }}>
             {(
               [
                 ['선물 마감', times.deadlineAt],
