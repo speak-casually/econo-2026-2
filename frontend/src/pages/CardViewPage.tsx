@@ -22,7 +22,7 @@ import {
   type TreeCard,
 } from '../features/tree/api'
 import { CardPreview } from '../features/tree/CardPreview'
-import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, shouldLeaveCardOnEscape, stepDeck, type Deck } from '../features/tree/card'
+import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, shouldLeaveCardOnEscape, stepDeck, swipeStep, type Deck } from '../features/tree/card'
 import { useMyLikes } from '../features/tree/useMyLikes'
 import { errorCode, NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
 import { keptScreens, useCorrected, useScreenData } from '../lib/screenData'
@@ -364,6 +364,8 @@ function CardDetail({ card }: { card: TreeCard }) {
     sendingLike.current = false
   }
 
+  const touchStart = useRef<{ x: number; y: number } | null>(null)
+
   async function move(dir: 1 | -1) {
     setBusy(true)
     try {
@@ -399,15 +401,30 @@ function CardDetail({ card }: { card: TreeCard }) {
   return (
     <div className="pad stack deskwide cardview">
       <div className="deskcol">
-        <CardPreview
-          template={card.template}
-          drawingPath={card.drawingPath}
-          stickers={card.stickers}
-          letter={card.letter}
-          from={card.author.nickname}
-          flipped={flipped}
-          onFlip={() => setFlipped((f) => !f)}
-        />
+        <div
+          className="cardswipe"
+          onTouchStart={(e) => {
+            const t = e.touches[0]
+            touchStart.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null
+          }}
+          onTouchEnd={(e) => {
+            const from = touchStart.current
+            touchStart.current = null
+            const t = e.changedTouches[0]
+            const dir = from && swipeStep(t.clientX - from.x, t.clientY - from.y)
+            if (dir && !busy) void move(dir)
+          }}
+        >
+          <CardPreview
+            template={card.template}
+            drawingPath={card.drawingPath}
+            stickers={card.stickers}
+            letter={card.letter}
+            from={card.author.nickname}
+            flipped={flipped}
+            onFlip={() => setFlipped((f) => !f)}
+          />
+        </div>
         <div className="row between">
           <button type="button" onClick={() => move(-1)} disabled={busy} aria-label="이전 카드" className="iconbtn">
             <Icon name="left" />
@@ -419,7 +436,7 @@ function CardDetail({ card }: { card: TreeCard }) {
             <Icon name="right" />
           </button>
         </div>
-        <p className="muted small m-0 text-center">탭하면 뒤집혀 편지가 보여요</p>
+        <p className="muted small m-0 text-center">탭하면 뒤집혀 편지가 보이고, 옆으로 밀면 다음 카드예요</p>
 
       </div>
       <div className="deskcol deskcard">
