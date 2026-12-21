@@ -7,6 +7,10 @@
   - Snow loops on purpose. It stops under prefers-reduced-motion and when the tab is hidden.
   - Handwritten type only on short titles, dates, greetings (>= 20px). Body, buttons, forms, letters: Noto Sans KR.
 */
+/* The letter paper's hand with all of its Hangul in one file (scripts/pen-font.py), so typing a letter never shows a
+   syllable in another font while Google sends its slice. Anything else still comes from Nanum Pen Script. */
+@font-face { font-family: 'Eveday Pen'; src: url('../assets/fonts/eveday-pen.woff2') format('woff2'); font-display: swap; }
+
 :root {
   color-scheme: dark;
   --sky-top: #070c18;
@@ -34,6 +38,7 @@
   --shadow-pop: 0 18px 40px -12px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 255 255 / .06);
   --hand: 'Gaegu', 'Nanum Pen Script', 'Comic Sans MS', cursive;
   --pen: 'Nanum Pen Script', 'Gaegu', cursive;
+  --letter: 'Eveday Pen', var(--pen);
   --sans: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
   /* Where the phone shell sits in the viewport. Sheets, modals and toasts are in the top layer and line up with it. */
   --shell-w: 390px;
@@ -540,9 +545,9 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   padding: 16px 16px 14px 46px; box-shadow: 0 1px 0 rgb(255 255 255 / .6) inset, 0 16px 30px -16px rgb(0 0 0 / .75); }
 .paper::before { content: ''; position: absolute; top: 0; bottom: 0; left: 34px; width: 1.5px; background: rgb(206 84 74 / .55); }
 .paper::after { content: ''; position: absolute; top: -9px; left: 50%; width: 86px; height: 20px; transform: translateX(-50%) rotate(-2.5deg); background: rgb(242 196 109 / .55); box-shadow: 0 1px 2px rgb(0 0 0 / .15); }
-.paper .to, .paper .from { font-family: var(--pen); font-size: 25px; line-height: var(--lh); color: #8a2f2a; margin: 0; }
+.paper .to, .paper .from { font-family: var(--letter); font-size: 25px; line-height: var(--lh); color: #8a2f2a; margin: 0; }
 .paper .from { text-align: right; color: #5a4a3c; margin-top: 2px; }
-.paper .lines { margin: 0; font-family: var(--pen); font-size: 23px; line-height: var(--lh); color: #2b3550; white-space: pre-wrap; overflow-wrap: anywhere; word-break: keep-all;
+.paper .lines { margin: 0; font-family: var(--letter); font-size: 23px; line-height: var(--lh); color: #2b3550; white-space: pre-wrap; overflow-wrap: anywhere; word-break: keep-all;
   background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--lh) - 1px), rgb(91 125 160 / .3) calc(var(--lh) - 1px) var(--lh)); background-attachment: local; }
 .paper textarea.lines { display: block; width: 100%; border: 0; outline: 0; padding: 0; resize: vertical; min-height: calc(var(--lh) * 6); background-color: transparent; }
 .paper textarea.lines::placeholder { color: rgb(43 53 80 / .38); }
