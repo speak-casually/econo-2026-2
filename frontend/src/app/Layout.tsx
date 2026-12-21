@@ -44,34 +44,35 @@ export function Layout() {
 
       <div className="stage">
         <div className={chrome.wide ? 'shell wide' : 'shell'} id="shell">
-          <header className="appbar">
-            {chrome.back && (
-              <Link
-                className="iconbtn"
-                to={chrome.back}
-                aria-label="뒤로"
-                onClick={(e) => {
-                  // key is 'default' only on the first screen of this visit: there is nothing in the app to go back to.
-                  if (!chrome.backToPrevious || key === 'default') return
-                  e.preventDefault()
-                  navigate(-1)
-                }}
-              >
-                <Icon name="back" />
-              </Link>
-            )}
-            {/* The screen's one h1. A screen with no bar title (the 404) carries its own. */}
-            {barTitle ? <h1 className="t hand">{barTitle}</h1> : <div className="t" />}
-            <span ref={setExtra} className="contents" />
-            <GuideButton />
-            <CarolButton />
-          </header>
+          {/* Around the app bar too: the guide there waits for the sign-in contact check. */}
+          <NotifySheetProvider>
+            <header className="appbar">
+              {chrome.back && (
+                <Link
+                  className="iconbtn"
+                  to={chrome.back}
+                  aria-label="뒤로"
+                  onClick={(e) => {
+                    // key is 'default' only on the first screen of this visit: there is nothing in the app to go back to.
+                    if (!chrome.backToPrevious || key === 'default') return
+                    e.preventDefault()
+                    navigate(-1)
+                  }}
+                >
+                  <Icon name="back" />
+                </Link>
+              )}
+              {/* The screen's one h1. A screen with no bar title (the 404) carries its own. */}
+              {barTitle ? <h1 className="t hand">{barTitle}</h1> : <div className="t" />}
+              <span ref={setExtra} className="contents" />
+              <GuideButton />
+              <CarolButton />
+            </header>
 
-          <main className="view" ref={view} tabIndex={-1}>
-            <NotifySheetProvider>
+            <main className="view" ref={view} tabIndex={-1}>
               <Outlet />
-            </NotifySheetProvider>
-          </main>
+            </main>
+          </NotifySheetProvider>
 
           {chrome.tab && (
             <nav className="tabbar" aria-label="하단 탭">

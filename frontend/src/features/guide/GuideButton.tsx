@@ -4,6 +4,7 @@ import { useAuth } from '../../auth/auth'
 import { Art, Icon } from '../../design/Svg'
 import { Sheet } from '../../design/ui'
 import { fetchAppConfig } from '../../lib/time'
+import { useContactCheckedFor } from '../notify/notify'
 import { guideSeen, guideSteps, markGuideSeen } from './steps'
 
 // The ? in the app bar and the step-by-step guide it opens. The sheet is kept, like the intro sheet, so its fonts and
@@ -18,6 +19,8 @@ export function GuideButton() {
   const userId = useAuth().profile?.id
   // The account it opened for this page load, so it shows once even when storage throws.
   const autoOpened = useRef<string | null>(null)
+  // The locked contact sheet comes first: it draws nothing while it loads, so an open dialog alone cannot tell.
+  const contactChecked = useContactCheckedFor() === userId
   useEffect(() => {
     fetchAppConfig().then(
       (config) => setOpenAt(config.openAt),
@@ -29,13 +32,17 @@ export function GuideButton() {
   }, [])
   // Wait for app_config so the first step's text already has the open time.
   useEffect(() => {
-    if (!userId || pathname !== '/' || openAt === undefined || autoOpened.current === userId || guideSeen(userId)) return
+    if (!userId || !contactChecked || pathname !== '/' || openAt === undefined || autoOpened.current === userId || guideSeen(userId)) return
     const open = () => {
-      if (document.querySelector('dialog[open]')) return false
+      // Opened with ? meanwhile: that was the first look, so it must not open again when closed.
+      const already = sheet.current?.open
+      if (!already && document.querySelector('dialog[open]')) return false
       autoOpened.current = userId
       markGuideSeen(userId)
-      setStep(0)
-      sheet.current?.showModal()
+      if (!already) {
+        setStep(0)
+        sheet.current?.showModal()
+      }
       return true
     }
     if (open()) return
@@ -43,7 +50,7 @@ export function GuideButton() {
     const watch = new MutationObserver(() => open() && watch.disconnect())
     watch.observe(document.body, { subtree: true, childList: true, attributeFilter: ['open'] })
     return () => watch.disconnect()
-  }, [userId, pathname, openAt])
+  }, [userId, contactChecked, pathname, openAt])
 
   const steps = guideSteps(openAt ?? null)
   const last = steps.length - 1
@@ -58,6 +65,7 @@ export function GuideButton() {
         aria-label="이용 가이드"
         title="이용 가이드"
         onClick={() => {
+          if (userId) markGuideSeen(userId)
           setStep(0)
           sheet.current?.showModal()
         }}

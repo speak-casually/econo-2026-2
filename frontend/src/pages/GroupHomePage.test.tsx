@@ -200,7 +200,7 @@ test('an undelivered manito box shows the notice once the draw ran', () => {
 })
 
 test('with no contact for the 12/25 notice, the banner offers the contact sheet', () => {
-  const sheet = { open: async () => true, closes: 0 }
+  const sheet = { open: async () => true, closes: 0, checkedFor: null }
   const shown = text(
     <NotifySheetContext value={sheet}>
       <GroupHomeView home={{ ...home(), notifyFallback: 'banner' }} me="me" />
