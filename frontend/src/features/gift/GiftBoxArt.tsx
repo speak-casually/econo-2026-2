@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { gift, giftTilt, rng, sticker } from '../../design/art'
 import { Art } from '../../design/Svg'
 import { toast } from '../../design/toast'
@@ -8,7 +8,7 @@ import { clipToWrapping, dotEnd, paintFace, paintSegment, stagePoint, type Line,
 const stickerLook = (id: string) => GIFT_LOOK.stickers.find((s) => s.id === id)
 
 // One sticker's picture: the crayon art, or the emoji of a sticker from before the art existed.
-export function StickerArt({ id }: { id: string }) {
+export const StickerArt = memo(function StickerArt({ id }: { id: string }) {
   const emoji = stickerLook(id)?.emoji
   if (!emoji) return <Art html={sticker(id)} />
   return (
@@ -18,14 +18,14 @@ export function StickerArt({ id }: { id: string }) {
       </text>
     </svg>
   )
-}
+})
 
 // The box art's seed sets its tilt; the editor's canvas has to tilt with it.
 const EDITOR_SEED = 2
 
 // The outside of a box: its two colors, the drawing on its wrapping (art, an image address) and its stickers.
 // With no size it is as wide as its parent. Decorative; the caller labels it.
-export function GiftBoxArt({
+export const GiftBoxArt = memo(function GiftBoxArt({
   boxColor,
   ribbonColor,
   stickers,
@@ -64,7 +64,7 @@ export function GiftBoxArt({
         ))}
     </div>
   )
-}
+})
 
 export type Pen = { tool: Tool; color: string; size: number }
 

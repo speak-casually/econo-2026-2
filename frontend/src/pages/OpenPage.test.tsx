@@ -240,8 +240,9 @@ test('GiftContents renders horizontal slide panels for letter, photo, music with
   expect(full).toContain('>음악</button>')
   expect(full).toContain('메리 크리스마스')
   expect(full).toContain('aria-label="편지" aria-hidden="false"')
-  expect(full).toContain('aria-label="사진" aria-hidden="true"')
-  expect(full).toContain('aria-label="음악" aria-hidden="true"')
+  expect(full).not.toContain('aria-label="편지" aria-hidden="false" inert')
+  expect(full).toContain('aria-label="사진" aria-hidden="true" inert')
+  expect(full).toContain('aria-label="음악" aria-hidden="true" inert')
 
   const onlyLetter = html(
     <GiftContents
@@ -259,4 +260,17 @@ test('GiftContents renders horizontal slide panels for letter, photo, music with
   expect(onlyLetter).not.toContain('role="tablist"')
   expect(onlyLetter).not.toContain('class="giftslides"')
   expect(onlyLetter).toContain('편지만 있어요')
+})
+
+test('unmatched ?box= on narrow viewports does not auto-open the mobile sheet or open boxes[0]', () => {
+  const data = {
+    openAt: PAST_OPEN_AT,
+    hasSent: false,
+    groups: [
+      { id: 'g1', name: '동아리', boxes: [box('b1', 'g1', { openedAt: '2026-12-25T03:30:00Z' })], undelivered: false },
+    ],
+  }
+  const markup = html(<OpenView data={data} />, '/open?box=does-not-exist')
+  expect(markup).not.toContain('<dialog')
+  expect(markup).not.toContain('상자를 여는 중이에요')
 })

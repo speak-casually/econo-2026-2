@@ -28,6 +28,7 @@ let youtubeApi: Promise<YTApi> | undefined
 
 // Loaded once, on the first song, and shared by every player after it.
 function loadYoutubeApi(): Promise<YTApi> {
+  if (typeof window !== 'undefined' && window.YT?.Player) return Promise.resolve(window.YT)
   youtubeApi ??= new Promise((resolve, reject) => {
     const script = document.createElement('script')
     const fail = () => {
@@ -49,6 +50,11 @@ function loadYoutubeApi(): Promise<YTApi> {
     document.head.append(script)
   })
   return youtubeApi
+}
+
+export function preloadYoutubeApi(): void {
+  if (typeof document === 'undefined') return
+  void loadYoutubeApi().catch(() => {})
 }
 
 const CAROL_REASON = 'youtube'

@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { errorCode, isInvalidUuid, isUniqueViolation, raisedMessage } from '../../lib/errors'
 import { PENDING_TABLE_MISSING, pendingFrom, pendingRpc } from '../../lib/pending'
+import { onForgetScreens } from '../../lib/screenData'
 import { supabase } from '../../lib/supabase'
 import type { ReportReason } from '../tree/api'
 import { parseStickers, type GiftBoxInput, type GiftKind, type GiftMusic, type GiftSticker, type YoutubeFailure } from './gift'
@@ -66,13 +67,58 @@ export const frontFace = (faces: unknown): string | null => {
   return typeof front === 'string' ? front : null
 }
 
+// Signed URLs stay valid for 60 min; reuse within 50 min so switching boxes never re-signs.
+const SIGNED_PHOTO_TTL_MS = 50 * 60 * 1000
+const signedPhotos = new Map<string, { url: string; expiresAt: number }>()
+const preloadedPhotos = new Set<string>()
+
+function preloadImageUrl(url: string): void {
+  if (typeof Image === 'undefined' || preloadedPhotos.has(url)) return
+  preloadedPhotos.add(url)
+  const img = new Image()
+  img.src = url
+}
+
+export function cachedGiftPhotos(paths: string[]): Map<string, string> | null {
+  if (paths.length === 0) return new Map()
+  const now = Date.now()
+  const urls = new Map<string, string>()
+  for (const path of paths) {
+    const hit = signedPhotos.get(path)
+    if (!hit || hit.expiresAt <= now) return null
+    urls.set(path, hit.url)
+  }
+  return urls
+}
+
 // Signed URLs for photos I uploaded, or, once open, photos in a box I received. A path the bucket would not sign
 // is left out.
 export async function signGiftPhotos(paths: string[]): Promise<Map<string, string>> {
   if (paths.length === 0) return new Map()
-  const { data, error } = await supabase.storage.from('gift-photos').createSignedUrls(paths, 3600)
+  const now = Date.now()
+  const urls = new Map<string, string>()
+  const missing: string[] = []
+  for (const path of paths) {
+    const hit = signedPhotos.get(path)
+    if (hit && hit.expiresAt > now) {
+      urls.set(path, hit.url)
+      preloadImageUrl(hit.url)
+    } else {
+      missing.push(path)
+    }
+  }
+  if (missing.length === 0) return urls
+  const { data, error } = await supabase.storage.from('gift-photos').createSignedUrls(missing, 3600)
   if (error) throw error
-  return new Map(data.flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl] as const] : [])))
+  const expiresAt = Date.now() + SIGNED_PHOTO_TTL_MS
+  for (const s of data) {
+    if (s.path && s.signedUrl) {
+      signedPhotos.set(s.path, { url: s.signedUrl, expiresAt })
+      urls.set(s.path, s.signedUrl)
+      preloadImageUrl(s.signedUrl)
+    }
+  }
+  return urls
 }
 
 export type MyGift = { id: string; groupId: string; kind: GiftKind; recipientId: string | null; box: GiftBoxInput }
@@ -117,26 +163,39 @@ const isYoutubeMeta = (body: unknown): body is YoutubeMeta => {
 
 // Found songs by link, so reopening a gift does not ask youtube-meta again this session.
 const foundMusic = new Map<string, GiftMusic>()
+const youtubeInFlight = new Map<string, Promise<{ music: GiftMusic } | { failure: YoutubeFailure }>>()
+
+export function cachedYoutubeMeta(videoId: string): GiftMusic['meta'] {
+  return foundMusic.get(`https://youtu.be/${videoId}`)?.meta ?? null
+}
 
 // BE-09. Until the function is deployed the call fails like any other and reads as 'failed'.
 export async function lookupYoutube(raw: string): Promise<{ music: GiftMusic } | { failure: YoutubeFailure }> {
   const url = raw.trim()
   const found = foundMusic.get(url)
   if (found) return { music: found }
-  const { data, error } = await supabase.functions.invoke<unknown>('youtube-meta', { body: { url } })
-  if (!error) {
-    if (isYoutubeMeta(data)) {
-      const music = { videoId: data.video_id, meta: { title: data.title, author: data.author_name } }
-      foundMusic.set(url, music)
-      return { music }
+  const pending = youtubeInFlight.get(url)
+  if (pending) return pending
+  const req = (async (): Promise<{ music: GiftMusic } | { failure: YoutubeFailure }> => {
+    const { data, error } = await supabase.functions.invoke<unknown>('youtube-meta', { body: { url } })
+    if (!error) {
+      if (isYoutubeMeta(data)) {
+        const music = { videoId: data.video_id, meta: { title: data.title, author: data.author_name } }
+        foundMusic.set(url, music)
+        return { music }
+      }
+      console.error('youtube-meta returned an unexpected body', data)
+      return { failure: 'failed' }
     }
-    console.error('youtube-meta returned an unexpected body', data)
-    return { failure: 'failed' }
-  }
-  console.error('youtube-meta failed', error)
-  const body: unknown = error instanceof FunctionsHttpError ? await error.context.json().catch(() => null) : null
-  const reason = typeof body === 'object' && body !== null && 'error' in body ? body.error : null
-  return { failure: reason === 'invalid_url' || reason === 'not_playable' ? reason : 'failed' }
+    console.error('youtube-meta failed', error)
+    const body: unknown = error instanceof FunctionsHttpError ? await error.context.json().catch(() => null) : null
+    const reason = typeof body === 'object' && body !== null && 'error' in body ? body.error : null
+    return { failure: reason === 'invalid_url' || reason === 'not_playable' ? reason : 'failed' }
+  })().finally(() => {
+    youtubeInFlight.delete(url)
+  })
+  youtubeInFlight.set(url, req)
+  return req
 }
 
 // The outside of a box I received: all a recipient may see before opening it (BE-02). The sender stays hidden;
@@ -183,28 +242,88 @@ export async function reportGift(boxId: string, reason: ReportReason): Promise<R
   throw error
 }
 
+const openedGifts = new Map<string, OpenedGift>()
+const openingInFlight = new Map<string, Promise<OpenedGift>>()
+const cachedReplies = new Map<string, string | null>()
+const replyInFlight = new Map<string, Promise<string | null>>()
+
+onForgetScreens(() => {
+  openedGifts.clear()
+  openingInFlight.clear()
+  signedPhotos.clear()
+  preloadedPhotos.clear()
+  cachedReplies.clear()
+  replyInFlight.clear()
+  foundMusic.clear()
+  youtubeInFlight.clear()
+})
+
+export const cachedOpenedGift = (boxId: string): OpenedGift | undefined => openedGifts.get(boxId)
+
+export const cachedReply = (boxId: string): string | null | undefined =>
+  cachedReplies.has(boxId) ? cachedReplies.get(boxId) : undefined
+
 export async function openGift(boxId: string): Promise<OpenedGift> {
-  const { data, error } = await pendingRpc('open_gift', { p_box_id: boxId })
-  if (error) throw error
-  return {
-    boxId: data.box_id,
-    kind: data.kind,
-    openedAt: data.opened_at,
-    sender: { nickname: data.sender.nickname, avatarPath: data.sender.avatar_path },
-    letter: data.letter,
-    photoPaths: data.photo_paths,
-    youtubeId: data.youtube_id,
-  }
+  const hit = openedGifts.get(boxId)
+  if (hit) return hit
+  const pending = openingInFlight.get(boxId)
+  if (pending) return pending
+  const req = (async (): Promise<OpenedGift> => {
+    const { data, error } = await pendingRpc('open_gift', { p_box_id: boxId })
+    if (error) throw error
+    const gift: OpenedGift = {
+      boxId: data.box_id,
+      kind: data.kind,
+      openedAt: data.opened_at,
+      sender: { nickname: data.sender.nickname, avatarPath: data.sender.avatar_path },
+      letter: data.letter,
+      photoPaths: data.photo_paths,
+      youtubeId: data.youtube_id,
+    }
+    openedGifts.set(boxId, gift)
+    return gift
+  })().finally(() => {
+    openingInFlight.delete(boxId)
+  })
+  openingInFlight.set(boxId, req)
+  return req
 }
 
 // null when I have not replied to this box yet.
 export async function fetchReply(boxId: string): Promise<string | null> {
-  const { data, error } = await pendingFrom('gift_replies').select('message').eq('box_id', boxId).maybeSingle()
-  // ponytail: until BE-11 creates gift_replies, PostgREST answers 404 PGRST205. Read that as "no reply yet" so the
-  // box still opens; delete this line with the PendingTables entry.
-  if (errorCode(error) === PENDING_TABLE_MISSING) return null
-  if (error) throw error
-  return data?.message ?? null
+  if (cachedReplies.has(boxId)) return cachedReplies.get(boxId) ?? null
+  const pending = replyInFlight.get(boxId)
+  if (pending) return pending
+  const req = (async (): Promise<string | null> => {
+    const { data, error } = await pendingFrom('gift_replies').select('message').eq('box_id', boxId).maybeSingle()
+    // ponytail: until BE-11 creates gift_replies, PostgREST answers 404 PGRST205. Read that as "no reply yet" so the
+    // box still opens; delete this line with the PendingTables entry.
+    if (errorCode(error) === PENDING_TABLE_MISSING) {
+      cachedReplies.set(boxId, null)
+      return null
+    }
+    if (error) throw error
+    const message = data?.message ?? null
+    cachedReplies.set(boxId, message)
+    return message
+  })().finally(() => {
+    replyInFlight.delete(boxId)
+  })
+  replyInFlight.set(boxId, req)
+  return req
+}
+
+export function warmOpenedGift(boxId: string, onYoutube?: () => void): void {
+  void openGift(boxId)
+    .then((gift) => {
+      if (gift.photoPaths.length > 0) void signGiftPhotos(gift.photoPaths).catch(() => {})
+      void fetchReply(boxId).catch(() => {})
+      if (gift.youtubeId) {
+        onYoutube?.()
+        void lookupYoutube(`https://youtu.be/${gift.youtubeId}`).catch(() => {})
+      }
+    })
+    .catch(() => {})
 }
 
 export type SentGift = {
@@ -255,6 +374,8 @@ export async function fetchSentGifts(userId: string): Promise<SentGift[]> {
 }
 
 export async function sendReply(boxId: string, message: string): Promise<void> {
-  const { error } = await pendingFrom('gift_replies').insert({ box_id: boxId, message: message.trim() })
+  const trimmed = message.trim()
+  const { error } = await pendingFrom('gift_replies').insert({ box_id: boxId, message: trimmed })
   if (error) throw error
+  cachedReplies.set(boxId, trimmed)
 }

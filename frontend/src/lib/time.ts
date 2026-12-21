@@ -9,12 +9,20 @@ export type AppConfig = {
 }
 
 let appConfig: Promise<AppConfig> | undefined
+let resolvedConfig: AppConfig | undefined
+
+export const peekAppConfig = (): AppConfig | undefined => resolvedConfig
 
 export function fetchAppConfig(): Promise<AppConfig> {
-  appConfig ??= loadAppConfig().catch((e) => {
-    appConfig = undefined
-    throw e
-  })
+  appConfig ??= loadAppConfig()
+    .then((config) => {
+      resolvedConfig = config
+      return config
+    })
+    .catch((e) => {
+      appConfig = undefined
+      throw e
+    })
   return appConfig
 }
 

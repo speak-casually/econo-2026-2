@@ -421,10 +421,10 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .countdown b { display: block; font: 500 30px/1.1 var(--sans); font-variant-numeric: tabular-nums; color: var(--snow); }
 .countdown span { font-size: 12px; color: var(--muted); }
 .giftrow { display: flex; justify-content: center; gap: 10px; align-items: flex-end; }
-.opengroup { display: grid; gap: 10px; }
+.opengroup { display: grid; gap: 10px; contain: layout style; }
 .stack > .panel.opengroup { margin-top: 0; }
 .opengroup .opengroup-title { margin: 0; font-size: 22px; line-height: 1.2; text-align: center; color: var(--accent); }
-.giftbtn { background: none; border: 0; padding: 6px; border-radius: 16px; display: grid; justify-items: center; gap: 4px; color: var(--ink-2); font-size: 12px; }
+.giftbtn { background: none; border: 0; padding: 6px; border-radius: 16px; display: grid; justify-items: center; gap: 4px; color: var(--ink-2); font-size: 12px; contain: layout style; }
 .giftbtn:hover { background: rgb(255 255 255 / .05); }
 .giftbtn[aria-pressed="true"] { background: rgb(242 196 109 / .1); box-shadow: inset 0 0 0 1px rgb(242 196 109 / .3); }
 .giftbtn .lid { transition: transform .5s cubic-bezier(.2,.8,.2,1); transform-box: fill-box; transform-origin: 0% 100%; }
@@ -508,7 +508,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .shell:not(.wide) .admingrid { grid-template-columns: 1fr; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 1ms !important; animation: none !important; }
+  *, *::before, *::after { transition-duration: 1ms !important; animation: none !important; scroll-behavior: auto !important; }
 }
 
 /* carol bell (FE-14): rings while playing */

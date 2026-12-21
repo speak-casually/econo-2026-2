@@ -14,10 +14,20 @@ export const keptScreens = (): Map<string, Kept> => kept
 
 export const isFresh = (entry: Kept | undefined, ms: number): boolean => entry !== undefined && Date.now() - entry.at < ms
 
+const onForgotten = new Set<() => void>()
+
+export function onForgetScreens(listener: () => void): () => void {
+  onForgotten.add(listener)
+  return () => {
+    onForgotten.delete(listener)
+  }
+}
+
 // On every write of mine, and on sign-out. A new map, so a load that began before this cannot bring old data back.
 export const forgetScreens = (): void => {
   kept = new Map()
   warming = new Map()
+  onForgotten.forEach((tell) => tell())
 }
 
 // For a write that changes little, instead of forgetting it all: fix returns each entry as it should now be, or

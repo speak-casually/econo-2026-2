@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { correctScreens, forgetScreens, keepFor, keptScreens, warmScreen } from './screenData'
+import { correctScreens, forgetScreens, keepFor, keptScreens, onForgetScreens, warmScreen } from './screenData'
 
 test('keepFor asks once within the time, and again after it, after a failure, and after a write', async () => {
   vi.useFakeTimers()
@@ -48,4 +48,14 @@ test('warmScreen keeps what it loads once, and not what a write overtook or a fa
   expect(keptScreens().has('group:1')).toBe(false)
   expect(await warmScreen('group:1', async () => 2)).toBe(2)
   forgetScreens()
+})
+
+test('onForgetScreens notifies subscribers on forgetScreens and stops after unsubscribe', () => {
+  const spy = vi.fn()
+  const stop = onForgetScreens(spy)
+  forgetScreens()
+  expect(spy).toHaveBeenCalledTimes(1)
+  stop()
+  forgetScreens()
+  expect(spy).toHaveBeenCalledTimes(1)
 })

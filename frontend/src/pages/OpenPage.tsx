@@ -1,6 +1,7 @@
 import {
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -16,7 +17,22 @@ import { forest, gift } from '../design/art'
 import { Art, Icon, Snow } from '../design/Svg'
 import { toast } from '../design/toast'
 import { Modal, Sheet } from '../design/ui'
-import { fetchReceivedGifts, fetchReply, giftFaceUrl, lookupYoutube, openGift, reportGift, sendReply, signGiftPhotos, type ReceivedGift } from '../features/gift/api'
+import {
+  cachedGiftPhotos,
+  cachedOpenedGift,
+  cachedReply,
+  cachedYoutubeMeta,
+  fetchReceivedGifts,
+  fetchReply,
+  giftFaceUrl,
+  lookupYoutube,
+  openGift,
+  reportGift,
+  sendReply,
+  signGiftPhotos,
+  warmOpenedGift,
+  type ReceivedGift,
+} from '../features/gift/api'
 import type { GiftMusic } from '../features/gift/gift'
 import { GiftBoxArt } from '../features/gift/GiftBoxArt'
 import {
@@ -41,12 +57,13 @@ import {
   type OpenGroup,
   type ReportOutcome,
 } from '../features/gift/open'
-import { YoutubePlayer } from '../features/gift/YoutubePlayer'
+import { preloadYoutubeApi, YoutubePlayer } from '../features/gift/YoutubePlayer'
 import { fetchDraws, fetchMyGroups, fetchSentBoxes, findMyManitoBox, isUndelivered } from '../features/group/home'
 import { REPORT_REASONS, type ReportReason } from '../features/tree/api'
 import { useCountdown, type Countdown } from '../lib/countdown'
+import { correctScreens, keptScreens, warmScreen } from '../lib/screenData'
 import { countChars } from '../lib/text'
-import { fetchAppConfig, formatKst, reactionsClosed } from '../lib/time'
+import { fetchAppConfig, formatKst, peekAppConfig, reactionsClosed } from '../lib/time'
 import { GroupLoader } from './GroupHomePage'
 
 export type OpenData = {
@@ -76,14 +93,52 @@ export async function loadOpen(groupId: string | undefined, me: string): Promise
   }
 }
 
+const OPEN_FRESH_MS = 5 * 60 * 1000
+const PREFETCH_BOXES = 3
+
+const openKey = (me: string, groupId?: string) => `open:${me}:${groupId ?? 'all'}`
+
+export const warmOpen = (me: string) => warmScreen(openKey(me), () => loadOpen(undefined, me))
+
+function markOpenedInKept(boxId: string, openedAt: string): void {
+  correctScreens((key, entry) => {
+    if (key.startsWith('open:')) {
+      const data = entry.data as OpenData | undefined
+      if (!data?.groups) return entry
+      let changed = false
+      const groups = data.groups.map((g) => {
+        if (!g.boxes.some((b) => b.id === boxId && !b.openedAt)) return g
+        changed = true
+        return { ...g, boxes: g.boxes.map((b) => (b.id === boxId && !b.openedAt ? { ...b, openedAt } : b)) }
+      })
+      return changed ? { ...entry, data: { ...data, groups } } : entry
+    }
+    if (key.startsWith('house:')) return { ...entry, at: 0 }
+    return entry
+  })
+}
+
 export function OpenPage() {
   const { groupId } = useParams()
   const me = useAuth().profile?.id
   const [round, setRound] = useState(0)
+  const [freshMs] = useState(() => {
+    const config = peekAppConfig()
+    return config && Date.now() >= config.openAt.getTime() ? OPEN_FRESH_MS : 0
+  })
   if (!me) return null
+  const key = openKey(me, groupId)
   return (
-    <GroupLoader key={`${groupId ?? 'all'}:${round}`} load={() => loadOpen(groupId, me)}>
-      {(data) => <OpenView data={data} onUnlock={() => setRound((n) => n + 1)} />}
+    <GroupLoader key={`${key}:${round}`} keep={key} freshMs={freshMs} load={() => loadOpen(groupId, me)}>
+      {(data) => (
+        <OpenView
+          data={data}
+          onUnlock={() => {
+            keptScreens().delete(key)
+            setRound((n) => n + 1)
+          }}
+        />
+      )}
     </GroupLoader>
   )
 }
@@ -304,14 +359,28 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
   const allBoxes = groups.flatMap((g) => g.boxes)
   const wide = useWide()
   const [start] = useState(() => startingBox(allBoxes, wanted))
+  const [wantedMatched] = useState(() => Boolean(wanted && allBoxes.some((b) => b.id === wanted)))
+  const initialOpen = start.open && (wide || wantedMatched)
   const [openedAt, setOpenedAt] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState(start.id)
-  const [sheetOpen, setSheetOpen] = useState(() => Boolean(wanted))
-  const [opening, setOpening] = useState<Opening>(() =>
-    start.open && (wide || wanted) ? { status: 'opening', boxId: start.id } : { status: 'idle' },
-  )
-  const [senders, setSenders] = useState<Record<string, string>>({})
+  const [sheetOpen, setSheetOpen] = useState(() => wantedMatched)
+  const [opening, setOpening] = useState<Opening>(() => {
+    if (!initialOpen) return { status: 'idle' }
+    const hit = cachedOpenedGift(start.id)
+    return hit ? { status: 'opened', gift: hit } : { status: 'opening', boxId: start.id }
+  })
+  const [senders, setSenders] = useState<Record<string, string>>(() => {
+    const known: Record<string, string> = {}
+    for (const b of allBoxes) {
+      const hit = cachedOpenedGift(b.id)
+      if (hit) known[b.id] = hit.sender.nickname
+    }
+    return known
+  })
+  const [tabByBox, setTabByBox] = useState<Record<string, GiftContentTab>>({})
   const row = useRef<HTMLDivElement>(null)
+  const prevWide = useRef(wide)
+  const lastWanted = useRef(wanted)
 
   const isOpened = (box: ReceivedGift) => Boolean(box.openedAt || openedAt[box.id])
 
@@ -321,7 +390,8 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
     return openGift(boxId).then(
       (gift) => {
         setOpenedAt((cur) => (cur[boxId] ? cur : { ...cur, [boxId]: gift.openedAt }))
-        setSenders((s) => ({ ...s, [boxId]: gift.sender.nickname }))
+        setSenders((s) => (s[boxId] === gift.sender.nickname ? s : { ...s, [boxId]: gift.sender.nickname }))
+        markOpenedInKept(boxId, gift.openedAt)
         settle({ status: 'opened', gift })
       },
       (e: unknown) => {
@@ -332,11 +402,27 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
   }
 
   function open(boxId: string) {
+    const hit = cachedOpenedGift(boxId)
+    if (hit) {
+      setOpenedAt((cur) => (cur[boxId] ? cur : { ...cur, [boxId]: hit.openedAt }))
+      setSenders((s) => (s[boxId] === hit.sender.nickname ? s : { ...s, [boxId]: hit.sender.nickname }))
+      setOpening({ status: 'opened', gift: hit })
+      return
+    }
     setOpening({ status: 'opening', boxId })
     void load(boxId)
   }
 
   function pick(box: ReceivedGift) {
+    if (opening.status === 'opening' && opening.boxId === box.id) {
+      if (!wide) setSheetOpen(true)
+      return
+    }
+    if (opening.status === 'opened' && opening.gift.boxId === box.id) {
+      setPicked(box.id)
+      if (!wide) setSheetOpen(true)
+      return
+    }
     setPicked(box.id)
     if (!wide) setSheetOpen(true)
     if (isOpened(box)) open(box.id)
@@ -344,9 +430,22 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
   }
 
   const loadFirst = useEffectEvent(() => {
-    if (start.open && (wide || wanted)) void load(start.id)
+    if (initialOpen && !cachedOpenedGift(start.id)) void load(start.id)
   })
   useEffect(() => loadFirst(), [])
+
+  const syncWanted = useEffectEvent((nextWanted: string | null) => {
+    if (!nextWanted || !allBoxes.some((b) => b.id === nextWanted)) return
+    setPicked(nextWanted)
+    if (!wide) setSheetOpen(true)
+    open(nextWanted)
+  })
+  useEffect(() => {
+    if (wanted === lastWanted.current) return
+    lastWanted.current = wanted
+    syncWanted(wanted)
+  }, [wanted])
+
   const multiple = groups.length > 1
   const openedGroupName =
     multiple && opening.status === 'opened'
@@ -362,15 +461,43 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
     return { group: groups[0], groupIndex: 0, box: allBoxes[0], boxIndex: 0 }
   })()
 
+  const syncWide = useEffectEvent((nowWide: boolean) => {
+    if (nowWide) {
+      setSheetOpen(false)
+      if (opening.status === 'idle' && isOpened(pickedEntry.box)) open(picked)
+    } else if (opening.status === 'opened' || opening.status === 'opening') {
+      setSheetOpen(true)
+    }
+  })
+  useEffect(() => {
+    if (wide === prevWide.current) return
+    prevWide.current = wide
+    syncWide(wide)
+  }, [wide])
+
+  const prefetchOpened = useEffectEvent(() => {
+    const targets = allBoxes.filter((b) => b.openedAt && b.id !== start.id).slice(0, PREFETCH_BOXES)
+    for (const b of targets) warmOpenedGift(b.id, preloadYoutubeApi)
+  })
+  useEffect(() => {
+    const id = window.setTimeout(prefetchOpened, 150)
+    return () => clearTimeout(id)
+  }, [])
+
   const renderBox = (b: ReceivedGift, i: number, groupIndex: number) => {
     const opened = isOpened(b)
     const { shown, rest } = boxButtonName(b.kind, senders[b.id], i + 1, opened)
+    const warm = () => {
+      if (opened) warmOpenedGift(b.id, preloadYoutubeApi)
+    }
     return (
       <button
         key={b.id}
         type="button"
         className={`giftbtn shrink-0 [&_svg]:overflow-visible ${opened ? 'opened' : ''}`}
         aria-pressed={wide || sheetOpen ? picked === b.id : false}
+        onPointerEnter={warm}
+        onFocus={warm}
         onClick={() => pick(b)}
       >
         {boxArt(b, i, groupIndex)}
@@ -382,7 +509,15 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
 
   const stage =
     opening.status === 'opened' ? (
-      <GiftContents key={opening.gift.boxId} gift={opening.gift} groupName={openedGroupName} />
+      <GiftContents
+        key={opening.gift.boxId}
+        gift={opening.gift}
+        groupName={openedGroupName}
+        initialTab={tabByBox[opening.gift.boxId]}
+        onTabChange={(next) =>
+          setTabByBox((cur) => (cur[opening.gift.boxId] === next ? cur : { ...cur, [opening.gift.boxId]: next }))
+        }
+      />
     ) : (
       <div className="panel giftpreview">
         {multiple && <div className="muted small">{pickedEntry.group.name}</div>}
@@ -505,9 +640,16 @@ function useWide() {
   )
 }
 
+const prefersReducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
 function GiftMusic({ videoId }: { videoId: string }) {
-  const [song, setSong] = useState<GiftMusic['meta']>(null)
+  const [song, setSong] = useState<GiftMusic['meta']>(() => cachedYoutubeMeta(videoId))
   useEffect(() => {
+    const hit = cachedYoutubeMeta(videoId)
+    if (hit) {
+      setSong(hit)
+      return
+    }
     let stale = false
     // The title is not stored with the box, so it is looked up again; the player works without it.
     void lookupYoutube(`https://youtu.be/${videoId}`).then((r) => !stale && 'music' in r && setSong(r.music.meta))
@@ -518,28 +660,100 @@ function GiftMusic({ videoId }: { videoId: string }) {
   return <YoutubePlayer videoId={videoId} title={song?.title ?? null} author={song?.author} />
 }
 
-export function GiftContents({ gift, groupName }: { gift: OpenedGift; groupName?: string }) {
+export function GiftContents({
+  gift,
+  groupName,
+  initialTab,
+  onTabChange,
+}: {
+  gift: OpenedGift
+  groupName?: string
+  initialTab?: GiftContentTab
+  onTabChange?(tab: GiftContentTab): void
+}) {
   const me = useAuth().profile
   // null while signing; a photo the bucket would not sign keeps its placeholder.
-  const [photos, setPhotos] = useState<ReadonlyMap<string, string> | null>(null)
+  const [photos, setPhotos] = useState<ReadonlyMap<string, string> | null>(() => cachedGiftPhotos(gift.photoPaths))
   const [zoomed, setZoomed] = useState<number | null>(null)
   const tabs = giftContentTabs(gift)
-  const [tab, setTab] = useState<GiftContentTab>(() => tabs[0] ?? 'letter')
+  const [tab, setTab] = useState<GiftContentTab>(() =>
+    initialTab && tabs.includes(initialTab) ? initialTab : (tabs[0] ?? 'letter'),
+  )
   const track = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ x: number; y: number; left: number; active: boolean } | null>(null)
+  const tablist = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ x: number; y: number; left: number; startIdx: number; active: boolean } | null>(null)
   const dragged = useRef(false)
+  const dragResetTimer = useRef<number | null>(null)
   const scrollTarget = useRef<number | null>(null)
+  const scrollLockTimer = useRef<number | null>(null)
   const activeTab = tabs.includes(tab) ? tab : (tabs[0] ?? 'letter')
+  const activeIdxRef = useRef(tabs.indexOf(activeTab))
+  activeIdxRef.current = tabs.indexOf(activeTab)
+
+  const clearScrollLock = () => {
+    scrollTarget.current = null
+    if (scrollLockTimer.current !== null) {
+      clearTimeout(scrollLockTimer.current)
+      scrollLockTimer.current = null
+    }
+  }
+
+  useEffect(() => {
+    onTabChange?.(activeTab)
+  }, [activeTab, onTabChange])
+
+  useLayoutEffect(() => {
+    const el = track.current
+    const idx = activeIdxRef.current
+    if (el && idx > 0 && el.clientWidth) el.scrollLeft = idx * el.clientWidth
+  }, [])
+
+  useEffect(() => {
+    const el = track.current
+    if (!el) return
+    const onScrollEnd = () => clearScrollLock()
+    el.addEventListener('scrollend', onScrollEnd)
+    let lastWidth = el.clientWidth
+    const ro =
+      typeof ResizeObserver === 'function'
+        ? new ResizeObserver(() => {
+            const w = el.clientWidth
+            if (!w || w === lastWidth) return
+            lastWidth = w
+            clearScrollLock()
+            el.scrollLeft = Math.max(0, activeIdxRef.current) * w
+          })
+        : null
+    ro?.observe(el)
+    return () => {
+      el.removeEventListener('scrollend', onScrollEnd)
+      ro?.disconnect()
+      clearScrollLock()
+      if (dragResetTimer.current !== null) {
+        clearTimeout(dragResetTimer.current)
+        dragResetTimer.current = null
+      }
+    }
+  }, [])
 
   useEffect(() => {
     let stale = false
-    signGiftPhotos(gift.photoPaths).then(
-      (urls) => !stale && setPhotos(urls),
-      (e: unknown) => {
-        console.error('gift photo signing failed', e)
-        if (!stale) setPhotos(new Map())
-      },
-    )
+    const hit = cachedGiftPhotos(gift.photoPaths)
+    if (hit) {
+      setPhotos(hit)
+    } else {
+      signGiftPhotos(gift.photoPaths).then(
+        (urls) => !stale && setPhotos(urls),
+        (e: unknown) => {
+          console.error('gift photo signing failed', e)
+          if (!stale) setPhotos(new Map())
+        },
+      )
+    }
+    if (gift.youtubeId) {
+      preloadYoutubeApi()
+      void lookupYoutube(`https://youtu.be/${gift.youtubeId}`).catch(() => {})
+    }
     return () => {
       stale = true
     }
@@ -553,7 +767,18 @@ export function GiftContents({ gift, groupName }: { gift: OpenedGift; groupName?
     const idx = tabs.indexOf(next)
     if (!el || idx < 0 || !el.clientWidth) return
     const left = idx * el.clientWidth
+    if (Math.abs(el.scrollLeft - left) < 2) {
+      clearScrollLock()
+      return
+    }
+    if (prefersReducedMotion()) {
+      clearScrollLock()
+      el.scrollTo({ left, behavior: 'auto' })
+      return
+    }
+    clearScrollLock()
     scrollTarget.current = left
+    scrollLockTimer.current = window.setTimeout(clearScrollLock, 600)
     el.scrollTo({ left, behavior: 'smooth' })
   }
 
@@ -561,20 +786,20 @@ export function GiftContents({ gift, groupName }: { gift: OpenedGift; groupName?
 
   function onTabKeyDown(e: KeyboardEvent<HTMLElement>) {
     if (tabs.length <= 1) return
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault()
-      move(-1)
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault()
-      move(1)
-    }
+    const delta = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : null
+    if (delta === null) return
+    e.preventDefault()
+    const next = stepGiftTab(tabs, activeTab, delta)
+    goTo(next)
+    const nextIdx = tabs.indexOf(next)
+    tablist.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIdx]?.focus()
   }
 
   function onSlideScroll() {
     const el = track.current
-    if (!el || !el.clientWidth) return
+    if (!el || !el.clientWidth || drag.current?.active) return
     if (scrollTarget.current !== null) {
-      if (Math.abs(el.scrollLeft - scrollTarget.current) < 2) scrollTarget.current = null
+      if (Math.abs(el.scrollLeft - scrollTarget.current) < 2) clearScrollLock()
       return
     }
     const idx = Math.max(0, Math.min(tabs.length - 1, Math.round(el.scrollLeft / el.clientWidth)))
@@ -587,8 +812,12 @@ export function GiftContents({ gift, groupName }: { gift: OpenedGift; groupName?
     if ((e.target as HTMLElement).closest('iframe')) return
     const el = track.current
     if (!el) return
-    scrollTarget.current = null
-    drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, active: false }
+    clearScrollLock()
+    if (dragResetTimer.current !== null) {
+      clearTimeout(dragResetTimer.current)
+      dragResetTimer.current = null
+    }
+    drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, startIdx: tabs.indexOf(activeTab), active: false }
     dragged.current = false
   }
 
@@ -615,14 +844,20 @@ export function GiftContents({ gift, groupName }: { gift: OpenedGift; groupName?
     if (!d?.active || !el) return
     el.classList.remove('dragging')
     if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
+    dragResetTimer.current = window.setTimeout(() => {
+      dragged.current = false
+      dragResetTimer.current = null
+    }, 0)
     const dx = e.clientX - d.x
-    const curIdx = tabs.indexOf(activeTab)
+    const baseIdx = d.startIdx >= 0 ? d.startIdx : tabs.indexOf(activeTab)
     const targetIdx =
-      dx <= -40
-        ? Math.min(tabs.length - 1, curIdx + 1)
-        : dx >= 40
-          ? Math.max(0, curIdx - 1)
-          : Math.max(0, Math.min(tabs.length - 1, Math.round(el.scrollLeft / (el.clientWidth || 1))))
+      e.type === 'pointercancel'
+        ? baseIdx
+        : dx <= -40
+          ? Math.min(tabs.length - 1, baseIdx + 1)
+          : dx >= 40
+            ? Math.max(0, baseIdx - 1)
+            : baseIdx
     const next = tabs[targetIdx] ?? activeTab
     setTab(next)
     requestAnimationFrame(() => goTo(next))
@@ -690,7 +925,7 @@ export function GiftContents({ gift, groupName }: { gift: OpenedGift; groupName?
             <button type="button" className="iconbtn" aria-label="이전 카테고리" onClick={() => move(-1)}>
               <Icon name="left" />
             </button>
-            <div className="seg grow" role="tablist" aria-label="선물 내용">
+            <div ref={tablist} className="seg grow" role="tablist" aria-label="선물 내용">
               {tabs.map((id) => (
                 <button
                   key={id}
@@ -713,9 +948,8 @@ export function GiftContents({ gift, groupName }: { gift: OpenedGift; groupName?
             ref={track}
             className="giftslides"
             onScroll={onSlideScroll}
-            onTouchStart={() => {
-              scrollTarget.current = null
-            }}
+            onWheel={clearScrollLock}
+            onTouchStart={clearScrollLock}
             onPointerDown={onSlideDown}
             onPointerMove={onSlideMove}
             onPointerUp={onSlideUp}
@@ -723,6 +957,10 @@ export function GiftContents({ gift, groupName }: { gift: OpenedGift; groupName?
             onClickCapture={(e) => {
               if (!dragged.current) return
               dragged.current = false
+              if (dragResetTimer.current !== null) {
+                clearTimeout(dragResetTimer.current)
+                dragResetTimer.current = null
+              }
               e.preventDefault()
               e.stopPropagation()
             }}
@@ -734,6 +972,7 @@ export function GiftContents({ gift, groupName }: { gift: OpenedGift; groupName?
                 role="tabpanel"
                 aria-label={GIFT_CONTENT_LABEL[id]}
                 aria-hidden={activeTab !== id}
+                inert={activeTab !== id}
               >
                 {renderCategory(id)}
               </div>
@@ -792,16 +1031,27 @@ type ReplyState =
   | { status: 'writing'; sending: boolean; error: string | null }
   | { status: 'sent'; message: string }
 
+function initialReplyState(boxId: string): ReplyState {
+  const message = cachedReply(boxId)
+  const config = peekAppConfig()
+  if (message === undefined || !config) return { status: 'loading' }
+  if (message !== null) return { status: 'sent', message }
+  return reactionsClosed(new Date(), config.reactDeadlineAt)
+    ? { status: 'closed' }
+    : { status: 'writing', sending: false, error: null }
+}
+
 // One thank-you line per box (BE-11, P2). It cannot be changed once sent, so the form goes away.
 // Writing is a bar that stays at the bottom of the screen while the letter scrolls, and the form opens in a sheet,
 // so a long letter need not be read to its end to say thanks.
 function Reply({ boxId, to }: { boxId: string; to: string }) {
-  const [state, setState] = useState<ReplyState>({ status: 'loading' })
+  const [state, setState] = useState<ReplyState>(() => initialReplyState(boxId))
   const [draft, setDraft] = useState('')
   const [writing, setWriting] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    if (attempt === 0 && initialReplyState(boxId).status !== 'loading') return
     let stale = false
     const writing: ReplyState = { status: 'writing', sending: false, error: null }
     Promise.all([fetchReply(boxId), fetchAppConfig()]).then(
