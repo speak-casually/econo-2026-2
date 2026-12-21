@@ -285,11 +285,11 @@ function InviteCard({
             <>
               {full && warn(JOIN_FAILURE_MESSAGE.group_full)}
               {join.status === 'failed' && warn(JOIN_FAILURE_MESSAGE[join.reason])}
-              <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
-                {invite.allManito
-                  ? '참여하면 나갈 수 없어요 · 마니또 선물은 고칠 수만 있고 취소할 수 없어요'
-                  : '참여하면 나갈 수 없어요'}
-              </p>
+              {invite.allManito && (
+                <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+                  마니또 선물은 고칠 수만 있고 취소할 수 없어요
+                </p>
+              )}
               {notOpen ? (
                 <button type="button" disabled className="btn primary w-full">
                   {NOT_OPEN_MESSAGE}
