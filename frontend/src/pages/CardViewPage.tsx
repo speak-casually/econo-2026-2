@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { postLoginPath, useAuth } from '../auth/auth'
 import { Icon } from '../design/Svg'
@@ -266,7 +266,11 @@ function CardDetail({ card }: { card: TreeCard }) {
   const [tapped, setTapped] = useState<number | null>(null)
   const likeCount = tapped ?? card.likeCount
   const addLike = (step: number) => setTapped((n) => (n ?? card.likeCount) + step)
-  const [likeBusy, setLikeBusy] = useState(false)
+  // The like the server has, once a tap of mine reached it, and the one my last tap asked for. Taps never wait for the
+  // server: the screen follows them at once, and one request at a time brings the server to the last one.
+  const serverLiked = useRef<boolean | null>(null)
+  const wantLiked = useRef<boolean | null>(null)
+  const sendingLike = useRef(false)
   const [likersVersion, setLikersVersion] = useState(0)
   // Unknown until app_config loads; the server still rejects late likes if it never does.
   const [reactDeadline, setReactDeadline] = useState<Date | null>(null)
@@ -306,29 +310,40 @@ function CardDetail({ card }: { card: TreeCard }) {
     )
   }, [isAdmin])
 
-  async function toggleLike() {
+  function toggleLike() {
     // A page left open past the deadline closes on the next press.
     if (reactDeadline && reactionsClosed(new Date(), reactDeadline)) return setLikesClosed(true)
     const uid = requireLogin()
     if (!uid) return
+    serverLiked.current ??= liked
     const next = !liked
-    const step = next ? 1 : -1
     setTappedLike(next)
-    addLike(step)
-    setLikeBusy(true)
-    try {
-      const changed = next ? await likeCard(card.id) : await unlikeCard(card.id, uid)
-      // Another tab already did it, so the count we showed already included it.
-      if (!changed) addLike(-step)
-      setLikersVersion((n) => n + 1)
-    } catch (e) {
-      console.error('like toggle failed', e)
-      setTappedLike(!next)
-      addLike(-step)
-      toast(refusedBeforeOpen(e, notOpen) ? NOT_OPEN_MESSAGE : FAILED)
-    } finally {
-      setLikeBusy(false)
+    addLike(next ? 1 : -1)
+    wantLiked.current = next
+    if (!sendingLike.current) void sendLike(uid)
+  }
+
+  async function sendLike(uid: string) {
+    sendingLike.current = true
+    while (wantLiked.current !== serverLiked.current) {
+      const next = wantLiked.current === true
+      try {
+        const changed = next ? await likeCard(card.id) : await unlikeCard(card.id, uid)
+        // Another tab already did it, so the count we showed already included it.
+        if (!changed) addLike(next ? -1 : 1)
+        serverLiked.current = next
+        setLikersVersion((n) => n + 1)
+      } catch (e) {
+        console.error('like toggle failed', e)
+        // Back to what the server has, undoing every tap since.
+        const server = serverLiked.current === true
+        if (wantLiked.current !== server) addLike(server ? 1 : -1)
+        wantLiked.current = server
+        setTappedLike(server)
+        toast(refusedBeforeOpen(e, notOpen) ? NOT_OPEN_MESSAGE : FAILED)
+      }
     }
+    sendingLike.current = false
   }
 
   async function move(dir: 1 | -1) {
@@ -416,7 +431,7 @@ function CardDetail({ card }: { card: TreeCard }) {
             type="button"
             onClick={toggleLike}
             aria-pressed={liked}
-            disabled={notOpen || likesClosed || authLoading || likeBusy || (!!userId && !myLikes.ready)}
+            disabled={notOpen || likesClosed || authLoading || (!!userId && !myLikes.ready)}
             className="btn sm"
           >
             <Icon name={liked ? 'heartFill' : 'heart'} style={liked ? { color: 'var(--holly)' } : undefined} />
