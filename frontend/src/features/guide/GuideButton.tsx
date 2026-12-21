@@ -30,10 +30,19 @@ export function GuideButton() {
   // Wait for app_config so the first step's text already has the open time.
   useEffect(() => {
     if (!userId || pathname !== '/' || openAt === undefined || autoOpened.current === userId || guideSeen(userId)) return
-    autoOpened.current = userId
-    markGuideSeen(userId)
-    setStep(0)
-    sheet.current?.showModal()
+    const open = () => {
+      if (document.querySelector('dialog[open]')) return false
+      autoOpened.current = userId
+      markGuideSeen(userId)
+      setStep(0)
+      sheet.current?.showModal()
+      return true
+    }
+    if (open()) return
+    // Another overlay is up (the locked contact sheet): wait for it to close, so the guide never covers it.
+    const watch = new MutationObserver(() => open() && watch.disconnect())
+    watch.observe(document.body, { subtree: true, childList: true, attributeFilter: ['open'] })
+    return () => watch.disconnect()
   }, [userId, pathname, openAt])
 
   const steps = guideSteps(openAt ?? null)
