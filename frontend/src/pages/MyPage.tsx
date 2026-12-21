@@ -223,7 +223,7 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
         </section>
 
         <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
-          탈퇴 기능 없음 · <span className="tnum">2027-01-31</span>에 모든 데이터가 삭제돼요
+          <span className="tnum">2027-01-31</span>에 모든 데이터가 삭제돼요
         </p>
 
       </div>
