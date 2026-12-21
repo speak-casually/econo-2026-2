@@ -6,6 +6,7 @@ import { forest, sticker } from '../design/art'
 import { Art, Icon, Snow } from '../design/Svg'
 import { emptyDraft, entryDraftKey } from '../features/gift/gift'
 import { GiftForm } from '../features/gift/GiftForm'
+import { countdownParts } from '../features/gift/open'
 import {
   fetchInvite,
   GROUP_MEMBER_MAX,
@@ -21,14 +22,15 @@ import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
 import { useNotifySheet } from '../features/notify/notify'
 import { NOT_OPEN_MESSAGE, raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
-import { fetchAppConfig, formatKst, isBeforeOpen, phaseAt, type PhaseTimes } from '../lib/time'
+import { useCountdown } from '../lib/countdown'
+import { fetchAppConfig, isBeforeOpen, phaseAt } from '../lib/time'
 
 type Landing =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'not_found' }
   | { status: 'member'; groupId: string }
-  | { status: 'ready'; invite: Invite; notOpen: boolean; closed: boolean; times: PhaseTimes }
+  | { status: 'ready'; invite: Invite; notOpen: boolean; closed: boolean; deadlineAt: Date }
 
 type Join = { status: 'idle' } | { status: 'joining' } | { status: 'failed'; reason: JoinFailure }
 
@@ -42,7 +44,7 @@ async function loadLanding(code: string, isAdmin: boolean): Promise<Landing> {
     invite,
     notOpen: isBeforeOpen(config.serviceOpenAt, now, isAdmin),
     closed: phaseAt(config, now) !== 'gifting',
-    times: config,
+    deadlineAt: config.deadlineAt,
   }
 }
 
@@ -119,7 +121,7 @@ function InviteLanding({ code, isAdmin }: { code: string; isAdmin: boolean }) {
       return <Navigate to={`/groups/${landing.groupId}`} replace />
     case 'ready':
       return (
-        <InviteCard code={code} invite={landing.invite} notOpen={landing.notOpen} closed={landing.closed} times={landing.times} />
+        <InviteCard code={code} invite={landing.invite} notOpen={landing.notOpen} closed={landing.closed} deadlineAt={landing.deadlineAt} />
       )
   }
 }
@@ -129,13 +131,13 @@ function InviteCard({
   invite,
   notOpen,
   closed,
-  times,
+  deadlineAt,
 }: {
   code: string
   invite: Invite
   notOpen: boolean
   closed: boolean
-  times: PhaseTimes
+  deadlineAt: Date
 }) {
   const { profile, session } = useAuth()
   const navigate = useNavigate()
@@ -264,23 +266,7 @@ function InviteCard({
           <div className="invite-rule" aria-hidden="true">
             <Art html={sticker('star')} />
           </div>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 'clamp(56px, 12vw, 120px)', margin: '14px 0' }}>
-            {(
-              [
-                ['선물 마감', times.deadlineAt],
-                ['개봉', times.openAt],
-              ] as const
-            ).map(([label, at]) => (
-              <div key={label}>
-                <div className="small" style={{ color: '#6b6256' }}>
-                  {label}
-                </div>
-                <b className="tnum" style={{ fontSize: 16 }}>
-                  {formatKst(at)}
-                </b>
-              </div>
-            ))}
-          </div>
+          <DeadlineLeft deadlineAt={deadlineAt} />
         </div>
         <div className="stack" style={{ marginTop: 16 }}>
           {closed ? (
@@ -302,6 +288,21 @@ function InviteCard({
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+// Its own component so the one-second tick re-renders this line, not the whole card.
+function DeadlineLeft({ deadlineAt }: { deadlineAt: Date }) {
+  const left = useCountdown(deadlineAt)
+  return (
+    <div style={{ margin: '14px 0' }}>
+      <div className="small" style={{ color: '#6b6256' }}>
+        선물 마감까지
+      </div>
+      <b className="tnum" role="timer" style={{ fontSize: 18 }}>
+        {left.done ? '마감됐어요' : countdownParts(left).map(([value, unit]) => `${value}${unit}`).join(' ')}
+      </b>
     </div>
   )
 }
