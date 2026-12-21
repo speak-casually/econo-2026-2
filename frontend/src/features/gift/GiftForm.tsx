@@ -750,7 +750,7 @@ export function GiftForm({
           ))}
         </ol>
       </div>
-      <div className="deskcol giftstage">
+      <div className={step === 'box' || step === 'deco' ? 'deskcol giftstage pinned' : 'deskcol giftstage'}>
         {step === 'deco' ? (
           <GiftBoxStage
             ref={stage}
