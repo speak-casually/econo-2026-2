@@ -1,10 +1,10 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { forgetScreens, keptScreens } from '../../lib/screenData'
 import { supabase } from '../../lib/supabase'
-import { createCard, deleteCard, downloadCardImage, keptCard, likeCard, report, unlikeCard, updateCard } from './api'
+import { createCard, deckCards, deleteCard, downloadCardImage, keptCard, likeCard, report, unlikeCard, updateCard } from './api'
 import { CardGoneError } from './card'
 
-vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), storage: { from: vi.fn() } } }))
+vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn(), storage: { from: vi.fn() } } }))
 
 const result = vi.fn()
 const insert = vi.fn()
@@ -207,4 +207,16 @@ test('a like another tab already made keeps the heart, and the count is loaded a
   expect(await unlikeCard('c1', 'u1')).toBe(false)
   expect(keptScreens().get('likes:u1')?.data).toEqual({ userId: 'u1', cardIds: [] })
   forgetScreens()
+})
+
+test('the deck ‹ › walks is drawn once, whole, so its next card opens without asking', async () => {
+  forgetScreens()
+  const row = (id: string) => ({ id, user_id: 'u', template: 'tree', drawing_path: null, stickers: [], letter: '', like_count: 0, hidden: false, created_at: '2026-12-20T00:00:00Z', profiles: { nickname: '눈', avatar_path: null } })
+  vi.mocked(supabase.rpc).mockReturnValue({ select: () => Promise.resolve({ data: [row('a'), row('b')], error: null }) } as never)
+  const [one, two] = await Promise.all([deckCards(), deckCards()])
+  expect(one.map((c) => c.id)).toEqual(['a', 'b'])
+  expect(two).toBe(one)
+  await deckCards()
+  expect(supabase.rpc).toHaveBeenCalledTimes(1)
+  expect(keptCard('b')?.card.id).toBe('b')
 })
