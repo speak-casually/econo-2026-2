@@ -296,9 +296,7 @@ function DeadlineLeft({ deadlineAt }: { deadlineAt: Date }) {
   const left = useCountdown(deadlineAt)
   return (
     <div style={{ margin: '14px 0' }}>
-      <div className="small" style={{ color: '#6b6256' }}>
-        선물 마감까지
-      </div>
+      <span style={{ color: '#6b6256', marginRight: 8 }}>선물 마감까지</span>
       <b className="tnum" role="timer" style={{ fontSize: 18 }}>
         {left.done ? '마감됐어요' : formatCountdown(left)}
       </b>
