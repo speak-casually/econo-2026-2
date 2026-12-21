@@ -8,6 +8,7 @@ import { Modal } from '../../design/ui'
 import { resizeImage } from '../../lib/image'
 import { formatKst } from '../../lib/kst'
 import { countChars } from '../../lib/text'
+import { useLetterFont } from '../../lib/useLetterFont'
 import type { GiftCandidate, Member } from '../group/home'
 import { Avatar } from '../tree/Avatar'
 import { matchNickname, SEARCH_FROM } from '../group/search'
@@ -124,6 +125,7 @@ export function GiftForm({
   // The box came back from the Kakao consent trip mid-save, so the save goes on.
   resume?: boolean
 }) {
+  useLetterFont()
   const navigate = useNavigate()
   const location = useLocation()
   const openNotifySheet = useNotifySheet()

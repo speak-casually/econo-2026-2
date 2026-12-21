@@ -60,6 +60,7 @@ import { fetchNotifySettings, hasSentGift, notifyPrompt, useNotifySheet, type No
 import { countChars } from '../lib/text'
 import { NOT_OPEN_MESSAGE } from '../lib/errors'
 import { fetchAppConfig, isBeforeOpen } from '../lib/time'
+import { useLetterFont } from '../lib/useLetterFont'
 
 type EditorLoad =
   | { status: 'loading' }
@@ -118,6 +119,7 @@ export function CardEditorPage() {
 }
 
 function CardEditor({ id, userId, isAdmin }: { id: string | undefined; userId: string; isAdmin: boolean }) {
+  useLetterFont()
   const location = useLocation()
   const [load, setLoad] = useState<EditorLoad>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
