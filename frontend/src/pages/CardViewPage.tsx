@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { postLoginPath, useAuth } from '../auth/auth'
+import { postLoginPath, useAuth, type Profile } from '../auth/auth'
 import { Icon } from '../design/Svg'
 import { toast } from '../design/toast'
 import { Modal, Sheet } from '../design/ui'
@@ -252,7 +252,7 @@ function ReportReasons({ reporting }: { reporting: ReturnType<typeof useReport> 
 
 function CardDetail({ card }: { card: TreeCard }) {
   const navigate = useNavigate()
-  const { session, loading: authLoading } = useAuth()
+  const { session, profile, loading: authLoading } = useAuth()
   const userId = session?.user.id
   const isAdmin = session?.user.app_metadata.role === 'admin'
   const mine = userId === card.userId
@@ -474,7 +474,7 @@ function CardDetail({ card }: { card: TreeCard }) {
                 삭제
               </button>
             </div>
-            <Likers cardId={card.id} userId={card.userId} version={likersVersion} />
+            <Likers cardId={card.id} userId={card.userId} version={likersVersion} me={profile} tapped={tappedLike} />
           </>
         )}
 
@@ -566,24 +566,29 @@ function ShareSheet({ cardId, onClose }: { cardId: string; onClose(): void }) {
 }
 
 // Kept per card, so opening my card again shows its likers at once while they are asked anew.
-function Likers({ cardId, userId, version }: { cardId: string; userId: string; version: number }) {
+// tapped: my like as my last tap left it, shown here at once (newest first) rather than after the server answers.
+type LikersProps = { cardId: string; userId: string; version: number; me: Profile | null; tapped: boolean | null }
+
+function Likers({ cardId, userId, version, me, tapped }: LikersProps) {
   const { state: load } = useScreenData(`likers:${userId}:${cardId}`, () => fetchLikers(cardId), version)
+  const fetched = load.status === 'ready' ? (load.data ?? []) : null
+  const others = fetched && me && tapped !== null ? fetched.filter((l) => l.userId !== me.id) : fetched
+  const likers = others && me && tapped ? [{ userId: me.id, nickname: me.nickname, avatarPath: me.avatarPath }, ...others] : others
 
   return (
     <section className="panel">
       <h3>좋아요를 누른 사람</h3>
       {load.status === 'loading' && <p className="muted small m-0">불러오는 중이에요</p>}
       {load.status === 'error' && <p className="muted small m-0">목록을 불러오지 못했어요</p>}
-      {load.status === 'ready' && load.data?.length === 0 && <p className="muted small m-0">아직 없어요</p>}
-      {load.status === 'ready' &&
-        load.data?.map((liker) => (
-          <div key={liker.userId} className="listrow">
-            <span className="avatar overflow-hidden">
-              <Avatar author={liker} />
-            </span>
-            <span className="truncate">{liker.nickname}</span>
-          </div>
-        ))}
+      {likers?.length === 0 && <p className="muted small m-0">아직 없어요</p>}
+      {likers?.map((liker) => (
+        <div key={liker.userId} className="listrow">
+          <span className="avatar overflow-hidden">
+            <Avatar author={liker} />
+          </span>
+          <span className="truncate">{liker.nickname}</span>
+        </div>
+      ))}
     </section>
   )
 }
