@@ -1,0 +1,52 @@
+import { useEffect } from 'react'
+import { useAuth } from '../auth/auth'
+import { avatarUrl, cardImageUrl } from '../features/tree/api'
+import { warmCardList } from '../pages/CardListPage'
+import { warmGroupHome } from '../pages/GroupHomePage'
+import { warmHome } from '../pages/HomePage'
+import { warmMyPage } from '../pages/MyPage'
+
+// Late enough that the screen opened first has its answer, so warming does not slow it.
+const WARM_AFTER_MS = 1500
+// About what the first screenful of a tab shows.
+const PICTURES = 12
+
+// The pictures a screen's data names: a card's drawing and a person's avatar. Asked for now, the browser has them
+// (max-age=3600) when the screen draws.
+export function picturesIn(data: unknown): string[] {
+  const found: string[] = []
+  const walk = (value: unknown) => {
+    if (found.length >= PICTURES || value === null || typeof value !== 'object') return
+    for (const [field, v] of Object.entries(value)) {
+      if (field === 'drawingPath' && typeof v === 'string') found.push(cardImageUrl(v))
+      else if (field === 'avatarPath' && typeof v === 'string') found.push(avatarUrl(v))
+      else walk(v)
+    }
+  }
+  walk(data)
+  return found.slice(0, PICTURES)
+}
+
+// Loads the tabs not open yet, one at a time, with the pictures they show first, so the first tap on each shows at once
+// instead of after the server. 마이 shows my avatar from the profile rather than from its data.
+export function useWarmTabs(): void {
+  const { session, profile } = useAuth()
+  const me = profile?.id
+  const avatarPath = profile?.avatarPath
+  const isAdmin = session?.user.app_metadata.role === 'admin'
+
+  useEffect(() => {
+    const tabs = [warmCardList, warmHome, ...(me ? [async () => [await warmMyPage(me), { avatarPath }], () => warmGroupHome(me, isAdmin)] : [])]
+    let stopped = false
+    const timer = setTimeout(async () => {
+      for (const warm of tabs) {
+        if (stopped) return
+        for (const url of picturesIn(await warm())) new Image().src = url
+      }
+    }, WARM_AFTER_MS)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
+  }, [me, avatarPath, isAdmin])
+}

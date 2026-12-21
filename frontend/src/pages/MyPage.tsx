@@ -21,7 +21,7 @@ import { ProfileEditSheet } from '../features/profile/ProfileEditSheet'
 import { ProfileAvatar } from '../features/profile/ProfileFields'
 import { avatarUrl, fetchCardBy, type TreeCard } from '../features/tree/api'
 import { CardArt } from '../features/tree/CardPreview'
-import { useScreenData } from '../lib/screenData'
+import { useScreenData, warmScreen } from '../lib/screenData'
 import { fetchAppConfig, formatKst, phaseAt, type Phase } from '../lib/time'
 
 // notify is null when I have no settings row.
@@ -58,6 +58,10 @@ async function loadSentGifts(userId: string, shown: MyPageData | null) {
   return { config, phase, sentGifts }
 }
 
+const myPageKey = (userId: string) => `me:${userId}`
+
+export const warmMyPage = (userId: string) => warmScreen(myPageKey(userId), () => loadMyPage(userId, null))
+
 export function MyPage() {
   const { session, profile } = useAuth()
   // RequireProfile guarantees a profile.
@@ -67,7 +71,7 @@ export function MyPage() {
 
 function MyPageLoader({ profile, isAdmin }: { profile: Profile; isAdmin: boolean }) {
   // A closed notify sheet may have saved a new contact, so the page loads again to show it.
-  const { state, retry } = useScreenData<MyPageData>(`me:${profile.id}`, (shown) => loadMyPage(profile.id, shown), useNotifySheetCloses())
+  const { state, retry } = useScreenData<MyPageData>(myPageKey(profile.id), (shown) => loadMyPage(profile.id, shown), useNotifySheetCloses())
 
   switch (state.status) {
     case 'loading':
