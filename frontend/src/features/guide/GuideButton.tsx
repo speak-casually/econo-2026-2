@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
+import { useAuth } from '../../auth/auth'
 import { Art, Icon } from '../../design/Svg'
 import { Sheet } from '../../design/ui'
 import { fetchAppConfig } from '../../lib/time'
 import { guideSeen, guideSteps, markGuideSeen } from './steps'
 
 // The ? in the app bar and the step-by-step guide it opens. The sheet is kept, like the intro sheet, so its fonts and
-// drawings are laid out before the tap. The guide also opens by itself the first time someone sees home.
+// drawings are laid out before the tap. The guide also opens by itself the first time each signed-in account sees home on this device.
 export function GuideButton() {
   const sheet = useRef<HTMLDialogElement>(null)
   // undefined while app_config loads, null when it failed.
   const [openAt, setOpenAt] = useState<Date | null | undefined>(undefined)
   const [step, setStep] = useState(0)
   const { pathname } = useLocation()
-  const autoOpened = useRef(false)
+  // A profile, not just a session: someone still in sign-up has none and is not shown it yet.
+  const userId = useAuth().profile?.id
+  // The account it opened for this page load, so it shows once even when storage throws.
+  const autoOpened = useRef<string | null>(null)
   useEffect(() => {
     fetchAppConfig().then(
       (config) => setOpenAt(config.openAt),
@@ -23,15 +27,14 @@ export function GuideButton() {
       },
     )
   }, [])
-  // Wait for app_config so the first step's text already has the open time. The ref keeps it to once per page load
-  // even when storage throws.
+  // Wait for app_config so the first step's text already has the open time.
   useEffect(() => {
-    if (pathname !== '/' || openAt === undefined || autoOpened.current || guideSeen()) return
-    autoOpened.current = true
-    markGuideSeen()
+    if (!userId || pathname !== '/' || openAt === undefined || autoOpened.current === userId || guideSeen(userId)) return
+    autoOpened.current = userId
+    markGuideSeen(userId)
     setStep(0)
     sheet.current?.showModal()
-  }, [pathname, openAt])
+  }, [userId, pathname, openAt])
 
   const steps = guideSteps(openAt ?? null)
   const last = steps.length - 1

@@ -22,20 +22,21 @@ export function guideSteps(openAt: Date | null): GuideStep[] {
   ]
 }
 
-const SEEN_KEY = 'guide'
+// One flag per account, so each account on a shared device sees the guide once.
+const seenKey = (userId: string) => `guide:${userId}`
 
 // Storage can throw (private mode, blocked site data); the guide then counts as unseen.
-export function guideSeen(): boolean {
+export function guideSeen(userId: string): boolean {
   try {
-    return localStorage.getItem(SEEN_KEY) === 'seen'
+    return localStorage.getItem(seenKey(userId)) === 'seen'
   } catch {
     return false
   }
 }
 
-export function markGuideSeen(): void {
+export function markGuideSeen(userId: string): void {
   try {
-    localStorage.setItem(SEEN_KEY, 'seen')
+    localStorage.setItem(seenKey(userId), 'seen')
   } catch {
     /* not saved */
   }
