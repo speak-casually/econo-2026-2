@@ -7,39 +7,54 @@ export type SparkleLevel = 0 | 1 | 2 | 3
 export const sparkleLevel = (likes: number): SparkleLevel =>
   SPARKLE_THRESHOLDS.filter((min) => likes >= min).length as SparkleLevel
 
-// Cards on the tree. The list and the deck use RANDOM_BATCH, so trimming this for the art leaves them alone.
-export const TREE_CARD_LIMIT = 50
-
 // The home tree is drawn in this viewBox; ornament positions are in its units.
 export const TREE_VIEW = { w: 390, h: 560 }
 
+// How much bigger than its drawing (a 12x15 tag) an ornament hangs, so a card reads as a card on a phone.
+export const ORNAMENT_SCALE = 2.4
+
 export type TreeSlot = { x: number; y: number; rot: number }
 
-// Rows down the fir, wider toward the bottom, each ornament nudged off the grid so it looks hung by hand.
+// Rows down the fir, each one half a step off the one above like bricks, so a tag never hangs over the tag or the
+// string of its neighbours. Only the rows' slots that fit inside the branches are kept, which sets how many cards hang.
 function treeSlots(): TreeSlot[] {
   const r = rng(2026)
-  const rows: { y: number; hw: number }[] = []
-  for (let y = 150; y <= 452; y += 30) rows.push({ y, hw: ((y - 72) / 400) * 150 * 0.78 })
-  const wsum = rows.reduce((s, q) => s + q.hw, 0)
-  let left = TREE_CARD_LIMIT
+  const tag = 12 * ORNAMENT_SCALE
+  // A tag's width plus room to tilt; half of it clears a string from the tag above.
+  const step = 44
+  const rows: number[] = []
+  for (let y = 160; y <= 424; y += 44) rows.push(y)
   const out: TreeSlot[] = []
-  rows.forEach((q, i) => {
-    const n = i === rows.length - 1 ? left : Math.max(1, Math.round((q.hw / wsum) * TREE_CARD_LIMIT))
-    left -= n
-    for (let k = 0; k < n; k++) {
-      const u = n === 1 ? 0.5 : k / (n - 1)
-      out.push({ x: 195 - q.hw + u * q.hw * 2 + (r() - 0.5) * 8, y: q.y + (r() - 0.5) * 10 + (k % 2) * 6, rot: (r() - 0.5) * 22 })
+  rows.forEach((y, i) => {
+    // Half the branches' width at this height, kept a little inside the art's edge.
+    const reach = ((y - 80) / 370) * 150 * 1.05 - tag / 2 - 2
+    const shift = (rows.length - 1 - i) % 2 ? step / 2 : 0
+    for (let k = -6; k <= 6; k++) {
+      const x = 195 + shift + k * step
+      if (Math.abs(x - 195) <= reach) out.push({ x: x + (r() - 0.5) * 3, y: y + (r() - 0.5) * 8, rot: (r() - 0.5) * 16 })
     }
   })
-  return out.slice(0, TREE_CARD_LIMIT)
+  return out
 }
 
 export const TREE_SLOTS: TreeSlot[] = treeSlots()
 
-// A fixed shuffle of the slots, so a few cards spread over the whole tree instead of filling it from the top.
+// Cards on the tree, one per slot. The list and the deck use RANDOM_BATCH, so this leaves them alone.
+export const TREE_CARD_LIMIT = TREE_SLOTS.length
+
+// The order slots fill in: each next one is the slot farthest from those already taken, starting from the middle of
+// the tree, so a few cards spread over the whole of it instead of bunching on one side.
 const HANG_ORDER: number[] = (() => {
-  const r = rng(77)
-  return TREE_SLOTS.map((_, i) => [r(), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i)
+  const order = [TREE_SLOTS.reduce((best, s, i) => (Math.hypot(s.x - 195, s.y - 300) < Math.hypot(TREE_SLOTS[best].x - 195, TREE_SLOTS[best].y - 300) ? i : best), 0)]
+  while (order.length < TREE_SLOTS.length) {
+    const gap = (i: number) => Math.min(...order.map((j) => Math.hypot(TREE_SLOTS[i].x - TREE_SLOTS[j].x, TREE_SLOTS[i].y - TREE_SLOTS[j].y)))
+    let next = -1
+    TREE_SLOTS.forEach((_, i) => {
+      if (!order.includes(i) && (next < 0 || gap(i) > gap(next))) next = i
+    })
+    order.push(next)
+  }
+  return order
 })()
 
 // The card on each slot, null where the slot is empty. Cards past the last slot are left off.

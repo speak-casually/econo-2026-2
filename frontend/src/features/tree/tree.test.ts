@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { emptySlotNote, hangCards, sparkleLevel, TREE, TREE_CARD_LIMIT, TREE_SLOTS } from './tree'
+import { emptySlotNote, hangCards, ORNAMENT_SCALE, sparkleLevel, TREE, TREE_CARD_LIMIT, TREE_SLOTS } from './tree'
 
 test('an empty slot tells a guest to sign in, a member with no card to hang one, and one with a card that it is hung', () => {
   expect(emptySlotNote(false, false, false)?.action).toBe('로그인하고 카드 걸기')
@@ -37,11 +37,11 @@ test('the tree has a slot inside the frame for each card it shows', () => {
 })
 
 test('every card hangs on its own slot and the rest stay empty', () => {
-  const cards = Array.from({ length: 42 }, (_, i) => `card-${i}`)
+  const cards = Array.from({ length: TREE_CARD_LIMIT - 5 }, (_, i) => `card-${i}`)
   const slots = hangCards(cards)
   expect(slots).toHaveLength(TREE_CARD_LIMIT)
   expect(slots.filter((s) => s !== null).sort()).toEqual([...cards].sort())
-  expect(slots.filter((s) => s === null)).toHaveLength(8)
+  expect(slots.filter((s) => s === null)).toHaveLength(5)
 })
 
 test('a few cards spread over the tree instead of bunching at the top', () => {
@@ -52,4 +52,16 @@ test('a few cards spread over the tree instead of bunching at the top', () => {
 test('cards past the last slot are left off', () => {
   const slots = hangCards(Array.from({ length: 60 }, (_, i) => i))
   expect(slots.every((s) => s !== null && s < TREE_CARD_LIMIT)).toBe(true)
+})
+
+// A tag is 12x15 with its string 6 above it, scaled. Side by side they need a tag's width; a row down, a string must
+// clear the tag above, so half a tag's width is enough there.
+test('no hung card covers another', () => {
+  const w = 12 * ORNAMENT_SCALE
+  for (const [i, a] of TREE_SLOTS.entries())
+    for (const b of TREE_SLOTS.slice(i + 1)) {
+      const dx = Math.abs(a.x - b.x)
+      const dy = Math.abs(a.y - b.y)
+      if (dy < 15 * ORNAMENT_SCALE) expect(dx, `${a.x},${a.y} and ${b.x},${b.y}`).toBeGreaterThan(dy < 10 ? w + 8 : w / 2 + 4)
+    }
 })

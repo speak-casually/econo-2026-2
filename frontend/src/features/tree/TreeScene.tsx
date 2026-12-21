@@ -4,7 +4,7 @@ import treeDesktop from '../../assets/tree-desktop.webp'
 import treeMobile from '../../assets/tree-mobile.webp'
 import { avatarUrl, type TreeCard } from './api'
 import { cardTemplate } from './card'
-import { hangCards, sparkleLevel, TREE_SLOTS, TREE_VIEW, type TreeSlot } from './tree'
+import { hangCards, ORNAMENT_SCALE, sparkleLevel, TREE_SLOTS, TREE_VIEW, type TreeSlot } from './tree'
 
 const DESKTOP_MEDIA = '(min-width: 960px) and (min-height: 600px)'
 const TONES = ['#2E6F5E', '#7A2E46', '#233D5A', '#C88D32', '#5a4a7a', '#8c3b4a']
@@ -25,9 +25,9 @@ function sparksFor(hungCards: (TreeCard | null)[] | null): Spark[] {
     const sparkle = sparkleLevel(card.likeCount)
     if (sparkle < 2) return
     const slot = TREE_SLOTS[index]
-    out.push({ key: `${card.id}-a`, x: slot.x + 9, y: slot.y - 9.8, delay: `${(index % 5) * 0.4}s`, small: false })
+    out.push({ key: `${card.id}-a`, x: slot.x + 9 * ORNAMENT_SCALE, y: slot.y - 9.8 * ORNAMENT_SCALE, delay: `${(index % 5) * 0.4}s`, small: false })
     if (sparkle === 3) {
-      out.push({ key: `${card.id}-b`, x: slot.x - 11, y: slot.y - 0.6, delay: `${(index % 3) * 0.7 + 0.3}s`, small: true })
+      out.push({ key: `${card.id}-b`, x: slot.x - 11 * ORNAMENT_SCALE, y: slot.y - 0.6 * ORNAMENT_SCALE, delay: `${(index % 3) * 0.7 + 0.3}s`, small: true })
     }
   })
   return out
@@ -59,7 +59,7 @@ function Ornament({
       onBlur={() => onPoint(null)}
       aria-label={`${card.author.nickname}의 카드, 좋아요 ${card.likeCount}${mine ? ', 내 카드' : ''}`}
     >
-      <g transform={`translate(${slot.x.toFixed(1)} ${slot.y.toFixed(1)})`}>
+      <g transform={`translate(${slot.x.toFixed(1)} ${slot.y.toFixed(1)}) scale(${ORNAMENT_SCALE})`}>
         {halo && <circle className="halo" r={halo.r} fill="url(#glow)" opacity={halo.opacity} />}
         <path d="M0 -12V-6" stroke="#d8c49a" strokeWidth="1" />
         <g transform={`rotate(${slot.rot.toFixed(1)})`}>
@@ -138,7 +138,7 @@ export function TreeScene({
                   role="button"
                   tabIndex={0}
                   aria-label="빈 자리"
-                  transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)})`}
+                  transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)}) scale(${ORNAMENT_SCALE})`}
                   onClick={onEmpty}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter' && e.key !== ' ') return
@@ -151,7 +151,7 @@ export function TreeScene({
                   {EMPTY_SLOT}
                 </g>
               ) : (
-                <g key={i} transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)})`}>
+                <g key={i} transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)}) scale(${ORNAMENT_SCALE})`}>
                   {EMPTY_SLOT}
                 </g>
               ),
@@ -160,7 +160,7 @@ export function TreeScene({
         )}
         {/* Whose card the pointer is on, over every ornament. The link's aria-label says it to screen readers. */}
         {pointed !== null && pointedCard && (
-          <text className="nametip" x={TREE_SLOTS[pointed].x} y={TREE_SLOTS[pointed].y - 15} aria-hidden="true">
+          <text className="nametip" x={TREE_SLOTS[pointed].x} y={TREE_SLOTS[pointed].y - 15 * ORNAMENT_SCALE} aria-hidden="true">
             {pointedCard.author.nickname}
           </text>
         )}
