@@ -11,14 +11,14 @@
 ## 동작 규칙
 
 - 공개 버킷 `card-images`. 공개 카드는 누구나 보므로 서명 URL이 필요 없다.
-- 경로 `{user_id}/{uuid}.png`. 2MB 이하, `image/png`만.
+- 경로 `{user_id}/{uuid}.png` 또는 `.webp`. 2MB 이하, `image/png`와 `image/webp`만(WebP는 12/21 추가).
 - 올리기는 본인 폴더, 걸기 마감 전에만. 지우기는 본인 폴더, 언제든.
 - `tree_cards.drawing_path`는 비어 있거나 `<본인 user id>/`로 시작해야 한다(insert·update 정책의 with check에 추가).
 
 ## 인터페이스
 
 ```sql
-storage bucket 'card-images' (public, 2MB, image/png)
+storage bucket 'card-images' (public, 2MB, image/png, image/webp)
 -- tree_cards insert/update 정책: drawing_path is null or drawing_path like auth.uid()::text || '/%'
 ```
 

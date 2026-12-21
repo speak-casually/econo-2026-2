@@ -12,7 +12,7 @@ update public.app_config set service_open_at = now() - interval '1 day',
                              tree_deadline_at = now() + interval '1 day';
 
 select is((select row(public, file_size_limit::int, allowed_mime_types) from storage.buckets where id = 'card-images'),
-  row(true, 2097152, array['image/png']::text[]), 'bucket: public, 2MB, png only');
+  row(true, 2097152, array['image/png', 'image/webp']::text[]), 'bucket: public, 2MB, png or webp');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
