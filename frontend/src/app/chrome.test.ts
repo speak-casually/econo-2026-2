@@ -15,6 +15,7 @@ test('back leads to the parent with this address filled in', () => {
   expect(chromeFor('/open')).toMatchObject({ title: '개봉까지', back: '/', backToPrevious: true, tab: 'groups' })
   expect(chromeFor('/cards/c9/edit').back).toBe('/cards/c9')
   expect(chromeFor('/credits').back).toBe('/me')
+  expect(chromeFor('/inquiry').back).toBe('/me')
 })
 
 test('top-level screens have no back button', () => {
@@ -23,7 +24,7 @@ test('top-level screens have no back button', () => {
 })
 
 test('the tab bar is hidden where a screen is a task of its own', () => {
-  for (const path of ['/login', '/auth/callback', '/contact/setup', '/profile/setup', '/cards/new', '/g/ab12cd34', '/groups/g1/gifts/new', '/admin'])
+  for (const path of ['/login', '/auth/callback', '/contact/setup', '/profile/setup', '/cards/new', '/g/ab12cd34', '/groups/g1/gifts/new', '/admin', '/inquiry'])
     expect(chromeFor(path).tab).toBeNull()
   expect(chromeFor('/contact/setup')).toEqual({ title: '알림 연락처 등록', tab: null, back: undefined })
 })

@@ -813,3 +813,22 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .cardbeside.next { transform: translateX(calc(100% + 16px)); }
 .cardview { overflow-x: clip; }
 @media (min-width: 960px) and (min-height: 600px) { .cardbeside { display: none; } }
+
+/* ---------- inquiry chat (FE-19) ---------- */
+/* The log scrolls on its own so the message box stays at the bottom of the screen. */
+.chat { display: flex; flex-direction: column; height: 100%; }
+.chatlog { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; scrollbar-width: thin; }
+.chatempty { margin: auto 0; padding: 0 24px; text-align: center; }
+.bubble { align-self: flex-start; max-width: 82%; display: grid; justify-items: start; gap: 3px; }
+.bubble.mine { align-self: flex-end; justify-items: end; }
+.bubble p { margin: 0; padding: 9px 13px; border-radius: 16px 16px 16px 4px; background: var(--card-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble.mine p { border-radius: 16px 16px 4px 16px; background: var(--accent); color: var(--on-accent); }
+.chatbar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 4px 8px; padding: 10px 16px 14px;
+  border-top: 1px solid var(--line); background: rgb(9 14 26 / .96); }
+/* Grows with its lines where the browser can (field-sizing), up to about five. */
+.chatbar textarea { field-sizing: content; max-height: 140px; }
+.chatbar .count { grid-column: 1; padding-left: 4px; }
+@media (min-width: 960px) and (min-height: 600px) {
+  main.view > .chat { flex: 1; height: auto; min-height: 0; width: min(640px, 100%); margin: 0 auto; overflow: hidden;
+    background: var(--page); border: 1px solid var(--line-strong); border-radius: 28px; box-shadow: 0 30px 80px -30px rgb(0 0 0 / .8); }
+}

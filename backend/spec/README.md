@@ -35,6 +35,7 @@
 | [BE-15](BE-15-card-images.md) | 직접 그리기 이미지 저장소 | 3 이후 | P1 | BE-03 |
 | [BE-16](BE-16-kakao-message-consent.md) | 카카오 메시지 동의 연결 | 2 (11/30) | P0 | BE-01, BE-04 |
 | [BE-17](BE-17-gift-box-flow.md) | 선물상자 만들기 6단계 저장 | 3 이후 | P0 | BE-07, BE-08, BE-11 |
+| [BE-18](BE-18-inquiry-chat.md) | 문의하기 채팅 | 운영 (12/22) | P1 | BE-01, BE-03 |
 
 1주차 작업(BE-00~05)의 단계별 실행 순서는 [1주차 계획](../../docs/superpowers/plans/2026-11-25-week1-foundation-public-tree.md)에 있다(B0~B5와 같은 작업).
 
@@ -58,7 +59,7 @@ RPC는 규칙 위반 시 `raise exception '<코드>'`(errcode `P0001`)를 낸다
 |---|---|---|
 | `not_authenticated` | 로그인 없이 호출 | (로그인 화면으로 이동) |
 | `service_not_open` | 공개(12/21 00:00) 전에 일반 사용자가 가입·쓰기 RPC 호출 | "12/21에 열려요" |
-| `rate_limited` | 카드·선물 저장 분당 10회, 신고 하루 20회 초과. 사진 업로드는 Storage가 메시지를 가려 `500`, `message: "database error, code: P0001"`로 온다 | "잠시 후 다시 시도해 주세요" |
+| `rate_limited` | 카드·선물 저장 분당 10회, 신고 하루 20회, 문의 시간당 30회 초과. 사진 업로드는 Storage가 메시지를 가려 `500`, `message: "database error, code: P0001"`로 온다 | "잠시 후 다시 시도해 주세요" |
 | `profile_exists` | 프로필을 두 번 만듦 | (무시하고 진행) |
 | `profile_required` | 프로필 없이 알림 받을 곳 저장 | (로그인 후 프로필 설정으로 이동) |
 | `kakao_not_ready` | 메시지 동의 없이 카카오톡을 받을 곳으로 저장 | "카카오톡 메시지 권한을 먼저 허용해 주세요" |
@@ -79,6 +80,7 @@ RPC는 규칙 위반 시 `raise exception '<코드>'`(errcode `P0001`)를 낸다
 | `not_opened_yet` | 개봉 시각 전에 열기·선물 신고 | "12/25 12:25에 열 수 있어요" |
 | `banned_word` | 공개 카드 금칙어 | "쓸 수 없는 단어가 있어요" |
 | `target_not_found` | 없는 카드·프로필 신고 | "이미 사라진 대상이에요" |
+| `invalid_body` | 문의 메시지가 앞뒤 공백을 지우고 1~1000자가 아니거나 공백만 있음 | "메시지를 1~1000자로 적어 주세요" |
 | `nickname_reserved` | 닉네임을 "숨김 사용자"로 정함(관리자 초기화 표시라 예약) | "쓸 수 없는 닉네임이에요" |
 | `invalid_hidden` | 관리자 카드 숨김에 true/false가 아닌 값 | (관리자 전용) |
 | `draw_before_deadline` | 마감 전 추첨 실행 | (관리자 전용) |
@@ -108,6 +110,7 @@ RPC를 거치지 않고 `supabase.from(...)`이나 `supabase.storage`로 바로 
 | `gift_box_contents` (속) | 보낸 사람: 항상. 받는 사람: 개봉 후. 그 밖: 끝까지 0행 | 받는 사람은 `now() >= open_at` | 없음(`place_gift` 등) | [BE-02](BE-02-gift-lock-rls.md), [BE-07](BE-07-gift-write.md) |
 | `draws` | 같은 그룹 멤버 | 추첨 전에는 행 없음 | 없음 | [BE-10](BE-10-manito-draw.md) |
 | `gift_replies` (P2) | 받은 사람, 보낸 사람 | 쓰기는 개봉 후 `react_deadline_at` 전 | 받은 사람이 상자당 1번 추가 | [BE-11](BE-11-open-reply.md) |
+| `inquiry_messages` | 대화 주인(`user_id`)만. 운영진 답장 포함 | - | 없음(`send_inquiry`, `mark_inquiry_read`). 답장은 운영 대시보드가 postgres로 쓴다 | [BE-18](BE-18-inquiry-chat.md) |
 | Storage `avatars` (공개) | 누구나 | - | 본인 폴더(`{user_id}/`)에 올리기·지우기 | [BE-01](BE-01-foundation.md) |
 | Storage `card-images` (공개, P1) | 누구나 | 올리기는 걸기 마감 전 | 본인 폴더에 올리기. 지우기는 언제든 | [BE-15](BE-15-card-images.md) |
 | Storage `gift-photos` (비공개) | 올린 본인, 개봉 후 받는 사람(사진·편지지 그림) | 올리기·바꾸기·지우기는 마감 전 | 본인 폴더에 올리기·바꾸기·지우기 | [BE-07](BE-07-gift-write.md), [BE-17](BE-17-gift-box-flow.md) |
@@ -146,6 +149,10 @@ supabase.from('gift_boxes').select('*').eq('recipient_id', myId)
 supabase.from('gift_box_contents').select('*, gift_boxes(*)').eq('sender_id', myId)
 // 추첨이 끝났나, 미전달 상자는 무엇인가 (추첨 전이면 null)
 supabase.from('draws').select('executed_at, undelivered_box_ids').eq('group_id', groupId).maybeSingle()
+
+// 문의하기 (FE-19): 마지막으로 받은 id 다음부터. 안 읽은 답장 수는 head만
+supabase.from('inquiry_messages').select('id, sender, body, created_at, read_at').gt('id', lastId).order('id')
+supabase.from('inquiry_messages').select('id', { count: 'exact', head: true }).eq('sender', 'admin').is('read_at', null)
 
 // 사진 URL
 supabase.storage.from('avatars').getPublicUrl(path)

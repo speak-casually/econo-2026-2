@@ -81,6 +81,8 @@ test('a write forgets the kept screens, whether or not it succeeds; a read keeps
   expect(await keeps('/rest/v1/rpc/kakao_message_ready', 'POST')).toBe(true)
   expect(await keeps('/rest/v1/rpc/mark_home_visit', 'POST')).toBe(true)
   expect(await keeps('/rest/v1/rpc/open_gift', 'POST')).toBe(true)
+  expect(await keeps('/rest/v1/rpc/send_inquiry', 'POST')).toBe(true)
+  expect(await keeps('/rest/v1/rpc/mark_inquiry_read', 'POST')).toBe(true)
   expect(await keeps('/rest/v1/gift_replies', 'POST')).toBe(true)
   expect(await keeps('/functions/v1/youtube-meta', 'POST')).toBe(true)
   expect(await keeps('/rest/v1/card_likes', 'POST')).toBe(true)

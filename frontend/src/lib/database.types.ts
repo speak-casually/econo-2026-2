@@ -169,6 +169,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"inquiry_messages": {
+                  Row: {
+                    "body": string,"created_at": string,"id": number,"read_at": string | null,"sender": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"id"?: never,"read_at"?: string | null,"sender": string,"user_id": string
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"id"?: never,"read_at"?: string | null,"sender"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "inquiry_messages_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"kakao_tokens": {
                   Row: {
                     "enc_refresh_token": string,"iv": string,"kakao_user_id": string,"updated_at": string,"user_id": string
@@ -341,6 +361,9 @@ isOneToOne: true
 "mark_home_visit":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"mark_inquiry_read":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "place_gift":
 { Args: { "p_box": Json,"p_group_id": string,"p_kind": string,"p_recipient_id": string }; Returns: string
                            },
@@ -362,6 +385,21 @@ isOneToOne: true
         to: "tree_cards"
         isOneToOne: false
         isSetofReturn: true
+      } },
+"send_inquiry":
+{ Args: { "p_body": string }; Returns: {
+              "body": string,
+"created_at": string,
+"id": number,
+"read_at": string | null,
+"sender": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "inquiry_messages"
+        isOneToOne: true
+        isSetofReturn: false
       } },
 "update_gift":
 { Args: { "p_box": Json,"p_box_id": string }; Returns: undefined
