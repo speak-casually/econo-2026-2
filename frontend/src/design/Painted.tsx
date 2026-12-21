@@ -61,13 +61,13 @@ export function Painted({ svg, w, h, className }: { svg: string; w: number; h: n
   useLayoutEffect(() => {
     const el = host.current!
     let gone = false
-    const show = (canvas: HTMLCanvasElement) => {
-      // Only the first picture fades in: one that takes its place must not blink.
-      canvas.style.animation = el.firstChild ? 'none' : ''
+    const show = (canvas: HTMLCanvasElement, immediate = false) => {
+      // Only a newly painted first picture fades in: a cached one or an update must not blink.
+      canvas.style.animation = immediate || el.firstChild ? 'none' : ''
       el.replaceChildren(canvas)
     }
     const hit = cachedCanvas(svg)
-    if (hit) return show(hit)
+    if (hit) return show(hit, true)
     paint(svg, w, h).then(
       (canvas) => {
         if (!gone) show(canvas)

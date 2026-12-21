@@ -415,6 +415,79 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .vdot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 .ghdock { position: sticky; bottom: 0; z-index: 2; padding: 10px 16px 12px; background: linear-gradient(180deg, rgb(11 18 32 / 0), rgb(11 18 32 / .94) 30%); }
 .ghdock .btn { background: var(--card-2); box-shadow: 0 8px 20px -8px rgb(0 0 0 / .6); }
+.gh-sub { margin-top: 6px; }
+
+@media not all and (min-width: 960px) and (min-height: 600px) {
+  main.view:has(> .grouphome.hasmap) { overflow: hidden; display: flex; flex-direction: column; }
+  .grouphome.hasmap { position: relative; flex: 1; min-height: 0; overflow: hidden; display: block; }
+  .grouphome.hasmap > .gh { display: contents; }
+  .grouphome.hasmap .villagecol { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  .grouphome.hasmap .villagecol > .legend { display: none; }
+  .grouphome.hasmap .vmapbox { flex: 1; height: 100%; margin: 0; border: 0; contain: layout style; }
+  .grouphome.hasmap .vmap { height: 100%; }
+  .grouphome.hasmap .vstage, .grouphome.hasmap .vhint { display: none; }
+  .grouphome.hasmap .vzoom { top: 12px; right: 12px; z-index: 4; }
+  .gh-hud {
+    position: absolute; top: 12px; left: 12px; right: 60px; z-index: 4;
+    display: flex; align-items: center; gap: 6px; pointer-events: none;
+  }
+  .gh-hud > * { pointer-events: auto; }
+  .gh-pill {
+    flex: 0 1 auto; min-width: 0; max-width: 100%; height: 36px; padding: 0 10px 0 13px;
+    display: inline-flex; align-items: center; gap: 4px;
+    border-radius: 99px; border: 1px solid var(--line-strong);
+    background: rgb(11 18 32 / .84); backdrop-filter: blur(10px);
+    color: var(--snow); font-family: var(--hand); font-weight: 700; font-size: 19px; line-height: 1;
+    box-shadow: 0 8px 20px -8px rgb(0 0 0 / .6);
+  }
+  .gh-pill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .gh-pill svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
+  .gh-hud .chip {
+    flex: none; height: 30px; padding: 0 10px;
+    background: rgb(11 18 32 / .88); backdrop-filter: blur(10px);
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 8px 20px -8px rgb(0 0 0 / .6);
+  }
+  .gh-hud .chip.gold { background: rgb(11 18 32 / .88); border-color: rgb(242 196 109 / .45); color: var(--accent); }
+  .gh-sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+    display: flex; flex-direction: column;
+    max-height: min(68%, 460px, calc(100% - 64px));
+    background: rgb(16 26 46 / .96); backdrop-filter: blur(12px);
+    border-radius: 24px 24px 0 0; border-top: 1px solid var(--line-strong);
+    box-shadow: 0 -14px 36px -10px rgb(0 0 0 / .72);
+    transform: translate3d(0, var(--sheet-y, 0px), 0);
+    transition: transform .26s cubic-bezier(.2, .8, .2, 1);
+    will-change: transform; contain: layout style;
+  }
+  .gh-sheet.dragging { transition: none; user-select: none; }
+  .gh-sheet-bar { flex: none; padding: 6px 16px 8px; touch-action: none; cursor: grab; }
+  .gh-sheet-bar:active { cursor: grabbing; }
+  .gh-sheet-handle {
+    width: 100%; height: 20px; padding: 0; border: 0; background: none;
+    display: grid; place-items: center;
+  }
+  .gh-sheet-handle span { width: 38px; height: 4px; border-radius: 4px; background: var(--line-strong); }
+  .gh-sheet-bar-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px;
+  }
+  .gh-sheet-summary {
+    flex: 1; min-width: 0; padding: 0; border: 0; background: none; text-align: left;
+    color: var(--ink-2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .gh-sheet-body {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding: 0 16px 16px; display: grid; align-content: start; gap: 10px;
+  }
+  .gh-sheet-body > .deskcol > * { min-width: 0; }
+  .gh-sheet[data-snap="peek"] .gh-sheet-body { overflow-y: hidden; touch-action: none; }
+  .gh-sheet[data-snap="collapsed"] .gh-sheet-body { visibility: hidden; pointer-events: none; }
+  .gh-desk-only { display: none; }
+  .gh-mobile-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .gh-actions-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+  .grouphome.hasmap .gh-sub { margin-top: 0; }
+  .grouphome.hasmap .ghdock { position: static; padding: 0; background: none; }
+}
 
 /* open */
 .countdown { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
@@ -754,6 +827,8 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   /* group home: the village fills the window beside the group's name and buttons */
   main.view > .grouphome { grid-template: auto auto auto 1fr / 320px minmax(0, 1fr); gap: 18px 40px; width: min(1320px, 100%); }
   .grouphome > .gh { display: contents; }
+  .gh-hud, .gh-sheet-bar, .gh-mobile-only { display: none; }
+  .gh-sheet, .gh-sheet-body, .gh-actions-row { display: contents; }
   .grouphome .ghdock { position: static; padding: 0; background: none; }
   .grouphome .villagecol { grid-area: 1 / 2 / 5 / 3; }
   .grouphome .vmapbox, .grouphome .vsolo { margin: 0; border: 1px solid var(--line-strong); border-radius: 28px; overflow: hidden; }
