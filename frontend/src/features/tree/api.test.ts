@@ -76,7 +76,7 @@ test('a new card uploads its drawing into my folder and stores that path with th
   const [path, body, options] = upload.mock.calls[0]
   expect(path).toMatch(/^u1\/[0-9a-f-]{36}\.png$/)
   expect(body).toBe(png)
-  expect(options).toEqual({ contentType: 'image/png' })
+  expect(options).toEqual({ contentType: 'image/png', cacheControl: '31536000' })
   expect(insert).toHaveBeenLastCalledWith({ template: 'tree', letter: '편지', stickers: letter.stickers, drawing_path: path })
   expect(remove).not.toHaveBeenCalled()
 })

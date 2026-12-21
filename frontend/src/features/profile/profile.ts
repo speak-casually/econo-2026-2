@@ -1,4 +1,5 @@
 import { raisedMessage } from '../../lib/errors'
+import { PICTURE_CACHE_SECONDS } from '../../lib/image'
 import { supabase } from '../../lib/supabase'
 import { countChars } from '../../lib/text'
 import type { Profile } from '../../auth/auth'
@@ -30,7 +31,7 @@ export function validateNickname(raw: string): NicknameProblem | null {
 
 export async function uploadAvatar(userId: string, jpeg: Blob): Promise<string> {
   const path = `${userId}/${crypto.randomUUID()}.jpg`
-  const { error } = await supabase.storage.from('avatars').upload(path, jpeg, { contentType: 'image/jpeg' })
+  const { error } = await supabase.storage.from('avatars').upload(path, jpeg, { contentType: 'image/jpeg', cacheControl: PICTURE_CACHE_SECONDS })
   if (error) throw error
   return path
 }
