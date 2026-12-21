@@ -31,6 +31,8 @@ import { fetchAppConfig, formatKst, isBeforeOpen, reactionsClosed } from '../lib
 type ViewLoad = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ready'; card: TreeCard }
 
 const FAILED = SAVE_FAILURE_MESSAGE.failed
+// Between the card and the ones beside it while swiping; .cardbeside in snow.css uses the same.
+const SWIPE_GAP = 16
 
 const isEditableTarget = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -284,18 +286,20 @@ function CardDetail({ card }: { card: TreeCard }) {
   const [overlay, setOverlay] = useState<'author' | 'share' | 'delete' | null>(null)
   const carried = useCarriedDeck(card.id)
 
-  // The cards on either side, ready before ‹ › is pressed: the deck, when this card came without one, and the pictures
-  // of its neighbours, which would otherwise start loading only once the next card shows.
+  // The cards on either side, ready before ‹ › is pressed or the card is swiped: the deck, when this card came without
+  // one, and its neighbours, which a swipe shows coming in beside this card.
+  const [beside, setBeside] = useState<{ prev?: TreeCard; next?: TreeCard }>({})
   useEffect(() => {
     let stale = false
     ;(async () => {
       const deck = carried ?? deckFrom((await deckCards()).map((c) => c.id), card.id)
       if (stale || deck.ids.length < 2) return
-      for (const dir of [1, -1] as const) {
-        const next = stepDeck(deck, dir)
-        const path = keptCard(next.ids[next.index])?.card.drawingPath
-        if (path) new Image().src = cardImageUrl(path)
-      }
+      const [next, prev] = ([1, -1] as const).map((dir) => {
+        const step = stepDeck(deck, dir)
+        return keptCard(step.ids[step.index])?.card
+      })
+      for (const c of [next, prev]) if (c?.drawingPath) new Image().src = cardImageUrl(c.drawingPath)
+      setBeside({ prev, next })
     })().catch(() => {})
     return () => {
       stale = true
@@ -373,7 +377,7 @@ function CardDetail({ card }: { card: TreeCard }) {
     const el = swipeCard.current
     if (!el) return
     el.style.transition = animate ? 'transform .18s ease-out' : 'none'
-    el.style.transform = dx ? `translateX(${dx}px) rotate(${dx / 40}deg)` : ''
+    el.style.transform = dx ? `translateX(${dx}px)` : ''
   }
 
   async function move(dir: 1 | -1) {
@@ -434,8 +438,8 @@ function CardDetail({ card }: { card: TreeCard }) {
             const t = e.changedTouches[0]
             const dir = swipeStep(t.clientX - from.x, t.clientY - from.y)
             if (!dir || busy) return slide(0, true)
-            // Off the side it was pushed, then the next card; back to the middle if there is none.
-            slide(-dir * window.innerWidth, true)
+            // The card beside slides into the middle, then becomes the page; back to the middle if there is none.
+            slide(-dir * (swipeCard.current!.offsetWidth + SWIPE_GAP), true)
             setTimeout(() => void move(dir).finally(() => slide(0, true)), 180)
           }}
           onTouchCancel={() => {
@@ -452,6 +456,16 @@ function CardDetail({ card }: { card: TreeCard }) {
             flipped={flipped}
             onFlip={() => setFlipped((f) => !f)}
           />
+          {(['prev', 'next'] as const).map((side) => {
+            const c = beside[side]
+            return (
+              <div key={side} className={`cardbeside ${side}`} aria-hidden inert>
+                {c && (
+                  <CardPreview template={c.template} drawingPath={c.drawingPath} stickers={c.stickers} letter={c.letter} flipped={false} />
+                )}
+              </div>
+            )
+          })}
         </div>
         <div className="row between">
           <button type="button" onClick={() => move(-1)} disabled={busy} aria-label="이전 카드" className="iconbtn">
