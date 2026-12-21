@@ -300,7 +300,7 @@ function DeadlineLeft({ deadlineAt }: { deadlineAt: Date }) {
         선물 마감까지
       </div>
       <b className="tnum" role="timer" style={{ fontSize: 18 }}>
-        {left.done ? '마감됐어요' : formatCountdown(left).split(':').map((n, i) => n + ['시간', '분', '초'][i]).join(' ')}
+        {left.done ? '마감됐어요' : formatCountdown(left)}
       </b>
     </div>
   )
