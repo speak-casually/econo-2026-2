@@ -23,6 +23,7 @@ import {
   openBoxHref,
   isUndelivered,
   lastGroupId,
+  myGroupsKey,
   myGroupsTarget,
   rememberGroup,
   sentHouseIds,
@@ -44,7 +45,7 @@ import { report, REPORT_REASONS, type ReportReason, type ReportResult } from '..
 import { Avatar } from '../features/tree/Avatar'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
 import { NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
-import { useScreenData, warmScreen } from '../lib/screenData'
+import { keptScreens, useScreenData, warmScreen } from '../lib/screenData'
 import { usePainted } from '../lib/usePainted'
 import {
   dDayLabel,
@@ -147,7 +148,7 @@ export function GroupsPage() {
   const last = lastGroupId(me)
   if (last) return <Navigate to={`/groups/${last}`} replace />
   return (
-    <GroupLoader key={key} load={() => fetchMyGroups(me)} loading={<GroupHomeFrame />}>
+    <GroupLoader key={key} keep={myGroupsKey(me)} load={() => fetchMyGroups(me)} loading={<GroupHomeFrame />}>
       {(groups) => <Navigate to={myGroupsTarget(groups)} replace />}
     </GroupLoader>
   )
@@ -155,10 +156,16 @@ export function GroupsPage() {
 
 const groupKey = (me: string, groupId: string) => `group:${me}:${groupId}`
 
-// The group the 그룹 tab opens. Without one the tab first looks up my groups, which this leaves to the tap.
-export function warmGroupHome(me: string, isAdmin: boolean) {
-  const last = lastGroupId(me)
-  return last ? warmScreen(groupKey(me, last), () => loadGroupHome(last, me, isAdmin)) : Promise.resolve(null)
+// The screen the 그룹 tab opens: the last group, else the first of my groups, whose list the tab then reads to skip
+// /groups. With no group the list alone is enough, as the tab goes to the form for a first group.
+export async function warmGroupHome(me: string, isAdmin: boolean): Promise<GroupHome | null> {
+  let id = lastGroupId(me)
+  if (!id) {
+    await warmScreen(myGroupsKey(me), () => fetchMyGroups(me))
+    id = (keptScreens().get(myGroupsKey(me))?.data as MyGroup[] | undefined)?.[0]?.id ?? null
+  }
+  const group = id
+  return group ? warmScreen(groupKey(me, group), () => loadGroupHome(group, me, isAdmin)) : null
 }
 
 export function GroupHomePage() {

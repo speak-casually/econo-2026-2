@@ -77,6 +77,9 @@ export function houseAction(
 }
 
 // myGroups is null when signed out.
+// My groups, kept between screens: the 그룹 tab reads it to go straight to the right screen.
+export const myGroupsKey = (userId: string) => `groups:${userId}`
+
 export function myGroupsTarget(myGroups: GroupSummary[]): string {
   return myGroups.length ? `/groups/${myGroups[0].id}` : '/groups/new'
 }

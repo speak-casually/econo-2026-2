@@ -1,5 +1,7 @@
 import { expect, test, vi } from 'vitest'
-import { loadGroupHome } from './GroupHomePage'
+import { fetchMyGroups, myGroupsKey } from '../features/group/home'
+import { forgetScreens, keptScreens } from '../lib/screenData'
+import { loadGroupHome, warmGroupHome } from './GroupHomePage'
 
 const openAt = new Date('2026-12-25T12:25:00+09:00')
 const group = { id: 'g1', name: '우리 동아리', inviteCode: 'ab12cd34', allManito: false, members: [] }
@@ -15,7 +17,7 @@ vi.mock('../lib/time', async (importOriginal) => ({
 vi.mock('../features/group/home', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../features/group/home')>()),
   fetchGroup: async () => group,
-  fetchMyGroups: async () => [],
+  fetchMyGroups: vi.fn(async () => []),
   fetchSentBoxes: async () => [],
   fetchGroupBoxes: async () => ({}),
   fetchDraw: async () => null,
@@ -39,4 +41,16 @@ test('before service_open_at the group home holds gifts back for a member but no
   vi.spyOn(console, 'error').mockImplementation(() => {})
   expect((await loadGroupHome('g1', 'me', false))?.notOpen).toBe(true)
   expect((await loadGroupHome('g1', 'me', true))?.notOpen).toBe(false)
+})
+
+test('with no last group the 그룹 tab warms my groups, then the first of them', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  forgetScreens()
+  expect(await warmGroupHome('me', false)).toBeNull()
+  expect(keptScreens().get(myGroupsKey('me'))?.data).toEqual([])
+
+  forgetScreens()
+  vi.mocked(fetchMyGroups).mockResolvedValueOnce([{ id: 'g1', name: '우리 동아리', memberCount: 1 }])
+  expect((await warmGroupHome('me', false))?.group).toEqual(group)
+  expect(keptScreens().has('group:me:g1')).toBe(true)
 })
