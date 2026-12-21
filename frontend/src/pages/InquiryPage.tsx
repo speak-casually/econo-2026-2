@@ -15,6 +15,8 @@ import {
 import { formatKst } from '../lib/kst'
 import { countChars } from '../lib/text'
 
+const coarsePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+
 // Supabase Realtime is not used in this app; the screen asks for new rows instead, only while it is visible.
 const POLL_MS = 2000
 
@@ -169,13 +171,14 @@ export function InquiryPage() {
           aria-label="문의 내용"
           placeholder="메시지를 입력해 주세요"
           rows={1}
-          enterKeyHint="send"
+          enterKeyHint={coarsePointer() ? 'enter' : 'send'}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             // Enter sends and Shift+Enter breaks the line. Not while an IME composes: that Enter commits the Hangul,
-            // and Safari reports it after compositionend with keyCode 229.
-            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return
+            // and Safari reports it after compositionend with keyCode 229. Touch keyboards have no Shift+Enter,
+            // so there Enter is a newline and the 보내기 button sends, like mobile messengers.
+            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229 || coarsePointer()) return
             e.preventDefault()
             void send()
           }}
