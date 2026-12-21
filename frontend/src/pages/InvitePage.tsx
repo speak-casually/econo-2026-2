@@ -21,14 +21,14 @@ import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
 import { useNotifySheet } from '../features/notify/notify'
 import { NOT_OPEN_MESSAGE, raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
-import { fetchAppConfig, formatKst, isBeforeOpen, phaseAt } from '../lib/time'
+import { fetchAppConfig, formatKst, isBeforeOpen, phaseAt, type PhaseTimes } from '../lib/time'
 
 type Landing =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'not_found' }
   | { status: 'member'; groupId: string }
-  | { status: 'ready'; invite: Invite; notOpen: boolean; closed: boolean; openAt: Date }
+  | { status: 'ready'; invite: Invite; notOpen: boolean; closed: boolean; times: PhaseTimes }
 
 type Join = { status: 'idle' } | { status: 'joining' } | { status: 'failed'; reason: JoinFailure }
 
@@ -42,7 +42,7 @@ async function loadLanding(code: string, isAdmin: boolean): Promise<Landing> {
     invite,
     notOpen: isBeforeOpen(config.serviceOpenAt, now, isAdmin),
     closed: phaseAt(config, now) !== 'gifting',
-    openAt: config.openAt,
+    times: config,
   }
 }
 
@@ -119,7 +119,7 @@ function InviteLanding({ code, isAdmin }: { code: string; isAdmin: boolean }) {
       return <Navigate to={`/groups/${landing.groupId}`} replace />
     case 'ready':
       return (
-        <InviteCard code={code} invite={landing.invite} notOpen={landing.notOpen} closed={landing.closed} openAt={landing.openAt} />
+        <InviteCard code={code} invite={landing.invite} notOpen={landing.notOpen} closed={landing.closed} times={landing.times} />
       )
   }
 }
@@ -129,13 +129,13 @@ function InviteCard({
   invite,
   notOpen,
   closed,
-  openAt,
+  times,
 }: {
   code: string
   invite: Invite
   notOpen: boolean
   closed: boolean
-  openAt: Date
+  times: PhaseTimes
 }) {
   const { profile, session } = useAuth()
   const navigate = useNavigate()
@@ -264,13 +264,22 @@ function InviteCard({
           <div className="invite-rule" aria-hidden="true">
             <Art html={sticker('star')} />
           </div>
-          <div style={{ margin: '14px 0' }}>
-            <div className="small" style={{ color: '#6b6256' }}>
-              개봉
-            </div>
-            <b className="tnum" style={{ fontSize: 16 }}>
-              {formatKst(openAt)}
-            </b>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 32, margin: '14px 0' }}>
+            {(
+              [
+                ['선물 마감', times.deadlineAt],
+                ['개봉', times.openAt],
+              ] as const
+            ).map(([label, at]) => (
+              <div key={label}>
+                <div className="small" style={{ color: '#6b6256' }}>
+                  {label}
+                </div>
+                <b className="tnum" style={{ fontSize: 16 }}>
+                  {formatKst(at)}
+                </b>
+              </div>
+            ))}
           </div>
         </div>
         <div className="stack" style={{ marginTop: 16 }}>
