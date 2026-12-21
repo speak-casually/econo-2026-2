@@ -750,7 +750,7 @@ export function GiftForm({
           ))}
         </ol>
       </div>
-      <div className="deskcol giftstage">
+      <div className={step === 'box' || step === 'deco' ? 'deskcol giftstage pinned' : 'deskcol giftstage'}>
         {step === 'deco' ? (
           <GiftBoxStage
             ref={stage}
@@ -777,7 +777,7 @@ export function GiftForm({
             {preview(150)}
           </PutBox>
         ) : (
-          preview(130)
+          preview(step === 'box' ? 180 : 130)
         )}
       </div>
       <div className="deskcol deskcard">

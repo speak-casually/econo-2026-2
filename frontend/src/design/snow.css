@@ -227,6 +227,15 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   /* Card editor: the buttons rest at the bottom of the screen on either side of the card, an error right above them. */
   .cardedit { display: flex; flex-direction: column; min-height: 100%; }
   .cardedit > .deskcard > :is(#card-error, .btn.primary):not(#card-error + *) { margin-top: auto; }
+  /* Gift editor: while picking a box or drawing, the steps and the box stay at the top and the controls scroll
+     under them. The steps are 80px tall, so the box pins right below them. A phone on its side has no room for
+     that, so there everything scrolls. */
+  @media (min-height: 560px) {
+    .giftedit:has(> .giftstage.pinned) .gesteps { position: sticky; top: 0; z-index: 3; height: 80px;
+      margin: -8px -16px -12px; padding: 8px 16px 12px; background: var(--page); }
+    .giftedit > .giftstage.pinned { display: grid; justify-items: center; position: sticky; top: 80px; z-index: 2;
+      margin: 0 -16px; padding: 4px 16px 8px; background: var(--page); border-bottom: 1px solid var(--line); }
+  }
 }
 
 /* ---------- home tree ---------- */
