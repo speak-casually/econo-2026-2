@@ -444,6 +444,20 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .boxsheet svg { display: block; width: 100%; height: auto; }
 .letter { background: #f4efe4; color: #2a2620; border-radius: 16px; padding: 18px; line-height: 1.8; }
 .letter .to { font-family: var(--hand); font-weight: 700; font-size: 22px; color: #8a2f2a; margin-bottom: 6px; }
+/* invite card: candy-stripe edge, holly and bell inside the top corners (the panel around it clips overflow), a star on the rule */
+.letter.invite {
+  position: relative; border: 6px solid transparent; padding-top: 26px;
+  background:
+    linear-gradient(#f4efe4, #f4efe4) padding-box,
+    repeating-linear-gradient(-45deg, #c63428 0 9px, #f4efe4 9px 16px, #2f7a4e 16px 25px, #f4efe4 25px 32px) border-box;
+}
+.invite-deco { position: absolute; width: 44px; height: 44px; top: 4px; pointer-events: none; }
+.invite-deco.tl { left: 4px; transform: rotate(-14deg); }
+.invite-deco.tr { right: 6px; transform: rotate(12deg); }
+.letter.invite .to { padding: 0 34px; } /* keeps a long group name clear of the corner art on phones */
+.invite-rule { display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; }
+.invite-rule::before, .invite-rule::after { content: ''; flex: 1; border-top: 1.5px dashed #c8b89a; }
+.invite-rule svg { width: 20px; height: 20px; flex: none; }
 .photo { border-radius: 14px; aspect-ratio: 4/3; display: flex; align-items: flex-end; padding: 10px; color: #fff; font-size: 12px; position: relative; overflow: hidden; }
 .album { display: flex; gap: 12px; align-items: center; }
 .album .cover { width: 64px; height: 64px; border-radius: 12px; flex: none; position: relative; display: grid; place-items: center; }

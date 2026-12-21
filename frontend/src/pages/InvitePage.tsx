@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
-import { forest } from '../design/art'
+import { forest, sticker } from '../design/art'
 import { Art, Icon, Snow } from '../design/Svg'
 import { emptyDraft, entryDraftKey } from '../features/gift/gift'
 import { GiftForm } from '../features/gift/GiftForm'
@@ -248,7 +248,9 @@ function InviteCard({
         </div>
       </section>
       <div className="pad" style={{ marginTop: -70, position: 'relative', zIndex: 4 }}>
-        <div className="letter" style={{ textAlign: 'center', boxShadow: '0 20px 40px -16px rgb(0 0 0 / .7)' }}>
+        <div className="letter invite" style={{ textAlign: 'center', boxShadow: '0 20px 40px -16px rgb(0 0 0 / .7)' }}>
+          <Art html={sticker('holly')} className="invite-deco tl" />
+          <Art html={sticker('bell')} className="invite-deco tr" />
           <h2 className="to" style={{ margin: '0 0 6px', fontSize: 26, lineHeight: 1.2 }}>
             [{invite.name}]에
             <br />
@@ -259,6 +261,9 @@ function InviteCard({
             <br />
             올해 크리스마스에 함께해 주세요
           </p>
+          <div className="invite-rule" aria-hidden="true">
+            <Art html={sticker('star')} />
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 8, margin: '14px 0' }}>
             <div>
               <div className="small" style={{ color: '#6b6256' }}>
