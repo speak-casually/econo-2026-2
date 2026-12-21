@@ -11,7 +11,7 @@ import {
 import { mergeBatch } from '../features/tree/card'
 import { CardTile } from '../features/tree/CardTile'
 import { useMyLikes } from '../features/tree/useMyLikes'
-import { useScreenData } from '../lib/screenData'
+import { useScreenData, warmScreen } from '../lib/screenData'
 
 type CardSort = 'random' | 'likes' | 'latest'
 
@@ -36,6 +36,11 @@ const loadList = async (sort: CardSort, shown: ListData | null): Promise<ListDat
   sort === 'random'
     ? { cards: mergeBatch(shown?.cards ?? [], await fetchRandomCards(RANDOM_BATCH)), after: null }
     : loadPage(sort, null, Math.min(MAX_ROWS, Math.max(PAGE_SIZE, shown?.cards.length ?? 0)))
+
+const listKey = (sort: CardSort) => `cards:${sort}`
+
+// The 카드 tab opens on the random list.
+export const warmCardList = () => warmScreen(listKey('random'), () => loadList('random', null))
 
 export function CardListPage() {
   const [params, setParams] = useSearchParams()
@@ -75,7 +80,7 @@ export function CardListPage() {
 
 // Keyed by sort, so a tab switch starts from loading, or from what that tab kept.
 function CardList({ sort, userId, liked }: { sort: CardSort; userId: string | undefined; liked: Set<string> }) {
-  const { state, retry, refreshing, update } = useScreenData<ListData>(`cards:${sort}`, (shown) => loadList(sort, shown), null, CARDS_FRESH_MS)
+  const { state, retry, refreshing, update } = useScreenData<ListData>(listKey(sort), (shown) => loadList(sort, shown), null, CARDS_FRESH_MS)
   const list = state.status === 'ready' ? state.data : null
   const [more, setMore] = useState<'idle' | 'loading' | 'error'>('idle')
   const sentinel = useRef<HTMLDivElement>(null)

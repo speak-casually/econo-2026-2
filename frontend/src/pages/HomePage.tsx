@@ -11,7 +11,7 @@ import { CARDS_FRESH_MS, countVisibleCards, fetchRandomCards, keptMyCard, type T
 import { mergeBatch } from '../features/tree/card'
 import { TreeScene } from '../features/tree/TreeScene'
 import { emptySlotNote, TREE_CARD_LIMIT } from '../features/tree/tree'
-import { keepFor, useScreenData } from '../lib/screenData'
+import { keepFor, useScreenData, warmScreen } from '../lib/screenData'
 import { supabase } from '../lib/supabase'
 import { dDayLabel, fetchAppConfig, formatKst, isBeforeOpen, msUntilNextKstDay, phaseAt, type AppConfig } from '../lib/time'
 
@@ -26,6 +26,12 @@ const SPARKLE_STEPS = [
   { background: '#f2c46d', boxShadow: '0 0 6px #f2c46d' },
   { background: '#fff0c0', boxShadow: '0 0 10px 2px #f2c46d' },
 ]
+
+// The chip loads beside the tree; what comes back is the tree, for its pictures.
+export function warmHome() {
+  void warmScreen('count', countVisibleCards)
+  return warmScreen('cards:tree', () => loadTree(null))
+}
 
 export function HomePage() {
   const { state: tree, retry } = useScreenData('cards:tree', loadTree, null, CARDS_FRESH_MS)

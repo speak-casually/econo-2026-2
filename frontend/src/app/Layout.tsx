@@ -9,6 +9,7 @@ import { GuideButton } from '../features/guide/GuideButton'
 import { MyGroupsButton } from '../features/group/MyGroupsButton'
 import { NotifySheetProvider } from '../features/notify/NotifySheetProvider'
 import { AppBarContext, CHROME, chromeFor, type Chrome } from './chrome'
+import { useWarmTabs } from './warmTabs'
 
 // The shell of every screen: the evening scene behind, then the app bar, the screen and the tab bar in the phone
 // frame. What the bars show for a route comes from chrome.ts.
@@ -20,6 +21,7 @@ export function Layout() {
   const [title, setTitle] = useState<string | null>(null)
   const [extra, setExtra] = useState<HTMLElement | null>(null)
   const bar = useMemo(() => ({ setTitle, setNotFound, extra }), [extra])
+  useWarmTabs(chrome.tab !== null)
 
   const view = useRef<HTMLElement>(null)
   useEffect(() => {

@@ -44,7 +44,7 @@ import { report, REPORT_REASONS, type ReportReason, type ReportResult } from '..
 import { Avatar } from '../features/tree/Avatar'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
 import { NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
-import { useScreenData } from '../lib/screenData'
+import { useScreenData, warmScreen } from '../lib/screenData'
 import { usePainted } from '../lib/usePainted'
 import {
   dDayLabel,
@@ -153,6 +153,14 @@ export function GroupsPage() {
   )
 }
 
+const groupKey = (me: string, groupId: string) => `group:${me}:${groupId}`
+
+// The group the 그룹 tab opens. Without one the tab first looks up my groups, which this leaves to the tap.
+export function warmGroupHome(me: string, isAdmin: boolean) {
+  const last = lastGroupId(me)
+  return last ? warmScreen(groupKey(me, last), () => loadGroupHome(last, me, isAdmin)) : Promise.resolve(null)
+}
+
 export function GroupHomePage() {
   const { groupId = '' } = useParams()
   const { profile, session } = useAuth()
@@ -160,7 +168,7 @@ export function GroupHomePage() {
   if (!me) return null
   const isAdmin = session?.user.app_metadata.role === 'admin'
   return (
-    <GroupLoader<GroupHome> key={groupId} keep={`group:${me}:${groupId}`} load={(shown) => loadGroupHome(groupId, me, isAdmin, shown)} loading={<GroupHomeFrame />}>
+    <GroupLoader<GroupHome> key={groupId} keep={groupKey(me, groupId)} load={(shown) => loadGroupHome(groupId, me, isAdmin, shown)} loading={<GroupHomeFrame />}>
       {(home) => <GroupHomeView home={home} me={me} />}
     </GroupLoader>
   )

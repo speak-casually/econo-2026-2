@@ -5,6 +5,10 @@ import { toast } from '../design/toast'
 // reload starts empty.
 export type Kept = { data: unknown; at: number }
 let kept = new Map<string, Kept>()
+// Loads warmScreen started, by key, so a screen opened while one runs waits for its answer instead of asking again.
+let warming = new Map<string, Promise<unknown>>()
+// Keys an open screen is loading itself, which warmScreen leaves alone.
+const loading = new Set<string>()
 
 export const keptScreens = (): Map<string, Kept> => kept
 
@@ -13,6 +17,7 @@ export const isFresh = (entry: Kept | undefined, ms: number): boolean => entry !
 // On every write of mine, and on sign-out. A new map, so a load that began before this cannot bring old data back.
 export const forgetScreens = (): void => {
   kept = new Map()
+  warming = new Map()
 }
 
 // For a write that changes little, instead of forgetting it all: fix returns each entry as it should now be, or
@@ -23,6 +28,7 @@ export const correctScreens = (fix: (key: string, entry: Kept) => Kept | undefin
     const next = fix(key, entry)
     return next ? [[key, next]] : []
   }))
+  warming = new Map()
   onCorrected.forEach((tell) => tell(before))
 }
 
@@ -45,6 +51,25 @@ export function keepFor<T>(key: string, ms: number, ask: () => Promise<T>): Prom
   kept.set(key, { data: answer, at: Date.now() })
   answer.catch(() => kept.get(key)?.data === answer && kept.delete(key))
   return answer
+}
+
+// Loads a screen before it is opened, so its first visit shows at once. Returns what it loaded; null when the screen is
+// kept or already warming, or the load failed, and the screen then loads as usual when opened.
+export async function warmScreen<T>(key: string, load: () => Promise<T | null>): Promise<T | null> {
+  if (kept.has(key) || warming.has(key) || loading.has(key)) return null
+  const into = kept
+  const answer = load()
+  warming.set(key, answer)
+  try {
+    const data = await answer
+    // A write or a correction since then made a new map, and what this loaded may be older than it.
+    if (data !== null && into === kept && !kept.has(key)) kept.set(key, { data, at: Date.now() })
+    return data
+  } catch {
+    return null
+  } finally {
+    if (warming.get(key) === answer) warming.delete(key)
+  }
 }
 
 export type ScreenData<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: T | null }
@@ -84,13 +109,17 @@ export function useScreenData<T>(key: string | null, load: (shown: T | null) => 
     if (key !== null && isFresh(kept.get(key), freshMs)) return
     let stale = false
     const into = kept
-    loadNow().then(
-      (data) => !stale && show(data, into),
-      (e) => {
-        console.error('screen load failed', e)
-        if (!stale) fail()
-      },
-    )
+    const warm = key === null ? undefined : (warming.get(key) as Promise<T | null> | undefined)
+    if (key !== null) loading.add(key)
+    ;(warm ?? loadNow())
+      .then(
+        (data) => !stale && show(data, into),
+        (e) => {
+          console.error('screen load failed', e)
+          if (!stale) fail()
+        },
+      )
+      .finally(() => key !== null && loading.delete(key))
     return () => {
       stale = true
     }
