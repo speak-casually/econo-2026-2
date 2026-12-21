@@ -29,13 +29,15 @@ export function picturesIn(data: unknown): string[] {
 
 // Loads the tabs not open yet, one at a time, with the pictures they show first, so the first tap on each shows at once
 // instead of after the server. 마이 shows my avatar from the profile rather than from its data.
-export function useWarmTabs(): void {
+// on: the tab bar shows. Coming back to it after a screen without one warms again what a save there forgot.
+export function useWarmTabs(on: boolean): void {
   const { session, profile } = useAuth()
   const me = profile?.id
   const avatarPath = profile?.avatarPath
   const isAdmin = session?.user.app_metadata.role === 'admin'
 
   useEffect(() => {
+    if (!on) return
     const tabs = [warmCardList, warmHome, ...(me ? [async () => [await warmMyPage(me), { avatarPath }], () => warmGroupHome(me, isAdmin)] : [])]
     let stopped = false
     const timer = setTimeout(async () => {
@@ -48,5 +50,5 @@ export function useWarmTabs(): void {
       stopped = true
       clearTimeout(timer)
     }
-  }, [me, avatarPath, isAdmin])
+  }, [on, me, avatarPath, isAdmin])
 }

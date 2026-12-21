@@ -7,6 +7,8 @@ export type Kept = { data: unknown; at: number }
 let kept = new Map<string, Kept>()
 // Loads warmScreen started, by key, so a screen opened while one runs waits for its answer instead of asking again.
 let warming = new Map<string, Promise<unknown>>()
+// Keys an open screen is loading itself, which warmScreen leaves alone.
+const loading = new Set<string>()
 
 export const keptScreens = (): Map<string, Kept> => kept
 
@@ -54,7 +56,7 @@ export function keepFor<T>(key: string, ms: number, ask: () => Promise<T>): Prom
 // Loads a screen before it is opened, so its first visit shows at once. Returns what it loaded; null when the screen is
 // kept or already warming, or the load failed, and the screen then loads as usual when opened.
 export async function warmScreen<T>(key: string, load: () => Promise<T | null>): Promise<T | null> {
-  if (kept.has(key) || warming.has(key)) return null
+  if (kept.has(key) || warming.has(key) || loading.has(key)) return null
   const into = kept
   const answer = load()
   warming.set(key, answer)
@@ -108,13 +110,16 @@ export function useScreenData<T>(key: string | null, load: (shown: T | null) => 
     let stale = false
     const into = kept
     const warm = key === null ? undefined : (warming.get(key) as Promise<T | null> | undefined)
-    ;(warm ?? loadNow()).then(
-      (data) => !stale && show(data, into),
-      (e) => {
-        console.error('screen load failed', e)
-        if (!stale) fail()
-      },
-    )
+    if (key !== null) loading.add(key)
+    ;(warm ?? loadNow())
+      .then(
+        (data) => !stale && show(data, into),
+        (e) => {
+          console.error('screen load failed', e)
+          if (!stale) fail()
+        },
+      )
+      .finally(() => key !== null && loading.delete(key))
     return () => {
       stale = true
     }

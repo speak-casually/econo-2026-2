@@ -21,7 +21,7 @@ export function Layout() {
   const [title, setTitle] = useState<string | null>(null)
   const [extra, setExtra] = useState<HTMLElement | null>(null)
   const bar = useMemo(() => ({ setTitle, setNotFound, extra }), [extra])
-  useWarmTabs()
+  useWarmTabs(chrome.tab !== null)
 
   const view = useRef<HTMLElement>(null)
   useEffect(() => {
