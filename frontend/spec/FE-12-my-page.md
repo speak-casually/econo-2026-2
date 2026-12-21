@@ -2,11 +2,11 @@
 
 - 주차: 3주차 (12/8) · 우선순위: P0 · 화면: ⑩
 - 근거: 요구사항 4.3절
-- 선행: FE-03, FE-09, FE-18, BE-01
+- 선행: FE-03, FE-09, FE-18, BE-01 · 이 작업을 쓰는 작업: FE-19
 
 ## 목적
 
-내 프로필, 내 카드, 알림 설정을 한곳에서 본다. 내 그룹 목록은 그룹 홈(FE-09)의 "내 그룹" 시트로 옮겼다(12/20 결정).
+내 프로필, 내 카드, 알림 설정을 한곳에서 보고, 운영진에게 문의한다. 내 그룹 목록은 그룹 홈(FE-09)의 "내 그룹" 시트로 옮겼다(12/20 결정).
 
 ## 화면과 동작 (⑩, `/me`, 로그인·프로필 필요)
 
@@ -21,11 +21,12 @@
     - [변경]/[추가]는 [FE-18](FE-18-notify-channel.md) 시트를 그 수단의 입력부터 연다. 여기서 연 시트는 닫을 수 있다. 새 값의 인증을 마쳐야 바뀌고, 실패하면 기존 값이 그대로다.
     - [삭제]는 확인을 거쳐 `clear_contact`를 부른다. 마지막 남은 연락처는 [삭제]를 숨긴다. 서버가 `last_contact`를 돌려주면 "마지막 연락처는 지울 수 없어요. 다른 연락처를 먼저 등록해 주세요".
   - 개봉 시각 이후에는 값만 보여 주고 버튼을 숨긴다.
+- 문의하기 (12/22): 캐롤 출처 위에 "문의하기" 줄. 누르면 [FE-19](FE-19-inquiry-chat.md) 채팅(`/inquiry`)을 연다. 읽지 않은 운영진 답장이 있으면 줄 오른쪽에 점("새 답장")을 붙인다. 점은 페이지를 열 때마다 한 번 센다. 세지 못하면 점 없이 나머지를 보여 준다.
 - 하단: "탈퇴 기능 없음 · 2027-01-31에 모든 데이터가 삭제돼요", "로그아웃".
 
 ## 사용하는 백엔드
 
-- `profiles` update(본인), `user_settings` select(`phone, phone_verified_at, email, email_verified_at`), FE-18 시트(`request-contact-code`, `verify_contact`), `clear_contact`, `tree_cards`(내 카드), `groups` + `group_members` 개수, `gift_box_contents`·`gift_boxes`(보낸 선물), `gift_replies` (BE-01·02·03·11)
+- `profiles` update(본인), `user_settings` select(`phone, phone_verified_at, email, email_verified_at`), FE-18 시트(`request-contact-code`, `verify_contact`), `clear_contact`, `tree_cards`(내 카드), `groups` + `group_members` 개수, `gift_box_contents`·`gift_boxes`(보낸 선물), `gift_replies`, `inquiry_messages` 안 읽은 운영진 답장 수(head) (BE-01·02·03·11·18)
 
 ## 완료 조건
 
@@ -34,6 +35,7 @@
 - [x] 연락처를 바꾸거나 추가하면 새로고침 후에도 유지된다. 마지막 하나는 삭제 버튼이 없다. 개봉 시각 이후에는 값만 보이고 "Merry Christmas"가 나온다(12/20 QA).
 - [ ] 개봉 후 받은 사람이 답장을 쓰면 보낸 사람의 마이페이지에 보인다. 개봉 전에는 "보낸 선물" 칸이 없다.
 - [ ] 그룹 멤버 수는 보이지만 받은 선물 수는 어디에도 없다.
+- [ ] 운영진이 답하면 다음에 마이페이지를 열 때 문의하기 줄에 점이 붙고, 대화를 보고 돌아오면 없어진다.
 
 ## 범위 밖
 

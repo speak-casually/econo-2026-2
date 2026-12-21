@@ -36,6 +36,7 @@
 | [FE-16](FE-16-nudge-fallback.md) | 알림 대체·넛지 배너·링크 미리보기 | ⓪, ⑦ | 3 (12/9) | P0 | FE-04, FE-09, FE-18 |
 | [FE-17](FE-17-admin.md) | 관리 화면 | - | 3 | P1 | BE-13 |
 | [FE-18](FE-18-notify-channel.md) | 알림 받을 곳 | 시트 | 2 (12/1) | P0 | FE-02, FE-05, BE-01, BE-16 |
+| [FE-19](FE-19-inquiry-chat.md) | 문의하기 채팅 | ⑩에서 | 운영 (12/22) | P1 | FE-12, BE-18 |
 
 1주차 작업(FE-01~06)의 단계별 실행 순서는 [1주차 계획](../../docs/superpowers/plans/2026-11-25-week1-foundation-public-tree.md)에 있다(F1~F6와 같은 작업).
 
@@ -78,4 +79,5 @@ P2 트리 점등은 동작이 정해지지 않아 명세가 없다. 시간이 �
 | `/groups/:groupId/gifts/new`, `/groups/:groupId/gifts/:boxId/edit` | ⑧ 선물상자 꾸미기 | FE-10 | 예 (멤버만) |
 | `/groups/:groupId/open` | ⑨ 개봉 | FE-11 | 예 (멤버만) |
 | `/me` | ⑩ 마이페이지 | FE-12 | 예 |
+| `/inquiry` | 문의하기 채팅 | FE-19 | 예 |
 | `/admin` | 관리 화면 | FE-17 | 관리자 |
