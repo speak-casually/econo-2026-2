@@ -257,32 +257,20 @@ function InviteCard({
             초대받았어요
           </h2>
           <p style={{ margin: 0, fontSize: 14, textWrap: 'balance' }}>
-            편지와 사진, 노래를 담은 선물 상자를 나눌 거예요.
+            마음을 담아 선물 상자를 꾸미고,
             <br />
-            올해 크리스마스에 함께해 주세요
+            크리스마스에 친구들과 함께 열어요
           </p>
           <div className="invite-rule" aria-hidden="true">
             <Art html={sticker('star')} />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 8, margin: '14px 0' }}>
-            <div>
-              <div className="small" style={{ color: '#6b6256' }}>
-                멤버
-              </div>
-              <b className="tnum" style={{ fontSize: 20 }}>
-                {invite.memberCount}명
-              </b>
+          <div style={{ margin: '14px 0' }}>
+            <div className="small" style={{ color: '#6b6256' }}>
+              개봉
             </div>
-            <div>
-              <div className="small" style={{ color: '#6b6256' }}>
-                개봉
-              </div>
-              <b className="tnum" style={{ fontSize: 15 }}>
-                {formatKst(openAt)}에
-                <br />
-                선물이 열려요
-              </b>
-            </div>
+            <b className="tnum" style={{ fontSize: 16 }}>
+              {formatKst(openAt)}에 선물이 열려요
+            </b>
           </div>
           {invite.allManito && (
             <div style={{ background: '#efe5d2', borderRadius: 12, padding: '10px 12px', fontSize: 13, textAlign: 'left' }}>
