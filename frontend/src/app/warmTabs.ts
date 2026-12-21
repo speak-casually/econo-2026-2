@@ -41,7 +41,13 @@ export function useWarmTabs(on: boolean): void {
 
   useEffect(() => {
     if (!on) return
-    const tabs = [warmCardList, warmHome, ...(me ? [async () => [await warmMyPage(me), { avatarPath }], () => warmGroupHome(me, isAdmin)] : [])]
+    // 그룹 first: without a last group it takes two answers in a row (my groups, then the group), the others one.
+    const tabs = [
+      ...(me ? [() => warmGroupHome(me, isAdmin)] : []),
+      warmCardList,
+      warmHome,
+      ...(me ? [async () => [await warmMyPage(me), { avatarPath }]] : []),
+    ]
     let stopped = false
     const timer = setTimeout(async () => {
       for (const warm of tabs) {
