@@ -40,9 +40,16 @@ function Overlay({ kind, keptRef, children, locked = false, onClose, ...label }:
         dialog.showModal()
       }}
       className={keptRef ? `${kind} kept` : kind}
-      onCancel={(e) => locked && e.preventDefault()}
+      onCancel={(e) => {
+        if (e.target !== e.currentTarget) return
+        if (locked) e.preventDefault()
+      }}
       // Chromium may skip cancel on a repeated Escape and close anyway; a locked overlay opens itself again.
-      onClose={(e) => (locked ? e.currentTarget.showModal() : onClose?.())}
+      onClose={(e) => {
+        if (e.target !== e.currentTarget) return
+        if (locked) e.currentTarget.showModal()
+        else onClose?.()
+      }}
       onClick={(e) => {
         // A click on the backdrop lands on the dialog element itself, and so does one on the dialog's own padding.
         const box = e.currentTarget.getBoundingClientRect()

@@ -5,12 +5,31 @@ import { defs } from './art'
 // past 16 million.
 const scaleFor = (w: number, h: number) => Math.min(1.5, Math.sqrt(6e6 / (w * h)))
 
-// The last picture painted, kept so that coming back to its screen paints nothing.
-let last: { svg: string; canvas: HTMLCanvasElement } | null = null
+// Recently painted bitmaps kept in LRU order so switching back to a screen or group paints nothing.
+const PAINT_CACHE_MAX = 6
+const painted = new Map<string, HTMLCanvasElement>()
 
-// Ready for Painted to show at once. Nothing to do for the picture painted last.
+function cachedCanvas(svg: string): HTMLCanvasElement | undefined {
+  const hit = painted.get(svg)
+  if (!hit) return undefined
+  painted.delete(svg)
+  painted.set(svg, hit)
+  return hit
+}
+
+function rememberCanvas(svg: string, canvas: HTMLCanvasElement): void {
+  if (painted.has(svg)) painted.delete(svg)
+  painted.set(svg, canvas)
+  if (painted.size > PAINT_CACHE_MAX) {
+    const oldest = painted.keys().next().value
+    if (oldest !== undefined) painted.delete(oldest)
+  }
+}
+
+// Ready for Painted to show at once. Nothing to do for a picture already painted recently.
 export async function paint(svg: string, w: number, h: number): Promise<HTMLCanvasElement> {
-  if (last?.svg === svg) return last.canvas
+  const hit = cachedCanvas(svg)
+  if (hit) return hit
   const scale = scaleFor(w, h)
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(w * scale)
@@ -29,7 +48,7 @@ export async function paint(svg: string, w: number, h: number): Promise<HTMLCanv
   } finally {
     URL.revokeObjectURL(url)
   }
-  last = { svg, canvas }
+  rememberCanvas(svg, canvas)
   return canvas
 }
 
@@ -47,7 +66,8 @@ export function Painted({ svg, w, h, className }: { svg: string; w: number; h: n
       canvas.style.animation = el.firstChild ? 'none' : ''
       el.replaceChildren(canvas)
     }
-    if (last?.svg === svg) return show(last.canvas)
+    const hit = cachedCanvas(svg)
+    if (hit) return show(hit)
     paint(svg, w, h).then(
       (canvas) => {
         if (!gone) show(canvas)

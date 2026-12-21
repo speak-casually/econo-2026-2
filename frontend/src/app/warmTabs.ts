@@ -1,10 +1,12 @@
 import { useEffect } from 'react'
 import { useAuth } from '../auth/auth'
 import { avatarUrl, cardImageUrl } from '../features/tree/api'
+import { fetchAppConfig, phaseAt } from '../lib/time'
 import { warmCardList } from '../pages/CardListPage'
 import { warmGroupHome } from '../pages/GroupHomePage'
 import { warmHome } from '../pages/HomePage'
 import { warmMyPage } from '../pages/MyPage'
+import { warmOpen } from '../pages/OpenPage'
 
 // Late enough that the screen opened first has its answer, so warming does not slow it. The random part spreads the
 // warming of everyone who opens the app at once from the same notification (the 12/25 opening) over five seconds.
@@ -47,6 +49,15 @@ export function useWarmTabs(on: boolean): void {
       warmCardList,
       warmHome,
       ...(me ? [async () => [await warmMyPage(me), { avatarPath }]] : []),
+      ...(me
+        ? [
+            async () => {
+              const config = await fetchAppConfig().catch(() => null)
+              if (!config || phaseAt(config, new Date()) !== 'opened') return null
+              return warmOpen(me)
+            },
+          ]
+        : []),
     ]
     let stopped = false
     const timer = setTimeout(async () => {

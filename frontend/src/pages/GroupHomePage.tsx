@@ -198,16 +198,18 @@ export function HousePage() {
 // returns null when I am not a member of the group.
 export function GroupLoader<T>({
   keep = null,
+  freshMs = 0,
   load,
   loading = <Loading>불러오는 중이에요</Loading>,
   children,
 }: {
   keep?: string | null
+  freshMs?: number
   load(shown: T | null): Promise<T | null>
   loading?: ReactNode
   children(data: T): ReactNode
 }) {
-  const { state, retry } = useScreenData(keep, load)
+  const { state, retry } = useScreenData(keep, load, null, freshMs)
 
   switch (state.status) {
     case 'loading':
