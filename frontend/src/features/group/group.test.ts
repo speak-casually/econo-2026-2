@@ -27,7 +27,7 @@ const raised = (message: string) => ({ code: 'P0001', message })
 
 test.each([
   ['group_full', '가득 찼어요'],
-  ['deadline_passed', '참여가 마감됐어요'],
+  ['deadline_passed', '아쉽지만 선물을 주고받는 시간이 끝났어요'],
   ['invite_not_found', '초대 링크를 찾을 수 없어요'],
   ['service_not_open', '12/21에 열려요'],
   ['not_authenticated', '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요'],
