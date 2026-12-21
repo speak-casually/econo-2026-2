@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { memo, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { useNavigate } from 'react-router'
 import land1 from '../../assets/village-1.webp'
 import land2 from '../../assets/village-2.webp'
@@ -17,7 +17,17 @@ const ZOOM_STEP = 1.3
 const ZOOM_MAX = 1.7
 
 // onInvite is null once nobody can be invited; the empty lot goes with it.
-export function VillageMap({ name, villagers, onInvite }: { name: string; villagers: Villager[]; onInvite: (() => void) | null }) {
+export const VillageMap = memo(function VillageMap({
+  name,
+  villagers,
+  onInvite,
+  bottomInset,
+}: {
+  name: string
+  villagers: Villager[]
+  onInvite: (() => void) | null
+  bottomInset?: number
+}) {
   const navigate = useNavigate()
   const lot = onInvite !== null
   const latest = useMemo(() => villageMap(villagers, lot), [villagers, lot])
@@ -52,7 +62,15 @@ export function VillageMap({ name, villagers, onInvite }: { name: string; villag
     const el = box.current!
     const svg = el.querySelector<SVGSVGElement>(':scope > svg')!
     const k = svg.clientWidth / svg.viewBox.baseVal.width || 1
-    return { el, svg, k, look: (x: number, y: number) => el.scrollTo(x * k - el.clientWidth / 2, y * k - el.clientHeight / 2) }
+    const inset = bottomInset ?? 0
+    return {
+      el,
+      svg,
+      k,
+      inset,
+      look: (x: number, y: number) =>
+        el.scrollTo(x * k - el.clientWidth / 2, y * k - (el.clientHeight - inset) / 2),
+    }
   }
 
   const lookAtStart = useEffectEvent(() => {
@@ -60,24 +78,27 @@ export function VillageMap({ name, villagers, onInvite }: { name: string; villag
     // The houses reach further above the plaza's foot than below it.
     look(map.cx, map.cy - 28)
     // Everyone's village is the same, so my house can be out of sight at first: then the view starts at my house.
-    // On a phone the buttons cover the foot of the map.
+    // On a phone the bottom sheet covers the foot of the map.
     if (!map.mine) return
     const x = map.mine.x * k - el.scrollLeft, y = map.mine.y * k - el.scrollTop
-    const foot = el.clientHeight - (el.clientHeight < 500 ? 110 : 0)
+    const foot = el.clientHeight - (bottomInset !== undefined ? bottomInset : el.clientHeight < 500 ? 110 : 0)
     if (x < 48 || x > el.clientWidth - 48 || y < 66 || y > foot - 32) look(map.mine.x, map.mine.y - 16)
   })
   // Only once: a reload that brings a new box or member must not move the map under someone looking around.
   useLayoutEffect(() => lookAtStart(), [])
 
-  useLayoutEffect(() => {
+  const lookAtHeld = useEffectEvent(() => {
     if (held.current) view().look(held.current.x, held.current.y)
     held.current = null
+  })
+  useLayoutEffect(() => {
+    lookAtHeld()
   }, [zoom])
 
   function zoomBy(by: number) {
-    const { el, svg, k } = view()
+    const { el, svg, k, inset } = view()
     const b = el.getBoundingClientRect(), v = svg.getBoundingClientRect()
-    held.current = { x: (b.left + b.width / 2 - v.left) / k, y: (b.top + b.height / 2 - v.top) / k }
+    held.current = { x: (b.left + b.width / 2 - v.left) / k, y: (b.top + (b.height - inset) / 2 - v.top) / k }
     // The forest around the clearing may run off the edges.
     const { width, height } = svg.viewBox.baseVal
     const whole = Math.min(0.75, (zoom * el.clientWidth) / k / (width - 1.6 * FOREST), (zoom * el.clientHeight) / k / (height - 1.6 * FOREST))
@@ -177,4 +198,4 @@ export function VillageMap({ name, villagers, onInvite }: { name: string; villag
       <span className="vhint">‹ 끌어서 마을 둘러보기 ›</span>
     </div>
   )
-}
+})

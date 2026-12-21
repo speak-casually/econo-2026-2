@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { AppBarExtra, useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
@@ -36,6 +36,14 @@ import {
 import { GROUP_MEMBER_MAX } from '../features/group/group'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { matchNickname, SEARCH_FROM } from '../features/group/search'
+import {
+  clampSheetY,
+  cycleSheetSnap,
+  settleSheetSnap,
+  sheetTranslateY,
+  type VillageSheetHeights,
+  type VillageSheetSnap,
+} from '../features/group/sheet'
 import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
 import { ROOM, ROOM_PILE_MAX, room, roomLayout, SLEIGH_AREA, sleighFront, soloHouse, type RoomBox, type Villager } from '../features/group/village'
 import { VillageMap } from '../features/group/VillageMap'
@@ -284,6 +292,270 @@ const boxHex = (b: BoxLook) => ({ box: giftHex('box', b.boxColor), ribbon: giftH
 const SENT_LEGEND = '내가 선물을 놓은 집'
 const CENTER_NOTE = { className: 'muted small', style: { textAlign: 'center', margin: 0 } } as const
 
+// Groups whose village bitmap has already painted in this session skip the 2-rAF blank placeholder on revisit.
+const paintedGroups = new Set<string>()
+const DESKTOP_MEDIA = '(min-width: 960px) and (min-height: 600px)'
+const DEFAULT_SHEET_HEIGHTS: VillageSheetHeights = { collapsed: 68, peek: 215, expanded: 360 }
+
+function useMobileMap(): boolean {
+  const [mobile, setMobile] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? !window.matchMedia(DESKTOP_MEDIA).matches
+      : false,
+  )
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia(DESKTOP_MEDIA)
+    const onChange = () => setMobile(!mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return mobile
+}
+
+type SheetDrag = {
+  id: number
+  startY: number
+  startTranslateY: number
+  currentY: number
+  lastY: number
+  lastT: number
+  velocity: number
+  moved: boolean
+  downOnly: boolean
+}
+
+function useVillageSheet(active: boolean) {
+  const [snap, setSnap] = useState<VillageSheetSnap>('peek')
+  const [heights, setHeights] = useState<VillageSheetHeights>(DEFAULT_SHEET_HEIGHTS)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const barRef = useRef<HTMLDivElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const dragRef = useRef<SheetDrag | null>(null)
+  const draggedRef = useRef(false)
+  const clearDraggedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    if (snap !== 'expanded' && bodyRef.current) bodyRef.current.scrollTop = 0
+  }, [snap])
+
+  useEffect(
+    () => () => {
+      if (clearDraggedTimer.current !== null) clearTimeout(clearDraggedTimer.current)
+    },
+    [],
+  )
+
+  useLayoutEffect(() => {
+    const sheetEl = sheetRef.current
+    if (!active) {
+      dragRef.current = null
+      if (sheetEl) {
+        sheetEl.classList.remove('dragging')
+        sheetEl.style.transform = ''
+      }
+      return
+    }
+    const root = rootRef.current
+    if (!root || !sheetEl) return
+    const measure = () => {
+      const rootH = root.clientHeight
+      const collapsed = Math.max(56, Math.round(barRef.current?.offsetHeight || 68))
+      const expanded = Math.max(collapsed, Math.round(sheetEl.offsetHeight))
+      const targetPeek = Math.min(228, Math.max(collapsed + 44, Math.round(rootH * 0.32)))
+      const peek = expanded <= targetPeek + 28 ? expanded : Math.min(expanded, Math.max(collapsed, targetPeek))
+      setHeights((prev) =>
+        prev.collapsed === collapsed && prev.peek === peek && prev.expanded === expanded
+          ? prev
+          : { collapsed, peek, expanded },
+      )
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(root)
+    ro.observe(sheetEl)
+    if (barRef.current) ro.observe(barRef.current)
+    return () => {
+      ro.disconnect()
+      dragRef.current = null
+      sheetEl.classList.remove('dragging')
+      sheetEl.style.transform = ''
+    }
+  }, [active])
+
+  const startDrag = (id: number, clientY: number, timeStamp: number, downOnly: boolean) => {
+    const startTranslateY = sheetTranslateY(snap, heights)
+    dragRef.current = {
+      id,
+      startY: clientY,
+      startTranslateY,
+      currentY: startTranslateY,
+      lastY: clientY,
+      lastT: timeStamp,
+      velocity: 0,
+      moved: false,
+      downOnly,
+    }
+  }
+
+  const moveDrag = (id: number, clientY: number, timeStamp: number): boolean => {
+    const d = dragRef.current
+    const sheetEl = sheetRef.current
+    if (!d || d.id !== id || !sheetEl) return false
+    const dy = clientY - d.startY
+    if (!d.moved) {
+      if (d.downOnly && dy < -3) {
+        dragRef.current = null
+        return false
+      }
+      if (d.downOnly ? dy < 6 : Math.abs(dy) < 6) return false
+      d.moved = true
+      draggedRef.current = true
+      sheetEl.classList.add('dragging')
+    }
+    const dt = timeStamp - d.lastT
+    if (dt > 0) {
+      const v = (clientY - d.lastY) / dt
+      d.velocity = d.velocity * 0.3 + v * 0.7
+      d.lastY = clientY
+      d.lastT = timeStamp
+    }
+    const nextY = clampSheetY(d.startTranslateY + dy, heights)
+    d.currentY = nextY
+    sheetEl.style.transform = `translate3d(0, ${nextY}px, 0)`
+    return true
+  }
+
+  const endDrag = (id: number, timeStamp: number, cancelled: boolean) => {
+    const d = dragRef.current
+    if (!d || d.id !== id) return
+    dragRef.current = null
+    const sheetEl = sheetRef.current
+    if (!d.moved || !sheetEl) return
+    sheetEl.classList.remove('dragging')
+    const stale = timeStamp - d.lastT > 80
+    const v = cancelled || stale ? 0 : d.velocity
+    const next = settleSheetSnap(d.currentY, v, snap, heights)
+    const targetY = sheetTranslateY(next, heights)
+    sheetEl.style.setProperty('--sheet-y', `${targetY}px`)
+    sheetEl.style.transform = ''
+    setSnap(next)
+    if (clearDraggedTimer.current !== null) clearTimeout(clearDraggedTimer.current)
+    clearDraggedTimer.current = setTimeout(() => {
+      draggedRef.current = false
+      clearDraggedTimer.current = null
+    }, 0)
+  }
+
+  const onBodyTouchStart = useEffectEvent((e: TouchEvent) => {
+    const bodyEl = bodyRef.current
+    if (!bodyEl || snap !== 'expanded' || e.touches.length !== 1 || bodyEl.scrollTop > 0) return
+    const t = e.touches[0]
+    startDrag(t.identifier, t.clientY, e.timeStamp, true)
+  })
+  const onBodyTouchMove = useEffectEvent((e: TouchEvent) => {
+    const d = dragRef.current
+    if (!d) return
+    const t = Array.from(e.touches).find((x) => x.identifier === d.id)
+    if (!t) return
+    if (moveDrag(t.identifier, t.clientY, e.timeStamp)) e.preventDefault()
+  })
+  const onBodyTouchEnd = useEffectEvent((e: TouchEvent) => {
+    const d = dragRef.current
+    if (!d) return
+    const t = Array.from(e.changedTouches).find((x) => x.identifier === d.id)
+    if (!t) return
+    endDrag(t.identifier, e.timeStamp, e.type === 'touchcancel')
+  })
+
+  // Non-passive touchmove on scrollable expanded body so pulling down from scrollTop === 0 hands off to the sheet.
+  useEffect(() => {
+    if (!active) return
+    const bodyEl = bodyRef.current
+    if (!bodyEl) return
+    bodyEl.addEventListener('touchstart', onBodyTouchStart, { passive: true })
+    bodyEl.addEventListener('touchmove', onBodyTouchMove, { passive: false })
+    bodyEl.addEventListener('touchend', onBodyTouchEnd, { passive: true })
+    bodyEl.addEventListener('touchcancel', onBodyTouchEnd, { passive: true })
+    return () => {
+      bodyEl.removeEventListener('touchstart', onBodyTouchStart)
+      bodyEl.removeEventListener('touchmove', onBodyTouchMove)
+      bodyEl.removeEventListener('touchend', onBodyTouchEnd)
+      bodyEl.removeEventListener('touchcancel', onBodyTouchEnd)
+    }
+  }, [active])
+
+  const onWindowPointerMove = useEffectEvent((e: globalThis.PointerEvent) => {
+    moveDrag(e.pointerId, e.clientY, e.timeStamp)
+  })
+  const onWindowPointerEnd = useEffectEvent((e: globalThis.PointerEvent) => {
+    endDrag(e.pointerId, e.timeStamp, e.type === 'pointercancel')
+  })
+
+  useEffect(() => {
+    if (!active) return
+    window.addEventListener('pointermove', onWindowPointerMove)
+    window.addEventListener('pointerup', onWindowPointerEnd)
+    window.addEventListener('pointercancel', onWindowPointerEnd)
+    return () => {
+      window.removeEventListener('pointermove', onWindowPointerMove)
+      window.removeEventListener('pointerup', onWindowPointerEnd)
+      window.removeEventListener('pointercancel', onWindowPointerEnd)
+    }
+  }, [active])
+
+  const onBarPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!active || (e.pointerType === 'mouse' && e.button !== 0)) return
+    if ((e.target as Element).closest('[data-sheet-action]')) return
+    startDrag(e.pointerId, e.clientY, e.timeStamp, false)
+  }
+
+  const onBodyPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!active || (e.pointerType === 'mouse' && e.button !== 0)) return
+    if (snap === 'expanded') {
+      if (e.pointerType === 'touch' || (bodyRef.current?.scrollTop ?? 0) > 0) return
+      startDrag(e.pointerId, e.clientY, e.timeStamp, true)
+      return
+    }
+    if (snap === 'peek') {
+      startDrag(e.pointerId, e.clientY, e.timeStamp, false)
+    }
+  }
+
+  const onClickCapture = (e: MouseEvent<HTMLDivElement>) => {
+    if (draggedRef.current) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  }
+
+  const toggleSnap = () => {
+    if (draggedRef.current) return
+    setSnap((cur) => cycleSheetSnap(cur))
+  }
+
+  return {
+    snap,
+    heights,
+    rootRef,
+    sheetRef,
+    barRef,
+    bodyRef,
+    sheetStyle: active ? ({ '--sheet-y': `${sheetTranslateY(snap, heights)}px` } as CSSProperties) : undefined,
+    barHandlers: {
+      onPointerDown: onBarPointerDown,
+      onClickCapture,
+    },
+    bodyHandlers: {
+      onPointerDown: onBodyPointerDown,
+      onClickCapture,
+    },
+    toggleSnap,
+  }
+}
+
 export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const { group } = home
   const phase = usePhase(home)
@@ -318,7 +590,108 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
     [group, home.boxes, home.sentTo, me],
   )
   // Drawing a village takes long enough to look frozen on a phone, so the rest of the screen comes first.
-  const drawVillage = usePainted()
+  const painted = usePainted()
+  const drawVillage = painted || paintedGroups.has(group.id)
+  useEffect(() => {
+    if (!solo && drawVillage) paintedGroups.add(group.id)
+  }, [solo, drawVillage, group.id])
+  const isMobileMap = useMobileMap()
+  const villageSheet = useVillageSheet(!solo && isMobileMap)
+  const openInvite = useCallback(() => setSheet('invite'), [])
+
+  const headerCol = (
+    <div className="deskcol">
+      <div className={`row${solo ? '' : ' gh-desk-only'}`} style={{ gap: 6, flexWrap: 'wrap' }}>
+        <span className="chip gold tnum">{[dLabel, `${formatKst(home.openAt)} 개봉`].filter(Boolean).join(' · ')}</span>
+        {group.allManito && <span className="chip">마니또</span>}
+      </div>
+      <div>
+        <h2 className={`ghtitle hand${solo ? '' : ' gh-desk-only'}`}>
+          <button type="button" aria-haspopup="dialog" onClick={() => setSheet('groups')}>
+            {group.name}
+            <Icon name="chev" />
+            <span className="sr">{home.myGroups.length > 1 ? '다른 그룹으로 이동' : '그룹 만들기'}</span>
+          </button>
+          <svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M3 8 C 40 3, 70 11, 105 6 S 170 3, 197 7" filter="url(#crayon)" />
+          </svg>
+        </h2>
+        <div className={`small gh-sub${solo ? '' : ' gh-desk-only'}`}>
+          {home.myGroups.length > 1 ? '그룹 이름을 눌러 다른 그룹을 선택할 수 있어요' : '그룹 이름을 눌러 새 그룹을 만들 수 있어요'}
+        </div>
+        <div className={`muted tnum${solo ? '' : ' gh-desk-only'}`} style={{ marginTop: 6 }}>
+          멤버 {group.members.length}명{phase === 'gifting' && !solo && !home.notOpen && ' · 집을 눌러 선물 상자를 놓아 보세요'}
+        </div>
+      </div>
+
+      {!solo && (
+        <div className="gh-mobile-meta gh-mobile-only">
+          <div className="legend">
+            <span>
+              <i style={{ background: 'var(--accent)' }} />
+              {SENT_LEGEND}
+            </span>
+          </div>
+          {phase === 'gifting' && !home.notOpen && <span className="muted small">집을 눌러 선물 놓기</span>}
+        </div>
+      )}
+
+      {isUndelivered(home.draw, home.myManitoBoxId) && (
+        <div className="notice warn" role="status">
+          <Icon name="info" />
+          <span>받을 사람이 없어 전달되지 않았어요</span>
+        </div>
+      )}
+
+      {fallback === 'banner' && <ContactBanner me={me} onChange={(fallback) => setPicked({ fallback })} />}
+    </div>
+  )
+
+  const primaryActions = actions.filter((a) => a.kind === 'link')
+  const showInviteBtn = canInvite && !solo
+
+  const actionsCol = (
+    <div className="deskcol">
+      {phase === 'waiting' && <p {...CENTER_NOTE}>선물 놓기가 마감됐어요 · {formatKst(home.openAt)}에 함께 열어요</p>}
+      {primaryActions.map((a) =>
+        home.notOpen ? (
+          <button key={a.to} type="button" disabled className="btn primary w-full">
+            {NOT_OPEN_MESSAGE}
+          </button>
+        ) : (
+          <Link key={a.to} to={a.to} className="btn primary w-full">
+            {a.label}
+          </Link>
+        ),
+      )}
+      {solo ? (
+        null
+      ) : (
+        <div className="gh-actions-row">
+          {showInviteBtn && (
+            <button key="invite" type="button" onClick={openInvite} className="btn w-full">
+              초대하기
+            </button>
+          )}
+          <div className="ghdock">
+            <button type="button" onClick={() => setSheet('members')} className="btn w-full">
+              <Icon name="list" />
+              목록 보기
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+
+  const membersDock = (
+    <div className="ghdock">
+      <button type="button" onClick={() => setSheet('members')} className="btn w-full">
+        <Icon name="list" />
+        목록 보기
+      </button>
+    </div>
+  )
 
   return (
     <>
@@ -329,115 +702,109 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
           </svg>
         </Link>
       </AppBarExtra>
-      <div className="desk deskwide grouphome">
-        <div className="pad stack gh">
-          <div className="deskcol">
-            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <span className="chip gold tnum">{[dLabel, `${formatKst(home.openAt)} 개봉`].filter(Boolean).join(' · ')}</span>
-              {group.allManito && <span className="chip">마니또</span>}
-            </div>
-            <div>
-              <h2 className="ghtitle hand">
-                <button type="button" aria-haspopup="dialog" onClick={() => setSheet('groups')}>
-                  {group.name}
-                  <Icon name="chev" />
-                  <span className="sr">{home.myGroups.length > 1 ? '다른 그룹으로 이동' : '그룹 만들기'}</span>
-                </button>
-                <svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
-                  <path d="M3 8 C 40 3, 70 11, 105 6 S 170 3, 197 7" filter="url(#crayon)" />
-                </svg>
-              </h2>
-              <div className="small" style={{ marginTop: 6 }}>
-                {home.myGroups.length > 1 ? '그룹 이름을 눌러 다른 그룹을 선택할 수 있어요' : '그룹 이름을 눌러 새 그룹을 만들 수 있어요'}
-              </div>
-              <div className="muted tnum" style={{ marginTop: 6 }}>
-                멤버 {group.members.length}명{phase === 'gifting' && !solo && !home.notOpen && ' · 집을 눌러 선물 상자를 놓아 보세요'}
-              </div>
-            </div>
-
-            {isUndelivered(home.draw, home.myManitoBoxId) && (
-              <div className="notice warn" role="status">
-                <Icon name="info" />
-                <span>받을 사람이 없어 전달되지 않았어요</span>
-              </div>
-            )}
-
-            {fallback === 'banner' && <ContactBanner me={me} onChange={(fallback) => setPicked({ fallback })} />}
-
-          </div>
-          <div className="deskcol villagecol">
-            {solo ? (
-              <div className="vsolo">
-                <div className="vsolo-house">
-                  <Art html={soloHouse()} />
-                </div>
-                <div className="pen" style={{ fontSize: 22, lineHeight: 1.3 }}>
-                  {!canInvite ? (
-                    '아무도 참여하지 않아 주고받은 선물이 없어요'
-                  ) : group.allManito ? (
-                    '친구를 초대해야 내 마니또 선물이 전달돼요'
-                  ) : (
-                    <>
-                      아직 아무도 없어요.
-                      <br />
-                      친구를 초대해야 선물을 주고받을 수 있어요
-                    </>
+      <div ref={villageSheet.rootRef} className={`desk deskwide grouphome${solo ? '' : ' hasmap'}`}>
+        {solo ? (
+          <>
+            <div className="pad stack gh">
+              {headerCol}
+              <div className="deskcol villagecol">
+                <div className="vsolo">
+                  <div className="vsolo-house">
+                    <Art html={soloHouse()} />
+                  </div>
+                  <div className="pen" style={{ fontSize: 22, lineHeight: 1.3 }}>
+                    {!canInvite ? (
+                      '아무도 참여하지 않아 주고받은 선물이 없어요'
+                    ) : group.allManito ? (
+                      '친구를 초대해야 내 마니또 선물이 전달돼요'
+                    ) : (
+                      <>
+                        아직 아무도 없어요.
+                        <br />
+                        친구를 초대해야 선물을 주고받을 수 있어요
+                      </>
+                    )}
+                  </div>
+                  {canInvite && (
+                    <button type="button" onClick={openInvite} className="btn primary">
+                      초대하기
+                    </button>
                   )}
                 </div>
-                {canInvite && (
-                  <button type="button" onClick={() => setSheet('invite')} className="btn primary">
-                    초대하기
-                  </button>
-                )}
               </div>
-            ) : (
-              <>
-                <div className="legend">
-                  <span>
-                    <i style={{ background: 'var(--accent)' }} />
-                    {SENT_LEGEND}
-                  </span>
-                </div>
-                {drawVillage ? (
-                  <VillageMap name={group.name} villagers={villagers} onInvite={canInvite ? () => setSheet('invite') : null} />
-                ) : (
-                  VILLAGE_SPACE
-                )}
-              </>
-            )}
-
-          </div>
-          <div className="deskcol">
-            {phase === 'waiting' && <p {...CENTER_NOTE}>선물 놓기가 마감됐어요 · {formatKst(home.openAt)}에 함께 열어요</p>}
-            {actions.map((a) =>
-              a.kind === 'link' ? (
-                home.notOpen ? (
-                  <button key={a.to} type="button" disabled className="btn primary w-full">
-                    {NOT_OPEN_MESSAGE}
-                  </button>
-                ) : (
-                  <Link key={a.to} to={a.to} className="btn primary w-full">
-                    {a.label}
-                  </Link>
-                )
+              {actionsCol}
+            </div>
+            {/* Always in reach: a house on a map that pans is hard to hit (FE-09). */}
+            {membersDock}
+          </>
+        ) : (
+          <div className="pad stack gh">
+            <div className="deskcol villagecol">
+              <div className="legend">
+                <span>
+                  <i style={{ background: 'var(--accent)' }} />
+                  {SENT_LEGEND}
+                </span>
+              </div>
+              {drawVillage ? (
+                <VillageMap
+                  name={group.name}
+                  villagers={villagers}
+                  onInvite={canInvite ? openInvite : null}
+                  bottomInset={isMobileMap ? 200 : 0}
+                />
               ) : (
-                // In the empty state the invite button sits in the message instead.
-                !solo && (
-                  <button key="invite" type="button" onClick={() => setSheet('invite')} className="btn w-full">
-                    초대하기
+                VILLAGE_SPACE
+              )}
+            </div>
+            <div className="gh-hud">
+              <button type="button" className="gh-pill" aria-haspopup="dialog" onClick={() => setSheet('groups')}>
+                <span className="gh-pill-name">{group.name}</span>
+                <Icon name="chev" />
+                <span className="sr">{home.myGroups.length > 1 ? '다른 그룹으로 이동' : '그룹 만들기'}</span>
+              </button>
+              {dLabel && <span className="chip gold tnum gh-hud-chip">{dLabel}</span>}
+              {group.allManito && <span className="chip gh-hud-chip">마니또</span>}
+            </div>
+            <div
+              ref={villageSheet.sheetRef}
+              className="gh-sheet"
+              data-snap={villageSheet.snap}
+              style={villageSheet.sheetStyle}
+            >
+              <div ref={villageSheet.barRef} className="gh-sheet-bar" {...villageSheet.barHandlers}>
+                <button
+                  type="button"
+                  className="gh-sheet-handle"
+                  aria-label={villageSheet.snap === 'collapsed' ? '그룹 정보 펼치기' : '그룹 정보 접기'}
+                  aria-expanded={villageSheet.snap !== 'collapsed'}
+                  onClick={villageSheet.toggleSnap}
+                >
+                  <span aria-hidden="true" />
+                </button>
+                <div className="gh-sheet-bar-row">
+                  <button type="button" className="gh-sheet-summary tnum" onClick={villageSheet.toggleSnap}>
+                    멤버 {group.members.length}명 · {formatKst(home.openAt)} 개봉
                   </button>
-                )
-              ),
-            )}
+                  {villageSheet.snap === 'collapsed' && (
+                    <button
+                      type="button"
+                      data-sheet-action
+                      className="btn sm"
+                      onClick={() => setSheet('members')}
+                    >
+                      목록 보기
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div ref={villageSheet.bodyRef} className="gh-sheet-body" {...villageSheet.bodyHandlers}>
+                {headerCol}
+                {actionsCol}
+              </div>
+            </div>
           </div>
-        </div>
-        {/* Always in reach: a house on a map that pans is hard to hit (FE-09). */}
-        <div className="ghdock">
-          <button type="button" onClick={() => setSheet('members')} className="btn w-full">
-            <Icon name="list" />
-            목록 보기
-          </button>
-        </div>
+        )}
       </div>
 
       {sheet === 'invite' && (
