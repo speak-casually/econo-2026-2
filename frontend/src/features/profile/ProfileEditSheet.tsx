@@ -14,6 +14,7 @@ import {
   followNewerProfile,
   photoChoiceOf,
   profileSaveFailure,
+  removeAvatar,
   updateProfile,
   uploadAvatar,
   validateNickname,
@@ -86,7 +87,6 @@ export function ProfileEditSheet({
   async function save() {
     if (!ready) return
     setSubmit('saving')
-    // ponytail: a replaced photo stays in storage until the 2027-01-31 wipe; delete it here if storage gets tight.
     const changes: Parameters<typeof updateProfile>[1] = {}
     if (nickname.trim() !== opened.nickname) changes.nickname = nickname.trim()
     if (photo.kind === 'default' && opened.avatarPath) changes.avatar_path = null
@@ -102,6 +102,8 @@ export function ProfileEditSheet({
     }
     try {
       await updateProfile(profile.id, changes)
+      // The avatars bucket is public, so a replaced or removed photo would stay readable at its old URL.
+      if (changes.avatar_path !== undefined && opened.avatarPath) void removeAvatar(opened.avatarPath)
       await refreshProfile()
       onClose()
     } catch (err) {
