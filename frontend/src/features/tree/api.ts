@@ -170,8 +170,10 @@ async function removeDrawing(path: string): Promise<void> {
 async function writeCard(userId: string, input: CardInput, previous: { id: string; drawingPath: string | null } | null): Promise<string> {
   let drawing_path = input.drawing instanceof Blob ? null : input.drawing
   if (input.drawing instanceof Blob) {
-    drawing_path = `${userId}/${crypto.randomUUID()}.png`
-    const { error } = await cardImages().upload(drawing_path, input.drawing, { contentType: 'image/png', cacheControl: PICTURE_CACHE_SECONDS })
+    // card-images takes png and webp only; the type is the one the browser could encode.
+    const type = input.drawing.type === 'image/webp' ? 'webp' : 'png'
+    drawing_path = `${userId}/${crypto.randomUUID()}.${type}`
+    const { error } = await cardImages().upload(drawing_path, input.drawing, { contentType: `image/${type}`, cacheControl: PICTURE_CACHE_SECONDS })
     if (error) throw error
   }
   const row = { template: input.template, letter: input.letter.trim(), stickers: input.stickers, drawing_path }
