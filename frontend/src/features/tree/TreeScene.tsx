@@ -2,18 +2,55 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import treeDesktop from '../../assets/tree-desktop.webp'
 import treeMobile from '../../assets/tree-mobile.webp'
-import { avatarUrl, type TreeCard } from './api'
+import { type TreeCard } from './api'
 import { cardTemplate } from './card'
-import { hangCards, sparkleLevel, TREE_SLOTS, TREE_VIEW, type TreeSlot } from './tree'
+import { CardArt } from './CardPreview'
+import { hangCards, ORNAMENT_SCALE, sparkleLevel, TREE_SLOTS, TREE_VIEW, type TreeSlot } from './tree'
 
 const DESKTOP_MEDIA = '(min-width: 960px) and (min-height: 600px)'
-const TONES = ['#2E6F5E', '#7A2E46', '#233D5A', '#C88D32', '#5a4a7a', '#8c3b4a']
 const HALO = [
   null,
   { r: 12, opacity: 0.7 },
   { r: 16, opacity: 0.9 },
   { r: 21, opacity: 1 },
 ] as const
+
+// A hung card in its own units, before ORNAMENT_SCALE: 3:4 like the card, hanging from its string at top + 0. The
+// front sits inset in it, so the frame shows around the picture as a border.
+const TAG = { w: 12, h: 16, top: 6, inset: 0.7 }
+
+// The fronts of the hung cards, as HTML over the tree's SVG at the same places and tilts. SVG cannot hold the card's
+// HTML front reliably (foreignObject under a transform lands in the wrong place on iOS Safari). Taps go through to
+// the SVG link under it.
+function TreeCardFronts({ hungCards }: { hungCards: (TreeCard | null)[] }) {
+  const w = (TAG.w - 2 * TAG.inset) * ORNAMENT_SCALE
+  const h = (TAG.h - 2 * TAG.inset) * ORNAMENT_SCALE
+  const above = (TAG.top - TAG.inset) * ORNAMENT_SCALE
+  return (
+    <div className="treecards" aria-hidden="true">
+      {hungCards.map((card, i) => {
+        if (!card) return null
+        const slot = TREE_SLOTS[i]
+        return (
+          <div
+            key={card.id}
+            className="treecard"
+            style={{
+              left: `${((slot.x - w / 2) / TREE_VIEW.w) * 100}%`,
+              top: `${((slot.y - above) / TREE_VIEW.h) * 100}%`,
+              width: `${(w / TREE_VIEW.w) * 100}%`,
+              height: `${(h / TREE_VIEW.h) * 100}%`,
+              transformOrigin: `50% ${(above / h) * 100}%`,
+              rotate: `${slot.rot.toFixed(1)}deg`,
+            }}
+          >
+            <CardArt template={card.template} drawingPath={card.drawingPath} stickers={card.stickers} />
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 type Spark = { key: string; x: number; y: number; delay: string; small: boolean }
 
@@ -25,9 +62,9 @@ function sparksFor(hungCards: (TreeCard | null)[] | null): Spark[] {
     const sparkle = sparkleLevel(card.likeCount)
     if (sparkle < 2) return
     const slot = TREE_SLOTS[index]
-    out.push({ key: `${card.id}-a`, x: slot.x + 9, y: slot.y - 9.8, delay: `${(index % 5) * 0.4}s`, small: false })
+    out.push({ key: `${card.id}-a`, x: slot.x + 9 * ORNAMENT_SCALE, y: slot.y - 9.8 * ORNAMENT_SCALE, delay: `${(index % 5) * 0.4}s`, small: false })
     if (sparkle === 3) {
-      out.push({ key: `${card.id}-b`, x: slot.x - 11, y: slot.y - 0.6, delay: `${(index % 3) * 0.7 + 0.3}s`, small: true })
+      out.push({ key: `${card.id}-b`, x: slot.x - 11 * ORNAMENT_SCALE, y: slot.y - 0.6 * ORNAMENT_SCALE, delay: `${(index % 3) * 0.7 + 0.3}s`, small: true })
     }
   })
   return out
@@ -59,39 +96,22 @@ function Ornament({
       onBlur={() => onPoint(null)}
       aria-label={`${card.author.nickname}의 카드, 좋아요 ${card.likeCount}${mine ? ', 내 카드' : ''}`}
     >
-      <g transform={`translate(${slot.x.toFixed(1)} ${slot.y.toFixed(1)})`}>
-        {halo && <circle className="halo" r={halo.r} fill="url(#glow)" opacity={halo.opacity} />}
+      <g transform={`translate(${slot.x.toFixed(1)} ${slot.y.toFixed(1)}) scale(${ORNAMENT_SCALE})`}>
+        {halo && <circle className="halo" cy={TAG.h / 2 - TAG.top} r={halo.r} fill="url(#glow)" opacity={halo.opacity} />}
         <path d="M0 -12V-6" stroke="#d8c49a" strokeWidth="1" />
         <g transform={`rotate(${slot.rot.toFixed(1)})`}>
+          {/* The card's frame. Its front is drawn over it from <TreeCardFronts>, as HTML. */}
           <rect
             className="tag"
-            x="-6"
-            y="-6"
-            width="12"
-            height="15"
-            rx="2"
+            x={-TAG.w / 2}
+            y={-TAG.top}
+            width={TAG.w}
+            height={TAG.h}
+            rx="1.2"
             fill={cardTemplate(card.template).accent}
             stroke={mine ? '#f2c46d' : 'rgb(0 0 0 / .35)'}
-            strokeWidth={mine ? 2 : 1}
+            strokeWidth={mine ? 1.2 : 0.6}
           />
-          <path d="M-5 -4q5 -3 10 0" stroke="#eef3f8" strokeWidth="2" fill="none" strokeLinecap="round" />
-          <circle cy="3" r="3.6" fill={TONES[index % TONES.length]} stroke="#f4efe4" strokeWidth=".9" />
-          {card.author.avatarPath ? (
-            <image
-              href={avatarUrl(card.author.avatarPath)}
-              x="-3.2"
-              y="-0.2"
-              width="6.4"
-              height="6.4"
-              preserveAspectRatio="xMidYMid slice"
-              style={{ clipPath: 'circle(50%)' }}
-            />
-          ) : (
-            <>
-              <circle cy="2.2" r="1.15" fill="#f4efe4" opacity=".85" />
-              <path d="M-1.9 5.1a1.9 1.6 0 0 1 3.8 0" fill="#f4efe4" opacity=".85" />
-            </>
-          )}
         </g>
       </g>
     </Link>
@@ -138,7 +158,7 @@ export function TreeScene({
                   role="button"
                   tabIndex={0}
                   aria-label="빈 자리"
-                  transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)})`}
+                  transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)}) scale(${ORNAMENT_SCALE})`}
                   onClick={onEmpty}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter' && e.key !== ' ') return
@@ -151,7 +171,7 @@ export function TreeScene({
                   {EMPTY_SLOT}
                 </g>
               ) : (
-                <g key={i} transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)})`}>
+                <g key={i} transform={`translate(${TREE_SLOTS[i].x.toFixed(1)} ${TREE_SLOTS[i].y.toFixed(1)}) scale(${ORNAMENT_SCALE})`}>
                   {EMPTY_SLOT}
                 </g>
               ),
@@ -160,11 +180,12 @@ export function TreeScene({
         )}
         {/* Whose card the pointer is on, over every ornament. The link's aria-label says it to screen readers. */}
         {pointed !== null && pointedCard && (
-          <text className="nametip" x={TREE_SLOTS[pointed].x} y={TREE_SLOTS[pointed].y - 15} aria-hidden="true">
+          <text className="nametip" x={TREE_SLOTS[pointed].x} y={TREE_SLOTS[pointed].y - 15 * ORNAMENT_SCALE} aria-hidden="true">
             {pointedCard.author.nickname}
           </text>
         )}
       </svg>
+      {hungCards && hung > 0 && <TreeCardFronts hungCards={hungCards} />}
       {sparks.length > 0 && (
         <div className="treesparks" aria-hidden="true">
           {sparks.map((s) => (
