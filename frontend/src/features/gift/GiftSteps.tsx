@@ -136,6 +136,8 @@ function PenColors({ pen, disabled, onPen }: { pen: Pen; disabled: boolean; onPe
       return { ...m, hsl, code: hslToHex(hsl) }
     })
   const [h, sat, l] = mixing?.hsl ?? [0, 0, 0]
+  // Near black or white every saturation looks the same, so the 선명도 bar is painted at a middle lightness.
+  const shown = Math.min(65, Math.max(35, l))
   const track = (background: string) => ({ '--track': background, '--c': mixed }) as CSSProperties
   return (
     <>
@@ -199,7 +201,7 @@ function PenColors({ pen, disabled, onPen }: { pen: Pen; disabled: boolean; onPe
           </label>
           <label className="bar">
             <span>선명도</span>
-            <input type="range" min={0} max={100} value={sat} onChange={slide(1)} style={track(`linear-gradient(90deg, hsl(${h} 0% ${l}%), hsl(${h} 100% ${l}%))`)} />
+            <input type="range" min={0} max={100} value={sat} onChange={slide(1)} style={track(`linear-gradient(90deg, hsl(${h} 0% ${shown}%), hsl(${h} 100% ${shown}%))`)} />
           </label>
           <label className="bar">
             <span>밝기</span>
