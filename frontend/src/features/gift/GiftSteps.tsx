@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { gift, treeFine } from '../../design/art'
 import { StickerPick } from '../../design/StickerPick'
@@ -20,7 +20,7 @@ import {
   type YoutubeFailure,
 } from './gift'
 import { StickerArt, type Pen } from './GiftBoxArt'
-import { PALETTE, TOOLS } from './strokes'
+import { isHex, keepColor, MY_COLORS_MAX, PALETTE, TOOLS } from './strokes'
 
 // The step bodies of the gift editor. They hold no state: GiftForm keeps it all, so a photo still uploading or a
 // song still being looked up survives a move to another step.
@@ -99,6 +99,106 @@ const SIZE_LABELS = ['가늘게', '보통', '굵게']
 const SIZE_DOTS = [5, 9, 15]
 const ARROW = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
+const MY_COLORS_KEY = 'gift-pen-colors'
+
+function readMyColors(): string[] {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(MY_COLORS_KEY) ?? '[]')
+    return Array.isArray(kept) ? kept.filter(isHex).slice(-MY_COLORS_MAX) : []
+  } catch {
+    return []
+  }
+}
+
+// Colors the user mixed, kept on this device. at is the mixed color the pen holds, so the picker and the code field
+// change it in place; with none held they add a new one.
+function useMyColors(pen: Pen, onPen: (next: Partial<Pen>) => void) {
+  const [mine, setMine] = useState<{ colors: string[]; at: number | null }>(() => ({ colors: readMyColors(), at: null }))
+  useEffect(() => localStorage.setItem(MY_COLORS_KEY, JSON.stringify(mine.colors)), [mine.colors])
+  // Picking a color while erasing means the user wants to draw again.
+  const draw = (hex: string) => onPen({ color: hex, ...(pen.tool === 'eraser' && { tool: 'crayon' }) })
+  return {
+    colors: mine.colors,
+    pick(hex: string, at: number | null) {
+      setMine((m) => ({ ...m, at }))
+      draw(hex)
+    },
+    mix(raw: string) {
+      const hex = raw.toLowerCase()
+      setMine((m) => {
+        const colors = keepColor(m.colors, hex, m.at)
+        return { colors, at: m.at ?? colors.indexOf(hex) }
+      })
+      draw(hex)
+    },
+  }
+}
+
+function PenColors({ pen, disabled, my }: { pen: Pen; disabled: boolean; my: ReturnType<typeof useMyColors> }) {
+  const picker = useRef<HTMLInputElement>(null)
+  const open = (hex: string, at: number | null) => {
+    my.pick(hex, at)
+    picker.current!.value = hex
+    picker.current!.click()
+  }
+  const dots = [
+    ...PALETTE.map(([hex, label]) => ({ hex, label, at: null })),
+    ...my.colors.map((hex, at) => ({ hex, label: `내 색 ${hex}`, at })),
+  ]
+  return (
+    <div className={`palette ${pen.tool === 'eraser' ? 'dim' : ''}`} role="group" aria-label="색">
+      {dots.map(({ hex, label, at }) => (
+        <button
+          key={at ?? hex}
+          type="button"
+          className="dot"
+          aria-pressed={pen.color === hex}
+          aria-label={label}
+          title={label}
+          disabled={disabled}
+          style={{ '--c': hex } as CSSProperties}
+          // A second tap on a mixed color the pen holds opens the picker to change it.
+          onClick={() => (at !== null && pen.color === hex && pen.tool !== 'eraser' ? open(hex, at) : my.pick(hex, at))}
+        />
+      ))}
+      <span className="mix">
+        <button type="button" className="dot add" aria-label="색 섞어 더하기" title="색 섞어 더하기" disabled={disabled} onClick={() => open(pen.color, null)}>
+          +
+        </button>
+        <input ref={picker} type="color" tabIndex={-1} aria-hidden onChange={(e) => my.mix(e.target.value)} />
+      </span>
+    </div>
+  )
+}
+
+// The pen color as a code. Typing a full #rrggbb draws with it and keeps it in my colors.
+function ColorCode({ pen, disabled, my }: { pen: Pen; disabled: boolean; my: ReturnType<typeof useMyColors> }) {
+  const [code, setCode] = useState(pen.color)
+  const [shown, setShown] = useState(pen.color)
+  if (shown !== pen.color) {
+    setShown(pen.color)
+    setCode(pen.color)
+  }
+  return (
+    <label className="hexin">
+      <i style={{ background: pen.color }} />
+      <input
+        value={code}
+        maxLength={7}
+        spellCheck={false}
+        autoCapitalize="off"
+        aria-label="색 코드"
+        disabled={disabled}
+        onChange={(e) => {
+          const next = '#' + e.target.value.replace(/[^0-9a-f]/gi, '').slice(0, 6)
+          setCode(next)
+          if (isHex(next) && next.toLowerCase() !== pen.color) my.mix(next)
+        }}
+      />
+    </label>
+  )
+}
+
 export function DecoStep({
   deco,
   pen,
@@ -131,6 +231,7 @@ export function DecoStep({
   onDropSticker(id: string, clientX: number, clientY: number): void
 }) {
   const full = stickerCount >= GIFT_STICKER_MAX
+  const my = useMyColors(pen, onPen)
   return (
     <>
       <div className="seg" role="group" aria-label="꾸미기 방식">
@@ -166,22 +267,7 @@ export function DecoStep({
               </button>
             </div>
           </div>
-          <div className={`palette ${pen.tool === 'eraser' ? 'dim' : ''}`} role="group" aria-label="색">
-            {PALETTE.map(([hex, label]) => (
-              <button
-                key={hex}
-                type="button"
-                className="dot"
-                aria-pressed={pen.color === hex}
-                aria-label={label}
-                title={label}
-                disabled={disabled}
-                style={{ '--c': hex } as CSSProperties}
-                // Picking a color while erasing means the user wants to draw again.
-                onClick={() => onPen({ color: hex, ...(pen.tool === 'eraser' && { tool: 'crayon' }) })}
-              />
-            ))}
-          </div>
+          <PenColors pen={pen} disabled={disabled} my={my} />
           <div className="row between">
             <div className="sizes" role="group" aria-label="굵기">
               {SIZE_LABELS.map((label, size) => (
@@ -190,6 +276,7 @@ export function DecoStep({
                 </button>
               ))}
             </div>
+            <ColorCode pen={pen} disabled={disabled} my={my} />
             <button type="button" className="btn sm" disabled={disabled || !canClear} onClick={onClear}>
               모두 지우기
             </button>

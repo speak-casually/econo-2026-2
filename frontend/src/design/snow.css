@@ -359,6 +359,13 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .palette.dim .dot { opacity: .4; }
 .palette .dot { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--c); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .18); transition: transform .12s; }
 .palette .dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg, #0b1220), 0 0 0 4px var(--accent); transform: scale(1.06); }
+.palette .dot.add { display: grid; place-items: center; background: transparent; color: var(--ink-2); font-size: 20px; line-height: 1; box-shadow: inset 0 0 0 1.5px var(--line); }
+.palette .mix { position: relative; }
+.palette .mix input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.drawbar .btn.sm { white-space: nowrap; }
+.hexin { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); }
+.hexin i { width: 16px; height: 16px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
+.hexin input { width: 60px; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; text-transform: uppercase; outline: none; }
 .sizes { display: flex; gap: 6px; }
 .sizes button { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: transparent; }
 .sizes button[aria-pressed="true"] { border-color: rgb(242 196 109 / .55); background: rgb(242 196 109 / .08); }

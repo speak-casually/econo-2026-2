@@ -19,6 +19,18 @@ export const PALETTE: readonly [hex: string, label: string][] = [
   ['#1b2433', '먹'],
 ]
 
+// Colors the user mixed in the picker or typed as a code, kept after the fixed palette. With 7 the palette fills
+// two rows of 8 on a computer; a new color past that drops the oldest.
+export const MY_COLORS_MAX = 7
+
+export const isHex = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+
+// at is the color being changed; null adds a new one unless it is already kept.
+export const keepColor = (colors: readonly string[], hex: string, at: number | null): string[] =>
+  at !== null ? colors.map((c, i) => (i === at ? hex : c))
+  : colors.includes(hex) ? [...colors]
+  : [...colors, hex].slice(-MY_COLORS_MAX)
+
 export const TOOLS: readonly [Tool, string][] = [
   ['crayon', '크레파스'],
   ['pen', '펜'],
@@ -56,7 +68,7 @@ export const isStrokes = (value: unknown): value is Stroke[] =>
     typeof s !== 'object' || s === null ? false
     : s.clear === true ? true
     : typeof s.tool === 'string' && Object.hasOwn(WIDTH, s.tool) &&
-      typeof s.c === 'string' && /^#[0-9a-f]{6}$/i.test(s.c) &&
+      isHex(s.c) &&
       [0, 1, 2].includes(s.size as number) &&
       typeof s.seed === 'number' &&
       Array.isArray(s.p) && s.p.every((p) => Array.isArray(p) && typeof p[0] === 'number' && typeof p[1] === 'number'),
