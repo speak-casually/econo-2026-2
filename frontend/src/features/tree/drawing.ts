@@ -1,4 +1,5 @@
 import { defs, motif, rng } from '../../design/art'
+import { isHex } from '../../design/penColors'
 import { cardTemplate, draftFrom, type StoredTemplate } from './card'
 import { parseStickers, type CardSticker } from './stickers'
 
@@ -28,6 +29,9 @@ export const PALETTE: readonly { color: string; label: string }[] = [
   { color: '#7fb3d9', label: '하늘' },
   { color: '#1b2433', label: '먹' },
 ]
+
+// The card editor's pen palette on this device; it starts as PALETTE.
+export const PEN_COLORS_KEY = 'card-pen-palette'
 
 export const PEN_SIZES: readonly { size: PenSize; label: string; dot: number }[] = [
   { size: 0, label: '가늘게', dot: 5 },
@@ -83,10 +87,9 @@ export function parseSteps(json: unknown): Step[] {
     if ('clear' in s) return [{ clear: true }]
     const { tool, color, size, seed, points } = s as Record<string, unknown>
     const pen = TOOLS.find((t) => t.id === tool)
-    const ink = PALETTE.find((p) => p.color === color)
     const width = PEN_SIZES.find((p) => p.size === size)
-    return pen && ink && width && typeof seed === 'number' && Array.isArray(points) && points.length > 0 && points.every(isPoint)
-      ? [{ tool: pen.id, color: ink.color, size: width.size, seed, points }]
+    return pen && isHex(color) && width && typeof seed === 'number' && Array.isArray(points) && points.length > 0 && points.every(isPoint)
+      ? [{ tool: pen.id, color, size: width.size, seed, points }]
       : []
   })
 }

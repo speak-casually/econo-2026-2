@@ -1,4 +1,5 @@
 import { NOT_OPEN_MESSAGE, raisedMessage } from '../../lib/errors'
+import { normalTurn } from '../../design/turn'
 import { countChars } from '../../lib/text'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 import { isStrokes, type Stroke } from './strokes'
@@ -94,7 +95,7 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n
 // Where a sticker's centre may be, as fractions of the art: far enough inside the 80x80 box (design/art.ts gift())
 // that the whole sticker, 13% wide, sits on the wrapping and clear of the bow.
 const onWrapping = ({ id, x, y, r = 0 }: GiftSticker): GiftSticker => {
-  const turn = ((Math.round(r) % 360) + 360) % 360
+  const turn = normalTurn(r)
   return { id, x: clamp(x, 0.24, 0.76), y: clamp(y, 0.39, 0.86), ...(turn && { r: turn }) }
 }
 

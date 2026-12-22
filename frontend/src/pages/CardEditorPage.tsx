@@ -38,6 +38,7 @@ import {
   firstDraft,
   liveStrokes,
   PALETTE,
+  PEN_COLORS_KEY,
   PEN_SIZES,
   pictureChange,
   redo,
@@ -49,6 +50,8 @@ import {
   type Pen,
 } from '../features/tree/drawing'
 import { StickerLayer } from '../features/tree/StickerLayer'
+import { PenColors } from '../design/PenColors'
+import { readColors } from '../design/penColors'
 import {
   addSticker,
   CARD_STICKERS,
@@ -225,7 +228,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
   const [side, setSide] = useState<Side>('front')
   const [mode, setMode] = useState<Mode>('template')
-  const [pen, setPen] = useState<Pen>({ tool: 'crayon', color: PALETTE[0].color, size: 1 })
+  const [pen, setPen] = useState<Pen>(() => ({ tool: 'crayon', color: readColors(PEN_COLORS_KEY, PALETTE)[0], size: 1 }))
   const [preview, setPreview] = useState<'closed' | Side>('closed')
   const [deleting, setDeleting] = useState(false)
 
@@ -511,20 +514,14 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
                     </button>
                   </div>
                 </div>
-                <div className={`palette${inkless ? ' dim' : ''}`} role="group" aria-label="색">
-                  {PALETTE.map((p) => (
-                    <button
-                      key={p.color}
-                      type="button"
-                      className="dot"
-                      aria-pressed={pen.color === p.color}
-                      aria-label={p.label}
-                      title={p.label}
-                      style={{ '--c': p.color } as React.CSSProperties}
-                      onClick={() => setPen({ ...pen, color: p.color, tool: inkless ? 'crayon' : pen.tool })}
-                    />
-                  ))}
-                </div>
+                <PenColors
+                  storageKey={PEN_COLORS_KEY}
+                  defaults={PALETTE}
+                  color={pen.color}
+                  erasing={inkless}
+                  disabled={busy}
+                  onColor={(color) => setPen({ ...pen, color, tool: inkless ? 'crayon' : pen.tool })}
+                />
                 <div className="row between">
                   <div className="sizes" role="group" aria-label="굵기">
                     {PEN_SIZES.map((s) => (
@@ -563,7 +560,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
             {mode === 'sticker' && (
               <>
                 <div className="row between">
-                  <span className="muted small">누르거나 끌어서 붙이고, 길게 누르면 떼어져요</span>
+                  <span className="muted small">끌어서 옮기기 · ↻ 돌리기 · 길게 눌러 떼기</span>
                   <span className={`count tnum${draft.stickers.length >= STICKER_MAX ? ' over' : ''}`} style={{ flex: 'none' }}>
                     {draft.stickers.length} / {STICKER_MAX}
                   </span>
