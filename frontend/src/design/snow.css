@@ -382,9 +382,11 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .room svg { display: block; width: 100%; height: auto; }
 
 /* group home (⑦): forest village map */
-.ghtitle { position: relative; display: inline-block; margin: 0; font-size: 34px; line-height: 1.1; color: var(--snow); padding-bottom: 6px; }
-.ghtitle button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
-.ghtitle button svg { width: 22px; height: 22px; margin-left: 4px; vertical-align: middle; color: var(--accent); }
+/* A name with no spaces breaks anywhere, or it runs over the map. The arrow stands in the
+   button's right padding and takes no width in the line, so it never wraps onto a line alone. */
+.ghtitle { position: relative; display: inline-block; max-width: 100%; overflow-wrap: anywhere; margin: 0; font-size: 34px; line-height: 1.1; color: var(--snow); padding-bottom: 6px; }
+.ghtitle button { padding: 0 26px 0 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.ghtitle button svg { width: 22px; height: 22px; margin: 0 -26px 0 4px; vertical-align: middle; color: var(--accent); }
 .ghtitle > svg { position: absolute; left: -2px; right: -2px; bottom: -4px; width: calc(100% + 4px); height: 12px; overflow: visible; }
 .ghtitle > svg path { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; }
 .vmapbox { position: relative; margin: 0 -16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -854,6 +856,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .grouphome .vsolo { align-content: center; min-height: calc(100vh - 160px); }
   .grouphome .vsolo-house { width: 240px; }
   .ghtitle { font-size: 42px; word-break: keep-all; }
+  .ghtitle.long { font-size: 32px; line-height: 1.15; }
   .villagecol > p.muted { margin-top: 0 !important; }
 
   /* a house */

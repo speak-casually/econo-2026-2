@@ -606,7 +606,8 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
         {group.allManito && <span className="chip">마니또</span>}
       </div>
       <div>
-        <h2 className={`ghtitle hand${solo ? '' : ' gh-desk-only'}`}>
+        {/* Eight letters and the arrow are what fits the desk column on one line at full size. */}
+        <h2 className={`ghtitle hand${[...group.name].length > 8 ? ' long' : ''}${solo ? '' : ' gh-desk-only'}`}>
           <button type="button" aria-haspopup="dialog" onClick={() => setSheet('groups')}>
             {group.name}
             <Icon name="chev" />
