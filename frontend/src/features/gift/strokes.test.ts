@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { drawStroke, isStrokes, keepColor, live, MY_COLORS_MAX, redoStroke, stagePoint, undoStroke, wiped, type Line, type Sketch } from './strokes'
+import { drawStroke, hexToHsl, hslToHex, isStrokes, keepColor, live, MY_COLORS_MAX, redoStroke, stagePoint, undoStroke, wiped, type Line, type Sketch } from './strokes'
 
 const line = (seed: number): Line => ({ tool: 'crayon', c: '#f3f6fa', size: 1, seed, p: [[0.5, 0.5]] })
 
@@ -51,10 +51,20 @@ test('strokes read back from storage are used only in the stroke shape', () => {
   expect(isStrokes([null])).toBe(false)
 })
 
-test('a mixed color is added once after the others, changes in place, and pushes out the oldest when full', () => {
+test('a mixed color is added once after the others, changes in place, and is not added when the palette is full', () => {
   expect(keepColor(['#111111'], '#222222', null)).toEqual(['#111111', '#222222'])
   expect(keepColor(['#111111', '#222222'], '#333333', 0)).toEqual(['#333333', '#222222'])
   expect(keepColor(['#111111', '#222222'], '#111111', null)).toEqual(['#111111', '#222222'])
   const full = Array.from({ length: MY_COLORS_MAX }, (_, i) => `#00000${i}`)
-  expect(keepColor(full, '#ffffff', null)).toEqual([...full.slice(1), '#ffffff'])
+  expect(keepColor(full, '#ffffff', null)).toEqual(full)
+  expect(8 + MY_COLORS_MAX).toBe(12)
+})
+
+test('a color survives the trip through the mixer sliders', () => {
+  for (const hex of ['#d9383a', '#1f5a42', '#7fb3d9', '#f3f6fa', '#000000', '#808080']) {
+    const back = hslToHex(hexToHsl(hex))
+    const near = (a: string, b: string) => [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 3)
+    expect(near(back, hex), `${hex} -> ${back}`).toBe(true)
+  }
+  expect(hslToHex([0, 100, 50])).toBe('#ff0000')
 })
