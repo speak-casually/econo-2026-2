@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addSticker, moveSticker, parseStickers, removeSticker, STICKER_MAX, type CardSticker } from './stickers'
+import { addSticker, moveSticker, parseStickers, removeSticker, STICKER_MAX, turnSticker, type CardSticker } from './stickers'
 
 const star: CardSticker = { id: 'star', x: 0.5, y: 0.5 }
 
@@ -41,4 +41,15 @@ test('stored stickers keep only drawable entries, inside the card, twenty at mos
   expect(parseStickers(Array.from({ length: 30 }, () => star))).toHaveLength(20)
   expect(parseStickers({ id: 'star' })).toEqual([])
   expect(parseStickers(null)).toEqual([])
+})
+
+test('a card sticker turns all the way round, keeps its turn when moved, and keeps it through a save', () => {
+  const list: CardSticker[] = [{ id: 'star', x: 0.5, y: 0.5 }]
+  expect(turnSticker(list, 0, 90)).toEqual([{ id: 'star', x: 0.5, y: 0.5, r: 90 }])
+  expect(turnSticker(list, 0, -30)[0].r).toBe(330)
+  expect(turnSticker(turnSticker(list, 0, 45), 0, 360)).toEqual(list)
+  expect(moveSticker(turnSticker(list, 0, 45), 0, 0.2, 0.3)[0]).toEqual({ id: 'star', x: 0.2, y: 0.3, r: 45 })
+  expect(parseStickers([{ id: 'star', x: 0.5, y: 0.5, r: 45.4 }, { id: 'bell', x: 0.5, y: 0.5, r: 'x' }])).toEqual([
+    { id: 'star', x: 0.5, y: 0.5, r: 45 },
+  ])
 })

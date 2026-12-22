@@ -1,6 +1,8 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { gift, giftTilt, rng, sticker } from '../../design/art'
 import { Art } from '../../design/Svg'
+import { TURN_KEYS } from '../../design/turn'
+import { TurnHandle } from '../../design/TurnHandle'
 import { toast } from '../../design/toast'
 import { GIFT_LOOK, giftHex, moveSticker, turnSticker, type GiftSticker } from './gift'
 import { clipToWrapping, dotEnd, paintFace, paintSegment, stagePoint, type Line, type Stroke, type Tool } from './strokes'
@@ -71,9 +73,6 @@ export const GiftBoxArt = memo(function GiftBoxArt({
 export type Pen = { tool: Tool; color: string; size: number }
 
 const HOLD_TO_PEEL_MS = 600
-const TURN_KEYS: Record<string, number> = { '[': -15, ']': 15 }
-// A turn this close to upright or a quarter turn lands on it, so a sticker can be set straight again by hand.
-const SNAP_DEG = 4
 const NUDGE: Record<string, [number, number]> = {
   ArrowLeft: [-0.03, 0],
   ArrowRight: [0.03, 0],
@@ -210,7 +209,6 @@ function MovableSticker({
   onStickers(next: GiftSticker[]): void
 }) {
   const drag = useRef<{ x: number; y: number; hold: number } | null>(null)
-  const turning = useRef(false)
   const style = placed(s)
   if (!movable)
     return (
@@ -249,15 +247,6 @@ function MovableSticker({
     e.currentTarget.classList.remove('drag')
   }
 
-  // The handle sits straight above the centre, so pointing up is no turn.
-  function turn(e: PointerEvent<HTMLSpanElement>) {
-    if (!turning.current) return
-    const c = e.currentTarget.parentElement!.getBoundingClientRect()
-    const deg = (Math.atan2(e.clientY - (c.top + c.height / 2), e.clientX - (c.left + c.width / 2)) * 180) / Math.PI + 90
-    const snapped = Math.round(deg / 90) * 90
-    onStickers(turnSticker(stickers, index, Math.abs(deg - snapped) <= SNAP_DEG ? snapped : deg))
-  }
-
   function key(e: KeyboardEvent) {
     if (e.key in TURN_KEYS) {
       e.preventDefault()
@@ -289,19 +278,7 @@ function MovableSticker({
     >
       <StickerArt id={s.id} />
       {picked && (
-        <span
-          className="gsk-turn"
-          aria-hidden="true"
-          onPointerDown={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            turning.current = true
-            e.currentTarget.setPointerCapture(e.pointerId)
-          }}
-          onPointerMove={turn}
-          onPointerUp={() => (turning.current = false)}
-          onPointerCancel={() => (turning.current = false)}
-        />
+        <TurnHandle onTurn={(r) => onStickers(turnSticker(stickers, index, r))} />
       )}
     </div>
   )

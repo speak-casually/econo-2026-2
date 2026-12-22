@@ -8,7 +8,7 @@ import type { CardSticker } from './stickers'
 
 export function StickerMarks({ stickers }: { stickers: readonly CardSticker[] }) {
   return stickers.map((s, i) => (
-    <div key={i} className="cstk" style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%` }}>
+    <div key={i} className="cstk" style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%`, rotate: s.r ? `${s.r}deg` : undefined }}>
       <Art html={stickerArt(s.id)} />
     </div>
   ))

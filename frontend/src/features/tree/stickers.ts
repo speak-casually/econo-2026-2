@@ -1,3 +1,5 @@
+import { normalTurn } from '../../design/turn'
+
 // Ids are stored in tree_cards.stickers, so never rename or remove one; the art for each is sticker() in design/art.ts.
 export const CARD_STICKERS = [
   { id: 'star', label: '별' },
@@ -12,8 +14,9 @@ export const CARD_STICKERS = [
 
 export type StickerId = (typeof CARD_STICKERS)[number]['id']
 
-// x and y are the sticker's centre as a fraction of the card's width and height, 0 to 1.
-export type CardSticker = { id: StickerId; x: number; y: number }
+// x and y are the sticker's centre as a fraction of the card's width and height, 0 to 1. r: clockwise turn in whole
+// degrees, 1-359; left out when upright, so cards saved before turning read the same.
+export type CardSticker = { id: StickerId; x: number; y: number; r?: number }
 
 export const STICKER_MAX = 20
 export const STICKER_FULL_MESSAGE = `스티커는 ${STICKER_MAX}개까지 붙일 수 있어요`
@@ -31,6 +34,11 @@ export function addSticker(list: CardSticker[], sticker: CardSticker): { list: C
 export const moveSticker = (list: CardSticker[], index: number, x: number, y: number): CardSticker[] =>
   list.map((s, i) => (i === index ? { ...s, x: clamp(x), y: clamp(y) } : s))
 
+export const turnSticker = (list: CardSticker[], index: number, r: number): CardSticker[] =>
+  list.map((s, i) => (i !== index ? s : withTurn({ id: s.id, x: s.x, y: s.y }, r)))
+
+const withTurn = (s: CardSticker, r: number): CardSticker => (normalTurn(r) ? { ...s, r: normalTurn(r) } : s)
+
 export const removeSticker = (list: CardSticker[], index: number): CardSticker[] => list.filter((_, i) => i !== index)
 
 const isStickerId = (id: unknown): id is StickerId => CARD_STICKERS.some((s) => s.id === id)
@@ -41,9 +49,10 @@ export function parseStickers(json: unknown): CardSticker[] {
   return json
     .flatMap((s: unknown): CardSticker[] => {
       if (typeof s !== 'object' || s === null) return []
-      const { id, x, y } = s as Record<string, unknown>
-      return isStickerId(id) && typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y)
-        ? [{ id, x: clamp(x), y: clamp(y) }]
+      const { id, x, y, r } = s as Record<string, unknown>
+      return isStickerId(id) && typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) &&
+        (r === undefined || (typeof r === 'number' && Number.isFinite(r)))
+        ? [withTurn({ id, x: clamp(x), y: clamp(y) }, r ?? 0)]
         : []
     })
     .slice(0, STICKER_MAX)

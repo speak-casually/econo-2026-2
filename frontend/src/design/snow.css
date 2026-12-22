@@ -376,7 +376,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .sizes button { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: transparent; }
 .sizes button[aria-pressed="true"] { border-color: rgb(242 196 109 / .55); background: rgb(242 196 109 / .08); }
 .sizes i { display: block; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
-.edcanvas .stk { position: absolute; width: 40px; height: 40px; transform: translate(-50%, -50%); cursor: grab; }
+.edcanvas .stk { position: absolute; width: 40px; height: 40px; translate: -50% -50%; cursor: grab; }
 .tpls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tpl { padding: 6px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--ink-2); }
 .tpl svg { width: 100%; height: 64px; }
@@ -617,7 +617,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 /* fill-in pass: shared bits */
 .cardart { position: relative; width: 100%; height: 100%; }
 .cardart > svg, .cardart > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.cardart .cstk { position: absolute; width: 17%; aspect-ratio: 1; transform: translate(-50%, -50%); }
+.cardart .cstk { position: absolute; width: 17%; aspect-ratio: 1; translate: -50% -50%; }
 .cardart .cstk svg { width: 100%; height: 100%; }
 .reasons { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
 .notice.nudge { align-items: center; }
@@ -693,10 +693,10 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .swatch.pick { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .swatch.pick:active { cursor: grabbing; }
 .swatch.pick:disabled { cursor: default; touch-action: auto; }
-.gsk-turn { position: absolute; left: 50%; top: -70%; width: 26px; height: 26px; translate: -50% -50%; border-radius: 50%;
+.turn-handle { position: absolute; left: 50%; top: -70%; width: 26px; height: 26px; translate: -50% -50%; border-radius: 50%;
   background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1220' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 1 0-2.3 5.7'/%3E%3Cpath d='M20 4v7h-7'/%3E%3C/svg%3E") center / 15px no-repeat;
   box-shadow: 0 2px 6px rgb(0 0 0 / .45); cursor: grab; touch-action: none; }
-.gsk-turn::before { content: ''; position: absolute; inset: -9px; }
+.turn-handle::before { content: ''; position: absolute; inset: -9px; }
 .gsk.drag { cursor: grabbing; scale: 1.15; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .5)); }
 
 /* 속 채우기: lid opens, item drops in, lid closes */
