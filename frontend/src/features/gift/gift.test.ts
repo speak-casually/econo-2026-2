@@ -19,6 +19,7 @@ import {
   GIFT_FAILURE,
   GIFT_PRESETS,
   moveSticker,
+  turnSticker,
   isGiftBoxInput,
   parseStickers,
   toGiftBoxInput,
@@ -291,4 +292,15 @@ test('every color id the first build stored still draws as itself, and every pre
   }
   expect(giftHex('box', 'retired')).toBe(GIFT_LOOK.box[0].hex)
   for (const id of ['star', 'snowflake', 'heart', 'bell', 'candy', 'holly']) expect(GIFT_LOOK.stickers.some((s) => s.id === id)).toBe(true)
+})
+
+test('a sticker turns all the way round, stays put while turning, and keeps its turn through a save', () => {
+  const stickers = [{ id: 'star', x: 0.5, y: 0.6 }]
+  expect(turnSticker(stickers, 0, 90)).toEqual([{ id: 'star', x: 0.5, y: 0.6, r: 90 }])
+  expect(turnSticker(stickers, 0, -30)[0].r).toBe(330)
+  expect(turnSticker(stickers, 0, 720)).toEqual(stickers)
+  expect(moveSticker(turnSticker(stickers, 0, 45), 0, 0.4, 0.7)[0]).toEqual({ id: 'star', x: 0.4, y: 0.7, r: 45 })
+  expect(parseStickers([{ id: 'star', x: 0.5, y: 0.6, r: 45.4 }, { id: 'bell', x: 0.5, y: 0.6, r: 'x' }])).toEqual([
+    { id: 'star', x: 0.5, y: 0.6, r: 45 },
+  ])
 })
