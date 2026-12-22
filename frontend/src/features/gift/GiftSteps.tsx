@@ -20,7 +20,7 @@ import {
   type YoutubeFailure,
 } from './gift'
 import { StickerArt, type Pen } from './GiftBoxArt'
-import { hexToHsl, hslToHex, isHex, keepColor, PALETTE, PEN_COLORS_MAX, TOOLS, type Hsl } from './strokes'
+import { hexToHsl, hslToHex, isHex, keepColor, PALETTE, PEN_COLORS_KEY, PEN_COLORS_MAX, readPenColors, TOOLS, type Hsl } from './strokes'
 
 // The step bodies of the gift editor. They hold no state: GiftForm keeps it all, so a photo still uploading or a
 // song still being looked up survives a move to another step.
@@ -99,24 +99,12 @@ const SIZE_LABELS = ['가늘게', '보통', '굵게']
 const SIZE_DOTS = [5, 9, 15]
 const ARROW = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
-const PEN_COLORS_KEY = 'gift-pen-palette'
-const DEFAULT_COLORS = PALETTE.map(([hex]) => hex)
-
-// The palette as the user left it on this device, or the default 8 colors.
-function readPenColors(): string[] {
-  try {
-    const kept: unknown = JSON.parse(localStorage.getItem(PEN_COLORS_KEY) ?? 'null')
-    const colors = Array.isArray(kept) ? kept.filter(isHex).slice(0, PEN_COLORS_MAX) : []
-    return colors.length ? colors : DEFAULT_COLORS
-  } catch {
-    return DEFAULT_COLORS
-  }
-}
-
 // at is the color being changed; null adds one.
-type Mixing = { at: number | null; hsl: Hsl; code: string }
+// hex is the color the mixer holds, exactly: the bars round to whole numbers, so it is worked out from them only
+// when a bar moves, and a color opened or typed is kept as it is.
+type Mixing = { at: number | null; hsl: Hsl; hex: string; code: string }
 
-const startMix = (hex: string, at: number | null): Mixing => ({ at, hsl: hexToHsl(hex), code: hex })
+const startMix = (hex: string, at: number | null): Mixing => ({ at, hsl: hexToHsl(hex), hex, code: hex })
 
 function PenColors({ pen, disabled, onPen }: { pen: Pen; disabled: boolean; onPen(next: Partial<Pen>): void }) {
   const [colors, setColors] = useState(readPenColors)
@@ -128,12 +116,13 @@ function PenColors({ pen, disabled, onPen }: { pen: Pen; disabled: boolean; onPe
     draw(hex)
     setMixing(null)
   }
-  const mixed = mixing && hslToHex(mixing.hsl)
+  const mixed = mixing?.hex
   const slide = (i: 0 | 1 | 2) => (e: ChangeEvent<HTMLInputElement>) =>
     setMixing((m) => {
       if (!m) return m
       const hsl = m.hsl.with(i, Number(e.target.value)) as Hsl
-      return { ...m, hsl, code: hslToHex(hsl) }
+      const hex = hslToHex(hsl)
+      return { ...m, hsl, hex, code: hex }
     })
   const [h, sat, l] = mixing?.hsl ?? [0, 0, 0]
   // Near black or white every saturation looks the same, so the 선명도 bar is painted at a middle lightness.
@@ -190,7 +179,7 @@ function PenColors({ pen, disabled, onPen }: { pen: Pen; disabled: boolean; onPe
                 aria-label="색 코드"
                 onChange={(e) => {
                   const code = '#' + e.target.value.replace(/[^0-9a-f]/gi, '').slice(0, 6)
-                  setMixing((m) => m && { ...m, code, hsl: isHex(code) ? hexToHsl(code) : m.hsl })
+                  setMixing((m) => m && (isHex(code) ? { ...m, code, hex: code.toLowerCase(), hsl: hexToHsl(code) } : { ...m, code }))
                 }}
               />
             </label>

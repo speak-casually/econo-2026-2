@@ -51,7 +51,7 @@ import {
   type Putting,
 } from './GiftSteps'
 import { canGoTo, currentStep, followingStep, goToStep, goToStepId, nextStep, previousStep, startSteps, STEP_LABEL, type StepId } from './steps'
-import { drawStroke, faceCanvas, PALETTE, redoStroke, undoStroke, wiped, type Stroke } from './strokes'
+import { drawStroke, faceCanvas, readPenColors, redoStroke, undoStroke, wiped, type Stroke } from './strokes'
 
 // new and edit save through BE-07's RPCs and return to the group. entry is the all-manito box made before
 // create_group or join_group: submit runs that call with the box and moves on, and throws to keep the user here.
@@ -141,7 +141,7 @@ export function GiftForm({
   const [youtubeUrl, setYoutubeUrl] = useState('')
   const [lookup, setLookup] = useState<Lookup>({ status: 'idle' })
   const [deco, setDeco] = useState<'draw' | 'sticker'>('draw')
-  const [pen, setPen] = useState<Pen>({ tool: 'crayon', color: PALETTE[0][0], size: 1 })
+  const [pen, setPen] = useState<Pen>(() => ({ tool: 'crayon', color: readPenColors()[0], size: 1 }))
   const [redo, setRedo] = useState<Stroke[]>([])
   const [base, setBase] = useState<HTMLImageElement | null>(null)
   const [letterIn, setLetterIn] = useState(() => !!draft.letter.trim())

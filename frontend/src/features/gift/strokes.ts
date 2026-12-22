@@ -55,6 +55,20 @@ export function hslToHex([h, s, l]: Hsl): string {
   return `#${f(0)}${f(8)}${f(4)}`
 }
 
+export const PEN_COLORS_KEY = 'gift-pen-palette'
+const DEFAULT_COLORS = PALETTE.map(([hex]) => hex)
+
+// The palette as the user left it on this device, or the default 8 colors.
+export function readPenColors(): string[] {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(PEN_COLORS_KEY) ?? 'null')
+    const colors = Array.isArray(kept) ? kept.filter(isHex).slice(0, PEN_COLORS_MAX) : []
+    return colors.length ? colors : DEFAULT_COLORS
+  } catch {
+    return DEFAULT_COLORS
+  }
+}
+
 export const TOOLS: readonly [Tool, string][] = [
   ['crayon', '크레파스'],
   ['pen', '펜'],
