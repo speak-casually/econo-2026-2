@@ -370,6 +370,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .mixer input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; margin: 6px 0; border-radius: 999px; background: var(--track); }
 .mixer input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--c); border: 2px solid #fbfaf6; box-shadow: 0 1px 3px rgb(0 0 0 / .5); }
 .mixer input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--c); border: 2px solid #fbfaf6; box-shadow: 0 1px 3px rgb(0 0 0 / .5); }
+.mixer .bar { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
 .mixer .btn.sm.ghost { background: transparent; border-color: transparent; color: var(--muted); }
 .sizes { display: flex; gap: 6px; }
 .sizes button { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: transparent; }

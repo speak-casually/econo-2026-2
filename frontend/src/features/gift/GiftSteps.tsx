@@ -193,9 +193,18 @@ function PenColors({ pen, disabled, onPen }: { pen: Pen; disabled: boolean; onPe
               />
             </label>
           </div>
-          <input type="range" aria-label="색" min={0} max={359} value={h} onChange={slide(0)} style={track('linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)')} />
-          <input type="range" aria-label="선명함" min={0} max={100} value={sat} onChange={slide(1)} style={track(`linear-gradient(90deg, hsl(${h} 0% ${l}%), hsl(${h} 100% ${l}%))`)} />
-          <input type="range" aria-label="밝기" min={5} max={95} value={l} onChange={slide(2)} style={track(`linear-gradient(90deg, hsl(${h} ${sat}% 5%), hsl(${h} ${sat}% 50%), hsl(${h} ${sat}% 95%))`)} />
+          <label className="bar">
+            <span>색</span>
+            <input type="range" min={0} max={359} value={h} onChange={slide(0)} style={track('linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)')} />
+          </label>
+          <label className="bar">
+            <span>선명도</span>
+            <input type="range" min={0} max={100} value={sat} onChange={slide(1)} style={track(`linear-gradient(90deg, hsl(${h} 0% ${l}%), hsl(${h} 100% ${l}%))`)} />
+          </label>
+          <label className="bar">
+            <span>밝기</span>
+            <input type="range" min={5} max={95} value={l} onChange={slide(2)} style={track(`linear-gradient(90deg, hsl(${h} ${sat}% 5%), hsl(${h} ${sat}% 50%), hsl(${h} ${sat}% 95%))`)} />
+          </label>
           <div className="row" style={{ gap: 6 }}>
             {mixing.at !== null && colors.length > 1 && (
               <button
