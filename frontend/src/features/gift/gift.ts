@@ -3,7 +3,8 @@ import { countChars } from '../../lib/text'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 import { isStrokes, type Stroke } from './strokes'
 
-export type GiftSticker = { id: string; x: number; y: number }
+// r: clockwise turn in whole degrees, 1-359; left out when upright, so boxes saved before turning read the same.
+export type GiftSticker = { id: string; x: number; y: number; r?: number }
 
 // The box that create_group, join_group and place_gift take (backend/spec/README.md "선물 입력 형식").
 // letter and youtube_id are null when empty, photo_paths is []; at least one of the three must be set.
@@ -92,7 +93,10 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n
 
 // Where a sticker's centre may be, as fractions of the art: far enough inside the 80x80 box (design/art.ts gift())
 // that the whole sticker, 13% wide, sits on the wrapping and clear of the bow.
-const onWrapping = ({ id, x, y }: GiftSticker): GiftSticker => ({ id, x: clamp(x, 0.24, 0.76), y: clamp(y, 0.39, 0.86) })
+const onWrapping = ({ id, x, y, r = 0 }: GiftSticker): GiftSticker => {
+  const turn = ((Math.round(r) % 360) + 360) % 360
+  return { id, x: clamp(x, 0.24, 0.76), y: clamp(y, 0.39, 0.86), ...(turn && { r: turn }) }
+}
 
 // Whether a sticker let go at this point was let go over the box: the lid and the body below it.
 export const isOverBox = (x: number, y: number): boolean => x >= 0.125 && x <= 0.875 && y >= 0.325 && y <= 0.925
@@ -112,6 +116,9 @@ export function addSticker(stickers: GiftSticker[], id: string, at?: { x: number
 export const moveSticker = (stickers: GiftSticker[], index: number, x: number, y: number): GiftSticker[] =>
   stickers.map((s, i) => (i === index ? onWrapping({ ...s, x, y }) : s))
 
+export const turnSticker = (stickers: GiftSticker[], index: number, r: number): GiftSticker[] =>
+  stickers.map((s, i) => (i === index ? onWrapping({ ...s, r }) : s))
+
 // gift_boxes.stickers is jsonb anyone in the group can write; keep only entries of the input shape, and keep each
 // on its own box so it cannot be laid over the rest of a screen that draws someone else's box.
 export const parseStickers = (json: unknown): GiftSticker[] =>
@@ -120,7 +127,8 @@ export const parseStickers = (json: unknown): GiftSticker[] =>
         .filter(
           (s): s is GiftSticker =>
             typeof s === 'object' && s !== null &&
-            typeof s.id === 'string' && typeof s.x === 'number' && typeof s.y === 'number',
+            typeof s.id === 'string' && typeof s.x === 'number' && typeof s.y === 'number' &&
+            (s.r === undefined || Number.isFinite(s.r)),
         )
         .map(onWrapping)
     : []

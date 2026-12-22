@@ -167,7 +167,7 @@ supabase.storage.from('gift-photos').createSignedUrl(path, 3600)
 {
   "box_color": "red",
   "ribbon_color": "gold",
-  "stickers": [{ "id": "star", "x": 0.4, "y": 0.2 }],
+  "stickers": [{ "id": "star", "x": 0.4, "y": 0.2, "r": 45 }],
   "letter": "메리 크리스마스",
   "photo_paths": ["<내 user id>/<uuid>.jpg"],
   "youtube_id": "E8gmARGvPlI",
@@ -180,7 +180,7 @@ supabase.storage.from('gift-photos').createSignedUrl(path, 3600)
 }
 ```
 
-`letter`·`youtube_id`는 없으면 `null`, `photo_paths`는 없으면 `[]`. 셋 중 하나 이상 있어야 한다(`empty_contents`). 색과 스티커 id 목록은 디자이너가 정하며 DB는 형식만 검사한다. 리본 없음은 `ribbon_color: "none"`.
+`letter`·`youtube_id`는 없으면 `null`, `photo_paths`는 없으면 `[]`. 셋 중 하나 이상 있어야 한다(`empty_contents`). 색과 스티커 id 목록은 디자이너가 정하며 DB는 형식만 검사한다. 스티커의 `r`은 시계 방향 회전 각도(정수 1~359도)이고, 돌리지 않은 스티커에는 없다. 서버는 그대로 저장만 하고, 화면이 읽을 때 정리한다. 리본 없음은 `ribbon_color: "none"`.
 
 6단계 필드(BE-17)는 모두 생략할 수 있고, 생략하거나 `null`이면 기본값이다. `update_gift`도 같다(입력이 상자 전체를 대표한다).
 

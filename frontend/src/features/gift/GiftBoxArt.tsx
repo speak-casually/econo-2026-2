@@ -1,11 +1,13 @@
-import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { gift, giftTilt, rng, sticker } from '../../design/art'
 import { Art } from '../../design/Svg'
 import { toast } from '../../design/toast'
-import { GIFT_LOOK, giftHex, moveSticker, type GiftSticker } from './gift'
+import { GIFT_LOOK, giftHex, moveSticker, turnSticker, type GiftSticker } from './gift'
 import { clipToWrapping, dotEnd, paintFace, paintSegment, stagePoint, type Line, type Stroke, type Tool } from './strokes'
 
 const stickerLook = (id: string) => GIFT_LOOK.stickers.find((s) => s.id === id)
+
+const placed = (s: GiftSticker): CSSProperties => ({ left: `${s.x * 100}%`, top: `${s.y * 100}%`, rotate: s.r ? `${s.r}deg` : undefined })
 
 // One sticker's picture: the crayon art, or the emoji of a sticker from before the art existed.
 export const StickerArt = memo(function StickerArt({ id }: { id: string }) {
@@ -58,7 +60,7 @@ export const GiftBoxArt = memo(function GiftBoxArt({
       <Art html={html} />
       {children ??
         stickers.map((s, i) => (
-          <div key={`${i}:${s.id}`} className="gsk" style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%` }}>
+          <div key={`${i}:${s.id}`} className="gsk" style={placed(s)}>
             <StickerArt id={s.id} />
           </div>
         ))}
@@ -69,6 +71,9 @@ export const GiftBoxArt = memo(function GiftBoxArt({
 export type Pen = { tool: Tool; color: string; size: number }
 
 const HOLD_TO_PEEL_MS = 600
+const TURN_KEYS: Record<string, number> = { '[': -15, ']': 15 }
+// A turn this close to upright or a quarter turn lands on it, so a sticker can be set straight again by hand.
+const SNAP_DEG = 4
 const NUDGE: Record<string, [number, number]> = {
   ArrowLeft: [-0.03, 0],
   ArrowRight: [0.03, 0],
@@ -108,6 +113,8 @@ export function GiftBoxStage({
   const canvas = useRef<HTMLCanvasElement>(null)
   const drawing = useRef<{ line: Line; random: () => number } | null>(null)
   const tilt = giftTilt(EDITOR_SEED)
+  // The sticker last touched; it shows the handle that turns it.
+  const [picked, setPicked] = useState<number | null>(null)
 
   useLayoutEffect(() => {
     const el = canvas.current!
@@ -165,28 +172,46 @@ export function GiftBoxStage({
         onPointerCancel={endLine}
       />
       {stickers.map((s, i) => (
-        <MovableSticker key={`${i}:${s.id}`} sticker={s} index={i} stickers={stickers} movable={deco === 'sticker'} onStickers={onStickers} />
+        <MovableSticker
+          key={`${i}:${s.id}`}
+          sticker={s}
+          index={i}
+          stickers={stickers}
+          movable={deco === 'sticker'}
+          picked={picked === i}
+          onPick={() => setPicked(i)}
+          onStickers={(next) => {
+            if (next.length !== stickers.length) setPicked(null)
+            onStickers(next)
+          }}
+        />
       ))}
     </GiftBoxArt>
   )
 }
 
-// Drag to move, hold still to peel off; arrows and Delete do the same from the keyboard.
+// Drag to move, hold still to peel off, drag the handle above it to turn; arrows, [ ], and Delete do the same from
+// the keyboard.
 function MovableSticker({
   sticker: s,
   index,
   stickers,
   movable,
+  picked,
+  onPick,
   onStickers,
 }: {
   sticker: GiftSticker
   index: number
   stickers: GiftSticker[]
   movable: boolean
+  picked: boolean
+  onPick(): void
   onStickers(next: GiftSticker[]): void
 }) {
   const drag = useRef<{ x: number; y: number; hold: number } | null>(null)
-  const style = { left: `${s.x * 100}%`, top: `${s.y * 100}%` }
+  const turning = useRef(false)
+  const style = placed(s)
   if (!movable)
     return (
       <div className="gsk" style={style}>
@@ -198,6 +223,7 @@ function MovableSticker({
 
   function down(e: PointerEvent<HTMLDivElement>) {
     e.preventDefault()
+    onPick()
     const el = e.currentTarget
     el.setPointerCapture(e.pointerId)
     el.classList.add('drag')
@@ -223,7 +249,20 @@ function MovableSticker({
     e.currentTarget.classList.remove('drag')
   }
 
+  // The handle sits straight above the centre, so pointing up is no turn.
+  function turn(e: PointerEvent<HTMLSpanElement>) {
+    if (!turning.current) return
+    const c = e.currentTarget.parentElement!.getBoundingClientRect()
+    const deg = (Math.atan2(e.clientY - (c.top + c.height / 2), e.clientX - (c.left + c.width / 2)) * 180) / Math.PI + 90
+    const snapped = Math.round(deg / 90) * 90
+    onStickers(turnSticker(stickers, index, Math.abs(deg - snapped) <= SNAP_DEG ? snapped : deg))
+  }
+
   function key(e: KeyboardEvent) {
+    if (e.key in TURN_KEYS) {
+      e.preventDefault()
+      onStickers(turnSticker(stickers, index, (s.r ?? 0) + TURN_KEYS[e.key]))
+    }
     const by = NUDGE[e.key]
     if (by) {
       e.preventDefault()
@@ -237,11 +276,11 @@ function MovableSticker({
 
   return (
     <div
-      className="gsk"
+      className={picked ? 'gsk picked' : 'gsk'}
       style={style}
       tabIndex={0}
       role="button"
-      aria-label={`${stickerLook(s.id)?.label ?? '스티커'}, 끌어서 옮기기, 길게 눌러 떼기`}
+      aria-label={`${stickerLook(s.id)?.label ?? '스티커'}, 끌어서 옮기기, 길게 눌러 떼기, [ ] 키로 돌리기`}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
@@ -249,6 +288,21 @@ function MovableSticker({
       onKeyDown={key}
     >
       <StickerArt id={s.id} />
+      {picked && (
+        <span
+          className="gsk-turn"
+          aria-hidden="true"
+          onPointerDown={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            turning.current = true
+            e.currentTarget.setPointerCapture(e.pointerId)
+          }}
+          onPointerMove={turn}
+          onPointerUp={() => (turning.current = false)}
+          onPointerCancel={() => (turning.current = false)}
+        />
+      )}
     </div>
   )
 }
