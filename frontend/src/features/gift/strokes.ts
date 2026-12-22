@@ -20,6 +20,10 @@ export const PALETTE: readonly [hex: string, label: string][] = [
   ['#1b2433', '먹'],
 ]
 
+// The gift editor's pen palette on this device; it starts as PALETTE.
+export const PEN_COLORS_KEY = 'gift-pen-palette'
+export const PEN_DEFAULTS = PALETTE.map(([color, label]) => ({ color, label }))
+
 export const TOOLS: readonly [Tool, string][] = [
   ['crayon', '크레파스'],
   ['pen', '펜'],

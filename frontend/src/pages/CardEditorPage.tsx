@@ -38,6 +38,7 @@ import {
   firstDraft,
   liveStrokes,
   PALETTE,
+  PEN_COLORS_KEY,
   PEN_SIZES,
   pictureChange,
   redo,
@@ -50,6 +51,7 @@ import {
 } from '../features/tree/drawing'
 import { StickerLayer } from '../features/tree/StickerLayer'
 import { PenColors } from '../design/PenColors'
+import { readColors } from '../design/penColors'
 import {
   addSticker,
   CARD_STICKERS,
@@ -226,7 +228,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
   const [side, setSide] = useState<Side>('front')
   const [mode, setMode] = useState<Mode>('template')
-  const [pen, setPen] = useState<Pen>({ tool: 'crayon', color: PALETTE[0].color, size: 1 })
+  const [pen, setPen] = useState<Pen>(() => ({ tool: 'crayon', color: readColors(PEN_COLORS_KEY, PALETTE)[0], size: 1 }))
   const [preview, setPreview] = useState<'closed' | Side>('closed')
   const [deleting, setDeleting] = useState(false)
 
@@ -513,7 +515,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
                   </div>
                 </div>
                 <PenColors
-                  storageKey="card-pen-palette"
+                  storageKey={PEN_COLORS_KEY}
                   defaults={PALETTE}
                   color={pen.color}
                   erasing={inkless}

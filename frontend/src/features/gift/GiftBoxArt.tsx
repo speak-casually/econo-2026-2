@@ -265,7 +265,7 @@ function MovableSticker({
 
   return (
     <div
-      className="gsk"
+      className={picked ? 'gsk picked' : 'gsk'}
       style={style}
       tabIndex={0}
       role="button"

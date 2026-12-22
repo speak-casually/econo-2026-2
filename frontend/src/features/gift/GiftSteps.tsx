@@ -21,7 +21,7 @@ import {
   type YoutubeFailure,
 } from './gift'
 import { StickerArt, type Pen } from './GiftBoxArt'
-import { PALETTE, TOOLS } from './strokes'
+import { PEN_COLORS_KEY, PEN_DEFAULTS, TOOLS } from './strokes'
 
 // The step bodies of the gift editor. They hold no state: GiftForm keeps it all, so a photo still uploading or a
 // song still being looked up survives a move to another step.
@@ -100,8 +100,6 @@ const SIZE_LABELS = ['가늘게', '보통', '굵게']
 const SIZE_DOTS = [5, 9, 15]
 const ARROW = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
-const GIFT_COLORS = PALETTE.map(([color, label]) => ({ color, label }))
-
 export function DecoStep({
   deco,
   pen,
@@ -170,8 +168,8 @@ export function DecoStep({
             </div>
           </div>
           <PenColors
-            storageKey="gift-pen-palette"
-            defaults={GIFT_COLORS}
+            storageKey={PEN_COLORS_KEY}
+            defaults={PEN_DEFAULTS}
             color={pen.color}
             erasing={pen.tool === 'eraser'}
             disabled={disabled}

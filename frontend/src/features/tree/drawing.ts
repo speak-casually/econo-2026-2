@@ -30,6 +30,9 @@ export const PALETTE: readonly { color: string; label: string }[] = [
   { color: '#1b2433', label: '먹' },
 ]
 
+// The card editor's pen palette on this device; it starts as PALETTE.
+export const PEN_COLORS_KEY = 'card-pen-palette'
+
 export const PEN_SIZES: readonly { size: PenSize; label: string; dot: number }[] = [
   { size: 0, label: '가늘게', dot: 5 },
   { size: 1, label: '보통', dot: 9 },

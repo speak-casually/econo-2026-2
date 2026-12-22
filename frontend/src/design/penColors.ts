@@ -33,3 +33,18 @@ export function hslToHex([h, s, l]: Hsl): string {
   }
   return `#${f(0)}${f(8)}${f(4)}`
 }
+
+// A palette's default colors, each with a name to show while it is unchanged.
+export type NamedColor = { color: string; label: string }
+
+// The palette as the user left it on this device, or the editor's defaults. An editor starts its pen on the first.
+export function readColors(key: string, defaults: readonly NamedColor[]): string[] {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
+    const colors = Array.isArray(kept) ? kept.filter(isHex).slice(0, PEN_COLORS_MAX) : []
+    if (colors.length) return colors
+  } catch {
+    // An unreadable palette falls back to the defaults.
+  }
+  return defaults.map((d) => d.color)
+}

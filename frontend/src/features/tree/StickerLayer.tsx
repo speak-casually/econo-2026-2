@@ -71,7 +71,7 @@ export function StickerLayer({ stickers, locked, onEdit }: { stickers: readonly 
     <button
       key={i}
       type="button"
-      className="stk border-0 bg-transparent p-0"
+      className={`stk border-0 bg-transparent p-0${picked === i ? ' picked' : ''}`}
       style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%`, rotate: s.r ? `${s.r}deg` : undefined, pointerEvents: locked ? 'none' : 'auto' }}
       tabIndex={locked ? -1 : 0}
       aria-label={`${stickerLabel(s.id)} 스티커. 끌거나 화살표 키로 옮기고, [ ] 키로 돌리고, 길게 누르거나 Delete 키로 떼요`}

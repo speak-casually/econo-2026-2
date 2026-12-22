@@ -1,24 +1,12 @@
 import { useEffect, useState, type ChangeEvent, type CSSProperties } from 'react'
-import { hexToHsl, hslToHex, isHex, keepColor, PEN_COLORS_MAX, type Hsl } from './penColors'
-
-type Named = { color: string; label: string }
-
-// The palette as the user left it on this device, or the editor's defaults.
-function readColors(key: string, defaults: readonly Named[]): string[] {
-  try {
-    const kept: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
-    const colors = Array.isArray(kept) ? kept.filter(isHex).slice(0, PEN_COLORS_MAX) : []
-    if (colors.length) return colors
-  } catch {
-    // An unreadable palette falls back to the defaults.
-  }
-  return defaults.map((d) => d.color)
-}
+import { hexToHsl, hslToHex, isHex, keepColor, PEN_COLORS_MAX, readColors, type Hsl, type NamedColor } from './penColors'
 
 // at is the color being changed; null adds one.
-type Mixing = { at: number | null; hsl: Hsl; code: string }
+// hex is the color the mixer holds, exactly: the bars round to whole numbers, so it is worked out from them only
+// when a bar moves, and a color opened or typed is kept as it is.
+type Mixing = { at: number | null; hsl: Hsl; hex: string; code: string }
 
-const startMix = (hex: string, at: number | null): Mixing => ({ at, hsl: hexToHsl(hex), code: hex })
+const startMix = (hex: string, at: number | null): Mixing => ({ at, hsl: hexToHsl(hex), hex, code: hex })
 
 // A drawing editor's palette: tap a color to draw with it, tap the one in use again to change it, + to add one.
 // The palette is kept on this device under storageKey.
@@ -31,7 +19,7 @@ export function PenColors({
   onColor,
 }: {
   storageKey: string
-  defaults: readonly Named[]
+  defaults: readonly NamedColor[]
   color: string
   erasing: boolean
   disabled?: boolean
@@ -44,12 +32,13 @@ export function PenColors({
     onColor(hex)
     setMixing(null)
   }
-  const mixed = mixing && hslToHex(mixing.hsl)
+  const mixed = mixing?.hex
   const slide = (i: 0 | 1 | 2) => (e: ChangeEvent<HTMLInputElement>) =>
     setMixing((m) => {
       if (!m) return m
       const hsl = m.hsl.with(i, Number(e.target.value)) as Hsl
-      return { ...m, hsl, code: hslToHex(hsl) }
+      const hex = hslToHex(hsl)
+      return { ...m, hsl, hex, code: hex }
     })
   const [h, sat, l] = mixing?.hsl ?? [0, 0, 0]
   // Near black or white every saturation looks the same, so the 선명도 bar is painted at a middle lightness.
@@ -106,7 +95,7 @@ export function PenColors({
                 aria-label="색 코드"
                 onChange={(e) => {
                   const code = '#' + e.target.value.replace(/[^0-9a-f]/gi, '').slice(0, 6)
-                  setMixing((m) => m && { ...m, code, hsl: isHex(code) ? hexToHsl(code) : m.hsl })
+                  setMixing((m) => m && (isHex(code) ? { ...m, code, hex: code.toLowerCase(), hsl: hexToHsl(code) } : { ...m, code }))
                 }}
               />
             </label>
