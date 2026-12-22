@@ -353,7 +353,7 @@ export function DecoStep({
               ))}
           </div>
           <p className="muted small" style={{ margin: '8px 0 0' }}>
-            눌러서 붙이거나 상자 위로 끌어다 놓아요. 붙인 스티커는 끌어서 옮기고, ↻를 돌려 방향을 바꾸고, 길게 누르면 떼어져요.
+            끌어서 옮기기 · ↻ 돌리기 · 길게 눌러 떼기
           </p>
         </div>
       )}
