@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { drawStroke, hexToHsl, hslToHex, isStrokes, keepColor, live, MY_COLORS_MAX, redoStroke, stagePoint, undoStroke, wiped, type Line, type Sketch } from './strokes'
+import { drawStroke, hexToHsl, hslToHex, isStrokes, keepColor, live, PEN_COLORS_MAX, redoStroke, stagePoint, undoStroke, wiped, type Line, type Sketch } from './strokes'
 
 const line = (seed: number): Line => ({ tool: 'crayon', c: '#f3f6fa', size: 1, seed, p: [[0.5, 0.5]] })
 
@@ -55,9 +55,8 @@ test('a mixed color is added once after the others, changes in place, and is not
   expect(keepColor(['#111111'], '#222222', null)).toEqual(['#111111', '#222222'])
   expect(keepColor(['#111111', '#222222'], '#333333', 0)).toEqual(['#333333', '#222222'])
   expect(keepColor(['#111111', '#222222'], '#111111', null)).toEqual(['#111111', '#222222'])
-  const full = Array.from({ length: MY_COLORS_MAX }, (_, i) => `#00000${i}`)
+  const full = Array.from({ length: PEN_COLORS_MAX }, (_, i) => `#0000${i.toString().padStart(2, '0')}`)
   expect(keepColor(full, '#ffffff', null)).toEqual(full)
-  expect(8 + MY_COLORS_MAX).toBe(12)
 })
 
 test('a color survives the trip through the mixer sliders', () => {

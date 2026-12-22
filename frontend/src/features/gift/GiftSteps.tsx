@@ -20,7 +20,7 @@ import {
   type YoutubeFailure,
 } from './gift'
 import { StickerArt, type Pen } from './GiftBoxArt'
-import { hexToHsl, hslToHex, isHex, keepColor, MY_COLORS_MAX, PALETTE, TOOLS, type Hsl } from './strokes'
+import { hexToHsl, hslToHex, isHex, keepColor, PALETTE, PEN_COLORS_MAX, TOOLS, type Hsl } from './strokes'
 
 // The step bodies of the gift editor. They hold no state: GiftForm keeps it all, so a photo still uploading or a
 // song still being looked up survives a move to another step.
@@ -99,49 +99,35 @@ const SIZE_LABELS = ['가늘게', '보통', '굵게']
 const SIZE_DOTS = [5, 9, 15]
 const ARROW = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
-const MY_COLORS_KEY = 'gift-pen-colors'
+const PEN_COLORS_KEY = 'gift-pen-palette'
+const DEFAULT_COLORS = PALETTE.map(([hex]) => hex)
 
-function readMyColors(): string[] {
+// The palette as the user left it on this device, or the default 8 colors.
+function readPenColors(): string[] {
   try {
-    const kept: unknown = JSON.parse(localStorage.getItem(MY_COLORS_KEY) ?? '[]')
-    return Array.isArray(kept) ? kept.filter(isHex).slice(-MY_COLORS_MAX) : []
+    const kept: unknown = JSON.parse(localStorage.getItem(PEN_COLORS_KEY) ?? 'null')
+    const colors = Array.isArray(kept) ? kept.filter(isHex).slice(0, PEN_COLORS_MAX) : []
+    return colors.length ? colors : DEFAULT_COLORS
   } catch {
-    return []
+    return DEFAULT_COLORS
   }
 }
 
-// Colors the user mixed, kept on this device.
-function useMyColors(pen: Pen, onPen: (next: Partial<Pen>) => void) {
-  const [colors, setColors] = useState(readMyColors)
-  useEffect(() => localStorage.setItem(MY_COLORS_KEY, JSON.stringify(colors)), [colors])
-  // Picking a color while erasing means the user wants to draw again.
-  const draw = (hex: string) => onPen({ color: hex, ...(pen.tool === 'eraser' && { tool: 'crayon' }) })
-  return {
-    colors,
-    draw,
-    keep(hex: string, at: number | null) {
-      setColors((c) => keepColor(c, hex, at))
-      draw(hex)
-    },
-    drop(at: number) {
-      setColors((c) => c.filter((_, i) => i !== at))
-    },
-  }
-}
-
-// at is the kept color being changed; null makes a new one.
+// at is the color being changed; null adds one.
 type Mixing = { at: number | null; hsl: Hsl; code: string }
 
 const startMix = (hex: string, at: number | null): Mixing => ({ at, hsl: hexToHsl(hex), code: hex })
 
 function PenColors({ pen, disabled, onPen }: { pen: Pen; disabled: boolean; onPen(next: Partial<Pen>): void }) {
-  const my = useMyColors(pen, onPen)
+  const [colors, setColors] = useState(readPenColors)
   const [mixing, setMixing] = useState<Mixing | null>(null)
-  const full = my.colors.length >= MY_COLORS_MAX
-  const dots = [
-    ...PALETTE.map(([hex, label]) => ({ hex, label, at: null })),
-    ...my.colors.map((hex, at) => ({ hex, label: `내 색 ${at + 1}`, at })),
-  ]
+  useEffect(() => localStorage.setItem(PEN_COLORS_KEY, JSON.stringify(colors)), [colors])
+  // Picking a color while erasing means the user wants to draw again.
+  const draw = (hex: string) => onPen({ color: hex, ...(pen.tool === 'eraser' && { tool: 'crayon' }) })
+  const done = (hex: string) => {
+    draw(hex)
+    setMixing(null)
+  }
   const mixed = mixing && hslToHex(mixing.hsl)
   const slide = (i: 0 | 1 | 2) => (e: ChangeEvent<HTMLInputElement>) =>
     setMixing((m) => {
@@ -150,36 +136,37 @@ function PenColors({ pen, disabled, onPen }: { pen: Pen; disabled: boolean; onPe
       return { ...m, hsl, code: hslToHex(hsl) }
     })
   const [h, sat, l] = mixing?.hsl ?? [0, 0, 0]
+  const track = (background: string) => ({ '--track': background, '--c': mixed }) as CSSProperties
   return (
     <>
       <div className={`palette twelve ${pen.tool === 'eraser' ? 'dim' : ''}`} role="group" aria-label="색">
-        {dots.map(({ hex, label, at }) => (
-          <button
-            key={at ?? hex}
-            type="button"
-            className="dot"
-            aria-pressed={!mixing && pen.color === hex}
-            aria-label={label}
-            title={label}
-            disabled={disabled}
-            style={{ '--c': hex } as CSSProperties}
-            onClick={() => {
-              // A second tap on a kept color opens it in the mixer.
-              if (at !== null && pen.color === hex && pen.tool !== 'eraser') setMixing(startMix(hex, at))
-              else {
-                setMixing(null)
-                my.draw(hex)
-              }
-            }}
-          />
-        ))}
-        {!full && (
+        {colors.map((hex, at) => {
+          const label = PALETTE.find(([c]) => c === hex)?.[1] ?? `색 ${at + 1}`
+          return (
+            <button
+              key={at}
+              type="button"
+              className="dot"
+              aria-pressed={mixing ? mixing.at === at : pen.color === hex}
+              aria-label={label}
+              title={label}
+              disabled={disabled}
+              style={{ '--c': mixing?.at === at ? mixed : hex } as CSSProperties}
+              onClick={() => {
+                // A second tap on the color in use opens it for changing.
+                if (!mixing && pen.color === hex && pen.tool !== 'eraser') setMixing(startMix(hex, at))
+                else done(hex)
+              }}
+            />
+          )
+        })}
+        {colors.length < PEN_COLORS_MAX && (
           <button
             type="button"
             className="dot add"
-            aria-label="색 만들기"
-            aria-expanded={mixing?.at === null}
-            title="색 만들기"
+            aria-label="색깔 추가"
+            aria-pressed={mixing?.at === null}
+            title="색깔 추가"
             disabled={disabled}
             onClick={() => setMixing(mixing?.at === null ? null : startMix(pen.color, null))}
           >
@@ -187,68 +174,63 @@ function PenColors({ pen, disabled, onPen }: { pen: Pen; disabled: boolean; onPe
           </button>
         )}
       </div>
-      {mixing && mixed && (
-        <div className="mixer" role="group" aria-label={mixing.at === null ? '새 색 만들기' : '내 색 바꾸기'}>
-          <div className="row" style={{ gap: 10 }}>
-            <i className="mixed" style={{ background: mixed }} />
-            <b>{mixing.at === null ? '새 색 만들기' : '내 색 바꾸기'}</b>
-            <input
-              className="code"
-              value={mixing.code}
-              maxLength={7}
-              spellCheck={false}
-              autoCapitalize="off"
-              aria-label="색 코드"
-              onChange={(e) => {
-                const code = '#' + e.target.value.replace(/[^0-9a-f]/gi, '').slice(0, 6)
-                setMixing((m) => m && { ...m, code, hsl: isHex(code) ? hexToHsl(code) : m.hsl })
-              }}
-            />
+      {mixing && mixed ? (
+        <div className="mixer" role="group" aria-label={mixing.at === null ? '색깔 추가' : '색깔 변경'}>
+          <div className="row between">
+            <span className="small">{mixing.at === null ? '색깔 추가' : '색깔 변경'}</span>
+            <label className="code">
+              <i style={{ background: mixed }} />
+              <input
+                value={mixing.code}
+                maxLength={7}
+                spellCheck={false}
+                autoCapitalize="off"
+                aria-label="색 코드"
+                onChange={(e) => {
+                  const code = '#' + e.target.value.replace(/[^0-9a-f]/gi, '').slice(0, 6)
+                  setMixing((m) => m && { ...m, code, hsl: isHex(code) ? hexToHsl(code) : m.hsl })
+                }}
+              />
+            </label>
           </div>
-          <label>
-            <span>색</span>
-            <input type="range" min={0} max={359} value={h} onChange={slide(0)} style={{ '--track': 'linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)' } as CSSProperties} />
-          </label>
-          <label>
-            <span>선명함</span>
-            <input type="range" min={0} max={100} value={sat} onChange={slide(1)} style={{ '--track': `linear-gradient(90deg, hsl(${h} 0% ${l}%), hsl(${h} 100% ${l}%))` } as CSSProperties} />
-          </label>
-          <label>
-            <span>밝기</span>
-            <input type="range" min={5} max={95} value={l} onChange={slide(2)} style={{ '--track': `linear-gradient(90deg, hsl(${h} ${sat}% 5%), hsl(${h} ${sat}% 50%), hsl(${h} ${sat}% 95%))` } as CSSProperties} />
-          </label>
-          <div className="row" style={{ gap: 8 }}>
-            {mixing.at !== null && (
+          <input type="range" aria-label="색" min={0} max={359} value={h} onChange={slide(0)} style={track('linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)')} />
+          <input type="range" aria-label="선명함" min={0} max={100} value={sat} onChange={slide(1)} style={track(`linear-gradient(90deg, hsl(${h} 0% ${l}%), hsl(${h} 100% ${l}%))`)} />
+          <input type="range" aria-label="밝기" min={5} max={95} value={l} onChange={slide(2)} style={track(`linear-gradient(90deg, hsl(${h} ${sat}% 5%), hsl(${h} ${sat}% 50%), hsl(${h} ${sat}% 95%))`)} />
+          <div className="row" style={{ gap: 6 }}>
+            {mixing.at !== null && colors.length > 1 && (
               <button
                 type="button"
-                className="btn sm"
+                className="btn sm ghost"
                 onClick={() => {
-                  my.drop(mixing.at!)
-                  my.draw(PALETTE[0][0])
-                  setMixing(null)
+                  const rest = colors.filter((_, i) => i !== mixing.at)
+                  setColors(rest)
+                  done(rest[0])
                 }}
               >
-                빼기
+                삭제
               </button>
             )}
             <span style={{ flex: 1 }} />
-            <button type="button" className="btn sm" onClick={() => setMixing(null)}>
+            <button type="button" className="btn sm ghost" onClick={() => setMixing(null)}>
               취소
             </button>
             <button
               type="button"
               className="btn sm primary"
               onClick={() => {
-                my.keep(mixed, mixing.at)
-                setMixing(null)
+                setColors((c) => keepColor(c, mixed, mixing.at))
+                done(mixed)
               }}
             >
-              {mixing.at === null ? '담기' : '바꾸기'}
+              {mixing.at === null ? '추가' : '변경'}
             </button>
           </div>
         </div>
+      ) : (
+        <p className="muted small" style={{ margin: 0 }}>
+          쓰고 있는 색을 한 번 더 누르면 바꿀 수 있어요
+        </p>
       )}
-      {full && !mixing && <p className="muted small" style={{ margin: 0 }}>내 색은 4개까지 담겨요. 내 색을 한 번 더 누르면 바꾸거나 뺄 수 있어요</p>}
     </>
   )
 }

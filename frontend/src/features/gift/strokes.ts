@@ -19,15 +19,15 @@ export const PALETTE: readonly [hex: string, label: string][] = [
   ['#1b2433', '먹'],
 ]
 
-// Colors the user mixed, kept after the fixed palette; with them the palette holds 12 at most.
-export const MY_COLORS_MAX = 12 - PALETTE.length
+// The pen palette starts as PALETTE; the user can change any color in it and add more, up to 12.
+export const PEN_COLORS_MAX = 12
 
 export const isHex = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
 
 // at is the color being changed; null adds a new one unless it is already kept or the palette is full.
 export const keepColor = (colors: readonly string[], hex: string, at: number | null): string[] =>
   at !== null ? colors.map((c, i) => (i === at ? hex : c))
-  : colors.includes(hex) || colors.length >= MY_COLORS_MAX ? [...colors]
+  : colors.includes(hex) || colors.length >= PEN_COLORS_MAX ? [...colors]
   : [...colors, hex]
 
 // The mixer works in hue 0-359, saturation and lightness 0-100.
