@@ -425,6 +425,7 @@ export function sticker(id: string): string {
 // ---------- gift box ----------
 // art: optional drawing (data URL, 80x80 box space) painted on the wrapping, clipped to the body and the lid.
 // It lives inside the tilted group so it tilts with the box; the lid half moves with the lid.
+// It lies over the box and outside the crayon filter, as on the editor's canvas: the filter would roughen pen lines.
 let giftUid = 0;
 export const giftTilt = (seed = 1): number => f((rng(seed)() - 0.5) * 6);
 export function gift(box: string, ribbon: string, size = 64, seed = 1, art = ''): string {
@@ -432,13 +433,13 @@ export function gift(box: string, ribbon: string, size = 64, seed = 1, art = '')
   const tilt = giftTilt(seed);
   const id = `gc${++giftUid}`;
   const img = (clip: string) => (art ? `<image href="${art}" x="0" y="0" width="80" height="80" clip-path="url(#${id}${clip})" preserveAspectRatio="none"/>` : '');
-  return `<svg viewBox="0 0 80 80" width="${size}" height="${size}" aria-hidden="true">${art ? `<defs><clipPath id="${id}b"><rect x="14" y="36" width="52" height="38" rx="3"/></clipPath><clipPath id="${id}l"><rect x="10" y="26" width="60" height="12" rx="3"/></clipPath></defs>` : ''}<g filter="url(#crayon)" transform="rotate(${tilt} 40 50)">
-    <rect x="14" y="36" width="52" height="38" rx="3" fill="${box}" stroke="rgb(0 0 0 / .35)" stroke-width="2"/>
-    <rect x="35" y="36" width="10" height="38" fill="${ribbon}"/>${img('b')}
-    <g class="lid"><rect x="10" y="26" width="60" height="12" rx="3" fill="${box}" stroke="rgb(0 0 0 / .35)" stroke-width="2"/>
-    <rect x="35" y="26" width="10" height="12" fill="${ribbon}"/>${img('l')}
+  return `<svg viewBox="0 0 80 80" width="${size}" height="${size}" aria-hidden="true">${art ? `<defs><clipPath id="${id}b"><rect x="14" y="36" width="52" height="38" rx="3"/></clipPath><clipPath id="${id}l"><rect x="10" y="26" width="60" height="12" rx="3"/></clipPath></defs>` : ''}<g transform="rotate(${tilt} 40 50)">
+    <g filter="url(#crayon)"><rect x="14" y="36" width="52" height="38" rx="3" fill="${box}" stroke="rgb(0 0 0 / .35)" stroke-width="2"/>
+    <rect x="35" y="36" width="10" height="38" fill="${ribbon}"/></g>${img('b')}
+    <g class="lid"><g filter="url(#crayon)"><rect x="10" y="26" width="60" height="12" rx="3" fill="${box}" stroke="rgb(0 0 0 / .35)" stroke-width="2"/>
+    <rect x="35" y="26" width="10" height="12" fill="${ribbon}"/>
     <path d="M40 26Q26 10 24 20Q24 28 40 26Q54 28 56 20Q54 10 40 26Z" fill="${ribbon}" stroke="rgb(0 0 0 / .3)" stroke-width="1.5"/>
-    <path d="M12 28Q40 22 68 28" stroke="#eef3f8" stroke-width="3" fill="none" stroke-linecap="round" opacity=".85"/></g>
+    <path d="M12 28Q40 22 68 28" stroke="#eef3f8" stroke-width="3" fill="none" stroke-linecap="round" opacity=".85"/></g>${img('l')}</g>
   </g></svg>`;
 }
 
