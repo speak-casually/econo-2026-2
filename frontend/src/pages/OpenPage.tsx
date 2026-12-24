@@ -165,7 +165,7 @@ function SceneHeader({ height, children }: { height: number; children: ReactNode
       </svg>
       <div
         className="herotext absolute inset-x-0 text-center"
-        style={{ top: Math.round(height * 0.12), zIndex: 3, textShadow: '0 2px 14px rgb(5 9 18 / .9)' }}
+        style={{ top: Math.round(height * 0.12), zIndex: 3, textShadow: '0 2px 14px rgb(var(--halo) / .9)' }}
       >
         {children}
       </div>

@@ -1,0 +1,98 @@
+/*
+  Eveday · 눈 온 다음 날 아침. The bright theme of the Apps in Toss build, whose review asks for a light mode.
+  Same classes and custom properties as snow.css, with other values; <html data-theme="light"> turns it on.
+  - Primary is the tree's green: the evening's lamp yellow does not read as text or a line on white.
+  - Letters, cards, boxes and the room inside a house keep their own colours.
+*/
+:root[data-theme="light"] {
+  color-scheme: light;
+  --veil: 255 255 255;
+  --veil-2: 255 255 255;
+  --veil-3: 255 255 255;
+  --lift: 28 52 84;
+  --lamp: 31 107 71;
+  --halo: 255 255 255;
+  --hero-shadow: 255 255 255;
+  --sky-top: #cfe3f4;
+  --sky-mid: #e3eff9;
+  --sky-low: #f4f8fc;
+  --page: #f4f8fc;
+  --card: #ffffff;
+  --card-2: #ffffff;
+  --soft: #dfe9f3;
+  --ink: #1b2940;
+  --ink-2: #3f4f68;
+  --muted: #586880;
+  --line: rgb(28 52 84 / .1);
+  --line-strong: rgb(28 52 84 / .2);
+  --snow: #1b2940;
+  --accent: #1f6b47;
+  --on-accent: #ffffff;
+  --pine: #2b7a50;
+  --holly: #b9322b;
+  --holly-fill: #b9322b;
+  --warn: #a55a08;
+  --tip: #1b2940;
+  --shadow-pop: 0 18px 40px -12px rgb(28 52 84 / .28), 0 0 0 1px rgb(28 52 84 / .08);
+
+  --color-primary: #1f6b47;
+  --color-primary-foreground: #ffffff;
+  --color-primary-soft: rgb(31 107 71 / 10%);
+  --color-primary-line: rgb(31 107 71 / 35%);
+  --color-accent: #dfe9f3;
+  --color-accent-foreground: #1b2940;
+  --color-surface: #ffffff;
+  --color-field: #ffffff;
+  --color-line: rgb(28 52 84 / 20%);
+  --color-avatar: rgb(31 107 71 / 12%);
+  --color-avatar-foreground: #1f6b47;
+  --color-like: #b9322b;
+  --color-danger: #b9322b;
+  --color-notice: rgb(31 107 71 / 7%);
+  --color-backdrop: rgb(20 34 56 / 45%);
+  --color-faint: #66768d;
+  --color-muted: #586880;
+  --color-subtle: #3f4f68;
+  --color-strong: #1b2940;
+}
+
+[data-theme="light"] {
+  .shell { box-shadow: 0 30px 80px -30px rgb(28 52 84 / .4), 0 0 0 1px rgb(28 52 84 / .12); }
+  #scene .moon { background: radial-gradient(circle at 40% 40%, #fffdf2, #ffe9a8 60%, transparent 62%); box-shadow: 0 0 80px 30px rgb(255 233 168 / .5); }
+  .treehero { background: linear-gradient(180deg, #cfe3f4 0%, #e3eff9 55%, #f4f8fc 100%); }
+
+  .btn.primary:hover { background: #185639; }
+  .chip.warn, .kpi.alert .v { color: #a12a24; }
+  .chip.ok { color: #1f6b47; }
+  .avatar { background: rgb(31 107 71 / .12); color: #1f6b47; }
+  .input, textarea.input { background: #fff; border-color: rgb(28 52 84 / .55); }
+  .toast { color: #fff; }
+  .scrim, dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(20 34 56 / .45); }
+  .dday { text-shadow: none; }
+
+  .cardface :is(.f, .b), .letter.invite { box-shadow: 0 16px 32px -16px rgb(28 52 84 / .45), 0 0 0 1px rgb(28 52 84 / .08); }
+  .paper { box-shadow: 0 10px 24px -14px rgb(28 52 84 / .5), 0 0 0 1px rgb(28 52 84 / .06); }
+  .paper:focus-within { box-shadow: 0 10px 24px -14px rgb(28 52 84 / .5), 0 0 0 2px var(--accent); }
+  .palette .dot, .mixer .code i, .sizes i, .swatch i { box-shadow: inset 0 0 0 1.5px rgb(28 52 84 / .25); }
+  .palette .dot[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent); }
+
+  .guide-art { background: linear-gradient(180deg, #a9c9e4 0%, #d5e6f4 100%); }
+  .vmap { background: #b9cddd; }
+  .vsolo { background: radial-gradient(80% 70% at 50% 40%, #ffffff 0%, #e6eff7 55%, #cfe0ee 100%); color: var(--ink); }
+  .vtag.lot rect { stroke: rgb(28 52 84 / .5); }
+  .ghdock .btn, .gh-pill, .gh-hud .chip { box-shadow: 0 6px 16px -8px rgb(28 52 84 / .4); }
+  .gh-sheet { box-shadow: 0 -10px 30px -12px rgb(28 52 84 / .35); }
+  .replybar { box-shadow: 0 10px 24px -10px rgb(28 52 84 / .4); }
+  .giftdrop { background: rgb(227 239 249 / .92); }
+  .turn-handle { background-color: #f2c46d; }
+
+  /* Titles over the forest: green on green trees does not read. */
+  .treehero :is(h1, h2, .herotext, .herotext *) { color: var(--ink) !important; }
+
+  /* The treetops stay under the second line of the title. */
+  .treehero > img { translate: 0 9%; }
+
+  /* A house by day: pale walls, a light floor and the morning in the window. */
+  .room { background: linear-gradient(180deg, #f3e6d3 0%, #ead8bf 62%, #cfae88 62%, #b98f66 100%); }
+  .room rect[fill="#0d1628"] { fill: #cfe3f4; }
+}

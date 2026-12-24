@@ -141,7 +141,12 @@ const blob = (x: number, y: number, rx: number, ry: number, k: number) =>
 
 // The ground, the roads and every tree: the same for all groups of one ring count, so it is an image made beforehand
 // (scripts/tree-images.mjs) and the app never draws it. Run the script again after changing anything this reads.
-export function villageLand(n: number): { svg: string; W: number; H: number; rings: number } {
+export const LAND = {
+  evening: { floor: '#0f1a2c', rim: '#8696ae', snow: '#a4b3c8' },
+  // The Toss build's morning (design/light.css).
+  day: { floor: '#b9cddd', rim: '#d3e0ec', snow: '#f1f6fb' },
+}
+export function villageLand(n: number, land = LAND.evening): { svg: string; W: number; H: number; rings: number } {
   const { W, H, cx, cy, rings } = layout(n)
   const spots = lanesFor(n + 1).flat(), { rx, ry } = reach(rings)
   const roads = [0, 1, 2].map((i) => road(i, Math.hypot(W, H) / 1.6))
@@ -174,8 +179,8 @@ export function villageLand(n: number): { svg: string; W: number; H: number; rin
     }).join('') + 'Z'
   const roadD = roads.map((c) => `M${c.map((p) => `${fx(p[0] + cx)} ${fx(p[1] + cy)}`).join('L')}`).join('')
   const pd = { ...POND, x: POND.x + cx, y: POND.y + cy }, pz = { x: cx, y: cy }
-  const ground = `<rect width="${W}" height="${H}" fill="#0f1a2c"/>
-      <g><path d="${clearing}" fill="#8696ae"/><path d="${clearing}" fill="#a4b3c8" transform="translate(${fx(cx * 0.12)} ${fx(cy * 0.12)}) scale(.88)" opacity=".7"/></g>
+  const ground = `<rect width="${W}" height="${H}" fill="${land.floor}"/>
+      <g><path d="${clearing}" fill="${land.rim}"/><path d="${clearing}" fill="${land.snow}" transform="translate(${fx(cx * 0.12)} ${fx(cy * 0.12)}) scale(.88)" opacity=".7"/></g>
       <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${roadD}" stroke="#c9d4e2" stroke-width="30"/><path d="${roadD}" stroke="#eef3f8" stroke-width="16" opacity=".85"/><path d="${roadD}" stroke="#a9b7ca" stroke-width="3" stroke-dasharray="1 11"/></g>
       <g><path d="${blob(pd.x, pd.y, pd.rx + 7, pd.ry + 6, 2)}" fill="#e6edf5"/><path d="${blob(pd.x, pd.y, pd.rx, pd.ry, 2)}" fill="#2f5878"/>
         <path d="M${fx(pd.x - pd.rx * 0.5)} ${fx(pd.y - pd.ry * 0.2)}l${fx(pd.rx * 0.35)} ${fx(-pd.ry * 0.25)}M${fx(pd.x + pd.rx * 0.1)} ${fx(pd.y + pd.ry * 0.3)}l${fx(pd.rx * 0.3)} ${fx(-pd.ry * 0.2)}" stroke="#bcd6ea" stroke-width="3" stroke-linecap="round" opacity=".7"/></g>

@@ -243,7 +243,7 @@ function InviteCard({
         </svg>
         <div
           className="herotext pen"
-          style={{ position: 'absolute', left: 0, right: 0, top: 30, zIndex: 3, textAlign: 'center', fontSize: 28, color: 'var(--accent)', textShadow: '0 2px 14px rgb(5 9 18 / .9)' }}
+          style={{ position: 'absolute', left: 0, right: 0, top: 30, zIndex: 3, textAlign: 'center', fontSize: 28, color: 'var(--accent)', textShadow: '0 2px 14px rgb(var(--halo) / .9)' }}
         >
           초대장이 도착했어요
         </div>

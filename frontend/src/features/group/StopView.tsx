@@ -8,7 +8,7 @@ export function StopView({ title, text, icon = 'lock', children }: { title: stri
   return (
     <div className="pad" style={{ minHeight: '70%', display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 12, textAlign: 'center' }}>
       <span
-        style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', borderRadius: '50%', background: 'rgb(255 255 255 / .06)', color: 'var(--accent)' }}
+        style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', borderRadius: '50%', background: 'rgb(var(--lift) / .06)', color: 'var(--accent)' }}
       >
         <Icon name={icon} style={{ width: 22, display: 'block' }} />
       </span>

@@ -169,7 +169,7 @@ function GiftEditorView({ load }: { load: GiftLoad }) {
         <div className="pad grid place-content-center justify-items-center text-center" style={{ minHeight: '70%', gap: 12 }}>
           <span
             className="grid place-items-center"
-            style={{ width: 44, height: 44, borderRadius: '50%', background: 'rgb(255 255 255 / .06)', color: 'var(--accent)' }}
+            style={{ width: 44, height: 44, borderRadius: '50%', background: 'rgb(var(--lift) / .06)', color: 'var(--accent)' }}
           >
             <Icon name="lock" style={{ width: 22 }} />
           </span>

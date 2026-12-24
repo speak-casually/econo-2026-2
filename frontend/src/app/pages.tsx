@@ -8,7 +8,7 @@ import { Sheet } from '../design/ui'
 import { PrivacyNotice } from '../features/profile/ProfileFields'
 import { parseCarolCredits } from './carolCredits'
 
-const HERO_SHADOW = '0 2px 18px rgb(0 0 0 / .6)'
+const HERO_SHADOW = '0 2px 18px rgb(var(--hero-shadow) / .6)'
 
 // The snowy forest band across the top of the login and 404 screens; children sit over it, centred.
 export function SceneHeader({ height, children }: { height: number; children: ReactNode }) {
@@ -32,7 +32,7 @@ export function SceneHeader({ height, children }: { height: number; children: Re
           top: Math.round(height * 0.12),
           textAlign: 'center',
           zIndex: 3,
-          textShadow: '0 2px 14px rgb(5 9 18 / .9)',
+          textShadow: '0 2px 14px rgb(var(--halo) / .9)',
         }}
       >
         {children}
@@ -47,7 +47,7 @@ export function SceneHeader({ height, children }: { height: number; children: Re
 export function StopView({ title, text, icon = 'lock', children }: { title: string; text?: string; icon?: IconName; children: ReactNode }) {
   return (
     <div className="pad" style={{ minHeight: '70%', display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 12, textAlign: 'center' }}>
-      <span style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', borderRadius: '50%', background: 'rgb(255 255 255 / .06)', color: 'var(--accent)' }}>
+      <span style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', borderRadius: '50%', background: 'rgb(var(--lift) / .06)', color: 'var(--accent)' }}>
         <Icon name={icon} width={22} height={22} />
       </span>
       <h2 className="hand" style={{ fontSize: 28, margin: 0 }}>

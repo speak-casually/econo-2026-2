@@ -1,6 +1,8 @@
 @import "tailwindcss";
 /* The design system (시안 D). In the components layer, so a one-off Tailwind utility still overrides it. */
 @import "./design/snow.css" layer(components);
+/* The bright theme of the Toss build: only under <html data-theme="light">, which vite.config.ts sets there. */
+@import "./design/light.css" layer(components);
 
 @theme {
   /* App frame width: the phone shell in design/snow.css. */

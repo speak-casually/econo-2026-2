@@ -7,7 +7,9 @@ import { runnerImport } from 'vite'
 import { defs, forest, gift, treeFine } from '../src/design/art.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const outDir = join(root, 'src', 'assets')
+// --light draws the same pictures in the morning, for the Toss build (design/light.css).
+const light = process.argv.includes('--light')
+const outDir = light ? join(root, 'src', 'assets', 'light') : join(root, 'src', 'assets')
 mkdirSync(outDir, { recursive: true })
 
 const trees = forest({ seed: 31, W: 390, G: 500, rows: [['far', 9, 150], ['mid', 6, 190]] })
@@ -24,7 +26,9 @@ const gifts = [
   .join('')
 const drift = `<path d="M0 492Q60 470 130 486T260 480T390 488V570H0Z" fill="#dfe7f1" filter="url(#crayon)"/><path d="M0 506Q90 494 200 504T390 500" stroke="#c6d2e1" stroke-width="3" fill="none" filter="url(#crayon)"/>`
 
-const MOBILE_BG = 'radial-gradient(120% 70% at 50% 70%, #23324d 0%, #111b2e 55%, #0a1120 100%)'
+const MOBILE_BG = light
+  ? 'linear-gradient(180deg, #cfe3f4 0%, #e3eff9 55%, #f4f8fc 100%)'
+  : 'radial-gradient(120% 70% at 50% 70%, #23324d 0%, #111b2e 55%, #0a1120 100%)'
 
 const TARGETS = [
   { file: 'tree-mobile.webp', w: 390, h: 560, dpr: 2, quality: 80, bg: MOBILE_BG, svg: `${trees}${glow}${main}${star}${drift}${gifts}` },
@@ -37,7 +41,7 @@ const TARGETS = [
 // file extensions.
 const { module: village } = await runnerImport(join(root, 'src/features/group/village.ts'), { configFile: false, logLevel: 'error' })
 for (let n = 1, done = 0; n <= 100; n++) {
-  const { svg, W, H, rings } = village.villageLand(n)
+  const { svg, W, H, rings } = village.villageLand(n, light ? village.LAND.day : undefined)
   if (rings === done) continue
   done = rings
   // 1.5 looks the same as 2 here at half the bytes; 6 million pixels decode to 24 MB.

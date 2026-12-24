@@ -13,6 +13,15 @@
 
 :root {
   color-scheme: dark;
+  /* Triples for rgb(var(--x) / alpha): the ground under see-through bars, the lift of a surface over it, the
+     selection tint and the glow behind text on a scene. design/light.css swaps them for the Toss build. */
+  --veil: 11 18 32;
+  --veil-2: 16 26 46;
+  --veil-3: 9 14 26;
+  --lift: 255 255 255;
+  --lamp: 242 196 109;
+  --halo: 5 9 18;
+  --hero-shadow: 0 0 0;
   --sky-top: #070c18;
   --sky-mid: #0f1a2e;
   --sky-low: #1d2b44;
@@ -23,8 +32,8 @@
   --ink: #eef2f7;
   --ink-2: #c4cddb;
   --muted: #93a0b5;
-  --line: rgb(255 255 255 / .08);
-  --line-strong: rgb(255 255 255 / .16);
+  --line: rgb(var(--lift) / .08);
+  --line-strong: rgb(var(--lift) / .16);
   --snow: #f3f6fa;
   --accent: #f2c46d;          /* lamp light: primary action, selection, focus */
   --on-accent: #2b1d05;
@@ -35,7 +44,7 @@
   --tip: #24344f;
   --kakao: #fee500;
   --on-kakao: #191600;
-  --shadow-pop: 0 18px 40px -12px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 255 255 / .06);
+  --shadow-pop: 0 18px 40px -12px rgb(0 0 0 / .6), 0 0 0 1px rgb(var(--lift) / .06);
   --hand: 'Gaegu', 'Nanum Pen Script', 'Comic Sans MS', cursive;
   --pen: 'Nanum Pen Script', 'Gaegu', cursive;
   --letter: 'Eveday Pen', var(--pen);
@@ -87,22 +96,22 @@ canvas.snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-e
 
 /* ---------- phone shell ---------- */
 .shell { position: relative; width: var(--shell-w); height: var(--shell-h); border-radius: 40px; overflow: hidden;
-  background: var(--page); box-shadow: 0 30px 80px -20px rgb(0 0 0 / .7), 0 0 0 1px rgb(255 255 255 / .1), 0 0 0 9px #05080f, 0 0 0 10px rgb(255 255 255 / .08);
+  background: var(--page); box-shadow: 0 30px 80px -20px rgb(0 0 0 / .7), 0 0 0 1px rgb(var(--lift) / .1), 0 0 0 9px #05080f, 0 0 0 10px rgb(var(--lift) / .08);
   display: flex; flex-direction: column; transition: width .3s cubic-bezier(.2,.8,.2,1); }
 .shell.wide { width: 100%; height: auto; max-height: calc(100vh - 40px); border-radius: 24px; container-type: inline-size; }
 @container (min-width: 1100px) { .shell.wide .admingrid { grid-template-columns: 1.3fr 1fr; } }
 .appbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; min-height: 58px;
-  background: linear-gradient(180deg, rgb(11 18 32 / .96), rgb(11 18 32 / .82)); border-bottom: 1px solid var(--line); z-index: 3; }
+  background: linear-gradient(180deg, rgb(var(--veil) / .96), rgb(var(--veil) / .82)); border-bottom: 1px solid var(--line); z-index: 3; }
 .appbar .t { flex: 1; min-width: 0; margin: 0; font-size: 22px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .appbar .t small { font: 400 12px var(--sans); color: var(--muted); margin-left: 6px; }
 .iconbtn { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 12px;
   background: transparent; border: 0; color: var(--ink-2); }
-.iconbtn:hover { background: rgb(255 255 255 / .06); }
+.iconbtn:hover { background: rgb(var(--lift) / .06); }
 .iconbtn svg { width: 20px; height: 20px; }
 main.view { flex: 1; overflow: auto; position: relative; scrollbar-width: thin; }
 .pad { padding: 16px; }
 .tabbar { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 8px 16px; border-top: 1px solid var(--line);
-  background: rgb(9 14 26 / .96); z-index: 3; }
+  background: rgb(var(--veil-3) / .96); z-index: 3; }
 .tabbar a { display: grid; justify-items: center; gap: 2px; padding: 6px 0; font-size: 11px; color: var(--muted); text-decoration: none; border-radius: 12px; }
 .tabbar a svg { width: 22px; height: 22px; }
 .tabbar a[aria-current="page"] { color: var(--accent); }
@@ -124,12 +133,12 @@ main.view { flex: 1; overflow: auto; position: relative; scrollbar-width: thin; 
 .btn.sm { height: 34px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 .chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 99px;
-  background: rgb(255 255 255 / .06); color: var(--ink-2); font-size: 12px; border: 1px solid transparent; white-space: nowrap; }
+  background: rgb(var(--lift) / .06); color: var(--ink-2); font-size: 12px; border: 1px solid transparent; white-space: nowrap; }
 .chip.warn { background: rgb(236 106 98 / .14); color: #ff9d96; }
 .chip.ok { background: rgb(95 168 122 / .14); color: #8fd1a6; }
-.chip.gold { background: rgb(242 196 109 / .14); color: var(--accent); }
+.chip.gold { background: rgb(var(--lamp) / .14); color: var(--accent); }
 button.chip:hover { border-color: var(--line-strong); }
-button.chip[aria-pressed="true"] { background: rgb(242 196 109 / .14); border-color: rgb(242 196 109 / .35); color: var(--accent); }
+button.chip[aria-pressed="true"] { background: rgb(var(--lamp) / .14); border-color: rgb(var(--lamp) / .35); color: var(--accent); }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px; position: relative; }
 .panel + .panel { margin-top: 12px; }
 .panel h3 { margin: 0 0 10px; font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -143,16 +152,16 @@ button.chip[aria-pressed="true"] { background: rgb(242 196 109 / .14); border-co
 .avatar { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 500;
   background: rgb(95 168 122 / .2); color: #b6e3c5; }
 .avatar.lg { width: 72px; height: 72px; font-size: 26px; }
-.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border-radius: 12px; background: rgb(255 255 255 / .05); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border-radius: 12px; background: rgb(var(--lift) / .05); }
 .seg button { border: 0; background: transparent; height: 32px; border-radius: 9px; color: var(--muted); font-size: 13px; white-space: nowrap; transition: background .14s; }
-.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--soft); color: var(--ink); box-shadow: 0 1px 0 rgb(255 255 255 / .06) inset; }
+.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--soft); color: var(--ink); box-shadow: 0 1px 0 rgb(var(--lift) / .06) inset; }
 label.field, div.field { display: grid; gap: 6px; }
 label.field > span, div.field > span { font-size: 13px; color: var(--ink-2); display: flex; justify-content: space-between; }
 /* The border is the only edge of an empty field, so it keeps 3:1 against --page, --card and --card-2 (3.67, 3.51, 3.34),
    drawn over the field's own darkening background. */
-.input, textarea.input { width: 100%; min-height: 46px; padding: 11px 14px; border-radius: 14px; border: 1px solid rgb(255 255 255 / .4);
+.input, textarea.input { width: 100%; min-height: 46px; padding: 11px 14px; border-radius: 14px; border: 1px solid rgb(var(--lift) / .4);
   background: rgb(0 0 0 / .25); outline: none; }
-.input:focus { border-color: rgb(242 196 109 / .6); box-shadow: 0 0 0 3px rgb(242 196 109 / .15); }
+.input:focus { border-color: rgb(var(--lamp) / .6); box-shadow: 0 0 0 3px rgb(var(--lamp) / .15); }
 textarea.input { resize: none; line-height: 1.7; }
 .count { font-size: 12px; color: var(--muted); }
 .count.over { color: var(--holly); }
@@ -165,15 +174,15 @@ textarea.input { resize: none; line-height: 1.7; }
 .switch input:checked + span { background: var(--accent); }
 .switch input:checked + span::after { transform: translateX(18px); background: var(--on-accent); }
 .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-.notice { display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: rgb(242 196 109 / .08);
-  border: 1px solid rgb(242 196 109 / .18); color: var(--ink-2); font-size: 13px; }
+.notice { display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: rgb(var(--lamp) / .08);
+  border: 1px solid rgb(var(--lamp) / .18); color: var(--ink-2); font-size: 13px; }
 .notice.warn { background: rgb(236 106 98 / .08); border-color: rgb(236 106 98 / .25); }
 .notice svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--accent); }
 .notice.warn svg { color: var(--holly); }
 .listrow { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
 .listrow:last-child { border-bottom: 0; }
 a.listrow, button.listrow { width: 100%; background: none; border-left: 0; border-right: 0; border-top: 0; text-align: left; color: inherit; text-decoration: none; }
-.skel { border-radius: 12px; background: linear-gradient(90deg, rgb(255 255 255 / .04), rgb(255 255 255 / .09), rgb(255 255 255 / .04)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+.skel { border-radius: 12px; background: linear-gradient(90deg, rgb(var(--lift) / .04), rgb(var(--lift) / .09), rgb(var(--lift) / .04)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 /* ---------- overlays inside shell ---------- */
@@ -249,7 +258,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .treehero canvas.snow { z-index: 2; }
 .treehero .hud { position: absolute; left: 16px; right: 16px; top: 12px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 3; pointer-events: none; }
 .treehero .hud > * { pointer-events: auto; }
-.dday { font-size: 40px; line-height: .9; color: var(--accent); text-shadow: 0 0 24px rgb(242 196 109 / .35); }
+.dday { font-size: 40px; line-height: .9; color: var(--accent); text-shadow: 0 0 24px rgb(var(--lamp) / .35); }
 .dday small { display: block; font: 400 12px var(--sans); color: var(--ink-2); text-shadow: none; margin-top: 6px; }
 .treehero .hud { gap: 8px; }
 /* At 200% zoom the hud is too narrow for the count chip on one line. */
@@ -322,7 +331,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .cardgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .mini { display: grid; gap: 8px; padding: 10px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); text-align: left; color: inherit; text-decoration: none;
   transition: border-color .14s, transform .14s; }
-.mini:hover { border-color: rgb(242 196 109 / .35); }
+.mini:hover { border-color: rgb(var(--lamp) / .35); }
 /* A long nickname or a large drawing image must not widen the tile past its grid column, and words hidden for screen
    readers after a cut-off nickname must not stretch the page sideways. */
 .mini { position: relative; overflow: hidden; }
@@ -335,7 +344,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .cardface .in { position: absolute; inset: 0; transition: transform .6s cubic-bezier(.2,.8,.2,1); transform-style: preserve-3d; }
 .cardface.flip .in { transform: rotateY(180deg); }
 .cardface .f, .cardface .b { position: absolute; inset: 0; border-radius: 22px; backface-visibility: hidden; overflow: hidden;
-  box-shadow: 0 20px 40px -16px rgb(0 0 0 / .7), 0 0 0 1px rgb(255 255 255 / .08); }
+  box-shadow: 0 20px 40px -16px rgb(0 0 0 / .7), 0 0 0 1px rgb(var(--lift) / .08); }
 .cardface .b { transform: rotateY(180deg); background: #f4efe4; color: #2a2620; padding: 22px 20px; display: flex; flex-direction: column; gap: 10px; }
 .cardface .b p { margin: 0; font-size: 14px; line-height: 1.8; flex: 1; overflow: auto; }
 .cardface .b .to { font-family: var(--hand); font-weight: 700; font-size: 22px; color: #8a2f2a; }
@@ -347,13 +356,13 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .edcanvas > svg, .edcanvas > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Only the drawing canvas (taking touches only while drawing) and the stickers keep the finger; a swipe elsewhere on the card scrolls. */
 .edcanvas > canvas, .edcanvas .stk { touch-action: none; }
-.edcanvas.drawing { box-shadow: 0 0 0 2px rgb(242 196 109 / .45); cursor: crosshair; }
-.edcanvas .drawhint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: rgb(11 18 32 / .72); color: var(--ink); font-size: 12px; white-space: nowrap; pointer-events: none; }
+.edcanvas.drawing { box-shadow: 0 0 0 2px rgb(var(--lamp) / .45); cursor: crosshair; }
+.edcanvas .drawhint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: rgb(var(--veil) / .72); color: var(--ink); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .drawbar { display: grid; gap: 12px; padding: 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
 .drawbar .seg.tools { flex: 1; max-width: 230px; }
 .drawbar .seg.bases { flex: 1; }
 .drawbar .seg.bases button { font-size: 12px; }
-.iconbtn { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: rgb(255 255 255 / .03); color: var(--ink); }
+.iconbtn { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: rgb(var(--lift) / .03); color: var(--ink); }
 .iconbtn:disabled, .drawbar button:disabled { opacity: .35; cursor: default; }
 .palette { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; justify-items: center; }
 .palette.dim .dot { opacity: .4; }
@@ -374,13 +383,13 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .mixer .btn.sm.ghost { background: transparent; border-color: transparent; color: var(--muted); }
 .sizes { display: flex; gap: 6px; }
 .sizes button { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: transparent; }
-.sizes button[aria-pressed="true"] { border-color: rgb(242 196 109 / .55); background: rgb(242 196 109 / .08); }
+.sizes button[aria-pressed="true"] { border-color: rgb(var(--lamp) / .55); background: rgb(var(--lamp) / .08); }
 .sizes i { display: block; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
 .edcanvas .stk { position: absolute; width: 40px; height: 40px; translate: -50% -50%; cursor: grab; }
 .tpls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tpl { padding: 6px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--ink-2); }
 .tpl svg { width: 100%; height: 64px; }
-.tpl[aria-pressed="true"], .swatch[aria-pressed="true"] { background: rgb(242 196 109 / .08); border-color: rgb(242 196 109 / .45); color: var(--ink); }
+.tpl[aria-pressed="true"], .swatch[aria-pressed="true"] { background: rgb(var(--lamp) / .08); border-color: rgb(var(--lamp) / .45); color: var(--ink); }
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
 .swatch { display: grid; justify-items: center; gap: 4px; padding: 6px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font-size: 11px; color: var(--ink-2); min-width: 64px; }
 .swatch i { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .2); }
@@ -388,7 +397,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 /* village / house */
 .village { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 6px; padding: 8px 10px 14px; }
 .house { display: grid; justify-items: center; gap: 0; background: none; border: 0; padding: 4px; border-radius: 16px; color: var(--ink); text-decoration: none; }
-.house:hover { background: rgb(255 255 255 / .04); }
+.house:hover { background: rgb(var(--lift) / .04); }
 .house svg { width: 100%; height: auto; }
 .house .nm { font-family: var(--pen); font-size: 22px; line-height: 1; }
 .room { position: relative; background: linear-gradient(180deg, #2a1f1a 0%, #3a2a20 62%, #4a3324 62%, #3a281c 100%); overflow: hidden; }
@@ -417,27 +426,27 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 /* Zoomed out this far a name is a smudge. Mine stays, to say where I am. */
 .vmap.tiny .vtag:not(.me) { display: none; }
 .vzoom { position: absolute; top: 12px; right: 12px; display: grid; gap: 6px; }
-.vzoom .iconbtn { background: rgb(11 18 32 / .82); }
+.vzoom .iconbtn { background: rgb(var(--veil) / .82); }
 .vzoom .iconbtn:hover:not(:disabled) { background: var(--card-2); }
 .vzoom .iconbtn:disabled { opacity: .45; }
 .vmap a, .vmap .vlot, .vmap .vtag { cursor: pointer; -webkit-user-drag: none; }
 .vmap a:focus-visible, .vmap .vlot:focus-visible { outline: 2px solid var(--accent); }
-@media (hover: hover) { .vhouse:hover rect { fill: rgb(255 255 255 / .14); } }
-.vlot:hover rect { fill: rgb(242 196 109 / .16); stroke: var(--accent); }
-.vtag rect { fill: rgb(11 18 32 / .82); stroke: rgb(255 255 255 / .14); }
+@media (hover: hover) { .vhouse:hover rect { fill: rgb(var(--lift) / .14); } }
+.vlot:hover rect { fill: rgb(var(--lamp) / .16); stroke: var(--accent); }
+.vtag rect { fill: rgb(var(--veil) / .82); stroke: rgb(var(--lift) / .14); }
 .vtag text { font-family: var(--pen); font-size: 18px; fill: var(--ink); }
-.vtag.me rect { fill: rgb(242 196 109 / .9); stroke: none; }
+.vtag.me rect { fill: rgb(var(--lamp) / .9); stroke: none; }
 .vtag.me text { fill: var(--on-accent); }
-.vtag.lot rect { fill: rgb(11 18 32 / .6); stroke-dasharray: 4 4; stroke: rgb(255 255 255 / .4); }
-.vstage { position: absolute; left: 12px; top: 10px; background: rgb(11 18 32 / .8); color: var(--ink); pointer-events: none; }
+.vtag.lot rect { fill: rgb(var(--veil) / .6); stroke-dasharray: 4 4; stroke: rgb(var(--lift) / .4); }
+.vstage { position: absolute; left: 12px; top: 10px; background: rgb(var(--veil) / .8); color: var(--ink); pointer-events: none; }
 .vhint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 4px 12px; border-radius: 99px; font-size: 12px;
-  background: rgb(11 18 32 / .7); color: var(--ink-2); pointer-events: none; white-space: nowrap; }
+  background: rgb(var(--veil) / .7); color: var(--ink-2); pointer-events: none; white-space: nowrap; }
 .vsolo { display: grid; justify-items: center; gap: 10px; padding: 22px 16px 26px; margin: 0 -16px; text-align: center;
   background: radial-gradient(80% 70% at 50% 40%, #a4b3c8 0%, #8696ae 55%, #0f1a2c 100%); color: var(--on-accent); }
 .vsolo-house { width: 150px; }
 .vsolo-house svg { width: 100%; height: auto; display: block; }
 .vdot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
-.ghdock { position: sticky; bottom: 0; z-index: 2; padding: 10px 16px 12px; background: linear-gradient(180deg, rgb(11 18 32 / 0), rgb(11 18 32 / .94) 30%); }
+.ghdock { position: sticky; bottom: 0; z-index: 2; padding: 10px 16px 12px; background: linear-gradient(180deg, rgb(var(--veil) / 0), rgb(var(--veil) / .94) 30%); }
 .ghdock .btn { background: var(--card-2); box-shadow: 0 8px 20px -8px rgb(0 0 0 / .6); }
 .gh-sub { margin-top: 6px; }
 
@@ -460,7 +469,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
     flex: 0 1 auto; min-width: 0; max-width: 100%; height: 36px; padding: 0 10px 0 13px;
     display: inline-flex; align-items: center; gap: 4px;
     border-radius: 99px; border: 1px solid var(--line-strong);
-    background: rgb(11 18 32 / .84); backdrop-filter: blur(10px);
+    background: rgb(var(--veil) / .84); backdrop-filter: blur(10px);
     color: var(--snow); font-family: var(--hand); font-weight: 700; font-size: 19px; line-height: 1;
     box-shadow: 0 8px 20px -8px rgb(0 0 0 / .6);
   }
@@ -468,16 +477,16 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .gh-pill svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
   .gh-hud .chip {
     flex: none; height: 30px; padding: 0 10px;
-    background: rgb(11 18 32 / .88); backdrop-filter: blur(10px);
+    background: rgb(var(--veil) / .88); backdrop-filter: blur(10px);
     border: 1px solid var(--line-strong);
     box-shadow: 0 8px 20px -8px rgb(0 0 0 / .6);
   }
-  .gh-hud .chip.gold { background: rgb(11 18 32 / .88); border-color: rgb(242 196 109 / .45); color: var(--accent); }
+  .gh-hud .chip.gold { background: rgb(var(--veil) / .88); border-color: rgb(var(--lamp) / .45); color: var(--accent); }
   .gh-sheet {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
     display: flex; flex-direction: column;
     max-height: min(68%, 460px, calc(100% - 64px));
-    background: rgb(16 26 46 / .96); backdrop-filter: blur(12px);
+    background: rgb(var(--veil-2) / .96); backdrop-filter: blur(12px);
     border-radius: 24px 24px 0 0; border-top: 1px solid var(--line-strong);
     box-shadow: 0 -14px 36px -10px rgb(0 0 0 / .72);
     transform: translate3d(0, var(--sheet-y, 0px), 0);
@@ -522,8 +531,8 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .stack > .panel.opengroup { margin-top: 0; }
 .opengroup .opengroup-title { margin: 0; font-size: 22px; line-height: 1.2; text-align: center; color: var(--accent); }
 .giftbtn { background: none; border: 0; padding: 6px; border-radius: 16px; display: grid; justify-items: center; gap: 4px; color: var(--ink-2); font-size: 12px; contain: layout style; }
-.giftbtn:hover { background: rgb(255 255 255 / .05); }
-.giftbtn[aria-pressed="true"] { background: rgb(242 196 109 / .1); box-shadow: inset 0 0 0 1px rgb(242 196 109 / .3); }
+.giftbtn:hover { background: rgb(var(--lift) / .05); }
+.giftbtn[aria-pressed="true"] { background: rgb(var(--lamp) / .1); box-shadow: inset 0 0 0 1px rgb(var(--lamp) / .3); }
 .giftbtn .lid { transition: transform .5s cubic-bezier(.2,.8,.2,1); transform-box: fill-box; transform-origin: 0% 100%; }
 .giftbtn.opened .lid { transform: translate(-6px, -14px) rotate(-18deg); }
 .roombox { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 12px; transition: transform .15s; }
@@ -535,7 +544,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .roomsleigh { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 24px; }
 .roomsleigh:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
 .sleighgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px; }
-.sleighgrid .roombox { background: rgb(255 255 255 / .05); padding: 6px; }
+.sleighgrid .roombox { background: rgb(var(--lift) / .05); padding: 6px; }
 .roombox.opened { opacity: .5; }
 .boxsheet { width: 120px; margin: 4px auto 0; }
 .boxsheet svg { display: block; width: 100%; height: auto; }
@@ -575,7 +584,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .tbl tr:last-child td { border-bottom: 0; }
 .tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
 .tbl tr.dim td { opacity: .5; }
-.bullet { position: relative; height: 10px; border-radius: 3px; background: rgb(255 255 255 / .06); }
+.bullet { position: relative; height: 10px; border-radius: 3px; background: rgb(var(--lift) / .06); }
 .bullet i { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 2px; background: var(--ink-2); }
 .bullet i.low { background: var(--warn); }
 .bullet b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--snow); border-radius: 1px; }
@@ -621,8 +630,8 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .cardart .cstk svg { width: 100%; height: 100%; }
 .reasons { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
 .notice.nudge { align-items: center; }
-.treeempty { position: absolute; left: 0; right: 0; top: 46%; text-align: center; font-size: 26px; line-height: 1.3; color: var(--snow); text-shadow: 0 2px 14px rgb(5 9 18 / .9); z-index: 3; pointer-events: none; }
-.panel.focus { box-shadow: 0 0 0 2px rgb(242 196 109 / .6); transition: box-shadow .6s; }
+.treeempty { position: absolute; left: 0; right: 0; top: 46%; text-align: center; font-size: 26px; line-height: 1.3; color: var(--snow); text-shadow: 0 2px 14px rgb(var(--halo) / .9); z-index: 3; pointer-events: none; }
+.panel.focus { box-shadow: 0 0 0 2px rgb(var(--lamp) / .6); transition: box-shadow .6s; }
 
 /* photo zoom (F9-04) */
 .photo .zoomhint { position: absolute; right: 8px; top: 8px; width: 18px; opacity: .7; }
@@ -658,7 +667,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .giftsheet .replybar { bottom: 0; }
 .giftphotos > :first-child:nth-last-child(odd) { grid-column: span 2; aspect-ratio: 16/9; }
 .replybar { position: sticky; bottom: 12px; z-index: 6; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 18px; font-size: 14px; line-height: 1.35;
-  background: rgb(16 26 46 / .94); backdrop-filter: blur(10px); border: 1px solid var(--line-strong); box-shadow: 0 14px 30px -8px rgb(0 0 0 / .8); }
+  background: rgb(var(--veil-2) / .94); backdrop-filter: blur(10px); border: 1px solid var(--line-strong); box-shadow: 0 14px 30px -8px rgb(0 0 0 / .8); }
 .replybar small { display: block; color: var(--muted); font-size: 12px; }
 .replybar .btn { flex: none; }
 /* gift drop after saving (FE-10, 1.5 s) */
@@ -674,7 +683,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .gesteps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 4px; }
 .gesteps button { width: 100%; display: grid; justify-items: center; gap: 4px; padding: 6px 0; border: 0; background: none; color: var(--muted); font-size: 11px; cursor: pointer; }
 .gesteps button b { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line-strong); font-size: 12px; font-weight: 500; }
-.gesteps button.done b { background: rgb(242 196 109 / .16); border-color: rgb(242 196 109 / .5); color: var(--accent); }
+.gesteps button.done b { background: rgb(var(--lamp) / .16); border-color: rgb(var(--lamp) / .5); color: var(--accent); }
 .gesteps button[aria-current="step"] { color: var(--ink); }
 .gesteps button[aria-current="step"] b { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .gesteps button:disabled { opacity: .4; cursor: default; }
@@ -683,7 +692,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .gstage { position: relative; margin: 0 auto; flex: none; }
 .gstage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .gstage canvas { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 62.5%; touch-action: none; }
-.gstage.on { border-radius: 18px; background: radial-gradient(circle at 50% 60%, rgb(242 196 109 / .08), transparent 70%); }
+.gstage.on { border-radius: 18px; background: radial-gradient(circle at 50% 60%, rgb(var(--lamp) / .08), transparent 70%); }
 .gstage.on.draw canvas { cursor: crosshair; }
 .gsk { position: absolute; width: 13%; aspect-ratio: 1; translate: -50% -50%; pointer-events: none; }
 .gsk svg { width: 100%; height: 100%; display: block; }
@@ -763,7 +772,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .appbar:not(:has(~ .tabbar)) { grid-column: 1 / 3; padding-right: 32px; }
   .tabbar { grid-area: 1 / 2; display: flex; align-items: center; gap: 4px; padding: 0 32px 0 0; border-top: 0; border-bottom: 1px solid var(--line); background: none; }
   .tabbar a { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; font-size: 14px; color: var(--ink-2); }
-  .tabbar a:hover { background: rgb(255 255 255 / .06); }
+  .tabbar a:hover { background: rgb(var(--lift) / .06); }
   .tabbar a svg { width: 20px; height: 20px; }
   .shell:has(.homepanel) :is(.appbar, .tabbar) { border-color: transparent; }
 
@@ -772,11 +781,11 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   #scene:has(~ .stage .deskwide) .moon { left: calc(100% - 92px); }
   /* A wide page has text straight on the scene, so there the evening is darker, and darker still where that text
      scrolls over the snow at the foot of the scene. */
-  #scene:has(~ .stage .deskwide)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgb(11 18 32 / .55) 75%); }
-  #scene:has(~ .stage :is(.cardlist, .grouphome, .mypage, .adminpage, .openpage))::after { background: linear-gradient(rgb(11 18 32 / .1) 40%, rgb(11 18 32 / .84) 80%); }
+  #scene:has(~ .stage .deskwide)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgb(var(--veil) / .55) 75%); }
+  #scene:has(~ .stage :is(.cardlist, .grouphome, .mypage, .adminpage, .openpage))::after { background: linear-gradient(rgb(var(--veil) / .1) 40%, rgb(var(--veil) / .84) 80%); }
 
   main.view { grid-area: 2 / 1 / 3 / 3; display: flex; flex-direction: column; padding: 32px 32px 48px; }
-  .notice { background: linear-gradient(rgb(242 196 109 / .08), rgb(242 196 109 / .08)) var(--card); }
+  .notice { background: linear-gradient(rgb(var(--lamp) / .08), rgb(var(--lamp) / .08)) var(--card); }
   .notice.warn { background: linear-gradient(rgb(236 106 98 / .08), rgb(236 106 98 / .08)) var(--card); }
 
   /* A page that is one .pad, and every card beside or under something. The closed screens ask for 70% of a phone. */
@@ -820,7 +829,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   }
   main.view > .treehero { position: absolute; inset: 0; background: none; }
   main.view > .treehero .treesvg { position: absolute; left: var(--tree-x); bottom: calc(var(--snow-h) - 82 * var(--u)); width: calc(390 * var(--u)); transform: translateX(-50%); overflow: visible; }
-  .treeempty { left: calc(var(--tree-x) - 160px); right: auto; width: 320px; padding: 16px; border-radius: 18px; background: rgb(11 18 32 / .8); }
+  .treeempty { left: calc(var(--tree-x) - 160px); right: auto; width: 320px; padding: 16px; border-radius: 18px; background: rgb(var(--veil) / .8); }
   .nametip { display: block; font: 400 15px var(--pen); text-anchor: middle; fill: var(--snow); stroke: var(--page); stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
   /* The open time and the count end at the middle of the page and the rest starts there, so a banner that loads late
      moves nothing above it. */
@@ -844,10 +853,10 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .cardview .cardface .b.paper :is(.lines, .to, .from) { font-size: 26px; }
   .cardview .cardface { max-width: none; }
   /* These stand on the forest, so they carry their own ground. */
-  .cardview > .deskcol > p.muted { justify-self: center; padding: 2px 12px; border-radius: 99px; background: rgb(11 18 32 / .8); }
+  .cardview > .deskcol > p.muted { justify-self: center; padding: 2px 12px; border-radius: 99px; background: rgb(var(--veil) / .8); }
   .cardview .iconbtn { background: var(--card); }
   .giftstage .chip:not(.gold) { background: var(--card-2); }
-  .giftstage .chip.gold { background: linear-gradient(rgb(242 196 109 / .14), rgb(242 196 109 / .14)) var(--card-2); }
+  .giftstage .chip.gold { background: linear-gradient(rgb(var(--lamp) / .14), rgb(var(--lamp) / .14)) var(--card-2); }
   .cardedit .edcanvas { width: 100%; }
   .palette:not(.twelve) { grid-template-columns: repeat(8, 1fr); }
   .cardedit .deskcol:first-of-type { position: sticky; top: 0; }
@@ -932,7 +941,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .bubble p { margin: 0; padding: 9px 13px; border-radius: 16px 16px 16px 4px; background: var(--card-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble.mine p { border-radius: 16px 16px 4px 16px; background: var(--accent); color: var(--on-accent); }
 .chatbar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 4px 8px; padding: 10px 16px 14px;
-  border-top: 1px solid var(--line); background: rgb(9 14 26 / .96); }
+  border-top: 1px solid var(--line); background: rgb(var(--veil-3) / .96); }
 /* Grows with its lines where the browser can (field-sizing), up to about five. */
 .chatbar textarea { field-sizing: content; max-height: 140px; }
 .chatbar .count { grid-column: 1; padding-left: 4px; }
