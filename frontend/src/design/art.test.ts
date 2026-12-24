@@ -133,3 +133,17 @@ test('svgRoot splits a whole svg and leaves a fragment alone', () => {
   })
   expect(svgRoot('<g><path d="M0 0"/></g>')).toBeNull()
 })
+
+// The crayon filter would roughen a smooth pen line, so the box would not show what was drawn on it.
+test('a drawing on a box stays out of the crayon filter', () => {
+  const svg = gift('#c63428', '#e6b84c', 64, 1, 'data:image/png;base64,AA')
+  const open: string[] = []
+  const around: string[] = []
+  for (const [tag] of svg.matchAll(/<\/?g\b[^>]*>|<image [^>]*>/g)) {
+    if (tag === '</g>') open.pop()
+    else if (tag.startsWith('<g')) open.push(tag)
+    else around.push(open.join(''), tag)
+  }
+  expect(around).toHaveLength(4)
+  expect(around.join('')).not.toContain('filter=')
+})
