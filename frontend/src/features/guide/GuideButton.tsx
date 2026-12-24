@@ -3,6 +3,7 @@ import { useLocation } from 'react-router'
 import { useAuth } from '../../auth/auth'
 import { Art, Icon } from '../../design/Svg'
 import { Sheet } from '../../design/ui'
+import { TOSS } from '../../lib/toss'
 import { fetchAppConfig } from '../../lib/time'
 import { useContactCheckedFor } from '../notify/notify'
 import { guideSeen, guideSteps, markGuideSeen } from './steps'
@@ -32,7 +33,8 @@ export function GuideButton() {
   }, [])
   // Wait for app_config so the first step's text already has the open time.
   useEffect(() => {
-    if (!userId || !contactChecked || pathname !== '/' || openAt === undefined || autoOpened.current === userId || guideSeen(userId)) return
+    // Toss does not allow a sheet that opens by itself on entry; there the guide is only behind the ? button.
+    if (TOSS || !userId || !contactChecked || pathname !== '/' || openAt === undefined || autoOpened.current === userId || guideSeen(userId)) return
     const open = () => {
       // Opened with ? meanwhile: that was the first look, so it must not open again when closed.
       const already = sheet.current?.open

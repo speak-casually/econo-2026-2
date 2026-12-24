@@ -1,4 +1,5 @@
 import { formatKst } from '../../lib/kst'
+import { TOSS } from '../../lib/toss'
 import { delivery, hangCard, opening, together } from './art'
 
 export type GuideStep = { art: string; title: [string, string]; text: string }
@@ -16,7 +17,7 @@ export function guideSteps(openAt: Date | null): GuideStep[] {
     { art: delivery, title: ['친구들과 그룹을 만들고', '집 앞에 선물을 놓아요'], text: '편지·사진·노래를 담아요. 열 때까지 비밀이에요' },
     {
       art: opening,
-      title: ['알림이 오면', '다 같이 선물을 열어요'],
+      title: [TOSS ? '그날이 오면' : '알림이 오면', '다 같이 선물을 열어요'],
       text: at ? `${at}에 모든 선물이 함께 열려요` : '모든 선물이 함께 열려요',
     },
   ]

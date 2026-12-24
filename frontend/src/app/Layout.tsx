@@ -8,6 +8,7 @@ import { CarolButton } from '../features/carol/CarolButton'
 import { GuideButton } from '../features/guide/GuideButton'
 import { MyGroupsButton } from '../features/group/MyGroupsButton'
 import { NotifySheetProvider } from '../features/notify/NotifySheetProvider'
+import { TOSS } from '../lib/toss'
 import { AppBarContext, CHROME, chromeFor, type Chrome } from './chrome'
 import { useWarmTabs } from './warmTabs'
 
@@ -47,7 +48,8 @@ export function Layout() {
           {/* Around the app bar too: the guide there waits for the sign-in contact check. */}
           <NotifySheetProvider>
             <header className="appbar">
-              {chrome.back && (
+              {/* Toss draws its own back button above the app; two would fail its review. */}
+              {chrome.back && !TOSS && (
                 <Link
                   className="iconbtn"
                   to={chrome.back}

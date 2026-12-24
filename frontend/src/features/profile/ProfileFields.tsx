@@ -2,6 +2,7 @@ import { useState, type ChangeEvent } from 'react'
 import { Icon } from '../../design/Svg'
 import { countChars, firstChar } from '../../lib/text'
 import { NICKNAME_MAX, validateNickname } from './profile'
+import { TOSS } from '../../lib/toss'
 
 const DEFAULT_TONE = '#2E6F5E'
 
@@ -141,10 +142,19 @@ export function NicknameField({
 export function PrivacyNotice() {
   return (
     <ul className="small" style={{ margin: 0, paddingLeft: 20 }}>
-      <li>수집 항목: 카카오 계정 정보(회원 번호), 닉네임, 프로필 사진, 작성한 카드와 선물</li>
-      <li>12/25 알림 연락처: 휴대폰 번호와 이메일 중 하나 이상(직접 입력, 인증한 것만 저장)</li>
-      <li>이용 목적: 서비스 제공, 연락처 인증번호 발송, 12/25 선물 개봉 알림</li>
-      <li>처리 위탁: 솔라피(문자 발송), Resend(메일 발송, 미국으로 국외 이전: 이메일 주소와 메일 내용, 발송할 때 전송)</li>
+      {TOSS ? (
+        <>
+          <li>수집 항목: 토스가 주는 사용자 식별키(이름·전화번호는 받지 않아요), 닉네임, 프로필 사진, 작성한 카드와 선물</li>
+          <li>이용 목적: 서비스 제공</li>
+        </>
+      ) : (
+        <>
+          <li>수집 항목: 카카오 계정 정보(회원 번호), 닉네임, 프로필 사진, 작성한 카드와 선물</li>
+          <li>12/25 알림 연락처: 휴대폰 번호와 이메일 중 하나 이상(직접 입력, 인증한 것만 저장)</li>
+          <li>이용 목적: 서비스 제공, 연락처 인증번호 발송, 12/25 선물 개봉 알림</li>
+          <li>처리 위탁: 솔라피(문자 발송), Resend(메일 발송, 미국으로 국외 이전: 이메일 주소와 메일 내용, 발송할 때 전송)</li>
+        </>
+      )}
       <li>보유 기간: 2027-01-31에 모두 삭제</li>
     </ul>
   )

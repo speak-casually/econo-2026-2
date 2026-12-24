@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { useAuth } from '../../auth/auth'
+import { TOSS } from '../../lib/toss'
 import { ContactSheet } from './ContactSheet'
 import { NotifySheetContext, type NotifySheetRequest } from './notify'
 
@@ -17,8 +18,8 @@ export function NotifySheetProvider({ children }: { children: ReactNode }) {
   const open = useCallback(
     (request: NotifySheetRequest = {}) =>
       new Promise<boolean>((resolve) => {
-        // Signed out there is no one to ask.
-        if (!signedIn) return resolve(true)
+        // Signed out there is no one to ask, and Toss has no texts or mails to ask for.
+        if (TOSS || !signedIn) return resolve(true)
         if (!waiting.current.length) setSheet(request)
         waiting.current.push(resolve)
       }),
@@ -42,7 +43,7 @@ export function NotifySheetProvider({ children }: { children: ReactNode }) {
   return (
     <NotifySheetContext value={value}>
       {children}
-      {sheet && session && (
+      {!TOSS && sheet && session && (
         <ContactSheet
           userId={session.user.id}
           change={sheet.change ?? false}

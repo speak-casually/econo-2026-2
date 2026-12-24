@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js'
 import { createContext, useContext } from 'react'
 import { safeReturnTo } from '../lib/returnTo'
 import { supabase } from '../lib/supabase'
+import { TOSS, tossAuthCode } from '../lib/toss'
 
 export type Profile = { id: string; nickname: string; avatarPath: string | null }
 
@@ -118,6 +119,16 @@ export async function signInWithKakao(returnTo: string): Promise<void> {
   if (error) throw error
 }
 
+// Toss allows no other login in a mini app. Its one-time code becomes a one-time token of this user's own account here.
+export async function signInWithToss(): Promise<void> {
+  const code = await tossAuthCode()
+  const { data, error } = await supabase.functions.invoke<{ token_hash: string }>('toss-login', { body: { code } })
+  if (error) throw error
+  if (!data?.token_hash) throw new Error('toss-login gave no token')
+  const verified = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: 'email' })
+  if (verified.error) throw verified.error
+}
+
 // Signs out this device only. The local session goes first, so a failed server call still signs the device out.
 export async function signOut(): Promise<void> {
   const { error } = await supabase.auth.signOut({ scope: 'local' })
@@ -129,7 +140,9 @@ const setupPath = (base: '/contact/setup' | '/profile/setup', returnTo: string |
   return target === '/' ? base : `${base}?returnTo=${encodeURIComponent(target)}`
 }
 
-export const contactSetupPath = (returnTo: string | null): string => setupPath('/contact/setup', returnTo)
+// Toss has no contact step: the app sends no texts or mails there.
+export const contactSetupPath = (returnTo: string | null): string =>
+  TOSS ? safeReturnTo(returnTo) : setupPath('/contact/setup', returnTo)
 export const profileSetupPath = (returnTo: string | null): string => setupPath('/profile/setup', returnTo)
 
 export const postLoginPath = (profile: Profile | null, returnTo: string | null): string =>

@@ -1,0 +1,27 @@
+# 앱인토스 버전 올리기
+
+토스 버전은 같은 프론트를 `--mode toss`로 빌드한 것이다. 웹사이트 빌드에는 토스 코드가 들어가지 않는다.
+아래는 토스 전용 Supabase 프로젝트를 새로 만들 때의 순서다. 운영 서버와 `develop`은 건드리지 않는다.
+
+1. Supabase에서 새 프로젝트를 만든다. Authentication에서 이메일 가입(Allow new users to sign up)을 끈다.
+   토스 로그인은 서버가 계정을 만들므로 꺼도 된다.
+2. 앱인토스 콘솔 > 앱 > 개발 > mTLS 인증서에서 받은 두 파일을 시크릿으로 넣는다. 키는 저장소나 채팅에 올리지 않는다.
+   ```bash
+   cd backend
+   supabase login
+   supabase link --project-ref <토스 프로젝트 ref>
+   supabase db push --remote --dry-run && supabase db push --remote
+   supabase secrets set TOSS_MTLS_CERT_B64="$(base64 < 받은파일_public.crt | tr -d '\n')" \
+                        TOSS_MTLS_KEY_B64="$(base64 < 받은파일_private.key | tr -d '\n')"
+   supabase functions deploy toss-login youtube-meta --use-api
+   ```
+   `db push`는 링크된 프로젝트에 적용된다. 실행 전에 ref가 토스 프로젝트인지 확인한다.
+3. `app_config`의 다섯 시각을 토스 버전 일정으로 바꾼다.
+4. `frontend/.env.toss.local`에 토스 프로젝트의 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`를 넣고 빌드한다.
+   ```bash
+   cd frontend
+   npm ci && npm run build:toss
+   ```
+   `eveday.ait`가 생긴다. `appName`은 `src/lib/tossApp.ts`에 있고 콘솔에 등록한 값과 같아야 한다.
+5. 콘솔에 `.ait`를 올리고 QR로 토스 앱에서 연다. 한 번 이상 테스트해야 검토를 요청할 수 있다.
+   확인할 것: 시작하기(로그인), 사진 올리기, 초대 링크 보내기와 받은 링크로 열기, 링크 복사, 뒤로가기, 노래 재생.

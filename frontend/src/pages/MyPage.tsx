@@ -23,6 +23,7 @@ import { ProfileAvatar } from '../features/profile/ProfileFields'
 import { avatarUrl, fetchCardBy, type TreeCard } from '../features/tree/api'
 import { CardArt } from '../features/tree/CardPreview'
 import { useScreenData, warmScreen } from '../lib/screenData'
+import { TOSS } from '../lib/toss'
 import { fetchAppConfig, formatKst, phaseAt, type Phase } from '../lib/time'
 
 // notify is null when I have no settings row.
@@ -127,7 +128,7 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
             <div className="hand" style={{ fontSize: 28, lineHeight: 1.1, overflowWrap: 'anywhere' }}>
               {profile.nickname}
             </div>
-            <div className="muted small">카카오 로그인</div>
+            <div className="muted small">{TOSS ? '토스로 시작했어요' : '카카오 로그인'}</div>
           </div>
           <button type="button" className="btn sm" onClick={() => setEditing(true)}>
             <Icon name="edit" />
@@ -162,7 +163,7 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
       <div className="deskcol">
         <SentGifts gifts={data.sentGifts} />
 
-        {contact && (
+        {contact && !TOSS && (
           <section className="panel">
             <h3>12/25 알림</h3>
             <p className="muted small" style={{ margin: '0 0 6px' }}>
@@ -210,7 +211,7 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
             <span className="grow">캐롤 출처</span>
             <Icon name="right" />
           </Link>
-          {isAdmin && (
+          {isAdmin && !TOSS && (
             <Link className="listrow" to="/admin">
               <Icon name="list" />
               <span className="grow">관리 화면</span>

@@ -25,6 +25,8 @@ import { CardPreview } from '../features/tree/CardPreview'
 import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, shouldLeaveCardOnEscape, stepDeck, swipeStep, type Deck } from '../features/tree/card'
 import { useMyLikes } from '../features/tree/useMyLikes'
 import { errorCode, NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
+import { copyText, TOSS, tossShare } from '../lib/toss'
+import { useShareUrl } from '../lib/useShareUrl'
 import { keptScreens, useCorrected, useScreenData } from '../lib/screenData'
 import { fetchAppConfig, formatKst, isBeforeOpen, reactionsClosed } from '../lib/time'
 
@@ -593,11 +595,12 @@ function DeleteModal({ onConfirm, onClose }: { onConfirm(): void; onClose(): voi
 // The link opens this card directly for whoever receives it.
 function ShareSheet({ cardId, onClose }: { cardId: string; onClose(): void }) {
   const title = useId()
-  const url = `${location.origin}/cards/${cardId}`
+  const { url, failed } = useShareUrl(`/cards/${cardId}`)
 
   function copy() {
+    if (!url) return
     Promise.resolve()
-      .then(() => navigator.clipboard.writeText(url))
+      .then(() => copyText(url))
       .then(
         () => toast('카드 링크를 복사했어요'),
         () => toast('복사하지 못했어요. 링크를 길게 눌러 직접 복사해 주세요'),
@@ -605,6 +608,8 @@ function ShareSheet({ cardId, onClose }: { cardId: string; onClose(): void }) {
   }
 
   function shareMore() {
+    if (!url) return
+    if (TOSS) return void tossShare(`공개 트리에 건 내 카드예요\n${url}`).catch((e: unknown) => console.error('toss share failed', e))
     if (!navigator.share) return copy()
     // Closing the system share sheet rejects with AbortError, which needs no fallback.
     navigator.share({ title: 'Eveday', text: '공개 트리에 건 내 카드예요', url }).catch((e: unknown) => {
@@ -620,17 +625,17 @@ function ShareSheet({ cardId, onClose }: { cardId: string; onClose(): void }) {
       <p className="muted small" style={{ marginTop: -6 }}>
         링크를 받은 사람은 이 카드를 바로 열어 봐요
       </p>
-      <div className="row" style={{ padding: 12, borderRadius: 14, background: 'rgb(0 0 0 / .25)', border: '1px solid var(--line-strong)' }}>
-        <span className="grow small truncate select-all">{url}</span>
+      <div className="row" style={{ padding: 12, borderRadius: 14, background: 'var(--well)', border: '1px solid var(--line-strong)' }}>
+        <span className="grow small truncate select-all">{url ?? (failed ? '링크를 만들지 못했어요' : '링크를 만드는 중이에요')}</span>
       </div>
       <div className="stack" style={{ marginTop: 12 }}>
-        <button type="button" onClick={copy} className="btn primary w-full">
+        <button type="button" onClick={copy} disabled={!url} className="btn primary w-full">
           <Icon name="copy" />
           링크 복사
         </button>
-        <button type="button" onClick={shareMore} className="btn w-full">
+        <button type="button" onClick={shareMore} disabled={!url} className="btn w-full">
           <Icon name="share" />
-          더보기
+          {TOSS ? '친구에게 보내기' : '더보기'}
         </button>
         <form method="dialog">
           <button type="submit" className="btn w-full" style={{ background: 'transparent', borderColor: 'transparent', color: 'var(--muted)' }}>

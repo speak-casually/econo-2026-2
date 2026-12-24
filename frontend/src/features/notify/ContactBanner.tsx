@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../../design/Svg'
+import { TOSS } from '../../lib/toss'
 import { fetchNotifyFallback, useNotifySheet, useNotifySheetCloses, type NotifyFallback } from './notify'
 
 // FE-16: someone with no contact for the 12/25 notice, before open time. The locked sheet normally keeps this away;
@@ -14,6 +15,7 @@ export function ContactBanner({ me, onChange }: { me: string; onChange(f: Notify
       console.error('notify fallback reload failed', e)
     }
   }
+  if (TOSS) return null
   return (
     <div className="notice warn" role="status">
       <Icon name="bell" />

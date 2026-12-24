@@ -19,6 +19,7 @@ import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
 import { useCountdown } from '../lib/countdown'
 import { resizeImage } from '../lib/image'
 import { safeReturnTo } from '../lib/returnTo'
+import { TOSS } from '../lib/toss'
 import { NOT_OPEN_MESSAGE } from '../lib/errors'
 import { fetchAppConfig } from '../lib/time'
 
@@ -153,9 +154,11 @@ export function ProfileSetupPage() {
   return (
     <div className="pad stack">
       <div style={{ textAlign: 'center', marginTop: 4 }}>
-        <span className="chip gold tnum" style={{ marginBottom: 8 }}>
-          1 / 2 단계
-        </span>
+        {!TOSS && (
+          <span className="chip gold tnum" style={{ marginBottom: 8 }}>
+            1 / 2 단계
+          </span>
+        )}
         <h2 className="hand" style={{ fontSize: 26, margin: 0 }}>
           프로필 설정
         </h2>
@@ -218,7 +221,7 @@ export function ProfileSetupPage() {
         </div>
         <label className="check">
           <input type="checkbox" checked={age14} onChange={(e) => setAge14(e.target.checked)} />
-          <span>[필수] 만 14세 이상이에요</span>
+          <span>[필수] 만 {TOSS ? 19 : 14}세 이상이에요</span>
         </label>
       </div>
 
@@ -234,7 +237,7 @@ export function ProfileSetupPage() {
       )}
 
       <button type="button" className="btn primary block" onClick={start} disabled={!ready}>
-        {submit.status === 'saving' ? '저장 중…' : '다음'}
+        {submit.status === 'saving' ? '저장 중…' : TOSS ? '시작하기' : '다음'}
       </button>
     </div>
   )

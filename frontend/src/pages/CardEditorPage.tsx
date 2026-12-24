@@ -60,6 +60,7 @@ import {
   type StickerId,
 } from '../features/tree/stickers'
 import { fetchNotifySettings, hasSentGift, notifyPrompt, useNotifySheet, type NotifyPrompt } from '../features/notify/notify'
+import { copyText } from '../lib/toss'
 import { countChars } from '../lib/text'
 import { NOT_OPEN_MESSAGE } from '../lib/errors'
 import { fetchAppConfig, isBeforeOpen } from '../lib/time'
@@ -347,7 +348,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
 
   function copyLetter() {
     Promise.resolve()
-      .then(() => navigator.clipboard.writeText(draft.letter))
+      .then(() => copyText(draft.letter))
       .then(
         () => toast('편지를 복사했어요'),
         () => toast('복사하지 못했어요. 편지를 길게 눌러 직접 복사해 주세요'),

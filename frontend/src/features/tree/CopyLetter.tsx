@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { copyText } from '../../lib/toss'
 
 type CopyNote = 'copied' | 'copy_failed' | null
 
@@ -9,7 +10,7 @@ export function CopyLetter({ letter, children }: { letter: string; children?: Re
 
   function copy() {
     Promise.resolve()
-      .then(() => navigator.clipboard.writeText(letter))
+      .then(() => copyText(letter))
       .then(
         () => setNote('copied'),
         () => setNote('copy_failed'),
