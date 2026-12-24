@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
+import { OCCASION } from '../lib/occasion'
 import { useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
 import { forest, gift } from '../design/art'
@@ -301,7 +302,7 @@ function NothingReceived({ data }: { data: OpenData }) {
     <div className="desk deskstand">
       <SceneHeader height={230}>
         <h2 className="hand" style={{ fontSize: 30, color: 'var(--snow)', margin: 0, lineHeight: 1.5 }}>
-          메리 크리스마스
+          {OCCASION.greeting}
         </h2>
         {singleName && (
           <div className="pen" style={{ fontSize: 22, color: 'var(--accent)' }}>
@@ -328,7 +329,7 @@ function NothingReceived({ data }: { data: OpenData }) {
           )}
         </div>
         <p className="muted" style={{ margin: 0 }}>
-          {hasSent && '올해 마음을 건넨 것만으로도 충분히 따뜻한 크리스마스예요. '}
+          {hasSent && OCCASION.sentAnyway}
           공개 트리에 걸린 마음들도 둘러보세요.
         </p>
         {hasSent && (

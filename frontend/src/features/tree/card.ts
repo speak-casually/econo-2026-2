@@ -1,3 +1,4 @@
+import { TOSS } from '../../lib/toss'
 import { errorCode, isBannedWord, isPermissionDenied, isStorageDenied, isUniqueViolation } from '../../lib/errors'
 import { countChars } from '../../lib/text'
 
@@ -10,10 +11,10 @@ export type StoredTemplate = TemplateId | (string & {})
 // Each id is stored in tree_cards.template, so never rename or remove one; swap only its art.
 export const CARD_TEMPLATES: readonly CardTemplate[] = [
   { id: 'snowflake', emoji: '❄️', label: '눈 송이', accent: '#3A7CA5' },
-  { id: 'sled', emoji: '🛷', label: '산타 썰매', accent: '#C83E37' },
+  { id: 'sled', emoji: '🛷', label: TOSS ? '눈썰매' : '산타 썰매', accent: '#C83E37' },
   { id: 'house', emoji: '🏠', label: '따뜻한 집', accent: '#C68B39' },
   { id: 'snowman', emoji: '⛄', label: '눈사람', accent: '#4C7A6C' },
-  { id: 'tree', emoji: '🎄', label: '크리스마스 트리', accent: '#1F5C44' },
+  { id: 'tree', emoji: '🎄', label: TOSS ? '나무' : '크리스마스 트리', accent: '#1F5C44' },
   { id: 'cookie', emoji: '🍪', label: '쿠키', accent: '#9E6234' },
 ]
 

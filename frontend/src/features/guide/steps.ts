@@ -1,3 +1,4 @@
+import { OCCASION } from '../../lib/occasion'
 import { formatKst } from '../../lib/kst'
 import { TOSS } from '../../lib/toss'
 import { delivery, hangCard, opening, together } from './art'
@@ -10,7 +11,7 @@ export function guideSteps(openAt: Date | null): GuideStep[] {
   return [
     {
       art: together,
-      title: ['크리스마스에', '함께 여는 선물'],
+      title: [OCCASION.day, '함께 여는 선물'],
       text: at ? `${at}, 미리 담아 둔 마음을 다 같이 열어요` : '미리 담아 둔 마음을 그날 다 같이 열어요',
     },
     { art: hangCard, title: ['트리에', '마음을 담은 카드를 걸어요'], text: '누구나 읽을 수 있어요. 나도 한 장 걸 수 있어요' },

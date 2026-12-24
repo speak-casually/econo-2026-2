@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { TOSS } from '../lib/toss'
 import carolCredits from '../../public/carols/CREDITS.md?raw'
 import heroForest from '../assets/hero-forest.webp'
 import type { IconName } from '../design/art'
@@ -91,6 +92,15 @@ const CAROLS = parseCarolCredits(carolCredits)
 // The 캐롤 출처 link on the my page (FE-14). The list is public/carols/CREDITS.md, bundled as text.
 export function CarolCreditsPage() {
   const [privacy, setPrivacy] = useState(false)
+  if (TOSS)
+    return (
+      <div className="pad">
+        <section className="panel">
+          <h3>개인정보 수집·이용 안내</h3>
+          <PrivacyNotice />
+        </section>
+      </div>
+    )
   return (
     <div className="pad stack">
       <div className="pen" style={{ fontSize: 24 }}>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { OCCASION } from '../lib/occasion'
 import { StopView } from '../app/pages'
 import { contactSetupPath, useAuth } from '../auth/auth'
 import {
@@ -80,7 +81,7 @@ export function ProfileSetupPage() {
   if (!openAt) return null
   if (!isAdmin && !opened)
     return (
-      <StopView title={NOT_OPEN_MESSAGE} text="12/21 00:00부터 프로필을 만들고 카드를 걸 수 있어요" icon="cal">
+      <StopView title={NOT_OPEN_MESSAGE} text={`${OCCASION.notOpenFrom}프로필을 만들고 카드를 걸 수 있어요`} icon="cal">
         <Link to="/" className="btn primary">
           홈으로
         </Link>
@@ -226,7 +227,7 @@ export function ProfileSetupPage() {
       </div>
 
       <p className="muted small tnum" style={{ textAlign: 'center', margin: 0 }}>
-        모든 데이터는 2027-01-31에 삭제돼요
+        모든 데이터는 {OCCASION.purgeOn}에 삭제돼요
       </p>
 
       {message && (

@@ -1,3 +1,4 @@
+import { TOSS } from '../../lib/toss'
 import { Icon } from '../../design/Svg'
 import { toast } from '../../design/toast'
 import { CAROL_TRACKS, useCarol } from './carol'
@@ -5,6 +6,7 @@ import { CAROL_TRACKS, useCarol } from './carol'
 // The bell in the app bar. It rings while a carol is playing.
 export function CarolButton() {
   const { on, playing, toggle } = useCarol()
+  if (TOSS) return null
   // Same footprint as the bell, so the app bar keeps its height before songs exist.
   if (CAROL_TRACKS.length === 0) return <span className="iconbtn invisible" />
   return (

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { OCCASION } from '../lib/occasion'
 import { StopView } from '../app/pages'
 import { signOut, useAuth, type Profile } from '../auth/auth'
 import { Icon } from '../design/Svg'
@@ -169,7 +170,7 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
             <p className="muted small" style={{ margin: '0 0 6px' }}>
               {contact.canChange
                 ? `${openAt}에 ${[contact.phone && '문자', contact.email && '메일'].filter(Boolean).join('·')}로 알려드려요`
-                : 'Merry Christmas'}
+                : OCCASION.letterHead}
             </p>
             {(['sms', 'email'] as const).map((ch) => {
               const value = ch === 'sms' ? contact.phone : contact.email
@@ -207,8 +208,8 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
             <Icon name="right" />
           </Link>
           <Link className="listrow" to="/credits">
-            <Icon name="music" />
-            <span className="grow">캐롤 출처</span>
+            <Icon name={TOSS ? 'info' : 'music'} />
+            <span className="grow">{TOSS ? '개인정보 안내' : '캐롤 출처'}</span>
             <Icon name="right" />
           </Link>
           {isAdmin && !TOSS && (
@@ -224,7 +225,7 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
         </section>
 
         <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
-          <span className="tnum">2027-01-31</span>에 모든 데이터가 삭제돼요
+          <span className="tnum">{OCCASION.purgeOn}</span>에 모든 데이터가 삭제돼요
         </p>
 
       </div>

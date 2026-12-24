@@ -1,8 +1,10 @@
 import { createContext, useContext } from 'react'
+import { TOSS } from '../../lib/toss'
 
 // Played in order, then from the top. Put each file in public/carols/ and give it a row in
 // public/carols/CREDITS.md, which the 캐롤 출처 page (/credits) shows as is.
-export const CAROL_TRACKS: string[] = [
+// The Toss app is not about Christmas, so it has none and vite.config.ts leaves the files out.
+export const CAROL_TRACKS: string[] = TOSS ? [] : [
   '/carols/jingle-bells.mp3',
   '/carols/we-wish-you-a-merry-christmas.mp3',
   '/carols/joy-to-the-world.mp3',

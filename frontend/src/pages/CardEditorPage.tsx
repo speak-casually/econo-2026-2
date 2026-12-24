@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
+import { OCCASION } from '../lib/occasion'
 import { AppBarExtra } from '../app/chrome'
 import { useAuth } from '../auth/auth'
 import { motif, sticker as stickerArt } from '../design/art'
@@ -162,7 +163,7 @@ function CardEditor({ id, userId, isAdmin }: { id: string | undefined; userId: s
       )
     case 'not_open':
       return (
-        <Stop title={NOT_OPEN_MESSAGE} text="12/21 00:00부터 카드를 걸 수 있어요">
+        <Stop title={NOT_OPEN_MESSAGE} text={`${OCCASION.notOpenFrom}카드를 걸 수 있어요`}>
           <Link to="/cards" className="btn primary" style={{ padding: '0 22px' }}>
             전체 카드 보기
           </Link>
@@ -373,7 +374,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
         <div className="field">
           <span>쓰던 편지</span>
           <div className="paper">
-            <div className="to">Merry Christmas</div>
+            <div className="to">{OCCASION.letterHead}</div>
             <p className="lines">{draft.letter}</p>
             {nickname && <div className="from">from. {nickname}</div>}
           </div>
@@ -446,7 +447,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
               </span>
             </span>
             <div className="paper">
-              <div className="to">Merry Christmas</div>
+              <div className="to">{OCCASION.letterHead}</div>
               {/* No maxLength: it counts UTF-16 units and would cut emoji letters short; validateLetter enforces 300 code points. */}
               <textarea
                 id="letter"

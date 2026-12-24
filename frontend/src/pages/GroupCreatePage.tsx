@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { OCCASION } from '../lib/occasion'
 import { useAuth } from '../auth/auth'
 import { Icon } from '../design/Svg'
 import {
@@ -77,7 +78,7 @@ export function GroupCreatePage() {
       )
     case 'not_open':
       return (
-        <StopView title={NOT_OPEN_MESSAGE} text="12/21 00:00부터 그룹을 만들 수 있어요" icon="cal">
+        <StopView title={NOT_OPEN_MESSAGE} text={`${OCCASION.notOpenFrom}그룹을 만들 수 있어요`} icon="cal">
           <Link to="/" {...STOP_ACTION}>
             홈으로
           </Link>
@@ -192,7 +193,7 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
               setSubmit({ status: 'idle' })
             }}
             readOnly={busy}
-            placeholder="우리 동아리 크리스마스"
+            placeholder={OCCASION.groupExample}
             className="input"
             aria-invalid={problem === 'too_long' || undefined}
             aria-describedby={problem === 'too_long' ? 'group-name-error' : undefined}

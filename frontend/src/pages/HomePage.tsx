@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { TOSS } from '../lib/toss'
 import { useAuth } from '../auth/auth'
 import { Icon, Snow } from '../design/Svg'
 import { toast } from '../design/toast'
@@ -59,7 +60,7 @@ export function HomePage() {
             {config && formatKst(config.openAt)}
             <small>트리에 편지를 걸고, 친구와 선물을 나눠요</small>
           </div>
-          {count !== null && <Chip count={count} />}
+          {count !== null && <Chip count={count} openAt={TOSS ? config?.openAt : undefined} />}
         </div>
         <TreeScene cards={cards} count={count} myCardId={myCard.id} onEmpty={note ? () => setEmptySlot(true) : null} />
         {tree.status === 'loading' && (
@@ -202,13 +203,14 @@ function Nudge() {
   )
 }
 
-function Chip({ count }: { count: number }) {
+// Without openAt the D-day counts to Christmas.
+function Chip({ count, openAt }: { count: number; openAt?: Date }) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const timer = setTimeout(() => setNow(new Date()), msUntilNextKstDay(now))
     return () => clearTimeout(timer)
   }, [now])
-  const dLabel = dDayLabel(now)
+  const dLabel = TOSS && !openAt ? null : dDayLabel(now, openAt)
   return (
     <span className="chip gold tnum">
       지금까지 걸린 마음 {count}개{dLabel && ` · ${dLabel}`}

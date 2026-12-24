@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { existsSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 
@@ -31,8 +31,10 @@ const tossTheme: Plugin = {
     const bright = file && fileURLToPath(new URL(`src/assets/light/${file}`, import.meta.url))
     return bright && existsSync(bright) ? bright : null
   },
+  // public/ is copied whole; the Toss app plays no carols (features/carol/carol.ts).
+  writeBundle: ({ dir }) => rmSync(`${dir}/carols`, { recursive: true, force: true }),
   transformIndexHtml: (html) =>
-    html.replace('<html lang="ko">', '<html lang="ko" data-theme="light">').replace('content="#0b1220"', 'content="#f4f8fc"'),
+    html.replace('12/25 12:25, 함께 여는 크리스마스 선물', '약속한 날에 함께 여는 선물').replace('숲의 크리스마스 트리와', '숲의 나무와').replace('<html lang="ko">', '<html lang="ko" data-theme="light">').replace('content="#0b1220"', 'content="#f4f8fc"'),
 }
 
 export default defineConfig(({ mode }) => {

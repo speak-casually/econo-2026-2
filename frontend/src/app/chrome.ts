@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { generatePath, matchRoutes } from 'react-router'
+import { TOSS } from '../lib/toss'
 
 export type Tab = 'home' | 'cards' | 'groups' | 'me'
 
@@ -35,7 +36,7 @@ export const CHROME = {
   '/me': { title: '마이페이지', tab: 'me' },
   // A chat: the message box takes the tab bar's place at the bottom.
   '/inquiry': { title: '문의하기', back: '/me', tab: null },
-  '/credits': { title: '캐롤 출처', back: '/me', tab: 'me' },
+  '/credits': { title: TOSS ? '개인정보 안내' : '캐롤 출처', back: '/me', tab: 'me' },
   '/admin': { title: '관리', back: '/me', tab: null, wide: true },
   '*': { title: '', tab: null },
 } satisfies Record<string, Chrome>

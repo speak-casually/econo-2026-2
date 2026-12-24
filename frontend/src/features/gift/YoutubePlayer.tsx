@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { TOSS } from '../../lib/toss'
 import { useCarol } from '../carol/carol'
 import { carolOnPlayerState } from './open'
 
@@ -140,7 +141,7 @@ export function YoutubePlayer({ videoId, title, author }: { videoId: string; tit
       </div>
       {state !== 'unavailable' && (
         <p className="muted small" style={{ margin: '-4px 0 0' }}>
-          광고가 나올 수 있어요 · 재생 중에는 캐롤이 멈춰요
+          {TOSS ? '광고가 나올 수 있어요' : '광고가 나올 수 있어요 · 재생 중에는 캐롤이 멈춰요'}
         </p>
       )}
     </>

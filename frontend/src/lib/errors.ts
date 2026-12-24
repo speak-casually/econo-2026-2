@@ -1,3 +1,4 @@
+import { OCCASION } from './occasion'
 const field = (e: unknown, key: 'code' | 'message'): string | null => {
   const value = typeof e === 'object' && e !== null ? (e as Record<string, unknown>)[key] : undefined
   return typeof value === 'string' ? value : null
@@ -24,7 +25,7 @@ export const isBannedWord = (e: unknown): boolean => raisedMessage(e) === 'banne
 export const isStorageDenied = (e: unknown): boolean =>
   typeof e === 'object' && e !== null && '__isStorageError' in e && 'statusCode' in e && e.statusCode === '403'
 
-export const NOT_OPEN_MESSAGE = '12/21에 열려요'
+export const NOT_OPEN_MESSAGE = OCCASION.notOpen
 
 // Until service_open_at the server refuses non-admin writes (BE-01 is_service_open): RPCs raise service_not_open, row and
 // Storage policies just deny. After it the same denial means a deadline passed, so only a client that is itself before the

@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent } from 'react'
+import { OCCASION } from '../../lib/occasion'
 import { Icon } from '../../design/Svg'
 import { countChars, firstChar } from '../../lib/text'
 import { NICKNAME_MAX, validateNickname } from './profile'
@@ -155,7 +156,7 @@ export function PrivacyNotice() {
           <li>처리 위탁: 솔라피(문자 발송), Resend(메일 발송, 미국으로 국외 이전: 이메일 주소와 메일 내용, 발송할 때 전송)</li>
         </>
       )}
-      <li>보유 기간: 2027-01-31에 모두 삭제</li>
+      <li>보유 기간: {OCCASION.purgeOn}에 모두 삭제</li>
     </ul>
   )
 }

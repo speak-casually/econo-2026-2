@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { OCCASION } from '../lib/occasion'
 import type { IconName } from '../design/art'
 import { Icon } from '../design/Svg'
 import { Sheet } from '../design/ui'
 import { fetchAppConfig, formatKst } from '../lib/time'
 
 const PARTS: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'cards', title: '트리의 카드', text: '사람들이 쓴 크리스마스 편지예요. 카드를 누르면 누구나 읽을 수 있어요. 나도 한 장 걸 수 있어요.' },
+  { icon: 'cards', title: '트리의 카드', text: `사람들이 쓴 ${OCCASION.letters}예요. 카드를 누르면 누구나 읽을 수 있어요. 나도 한 장 걸 수 있어요.` },
   { icon: 'group', title: '그룹', text: '초대받은 친구끼리만 보는 공간이에요. 친구마다 집이 하나씩 있어요.' },
   { icon: 'gift', title: '선물 상자', text: '편지·사진·노래를 담아 친구에게 보내는 선물이에요. 그룹에서 친구 집을 누르면 만들 수 있어요.' },
   { icon: 'me', title: '마니또 선물', text: '받을 사람은 마감 뒤 추첨으로 정해져요. 선물을 열면 누가 보냈는지 알 수 있어요.' },

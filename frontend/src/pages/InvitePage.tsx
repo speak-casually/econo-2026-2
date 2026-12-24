@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import { OCCASION } from '../lib/occasion'
 import { useAuth } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
 import { forest, sticker } from '../design/art'
@@ -260,7 +261,7 @@ function InviteCard({
           <p style={{ margin: 0, fontSize: 14, textWrap: 'balance' }}>
             마음을 담아 꾸민 선물 상자를 서로 주고받고,
             <br />
-            크리스마스에 다 함께 열어요
+            {OCCASION.day} 다 함께 열어요
           </p>
           <div className="invite-rule" aria-hidden="true">
             <Art html={sticker('star')} />

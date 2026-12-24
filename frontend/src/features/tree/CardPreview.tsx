@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { OCCASION } from '../../lib/occasion'
 import { motif, sticker as stickerArt } from '../../design/art'
 import { Art } from '../../design/Svg'
 import { cardImageUrl } from './api'
@@ -60,7 +61,7 @@ export function CardFace({ front, letter, from, flipped, onFlip }: { front: Reac
           {front}
         </div>
         <div className="b paper" aria-hidden={!flipped}>
-          <div className="to">Merry Christmas</div>
+          <div className="to">{OCCASION.letterHead}</div>
           <p className="lines" style={letter.trim() ? undefined : { opacity: 0.45 }}>
             {letter.trim() || '아직 편지를 쓰지 않았어요'}
           </p>

@@ -1,3 +1,4 @@
+import { TOSS } from '../../lib/toss'
 import { NOT_OPEN_MESSAGE, raisedMessage } from '../../lib/errors'
 import { normalTurn } from '../../design/turn'
 import { countChars } from '../../lib/text'
@@ -73,7 +74,7 @@ export const GIFT_LOOK: {
 
 // A box and ribbon picked together; only the two colors are stored.
 export const GIFT_PRESETS: readonly { label: string; box: string; ribbon: string }[] = [
-  { label: '산타', box: 'red', ribbon: 'gold' },
+  { label: TOSS ? '빨강' : '산타', box: 'red', ribbon: 'gold' },
   { label: '전나무', box: 'green', ribbon: 'red' },
   { label: '겨울밤', box: 'navy', ribbon: 'white' },
   { label: '꿀빛', box: 'ochre', ribbon: 'pine' },
