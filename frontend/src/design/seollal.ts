@@ -221,27 +221,37 @@ const blossom = (x: number, y: number, s: number, c = RED) =>
 const sun = (x: number, y: number, r: number) =>
   `<g filter="url(#wash)"><circle cx="${x}" cy="${y}" r="${r}" fill="#c4483a"/></g>`
 
-// The year's animal: a sheep with curled horns, a red collar and a gold bell. In a 120-wide box, feet at y 118.
-const SCALLOPS: Pts[] = [
-  [40, 66, 42, 55, 52, 53, 58, 60], [57, 59, 62, 49, 74, 50, 77, 60], [76, 59, 86, 53, 95, 60, 93, 70], [92, 69, 104, 70, 107, 82, 99, 89],
-  [100, 88, 105, 98, 96, 106, 87, 102], [88, 102, 82, 111, 71, 109, 69, 103], [70, 104, 63, 111, 52, 109, 51, 102], [52, 103, 43, 106, 35, 100, 37, 92],
-]
-export const sheep = (accent = RED): string => {
-  const legs: Pts[] = [[46, 100, 45, 109, 46, 117], [57, 104, 57, 111, 57, 118], [77, 104, 78, 111, 77, 118], [89, 100, 91, 109, 89, 117]]
-  const curls: Pts[] = [[52, 74, 57, 68, 63, 73, 59, 79, 55, 76], [72, 68, 78, 63, 83, 69, 78, 74, 75, 71], [84, 83, 90, 79, 94, 85, 89, 90, 86, 86], [64, 90, 70, 85, 75, 91, 70, 96, 67, 92], [50, 91, 55, 88, 58, 93, 54, 96]]
-  return `<path d="${area(SCALLOPS.flatMap((s) => s.slice(0, 6)))}" fill="${SHELL}"/>
-    ${wash(`<path d="M44 96Q70 114 98 94Q102 104 88 106Q66 114 44 104Z" fill="#8d8172" opacity=".4"/><ellipse cx="74" cy="80" rx="22" ry="13" fill="#d9c9ac" opacity=".35"/>`)}
-    ${inked(`${lines(legs, 5.4, '#3a302a', 'even')}${lines(SCALLOPS, 2.9)}<g opacity=".62">${lines(curls, 1.9)}</g>
-    <path d="M22 58Q12 57 9 64Q17 70 24 65Z" fill="#e2c6a6"/><path d="M43 57Q53 55 56 61Q49 68 42 64Z" fill="#e2c6a6"/>
-    <path d="${area([32, 44, 43, 48, 45, 60, 40, 73, 33, 78, 25, 73, 20, 60, 22, 48])}" fill="#efd9bd"/>
-    ${lines([[22, 59, 12, 57, 9, 64, 17, 69, 23, 66], [43, 58, 53, 55, 56, 61, 49, 67, 42, 65], [21, 52, 20, 62, 25, 73, 33, 78.5, 40, 73, 45, 62, 44, 52]], 2.1)}
-    <path d="M24 49Q12 40 6 48Q3 56 11 57Q16 55 13 50" fill="none" stroke="#a88555" stroke-width="5"/><path d="M41 49Q53 40 59 48Q62 56 54 57Q49 55 52 50" fill="none" stroke="#a88555" stroke-width="5"/>
-    <path d="M22 50Q20 40 28 40Q33 33 39 40Q46 41 43 51Q37 47 33 52Q28 47 22 50Z" fill="${SHELL}"/>${lines([[22, 50, 20, 42, 28, 40], [28, 41, 33, 34, 39, 40], [39, 40, 46, 42, 43, 51], [22, 50, 28, 47, 33, 52, 37, 47, 43, 51]], 1.9)}
-    ${lines([[24, 60, 27, 57.5, 30.5, 60], [35, 60, 38.5, 57.5, 41.5, 60]], 2)}<circle cx="27.5" cy="60.5" r="1.7" fill="${INK}"/><circle cx="38.2" cy="60.5" r="1.7" fill="${INK}"/>
-    ${lines([[30, 69, 33, 71.5, 36, 69]], 1.6)}<path d="M33 69v2" stroke="${INK}" stroke-width="1"/>
-    <circle cx="24" cy="66.5" r="3" fill="#cf6a58" opacity=".5"/><circle cx="41.5" cy="66.5" r="3" fill="#cf6a58" opacity=".5"/>
-    <path d="${brush([22, 77, 32, 85, 46, 78], 6.4, 3, 'even')}" fill="${accent}"/><circle cx="33" cy="87" r="4.4" fill="${GOLD}"/><path d="M29.5 87.500h7M33 88v3" stroke="${INK}" stroke-width="1"/>`)}`
+// The year's animal, after Zhao Mengfu's "Sheep and Goat" (c. 1300): a great round body on thin legs, a small head in
+// profile, a hair-thin outline and a fleece of ink dabs. It keeps its curled horn, a cord in the accent colour and a gold
+// bell. In a 120-wide box, feet at y 118.
+const FLEECE = [38, 45, 47, 41, 56, 45, 72, 42, 91, 48, 103, 63, 104, 80, 93, 94, 74, 100, 54, 98, 39, 89, 32, 74, 31, 58]
+const HEAD = [31, 32, 25, 35, 20, 42, 13, 50, 10.5, 55, 13, 59, 19, 59.5, 26, 57, 33, 56, 39, 48, 38, 37]
+// Dabs of a wet brush, crowded where the fleece turns away from the light: [x, y, spread x, spread y, how many].
+const DABS: Pts[] = [[96, 78, 6, 13, 12], [82, 91, 14, 5, 13], [57, 92, 13, 4, 10], [91, 57, 8, 6, 7], [69, 50, 13, 4, 6], [76, 70, 11, 7, 8], [42, 78, 5, 8, 5]]
+const fleece = [[4.6, 0.13, 1], [2.9, 0.24, 2], [1.7, 0.5, 3]].map(([size, o, seed]) => {
+  const r = rng(seed * 31)
+  const at = DABS.flatMap(([x, y, w, h, n]) => Array.from({ length: n }, () => [x + (r() + r() - 1) * w * 1.2, y + (r() + r() - 1) * h * 1.2]))
+  // Inside the outline, less half a dab.
+  const inside = at.filter(([x, y]) => ((x - 68) / (36 - size / 2)) ** 2 + ((y - 71) / (29 - size / 2)) ** 2 < 1)
+  return `<path d="${inside.map(([x, y]) => `M${f(x)} ${f(y)}h.1`).join('')}" stroke="#5b5148" stroke-width="${size}" opacity="${o}"/>`
+}).join('')
+const sheepLeg = (x: number, y: number, bend: number) => {
+  const front = [x - 3.4, y, x - 2.2 + bend, y + (113 - y) * 0.55, x - 2.4, 113], back = [x + 3.6, y, x + 2 + bend, y + (113 - y) * 0.55, x + 1.8, 113]
+  return `<path d="M${front.slice(0, 2)}L${front.slice(2, 4)}L${front.slice(4)}L${back.slice(4)}L${back.slice(2, 4)}L${back.slice(0, 2)}Z" fill="#ead9bf"/>${lines([front, back], 1.3, INK, 'even')}<path d="M${x - 2.6} 112.500H${x + 2}L${x + 2.8} 118H${x - 4}Z" fill="#4a3d34"/>`
 }
+export const sheep = (accent = RED): string =>
+  `${inked(`<path d="${area([99, 58, 107, 60, 111, 69, 109, 79, 105, 75, 101, 72])}" fill="${SHELL}"/>${lines([[99, 58, 107, 60, 111, 69, 109, 79], [109, 79, 105, 76, 103, 72]], 1.5)}${sheepLeg(52, 92, 0.8)}${sheepLeg(94, 88, 1.6)}`)}<path d="${area(FLEECE)}${area([32, 32, 44, 32, 52, 42, 46, 54, 34, 57])}" fill="${SHELL}"/><path d="${area(HEAD)}" fill="#f0dfc6"/>
+    ${wash(`<path d="M36 84Q62 100 101 78Q100 92 80 99Q50 103 36 84Z" fill="#8d8172" opacity=".42"/><path d="M60 58Q80 50 92 64Q84 80 66 76Q54 70 60 58Z" fill="#9b8f80" opacity=".22"/>`)}
+    ${inked(`${fleece}${lines([[38, 45, 47, 41, 56, 45, 72, 42, 91, 48, 103, 63, 104, 80, 93, 94], [93, 94, 74, 100, 54, 98, 39, 89, 32, 74, 31, 58]], 1.35)}
+    ${sheepLeg(44, 93, 0)}${sheepLeg(84, 96, 1.2)}<path d="${brush([31, 58, 36, 66, 46, 65, 52, 55], 4.6, 3, 'even')}" fill="${accent}"/><circle cx="37" cy="69" r="3.8" fill="${GOLD}"/><path d="M34 69.500h6M37 70v2.600" stroke="${INK}" stroke-width=".9"/>
+    <path d="${area([32, 32, 44, 32, 52, 42, 46, 54, 34, 57])}" fill="${SHELL}"/><path d="${area(HEAD)}" fill="#f0dfc6"/><path d="M13 50Q10 55 13 59L18 59.500Q15 54 17 47Z" fill="#cfae8e" opacity=".6"/>
+    ${lines([[31, 32, 25, 35, 20, 42, 13, 50, 10.5, 55, 13, 59], [13, 59, 19, 59.5, 26, 57, 33, 56]], 1.6)}
+    ${lines([[12, 56.4, 15.5, 56.6, 18, 55]], 1.1)}${lines([[12.6, 52.4, 14, 51.6, 14.4, 52.8]], 1.2)}
+    ${lines([[20.4, 44.6, 23, 42.4, 26.6, 44]], 1.6)}<ellipse cx="23.600" cy="44.600" rx="1.500" ry="1.300" fill="${INK}"/>
+    <path d="${area([34, 50, 40, 51, 46, 56, 41, 57, 35, 54])}" fill="#e2c6a6"/>${lines([[34, 50, 40, 51, 46, 56], [46, 56, 41, 57, 35, 54]], 1.3)}
+    <path d="${area([27, 35, 28, 30, 33, 28.5, 38, 31, 38, 37, 32, 38])}" fill="${SHELL}"/>${lines([[26, 36, 27, 30, 33, 28.5, 38, 31]], 1.3)}
+    <path d="${brush([31, 37, 37, 29, 47, 31, 50, 41, 44, 49, 36, 48, 35, 42, 40, 40], 7, 5, 'taper')}" fill="#a88555"/>${lines([[31, 34, 37, 26, 48, 28, 53, 40, 46, 52, 36, 51], [36, 46, 42, 46, 46, 41, 44, 35, 38, 34, 34, 39]], 1.2)}
+    <g opacity=".6">${lines([[38, 26.5, 39, 30, 38, 33], [45, 27, 43.5, 31, 42, 34.500], [51, 33.500, 48, 35, 45, 37], [52, 42, 49, 41.500, 46, 41], [47, 50, 46, 47, 44, 45]], 0.9)}</g>`)}`
 
 const jars = [[32, 34, 40], [86, 32, 36], [60, 40, 48]].map(([x, w, h]) => {
   const body = [x - w * 0.34, 118 - h, x - w * 0.6, 118 - h * 0.62, x - w * 0.5, 118 - h * 0.2, x - w * 0.3, 118, x + w * 0.3, 118, x + w * 0.5, 118 - h * 0.2, x + w * 0.6, 118 - h * 0.62, x + w * 0.34, 118 - h]
