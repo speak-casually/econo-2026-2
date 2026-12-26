@@ -1,9 +1,8 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { existsSync, rmSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { tossTheme } from './toss-theme.ts'
 
 // index.html fetches the home's tree early by its built name, which only the bundle knows.
 const treeUrls = (assets: string): Plugin => ({
@@ -20,22 +19,6 @@ const treeUrls = (assets: string): Plugin => ({
       }),
   },
 })
-
-// `vite build --mode toss`: the bright theme (design/light.css) with the morning pictures (scripts/tree-images.mjs
-// --light), for the Apps in Toss bundle. The website's build has none of it.
-const tossTheme: Plugin = {
-  name: 'toss-theme',
-  enforce: 'pre',
-  resolveId(source) {
-    const file = /\/assets\/([\w-]+\.webp)$/.exec(source)?.[1]
-    const bright = file && fileURLToPath(new URL(`src/assets/light/${file}`, import.meta.url))
-    return bright && existsSync(bright) ? bright : null
-  },
-  // public/ is copied whole; the Toss app plays no carols (features/carol/carol.ts).
-  writeBundle: ({ dir }) => rmSync(`${dir}/carols`, { recursive: true, force: true }),
-  transformIndexHtml: (html) =>
-    html.replace('12/25 12:25, 함께 여는 크리스마스 선물', '약속한 날에 함께 여는 선물').replace('숲의 크리스마스 트리와', '숲의 나무와').replace('<html lang="ko">', '<html lang="ko" data-theme="light">').replace('content="#0b1220"', 'content="#f4f8fc"'),
-}
 
 export default defineConfig(({ mode }) => {
   // '' loads every variable, so VERCEL_PROJECT_PRODUCTION_URL from the Vercel build counts too.

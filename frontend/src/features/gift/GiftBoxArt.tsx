@@ -1,11 +1,11 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
-import { gift, giftTilt, rng, sticker } from '../../design/art'
+import { clipToWrapping, gift, giftTilt, rng, sticker } from '../../design/art'
 import { Art } from '../../design/Svg'
 import { TURN_KEYS } from '../../design/turn'
 import { TurnHandle } from '../../design/TurnHandle'
 import { toast } from '../../design/toast'
 import { GIFT_LOOK, giftHex, moveSticker, turnSticker, type GiftSticker } from './gift'
-import { clipToWrapping, dotEnd, paintFace, paintSegment, stagePoint, type Line, type Stroke, type Tool } from './strokes'
+import { dotEnd, paintFace, paintSegment, stagePoint, type Line, type Stroke, type Tool } from './strokes'
 
 const stickerLook = (id: string) => GIFT_LOOK.stickers.find((s) => s.id === id)
 

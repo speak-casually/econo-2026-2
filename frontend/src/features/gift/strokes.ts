@@ -142,15 +142,6 @@ export function paintFace(ctx: CanvasRenderingContext2D, size: number, strokes: 
   }
 }
 
-// Only the wrapping takes paint: the body and the lid of the 80x80 box.
-export function clipToWrapping(ctx: CanvasRenderingContext2D, size: number) {
-  const k = size / 80
-  ctx.beginPath()
-  ctx.rect(14 * k, 36 * k, 52 * k, 38 * k)
-  ctx.rect(10 * k, 26 * k, 60 * k, 12 * k)
-  ctx.clip()
-}
-
 export const FACE_PX = 320
 
 // The drawing as it is stored, or null when the box has none (never drawn, or cleared).

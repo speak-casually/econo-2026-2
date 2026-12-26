@@ -1,15 +1,16 @@
+import { TOSS } from '../../lib/toss'
 import { normalTurn } from '../../design/turn'
 
 // Ids are stored in tree_cards.stickers, so never rename or remove one; the art for each is sticker() in design/art.ts.
 export const CARD_STICKERS = [
-  { id: 'star', label: '별' },
-  { id: 'ribbon', label: '리본' },
-  { id: 'bell', label: '종' },
-  { id: 'holly', label: '호랑가시' },
-  { id: 'candle', label: '촛불' },
-  { id: 'mitten', label: '벙어리장갑' },
-  { id: 'candy', label: '지팡이 사탕' },
-  { id: 'wreath', label: '리스' },
+  { id: 'star', label: TOSS ? '해' : '별' },
+  { id: 'ribbon', label: TOSS ? '복주머니' : '리본' },
+  { id: 'bell', label: TOSS ? '엽전' : '종' },
+  { id: 'holly', label: TOSS ? '매화' : '호랑가시' },
+  { id: 'candle', label: TOSS ? '청사초롱' : '촛불' },
+  { id: 'mitten', label: TOSS ? '양' : '벙어리장갑' },
+  { id: 'candy', label: TOSS ? '윷' : '지팡이 사탕' },
+  { id: 'wreath', label: TOSS ? '연' : '리스' },
 ] as const
 
 export type StickerId = (typeof CARD_STICKERS)[number]['id']

@@ -36,7 +36,6 @@ export type Layout = {
   stage: 1 | 2
 }
 
-const ROOFS = ['#9e2a2b', '#1f5c44', '#2b5b84', '#c68b39', '#7a2e46', '#264653', '#8c3b4a']
 const ROAD_ANG = [-1.92, 0.35, 2.44]
 const MY_WALL = /(<rect x="20" y="44" width="60" height="38" fill=")[^"]+/
 
@@ -119,20 +118,6 @@ export function layout(n: number): Layout {
 // What stands on a spot with no house yet. Drawn from the card fronts and the
 // stickers, so it is all one hand. Never a gift box: that would read as a gift someone got.
 // Art of 120 units is scaled to fit and stands on (x, y).
-const stand = (art: string, x: number, y: number, s: number, foot: number) =>
-  `<g transform="translate(${fx(x - 60 * s)} ${fx(y - foot * s)}) scale(${s})">${art}</g>`
-const PROPS: ((x: number, y: number) => string)[] = [
-  (x, y) => stand(`<g filter="url(#crayon)">${A.motifArt('snowman', '#c63428')}</g>`, x, y, 0.5, 118),
-  (x, y) => stand(`<g filter="url(#crayon)">${A.motifArt('sled', '#c63428')}</g>`, x, y, 0.5, 106),
-  (x, y) =>
-    ([[-34, 0], [-2, 1]] as const)
-      .map(([dx, flip]) => `<g transform="translate(${fx(x + dx + flip * 36)} ${fx(y - 40)}) scale(${flip ? -1 : 1} 1.1)">${A.sticker('candy').replace('<svg ', '<svg width="36" height="36" ')}</g>`)
-      .join(''),
-]
-
-const star = (x: number, y: number, s = 1) =>
-  `<path transform="translate(${fx(x)} ${fx(y)}) scale(${s})" d="M0 -10l3 6.5 7 .8-5.2 4.7 1.5 7L0 5.5-6.3 9l1.5-7L-10 -2.7l7-.8z" fill="#f6cf7a" stroke="#b88a2e" stroke-width="1"/>`
-
 const blob = (x: number, y: number, rx: number, ry: number, k: number) =>
   Array.from({ length: 28 }, (_, i) => {
     const a = (i / 28) * 6.283, w = 1 + 0.08 * Math.sin(a * 3 + k) + 0.05 * Math.sin(a * 7 + k * 2)
@@ -142,9 +127,9 @@ const blob = (x: number, y: number, rx: number, ry: number, k: number) =>
 // The ground, the roads and every tree: the same for all groups of one ring count, so it is an image made beforehand
 // (scripts/tree-images.mjs) and the app never draws it. Run the script again after changing anything this reads.
 export const LAND = {
-  evening: { floor: '#0f1a2c', rim: '#8696ae', snow: '#a4b3c8' },
-  // The Toss build's morning (design/light.css).
-  day: { floor: '#b9cddd', rim: '#d3e0ec', snow: '#f1f6fb' },
+  evening: { floor: '#0f1a2c', rim: '#8696ae', snow: '#a4b3c8', road: ['#c9d4e2', '#eef3f8', '#a9b7ca'], plaza: '#cdd7e4' },
+  // The Toss build's Seollal morning (design/light.css).
+  day: { floor: '#efd9ab', rim: '#f8e9c8', snow: '#fffaf0', road: ['#e6cd9c', '#f6e6c4', '#c9a66e'], plaza: '#efdcb2' },
 }
 export function villageLand(n: number, land = LAND.evening): { svg: string; W: number; H: number; rings: number } {
   const { W, H, cx, cy, rings } = layout(n)
@@ -181,11 +166,11 @@ export function villageLand(n: number, land = LAND.evening): { svg: string; W: n
   const pd = { ...POND, x: POND.x + cx, y: POND.y + cy }, pz = { x: cx, y: cy }
   const ground = `<rect width="${W}" height="${H}" fill="${land.floor}"/>
       <g><path d="${clearing}" fill="${land.rim}"/><path d="${clearing}" fill="${land.snow}" transform="translate(${fx(cx * 0.12)} ${fx(cy * 0.12)}) scale(.88)" opacity=".7"/></g>
-      <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${roadD}" stroke="#c9d4e2" stroke-width="30"/><path d="${roadD}" stroke="#eef3f8" stroke-width="16" opacity=".85"/><path d="${roadD}" stroke="#a9b7ca" stroke-width="3" stroke-dasharray="1 11"/></g>
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${roadD}" stroke="${land.road[0]}" stroke-width="30"/><path d="${roadD}" stroke="${land.road[1]}" stroke-width="16" opacity=".85"/><path d="${roadD}" stroke="${land.road[2]}" stroke-width="3" stroke-dasharray="1 11"/></g>
       <g><path d="${blob(pd.x, pd.y, pd.rx + 7, pd.ry + 6, 2)}" fill="#e6edf5"/><path d="${blob(pd.x, pd.y, pd.rx, pd.ry, 2)}" fill="#2f5878"/>
         <path d="M${fx(pd.x - pd.rx * 0.5)} ${fx(pd.y - pd.ry * 0.2)}l${fx(pd.rx * 0.35)} ${fx(-pd.ry * 0.25)}M${fx(pd.x + pd.rx * 0.1)} ${fx(pd.y + pd.ry * 0.3)}l${fx(pd.rx * 0.3)} ${fx(-pd.ry * 0.2)}" stroke="#bcd6ea" stroke-width="3" stroke-linecap="round" opacity=".7"/></g>
       <ellipse cx="${fx(pz.x)}" cy="${fx(pz.y)}" rx="120" ry="80" fill="url(#glow)"/>
-      <g><ellipse cx="${fx(pz.x)}" cy="${fx(pz.y + 4)}" rx="56" ry="36" fill="#cdd7e4"/></g>`
+      <g><ellipse cx="${fx(pz.x)}" cy="${fx(pz.y + 4)}" rx="56" ry="36" fill="${land.plaza}"/></g>`
   // A handful of drawn trees reused with <use>: hundreds of unique trees made the map svg about 2 MB.
   const kinds: Record<string, [number, number, number, number]> = { near: [3, 0.56, 3, 0.4], mid: [3, 0.56, 3, 0.4], shrub: [3, 0.6, 2, 0.45] }
   const defs = Object.entries(kinds)
@@ -204,11 +189,8 @@ export function villageLand(n: number, land = LAND.evening): { svg: string; W: n
   const grown = trees.map((t, i) => ({ y: t.y, tree: use(t.pal, (i * 7) % 6, t.x, t.y, t.h) }))
   grown.push({ y: pz.y + 6, tree: A.tree({ seed: 33, cx: pz.x, top: pz.y - 118, h: 124, w: 92, tiers: 4, snow: 0.6, density: 0.8 }) })
   grown.sort((a, b) => a.y - b.y)
-  const baubles = ([[-16, -58, '#c63428'], [18, -40, '#f2c46d'], [-24, -20, '#3a7ca5'], [22, -10, '#c63428'], [-4, -84, '#f2c46d']] as const)
-    .map(([dx, dy, c]) => `<circle cx="${fx(pz.x + dx)}" cy="${fx(pz.y + dy)}" r="3.5" fill="${c}"/>`)
-    .join('')
   // One crayon over it all. No tree reaches over a house in front of it, so the houses can be drawn on top.
-  return { svg: `<defs>${defs}</defs><g filter="url(#crayon)">${ground}${grown.map((t) => t.tree).join('')}</g>${baubles}${star(pz.x, pz.y - 104, 1.2)}`, W, H, rings }
+  return { svg: `<defs>${defs}</defs><g filter="url(#crayon)">${ground}${grown.map((t) => t.tree).join('')}</g>${A.plazaDecor(pz.x, pz.y)}`, W, H, rings }
 }
 
 // A number from a member's address and a spot, the same on every visit.
@@ -239,7 +221,7 @@ export function villageMap(ms: Villager[], lot: boolean): { picture: string; svg
   const V = layout(ms.length)
   const objs: { y: number; svg: string }[] = []
   // The same thing on the same spot whatever the group's size.
-  V.free.forEach(({ x, y }, i) => objs.push({ y, svg: PROPS[(ms.length + i) % PROPS.length](x, y) }))
+  V.free.forEach(({ x, y }, i) => objs.push({ y, svg: A.villageProps[(ms.length + i) % A.villageProps.length](x, y) }))
   const taps: { y: number; svg: string }[] = []
   const tags: { x: number; y: number; text: string; lot?: boolean; dot?: boolean; me?: boolean; hit: string }[] = []
   if (lot) {
@@ -253,8 +235,8 @@ export function villageMap(ms: Villager[], lot: boolean): { picture: string; svg
     // The look goes with the member, so a house that moves is still known.
     const own = luck(m.href)
     const go = `data-go="${A.esc(m.href)}"`
-    let house = A.house(own % 997, ROOFS[own % ROOFS.length]).replace('<svg ', `<svg x="${fx(x - 36)}" y="${fx(y - 60)}" width="72" height="66" `)
-    if (m.isMe) house = house.replace(MY_WALL, '$1#eadfc6') + star(x, y - 58, 1)
+    let house = A.house(own % 997, A.ROOFS[own % A.ROOFS.length]).replace('<svg ', `<svg x="${fx(x - 36)}" y="${fx(y - 60)}" width="72" height="66" `)
+    if (m.isMe) house = house.replace(MY_WALL, '$1#eadfc6') + A.topper(x, y - 58)
     const gifts = m.boxes
       .slice(0, 2)
       .map((b, i) => A.gift(b.box, b.ribbon, 26, k * 5 + i).replace('<svg ', `<svg x="${fx(x - 38 + i * 18)}" y="${fx(y - 20 + i * 3)}" `))
@@ -288,7 +270,7 @@ export function villageMap(ms: Villager[], lot: boolean): { picture: string; svg
 }
 
 // The member's own house, lit, for the empty state.
-export const soloHouse = (): string => A.house(5, ROOFS[0]).replace(MY_WALL, '$1#eadfc6')
+export const soloHouse = (): string => A.house(5, A.ROOFS[0]).replace(MY_WALL, '$1#eadfc6')
 
 export const ROOM = { w: 390, h: 360 }
 
@@ -353,36 +335,11 @@ export function roomLayout(n: number): { pile: RoomBox[]; sleigh: RoomBox[] | nu
 // Where the sleigh stands, as the area a tap on it covers once the boxes can be opened.
 export const SLEIGH_AREA = { x: 58 + SLEIGH_DX, y: 190, w: 196, h: 134 }
 
-const pineSprig = Array.from({ length: 9 }, (_, i) => {
-  const a = -2.4 + i * 0.42
-  return `<path d="M214 272l${fx(Math.cos(a) * 20)} ${fx(Math.sin(a) * 14)}"/>`
-}).join('')
-
 // The sleigh's far side and seat rail, behind its load. Part of the room picture.
-const sleighBack = `<g filter="url(#crayon)" transform="translate(${SLEIGH_DX} 0)">
-    <path d="M106 236Q160 246 214 222L216 270L106 270Z" fill="#5a1417"/>
-    <path d="M150 238L212 220" stroke="#efe4cc" stroke-width="3" stroke-linecap="round"/>
-    ${[160, 176, 192, 206].map((x) => `<path d="M${x} ${fx(236 - (x - 150) * 0.29)}V${fx(250 - (x - 150) * 0.2)}" stroke="#efe4cc" stroke-width="2.2" stroke-linecap="round"/>`).join('')}
-  </g>`
+const sleighBack = `<g filter="url(#crayon)" transform="translate(${SLEIGH_DX} 0)">${A.sleighBack}</g>`
 
 // The sleigh's near side, runners and trim, drawn over its load so that only the top of the boxes shows.
-export const sleighFront = (): string => `<svg viewBox="0 0 ${ROOM.w} ${ROOM.h}"><g filter="url(#crayon)" transform="translate(${SLEIGH_DX} 0)">
-    <path d="M104 300L96 318M140 302L136 318M184 302L186 318M222 300L228 318" stroke="#6f5a48" stroke-width="3.5" stroke-linecap="round"/>
-    <path d="M84 318H238Q252 318 250 306" stroke="#4e3322" stroke-width="6" fill="none" stroke-linecap="round"/>
-    <path d="M84 318Q60 318 60 300Q60 288 72 290Q80 292 76 300" stroke="#4e3322" stroke-width="6" fill="none" stroke-linecap="round"/>
-    <path d="M62 296Q62 286 72 288" stroke="#eef3f8" stroke-width="4" fill="none" stroke-linecap="round"/>
-    <path d="M150 317H178M206 317H226" stroke="#eef3f8" stroke-width="2.5" stroke-linecap="round"/>
-    <path d="M90 248C88 278 98 302 124 302H222Q240 302 240 284V214Q240 196 226 196Q212 198 216 210Q220 218 228 214L228 226Q196 250 156 256Q122 260 102 244Z" fill="#b8282d" stroke="#5a1417" stroke-width="2.5"/>
-    <path d="M102 244Q122 260 156 256Q196 250 228 226" stroke="#f1e7d2" stroke-width="4" fill="none" stroke-linecap="round"/>
-    <path d="M106 266Q150 276 232 258M110 284Q170 292 234 280" stroke="#d9564e" stroke-width="3" fill="none" stroke-linecap="round" opacity=".75"/>
-    <path d="M216 210Q214 198 226 196Q240 196 240 212" stroke="#f1e7d2" stroke-width="3.5" fill="none" stroke-linecap="round"/>
-    <path d="M102 246C84 246 72 236 76 222C80 210 98 212 98 224C98 232 88 232 88 226" fill="none" stroke="#b8282d" stroke-width="12" stroke-linecap="round"/>
-    <path d="M78 216C84 208 98 212 99 222" fill="none" stroke="#eef3f8" stroke-width="5" stroke-linecap="round"/>
-    <path d="M128 302Q150 296 172 302" stroke="#eef3f8" stroke-width="4" fill="none" stroke-linecap="round"/>
-    <g stroke="#1b5e43" stroke-width="2.4" stroke-linecap="round">${pineSprig}</g>
-    <circle cx="210" cy="270" r="3.4" fill="#d9383a"/><circle cx="217" cy="266" r="3" fill="#d9383a"/><circle cx="219" cy="274" r="3" fill="#d9383a"/>
-    <ellipse cx="224" cy="276" rx="5" ry="6" fill="#7a5236"/>
-  </g></svg>`
+export const sleighFront = (): string => `<svg viewBox="0 0 ${ROOM.w} ${ROOM.h}"><g filter="url(#crayon)" transform="translate(${SLEIGH_DX} 0)">${A.sleighFront}</g></svg>`
 
 // Inside a house: the window, the tree, the floor that n boxes stand on and, once the pile is full, the back of the
 // sleigh. The boxes are drawn over it at roomLayout by the gift unit's GiftBoxArt, and sleighFront over the sleigh's
@@ -395,9 +352,7 @@ export function room(n: number): string {
     <path d="M100 40V160M40 100H160" stroke="#6b4a33" stroke-width="5"/>
     <path d="M36 160H164" stroke="#eef3f8" stroke-width="6" stroke-linecap="round" filter="url(#crayon)"/>
     <ellipse cx="290" cy="170" rx="120" ry="140" fill="url(#glow)"/>
-    ${A.treeFine({ seed: 33, cx: 290, top: 40, h: 220, w: 170, tiers: 4, density: 1, snow: 0.35, trunkLength: 42 })}
-    ${([[260, 110, '#c63428'], [312, 140, '#f2c46d'], [272, 186, '#3a7ca5'], [320, 214, '#f2c46d'], [250, 230, '#c63428']] as const).map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="5" fill="${c}"/>`).join('')}
-    <path d="M290 30l4 9 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1z" fill="#f6cf7a"/>
+    ${A.roomTree()}
     <ellipse cx="200" cy="${shadow.cy}" rx="170" ry="${shadow.ry}" fill="#2a1a12" opacity=".5"/>
     ${n > ROOM_PILE_MAX ? sleighBack : ''}
   </svg>`

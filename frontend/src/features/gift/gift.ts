@@ -43,30 +43,30 @@ export const GIFT_LOOK: {
   stickers: readonly { id: string; label: string; emoji?: string }[]
 } = {
   box: [
-    { id: 'red', label: '홀리 레드', hex: '#c63428' },
-    { id: 'green', label: '전나무 그린', hex: '#1b5e43' },
-    { id: 'navy', label: '겨울밤 네이비', hex: '#233d5a' },
-    { id: 'ochre', label: '꿀빛 오커', hex: '#c88d32' },
-    { id: 'pink', label: '멀드와인 플럼', hex: '#7a2e46' },
-    { id: 'linen', label: '눈꽃 아이보리', hex: '#ede6d6' },
+    { id: 'red', label: TOSS ? '다홍' : '홀리 레드', hex: '#c63428' },
+    { id: 'green', label: TOSS ? '솔잎 초록' : '전나무 그린', hex: '#1b5e43' },
+    { id: 'navy', label: TOSS ? '쪽빛' : '겨울밤 네이비', hex: '#233d5a' },
+    { id: 'ochre', label: TOSS ? '황금 노랑' : '꿀빛 오커', hex: TOSS ? '#f2b632' : '#c88d32' },
+    { id: 'pink', label: TOSS ? '자줏빛' : '멀드와인 플럼', hex: '#7a2e46' },
+    { id: 'linen', label: TOSS ? '한지' : '눈꽃 아이보리', hex: '#ede6d6' },
   ],
   ribbon: [
-    { id: 'gold', label: '골드', hex: '#e6b84c' },
+    { id: 'gold', label: TOSS ? '금빛' : '골드', hex: '#e6b84c' },
     { id: 'white', label: '아이보리', hex: '#faf6ee' },
-    { id: 'red', label: '베리 레드', hex: '#d9383a' },
-    { id: 'pine', label: '포레스트', hex: '#144533' },
-    { id: 'sky', label: '윈터 블루', hex: '#5b9bd5' },
-    { id: 'silver', label: '실버', hex: '#c4cddb' },
+    { id: 'red', label: TOSS ? '빨강' : '베리 레드', hex: '#d9383a' },
+    { id: 'pine', label: TOSS ? '초록' : '포레스트', hex: '#144533' },
+    { id: 'sky', label: TOSS ? '하늘' : '윈터 블루', hex: '#5b9bd5' },
+    { id: 'silver', label: TOSS ? '은빛' : '실버', hex: '#c4cddb' },
   ],
   stickers: [
-    { id: 'star', label: '별' },
-    { id: 'ribbon', label: '리본' },
-    { id: 'bell', label: '종' },
-    { id: 'holly', label: '호랑가시' },
-    { id: 'candle', label: '촛불' },
-    { id: 'mitten', label: '벙어리장갑' },
-    { id: 'candy', label: '지팡이 사탕' },
-    { id: 'wreath', label: '리스' },
+    { id: 'star', label: TOSS ? '해' : '별' },
+    { id: 'ribbon', label: TOSS ? '복주머니' : '리본' },
+    { id: 'bell', label: TOSS ? '엽전' : '종' },
+    { id: 'holly', label: TOSS ? '매화' : '호랑가시' },
+    { id: 'candle', label: TOSS ? '청사초롱' : '촛불' },
+    { id: 'mitten', label: TOSS ? '양' : '벙어리장갑' },
+    { id: 'candy', label: TOSS ? '윷' : '지팡이 사탕' },
+    { id: 'wreath', label: TOSS ? '연' : '리스' },
     { id: 'snowflake', label: '눈꽃', emoji: '❄️' },
     { id: 'heart', label: '하트', emoji: '❤️' },
   ],
@@ -74,12 +74,12 @@ export const GIFT_LOOK: {
 
 // A box and ribbon picked together; only the two colors are stored.
 export const GIFT_PRESETS: readonly { label: string; box: string; ribbon: string }[] = [
-  { label: TOSS ? '빨강' : '산타', box: 'red', ribbon: 'gold' },
-  { label: '전나무', box: 'green', ribbon: 'red' },
-  { label: '겨울밤', box: 'navy', ribbon: 'white' },
-  { label: '꿀빛', box: 'ochre', ribbon: 'pine' },
-  { label: '뱅쇼', box: 'pink', ribbon: 'gold' },
-  { label: '눈꽃', box: 'linen', ribbon: 'sky' },
+  { label: TOSS ? '다홍' : '산타', box: 'red', ribbon: 'gold' },
+  { label: TOSS ? '솔잎' : '전나무', box: 'green', ribbon: TOSS ? 'gold' : 'red' },
+  { label: TOSS ? '쪽빛' : '겨울밤', box: 'navy', ribbon: 'white' },
+  { label: TOSS ? '황금' : '꿀빛', box: 'ochre', ribbon: TOSS ? 'red' : 'pine' },
+  { label: TOSS ? '자줏빛' : '뱅쇼', box: 'pink', ribbon: 'gold' },
+  { label: TOSS ? '한지' : '눈꽃', box: 'linen', ribbon: TOSS ? 'red' : 'sky' },
 ]
 
 // The columns are free text, so a box saved with a retired color still draws.

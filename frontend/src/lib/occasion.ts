@@ -1,6 +1,6 @@
 import { TOSS } from './toss'
 
-// What the website says about Christmas 2026 and the Toss app, which opens on another day, must not. The open time
+// What the website says about Christmas 2026 and the Toss app about Seollal 2027. The open time
 // itself comes from app_config in both.
 const CHRISTMAS = {
   day: '크리스마스에',
@@ -15,16 +15,16 @@ const CHRISTMAS = {
   purgeOn: '2027-01-31',
 }
 
-const ANY_DAY: typeof CHRISTMAS = {
-  day: '약속한 날에',
-  greeting: '오늘은 선물 여는 날',
-  letterHead: 'Dear you',
-  letters: '편지',
-  sentAnyway: '마음을 건넨 것만으로도 충분히 따뜻한 하루예요. ',
-  groupExample: '우리 동아리',
+const SEOLLAL: typeof CHRISTMAS = {
+  day: '설날에',
+  greeting: '새해 복 많이 받으세요',
+  letterHead: '새해 복 많이 받으세요',
+  letters: '새해 편지',
+  sentAnyway: '새해 인사를 건넨 것만으로도 충분히 따뜻한 설날이에요. ',
+  groupExample: '우리 동아리 설날',
   notOpen: '아직 열리지 않았어요',
   notOpenFrom: '문을 열면 ',
   purgeOn: '2027-03-31',
 }
 
-export const OCCASION = TOSS ? ANY_DAY : CHRISTMAS
+export const OCCASION = TOSS ? SEOLLAL : CHRISTMAS

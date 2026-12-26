@@ -45,7 +45,7 @@ export function LoginPage() {
           Eveday
         </div>
         <div className="pen" style={{ fontSize: 26, color: 'var(--accent)', marginTop: 8 }}>
-          {TOSS ? '눈 오는 날, 마음을 걸어요' : '눈 오는 밤, 마음을 걸어요'}
+          {TOSS ? '새해 첫 마음을 걸어요' : '눈 오는 밤, 마음을 걸어요'}
         </div>
       </SceneHeader>
       <div className="pad stack" style={{ paddingTop: 22 }}>

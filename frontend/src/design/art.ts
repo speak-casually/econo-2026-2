@@ -313,7 +313,7 @@ export function forest({ seed = 9, W = 1600, G = 400, rows = [['far', 34, 120], 
 }
 
 // Snow on a canvas. Stops on reduced motion (draws one still frame) and while the tab is hidden.
-export function snow(canvas: HTMLCanvasElement, { density = 1, speed = 1 }: { density?: number; speed?: number } = {}): () => void {
+export function snow(canvas: HTMLCanvasElement, { density = 1, speed = 1, colors = ['#f3f6fa'] }: { density?: number; speed?: number; colors?: string[] } = {}): () => void {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const ctx = canvas.getContext('2d')!;
   let flakes: { x: number; y: number; z: number; ph: number }[] = [];
@@ -332,7 +332,7 @@ export function snow(canvas: HTMLCanvasElement, { density = 1, speed = 1 }: { de
   }
   function draw(dt: number) {
     ctx.clearRect(0, 0, w, h);
-    for (const p of flakes) {
+    for (const [i, p] of flakes.entries()) {
       if (dt) {
         p.y += (14 + 26 * p.z) * speed * dt;
         p.ph += dt * 0.8;
@@ -340,7 +340,7 @@ export function snow(canvas: HTMLCanvasElement, { density = 1, speed = 1 }: { de
         if (p.y > h + 4) { p.y = -4; p.x = Math.random() * w; }
       }
       ctx.globalAlpha = 0.35 + 0.6 * p.z;
-      ctx.fillStyle = '#f3f6fa';
+      ctx.fillStyle = colors[i % colors.length];
       ctx.beginPath(); ctx.arc(p.x, p.y, 0.6 + 1.9 * p.z, 0, 6.283); ctx.fill();
     }
   }
@@ -443,6 +443,15 @@ export function gift(box: string, ribbon: string, size = 64, seed = 1, art = '')
   </g></svg>`;
 }
 
+// Only the wrapping takes paint: the body and the lid of the 80x80 box.
+export function clipToWrapping(ctx: CanvasRenderingContext2D, size: number) {
+  const k = size / 80
+  ctx.beginPath()
+  ctx.rect(14 * k, 36 * k, 52 * k, 38 * k)
+  ctx.rect(10 * k, 26 * k, 60 * k, 12 * k)
+  ctx.clip()
+}
+
 // ---------- house (village) ----------
 export function house(seed: number, roof: string, lit = true): string {
   roof = esc(roof);
@@ -462,6 +471,63 @@ export function house(seed: number, roof: string, lit = true): string {
     <path d="M8 84Q50 76 92 84" stroke="#eef3f8" stroke-width="6" fill="none"/>
     </g></svg>`;
 }
+
+// ---------- decorations of the village and the room (features/group/village.ts) ----------
+// Only what a theme changes is here; the Toss build has its own of each (seollal.ts).
+export const ROOFS = ['#9e2a2b', '#1f5c44', '#2b5b84', '#c68b39', '#7a2e46', '#264653', '#8c3b4a']
+
+// What stands on a village spot with no house yet: art of 120 units, scaled to fit, on (x, y).
+const stand = (art: string, x: number, y: number, s: number, foot: number) =>
+  `<g transform="translate(${f(x - 60 * s)} ${f(y - foot * s)}) scale(${s})">${art}</g>`
+export const villageProps: ((x: number, y: number) => string)[] = [
+  (x, y) => stand(`<g filter="url(#crayon)">${motifArt('snowman', '#c63428')}</g>`, x, y, 0.5, 118),
+  (x, y) => stand(`<g filter="url(#crayon)">${motifArt('sled', '#c63428')}</g>`, x, y, 0.5, 106),
+  (x, y) =>
+    ([[-34, 0], [-2, 1]] as const)
+      .map(([dx, flip]) => `<g transform="translate(${f(x + dx + flip * 36)} ${f(y - 40)}) scale(${flip ? -1 : 1} 1.1)">${sticker('candy').replace('<svg ', '<svg width="36" height="36" ')}</g>`)
+      .join(''),
+]
+
+// The gold star over the member's own house.
+export const topper = (x: number, y: number, s = 1) =>
+  `<path transform="translate(${f(x)} ${f(y)}) scale(${s})" d="M0 -10l3 6.5 7 .8-5.2 4.7 1.5 7L0 5.5-6.3 9l1.5-7L-10 -2.7l7-.8z" fill="#f6cf7a" stroke="#b88a2e" stroke-width="1"/>`
+
+// The plaza tree's baubles and star, over a tree whose foot is at (x, y).
+export const plazaDecor = (x: number, y: number): string =>
+([[-16, -58, '#c63428'], [18, -40, '#f2c46d'], [-24, -20, '#3a7ca5'], [22, -10, '#c63428'], [-4, -84, '#f2c46d']] as const)
+    .map(([dx, dy, c]) => `<circle cx="${f(x + dx)}" cy="${f(y + dy)}" r="3.5" fill="${c}"/>`)
+    .join('') +
+  topper(x, y - 104, 1.2)
+
+// The tree in a house.
+export const roomTree = (): string => `${treeFine({ seed: 33, cx: 290, top: 40, h: 220, w: 170, tiers: 4, density: 1, snow: 0.35, trunkLength: 42 })}
+    ${([[260, 110, '#c63428'], [312, 140, '#f2c46d'], [272, 186, '#3a7ca5'], [320, 214, '#f2c46d'], [250, 230, '#c63428']] as const).map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="5" fill="${c}"/>`).join('')}
+    <path d="M290 30l4 9 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1z" fill="#f6cf7a"/>`
+
+const pineSprig = Array.from({ length: 9 }, (_, i) => {
+  const a = -2.4 + i * 0.42
+  return `<path d="M214 272l${f(Math.cos(a) * 20)} ${f(Math.sin(a) * 14)}"/>`
+}).join('')
+
+// The sleigh's far side and near side, around x = 160.
+export const sleighBack = `<path d="M106 236Q160 246 214 222L216 270L106 270Z" fill="#5a1417"/>
+    <path d="M150 238L212 220" stroke="#efe4cc" stroke-width="3" stroke-linecap="round"/>
+    ${[160, 176, 192, 206].map((x) => `<path d="M${x} ${f(236 - (x - 150) * 0.29)}V${f(250 - (x - 150) * 0.2)}" stroke="#efe4cc" stroke-width="2.2" stroke-linecap="round"/>`).join('')}`
+export const sleighFront = `<path d="M104 300L96 318M140 302L136 318M184 302L186 318M222 300L228 318" stroke="#6f5a48" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M84 318H238Q252 318 250 306" stroke="#4e3322" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M84 318Q60 318 60 300Q60 288 72 290Q80 292 76 300" stroke="#4e3322" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M62 296Q62 286 72 288" stroke="#eef3f8" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M150 317H178M206 317H226" stroke="#eef3f8" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M90 248C88 278 98 302 124 302H222Q240 302 240 284V214Q240 196 226 196Q212 198 216 210Q220 218 228 214L228 226Q196 250 156 256Q122 260 102 244Z" fill="#b8282d" stroke="#5a1417" stroke-width="2.5"/>
+    <path d="M102 244Q122 260 156 256Q196 250 228 226" stroke="#f1e7d2" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M106 266Q150 276 232 258M110 284Q170 292 234 280" stroke="#d9564e" stroke-width="3" fill="none" stroke-linecap="round" opacity=".75"/>
+    <path d="M216 210Q214 198 226 196Q240 196 240 212" stroke="#f1e7d2" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <path d="M102 246C84 246 72 236 76 222C80 210 98 212 98 224C98 232 88 232 88 226" fill="none" stroke="#b8282d" stroke-width="12" stroke-linecap="round"/>
+    <path d="M78 216C84 208 98 212 99 222" fill="none" stroke="#eef3f8" stroke-width="5" stroke-linecap="round"/>
+    <path d="M128 302Q150 296 172 302" stroke="#eef3f8" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <g stroke="#1b5e43" stroke-width="2.4" stroke-linecap="round">${pineSprig}</g>
+    <circle cx="210" cy="270" r="3.4" fill="#d9383a"/><circle cx="217" cy="266" r="3" fill="#d9383a"/><circle cx="219" cy="274" r="3" fill="#d9383a"/>
+    <ellipse cx="224" cy="276" rx="5" ry="6" fill="#7a5236"/>`
 
 // icons (1.5 stroke, 24 grid)
 const I = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
