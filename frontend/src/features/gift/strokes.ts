@@ -1,4 +1,4 @@
-import { rng } from '../../design/art'
+import { brushStroke, rng } from '../../design/art'
 import { isHex } from '../../design/penColors'
 
 // The drawing on a gift box. Points are fractions of the 80x80 box art, so a drawing repaints at any size.
@@ -108,6 +108,7 @@ export function paintSegment(ctx: CanvasRenderingContext2D, line: Line, a: Point
     return
   }
   const [x0, y0, x1, y1] = [a[0] * size, a[1] * size, b[0] * size, b[1] * size]
+  if (brushStroke) return brushStroke(ctx, x0, y0, x1, y1, width, line.c, random)
   const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (0.9 * k)))
   const dots = Math.round(4 + width * 0.9)
   ctx.fillStyle = line.c

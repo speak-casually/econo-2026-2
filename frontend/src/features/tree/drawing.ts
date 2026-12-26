@@ -1,4 +1,4 @@
-import { defs, motif, rng } from '../../design/art'
+import { brushStroke, defs, motif, rng } from '../../design/art'
 import { isHex } from '../../design/penColors'
 import { cardTemplate, draftFrom, type StoredTemplate } from './card'
 import { parseStickers, type CardSticker } from './stickers'
@@ -178,6 +178,7 @@ export function paintSegment(ctx: CanvasRenderingContext2D, pen: Pen, a: Point, 
   }
   // Waxy grains scattered across the stroke's width, with gaps where the paper tooth is high.
   const x0 = a[0] * W, y0 = a[1] * H, x1 = b[0] * W, y1 = b[1] * H
+  if (brushStroke) return brushStroke(ctx, x0, y0, x1, y1, wd, pen.color, random)
   const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (0.9 * k)))
   ctx.fillStyle = pen.color
   for (let i = 0; i < n; i++) {

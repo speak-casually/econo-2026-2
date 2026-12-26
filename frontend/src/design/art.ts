@@ -452,6 +452,9 @@ export function clipToWrapping(ctx: CanvasRenderingContext2D, size: number) {
   ctx.clip()
 }
 
+// A theme's own hand for the drawing tool of the card and the box, a segment at a time; null keeps the crayon's grains.
+export const brushStroke = null as ((ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, width: number, color: string, random: () => number) => void) | null;
+
 // ---------- house (village) ----------
 export function house(seed: number, roof: string, lit = true): string {
   roof = esc(roof);

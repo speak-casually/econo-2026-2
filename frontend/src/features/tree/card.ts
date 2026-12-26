@@ -11,12 +11,12 @@ export type StoredTemplate = TemplateId | (string & {})
 // Each id is stored in tree_cards.template, so never rename or remove one; swap only its art.
 export const CARD_TEMPLATES: readonly CardTemplate[] = TOSS
   ? [
-      { id: 'snowflake', emoji: '🌸', label: '매화', accent: '#c8322b' },
-      { id: 'sled', emoji: '🪁', label: '연날리기', accent: '#2f62a0' },
-      { id: 'house', emoji: '🏠', label: '설날 한옥', accent: '#b9702a' },
-      { id: 'snowman', emoji: '🐑', label: '복을 부르는 양', accent: '#e0a020' },
-      { id: 'tree', emoji: '🌲', label: '소나무', accent: '#2b6b4a' },
-      { id: 'cookie', emoji: '🍲', label: '떡국', accent: '#a3322c' },
+      { id: 'snowflake', emoji: '🌸', label: '매화', accent: '#b3392d' },
+      { id: 'sled', emoji: '🪁', label: '연날리기', accent: '#3b5a7c' },
+      { id: 'house', emoji: '🏠', label: '설날 한옥', accent: '#9c6a3a' },
+      { id: 'snowman', emoji: '🐑', label: '복을 부르는 양', accent: '#d6a03a' },
+      { id: 'tree', emoji: '🌲', label: '소나무', accent: '#4f7358' },
+      { id: 'cookie', emoji: '🍲', label: '떡국', accent: '#8f352c' },
     ]
   : [
       { id: 'snowflake', emoji: '❄️', label: '눈 송이', accent: '#3A7CA5' },

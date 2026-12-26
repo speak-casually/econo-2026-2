@@ -32,6 +32,7 @@ const WORDS: [string, string][] = [
   ['상자', '복주머니'],
   ['리본', '끈'],
   ['썰매', '수레'],
+  ['크레파스', '붓'],
 ]
 const reword = (text: string): string => WORDS.reduce((s, [from, to]) => s.replaceAll(from, to), text)
 
@@ -57,7 +58,8 @@ export const tossTheme: Plugin[] = [
       html
         .replace('12/25 12:25, 함께 여는 크리스마스 선물', '설날에 함께 여는 복주머니')
         .replace(/ *<!-- Crawlers need[^]*?og:image:alt[^>]*>\n/, '')
+        .replace('family=Gaegu:wght@700&family=Nanum+Pen+Script', 'family=Song+Myung&family=Nanum+Brush+Script&family=Nanum+Pen+Script')
         .replace('<html lang="ko">', '<html lang="ko" data-theme="light">')
-        .replace('content="#0b1220"', 'content="#fff8e9"'),
+        .replace('content="#0b1220"', 'content="#fbf5e7"'),
   },
 ]

@@ -1,252 +1,339 @@
-// The Toss build's art: Seollal, in the same crayon hand as art.ts. `vite build --mode toss` resolves every import of
-// design/art to this file (vite.config.ts), so a name exported here replaces art.ts's and the callers stay the same.
-// Each one keeps the box, the anchor points and the class names of the art it replaces.
+// The Toss build's art: Seollal, painted like an ink-and-colour scroll (동양화): brush lines that swell and thin, washes
+// that pool at their edges, mist between the hills and bare paper around them. `vite build --mode toss` resolves every
+// import of design/art to this file (toss-theme.ts), so a name exported here replaces art.ts's and the callers stay
+// the same. Each one keeps the box, the anchor points and the class names of the art it replaces.
 import * as base from './art'
 import { esc, rng, type TreeOptions } from './art'
 
 export * from './art'
 
 const f = (n: number) => Math.round(n * 10) / 10
-const INK = 'rgb(0 0 0 / .35)'
-const RED = '#c8322b', GOLD = '#f2b632', SNOW = '#fdfaf3'
+// Mineral pigments and ink.
+const INK = '#2f2924', RED = '#b3392d', GOLD = '#d6a03a', BLUE = '#3b5a7c', SHELL = '#fbf5e7', WOOD = '#8a5a3c'
+
+// The filters keep art.ts's ids, so everything drawn elsewhere for #crayon comes out in ink here too.
+//   #crayon: a brush line, its edge wavering and its ink uneven.  #wash: a colour wash, soft, blotted, darker at the rim.
+const uneven = (seed: number, freq: number, from: number, gain: number) =>
+  `<feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="3" seed="${seed}" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${gain} 0 0 0 ${from}" result="grain"/>`
+const waver = (seed: number, freq: number, scale: number) =>
+  `<feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="2" seed="${seed}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="d"/>`
+const brushFilter = (id: string, scale: number) =>
+  `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%">${waver(3, 0.09, scale)}${uneven(7, 0.16, 0.42, 1.1)}<feComposite in="d" in2="grain" operator="in"/></filter>`
+export const defs = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  ${brushFilter('crayon', 2.2)}${brushFilter('crayon-lg', 4)}${brushFilter('crayon-fine', 1.2)}${brushFilter('crayon-snow', 1.4)}
+  <filter id="wash" x="-14%" y="-14%" width="128%" height="128%">${waver(11, 0.05, 5)}<feGaussianBlur in="d" stdDeviation=".7" result="s"/>
+    <feGaussianBlur in="s" stdDeviation="2.6" result="b"/><feColorMatrix in="b" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.34 1.2" result="rim"/>
+    <feComposite in="s" in2="rim" operator="in" result="p"/>${uneven(23, 0.035, 0.28, 1.25)}<feComposite in="p" in2="grain" operator="in"/></filter>
+  <filter id="mist" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="12 6"/></filter>
+  ${([['far', '#7f9297', 0.5], ['mid', '#6b8078', 0.62], ['near', '#4e655c', 0.7]] as const).map(([id, c, o]) => `<linearGradient id="hill-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset=".45" stop-color="${c}" stop-opacity="${o * 0.4}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient>`).join('')}
+  <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f0c98a" stop-opacity=".34"/><stop offset=".55" stop-color="#e9b874" stop-opacity=".1"/><stop offset="1" stop-color="#e9b874" stop-opacity="0"/></radialGradient>
+</defs></svg>`
+
+// ---------- the brush ----------
+type Pts = readonly number[]
+// Points along a smooth line through pts (x, y, x, y, ...).
+function curve(pts: Pts, closed = false, per = 7): [number, number][] {
+  const n = pts.length / 2, at = (i: number) => (closed ? (i + n) % n : Math.min(n - 1, Math.max(0, i)))
+  const out: [number, number][] = []
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const [a, b, c, d] = [at(i - 1), i, at(i + 1), at(i + 2)]
+    for (let k = 0; k < per; k++) {
+      const t = k / per
+      const s = (o: 0 | 1) => {
+        const [p0, p1, p2, p3] = [pts[a * 2 + o], pts[b * 2 + o], pts[c * 2 + o], pts[d * 2 + o]]
+        return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t)
+      }
+      out.push([s(0), s(1)])
+    }
+  }
+  if (!closed) out.push([pts[n * 2 - 2], pts[n * 2 - 1]])
+  return out
+}
+const area = (pts: Pts) => curve(pts, true).map(([x, y], i) => `${i ? 'L' : 'M'}${f(x)} ${f(y)}`).join('') + 'Z'
+// One stroke of the brush as a filled shape: pressed down at the start, drawn out to a point. grow: a root or a branch,
+// which only thins.
+function brush(pts: Pts, w: number, seed = 1, press: 'swell' | 'taper' | 'even' = 'swell'): string {
+  const c = curve(pts), r = rng(seed), ph = r() * 6
+  const left: string[] = [], right: string[] = []
+  c.forEach(([x, y], i) => {
+    const t = i / (c.length - 1), [x0, y0] = c[Math.max(0, i - 1)], [x1, y1] = c[Math.min(c.length - 1, i + 1)]
+    const l = Math.hypot(x1 - x0, y1 - y0) || 1
+    const p = press === 'swell' ? 0.22 + 0.78 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.7)), 0.8) : press === 'taper' ? 1 - 0.82 * t : 0.8
+    const h = (w / 2) * p * (0.86 + 0.2 * Math.sin(t * 7 + ph))
+    const nx = (-(y1 - y0) / l) * h, ny = ((x1 - x0) / l) * h
+    left.push(`${f(x + nx)} ${f(y + ny)}`); right.unshift(`${f(x - nx)} ${f(y - ny)}`)
+  })
+  return `M${[...left, ...right].join('L')}Z`
+}
+// Contours: each stroke [points..., ] in ink.
+const lines = (all: Pts[], w: number, color = INK, press?: 'swell' | 'taper' | 'even') => `<path d="${all.map((p, i) => brush(p, w, i + 3, press)).join('')}" fill="${color}"/>`
+const wash = (inner: string) => `<g filter="url(#wash)">${inner}</g>`
+const inked = (inner: string) => `<g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`
 
 // ---------- pine ----------
 type Pal = 'near' | 'mid' | 'far'
-const NEEDLES: Record<Pal, string[]> = {
-  near: ['#1c4a37', '#2b6b4a', '#4a8f58', '#86b970'],
-  mid: ['#4f7d68', '#6b9a7c', '#8db591', '#b2cfa8'],
-  far: ['#a9bfa6', '#b9ccb1', '#c8d8bd', '#d6e2ca'],
-}
-const BARK: Record<Pal, string[]> = {
-  near: ['#5c2f22', '#8a4730', '#b0633f'],
-  mid: ['#8d6a58', '#a5806a', '#b8957d'],
-  far: ['#bfae9c', '#c7b8a7', '#cfc2b2'],
+const PINE: Record<Pal, { leaf: string; shade: string; needle: string[]; bark: string; ink: string; o: number }> = {
+  near: { leaf: '#7d9b78', shade: '#3f5f4d', needle: ['#24382f', '#33513f', '#4f7355'], bark: '#a3694a', ink: '#33261f', o: 1 },
+  mid: { leaf: '#9fb39c', shade: '#6f897b', needle: ['#5a7266', '#6d8776', '#86a08a'], bark: '#b08d76', ink: '#75655a', o: 0.8 },
+  far: { leaf: '#bccabb', shade: '#9db0a6', needle: ['#93a69c', '#a2b3a8', '#b1c0b3'], bark: '#c2b0a0', ink: '#a89c92', o: 0.62 },
 }
 
-// One cloud of needles: short strokes fanning up and out from a flat underside, dark below and lit from the upper left.
-function cloud(r: () => number, x: number, y: number, rx: number, ry: number, n: number, len: number, layers: string[][], snows: string[], snow: number) {
-  for (let i = 0; i < n; i++) {
-    const u = (r() * 2 - 1) * (0.55 + 0.45 * r()), roof = Math.sqrt(1 - u * u) * (1 + 0.1 * Math.sin(u * 9 + x))
-    const v = Math.pow(r(), 0.8)
-    const px = x + u * rx, py = y + ry * 0.45 - v * roof * ry * 1.35
-    const lit = v * 0.8 - u * 0.16 + (r() - 0.5) * 0.45
-    const a = -1.571 + u * 0.95 + (r() - 0.5) * 0.9, l = len * (0.65 + r() * 0.6)
-    layers[lit < 0.2 ? 0 : lit < 0.44 ? 1 : lit < 0.72 ? 2 : 3].push(`M${f(px)} ${f(py)}l${f(Math.cos(a) * l)} ${f(Math.sin(a) * l)}`)
-  }
-  // Snow rides the top of the cloud in broken patches.
-  const k = Math.round((rx / len) * 1.5 * snow)
-  for (let i = 0; i < k; i++) {
-    const u = -0.85 + ((i + r() * 0.9) / k) * 1.6, l = len * (0.7 + r() * 0.9)
-    if (r() < 0.28) continue
-    const py = y + ry * 0.45 - Math.sqrt(1 - u * u) * ry * (1.28 + r() * 0.14)
-    snows.push(`M${f(x + u * rx - l / 2)} ${f(py + u * u * 2)}q${f(l / 2)} ${f(-l * 0.28)} ${f(l)} ${f(u * len * 0.3)}`)
-  }
-}
+type Drawn = { washes: string; trunk: string; needles: string; snow: string }
 
-type Drawn = { bark: string; needles: string; snow: string }
-
-// A Korean pine: a leaning red trunk and flat clouds of needles, wider toward the foot, inside the same triangle (cx,
-// top, h, w) as art.ts's fir, so the cards and gifts placed on that one line up.
+// A pine as the old painters have it: a bent red trunk with scaled bark, and flat clouds of needles, each needle bunch
+// an open fan. Inside the same triangle (cx, top, h, w) as art.ts's fir, so the cards and gifts placed on that line up.
 function pine({ seed = 1, cx = 100, top = 10, h = 200, w = 140, tiers = 4, pal = 'near', snow = 1, density = 1, trunk = true, trunkLength = 0 }: TreeOptions & { trunkLength?: number }, fine: boolean): Drawn {
-  const r = rng(seed)
+  const r = rng(seed), P = PINE[pal]
   const lean = (r() < 0.5 ? -1 : 1) * w * 0.1
   const axis = (t: number) => cx + lean * Math.sin(t * 6.6) * (1 - t * 0.55)
-  const snows: string[] = [], bark: string[][] = [[], [], []]
-  const foot = top + h + trunkLength
-  const strands = fine ? 15 : 5
+  const foot = top + h + trunkLength, y0 = top + h * 0.1
+  const girth = (t: number) => w * (0.012 + 0.036 * t) * (t > 0.93 ? 1 + (t - 0.93) * 8 : 1)
+  const side = (s: number) => Array.from({ length: 12 }, (_, i) => { const t = i / 11; return [axis(t) + s * girth(t) * (0.92 + r() * 0.16), y0 + (foot - y0) * t] })
+  let washes = '', lineWork = ''
+  const branches: string[] = []
   if (trunk) {
-    for (let i = 0; i < strands; i++) {
-      const o = i / (strands - 1) - 0.5
-      let d = ''
-      for (let k = 0; k <= 10; k++) {
-        const t = k / 10, tw = w * (0.03 + 0.07 * t) * (k === 10 ? 1.5 : 1)
-        d += `${k ? 'L' : 'M'}${f(axis(t) + o * tw + (fine ? (r() - 0.5) * w * 0.006 : 0))} ${f(top + h * 0.12 + (foot - top - h * 0.12) * t)}`
+    const L = side(-1), R = side(1)
+    washes += `<path d="${[...L, ...R.reverse()].map(([x, y], i) => `${i ? 'L' : 'M'}${f(x)} ${f(y)}`).join('')}Z" fill="${P.bark}"/>`
+    R.reverse()
+    lineWork += lines([L.flat(), R.flat()], fine ? w * 0.011 : w * 0.024, P.ink)
+    if (fine) {
+      // Bark: open scales down the trunk, denser on the shaded side.
+      const scales: Pts[] = []
+      for (let i = 0; i < 46 * density; i++) {
+        const t = 0.12 + 0.86 * r(), s = (r() * 1.7 - 0.7) * 0.8, g = girth(t), q = w * (0.008 + r() * 0.006), x = axis(t) + s * g, y = y0 + (foot - y0) * t
+        scales.push([x - q, y - q * 0.7, x - q * 0.9, y + q * 0.8, x + q * 0.3, y + q * 1.1, x + q, y])
       }
-      bark[o < -0.2 ? 2 : o < 0.15 ? 1 : 0].push(d)
+      lineWork += `<g opacity=".7">${lines(scales, w * 0.0052, P.ink)}</g>`
     }
   }
   const rows = tiers + 2
-  const len = fine ? w * 0.026 : w * 0.07
   const pads: [number, number, number, number][] = []
   for (let k = 0; k < rows; k++) {
     const t = (k + 0.5) / rows, y = top + h * (0.03 + 0.93 * t), hw = (w / 2) * (0.27 + 0.77 * t), ry = (h / rows) * (0.44 + 0.08 * r())
-    // The clouds of a row step up and down, one to four of them.
-    const n = k === 0 ? 1 : Math.min(4, 1 + Math.ceil(k * 0.62))
-    const flip = k % 2 ? 1 : -1
+    const n = k === 0 ? 1 : Math.min(4, 1 + Math.ceil(k * 0.62)), flip = k % 2 ? 1 : -1
     for (let i = 0; i < n; i++) {
       const s = n === 1 ? 0 : (i / (n - 1)) * 2 - 1
       const rx = (hw / n) * (n === 1 ? 1 : 1.3) * (0.92 + r() * 0.16)
       const x = cx + s * (hw - rx * 0.86) + (n === 1 ? flip * hw * 0.08 : 0)
       const py = y + flip * s * ry * 0.5 + (r() - 0.5) * ry * 0.2
       pads.push([x, py, rx, ry])
-      if (trunk && n > 1 && Math.abs(s) > 0.3) {
-        const bx = axis(t), by = py + ry * 0.75
-        for (let j = 0; j < (fine ? 4 : 1); j++) bark[j % 3].push(`M${f(bx)} ${f(by + j * w * 0.006)}Q${f((bx + x) / 2)} ${f(by - ry * 0.05 + j)} ${f(x)} ${f(py + ry * 0.2 + j * 0.6)}`)
+      if (trunk) {
+        const bx = axis(t), by = py + ry * 0.9, d = x - bx
+        branches.push(brush([bx, by + ry * 0.25, bx + d * 0.35, by - ry * 0.25, bx + d * 0.6, by - ry * 0.05, x + d * 0.25, py + ry * 0.25], w * (fine ? 0.02 : 0.03), i + k * 5, 'taper'))
       }
     }
   }
-  const drawn: string[] = []
+  const len = fine ? w * 0.036 : w * 0.085
+  let needles = '', snows = ''
   for (const [x, y, rx, ry] of pads) {
-    const own: string[][] = [[], [], [], []], top_: string[] = []
-    const n = Math.round(((rx * ry) / (len * len)) * (fine ? 13 : 7) * density)
-    cloud(r, x, y, rx, ry, n, len, own, top_, snow)
-    // Each cloud lies over the one above it, its shade first.
-    drawn.push(own.map((l, i) => (l.length ? `<path d="${l.join('')}" stroke="${NEEDLES[pal][i]}"/>` : '')).join(''))
-    if (fine) snows.push(...top_)
-    else if (top_.length) drawn.push(`<path d="${top_.join('')}" stroke="${SNOW}" stroke-width="${f(Math.max(1.6, w * 0.026))}" opacity="${pal === 'near' ? 0.95 : 0.7}"/>`)
+    // The cloud's wash, its underside deeper.
+    const rim = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * 6.283, q = 0.92 + 0.2 * r(); return [x + Math.cos(a) * rx * q, y + ry * 0.05 + Math.sin(a) * ry * (Math.sin(a) > 0 ? 0.5 : 1.02) * q] }).flat()
+    washes += `<path d="${area(rim)}" fill="${P.leaf}" opacity="${fine ? 0.92 : 0.8}"/><ellipse cx="${f(x + rx * 0.05)}" cy="${f(y + ry * 0.28)}" rx="${f(rx * 0.8)}" ry="${f(ry * 0.26)}" fill="${P.shade}" opacity=".5"/>`
+    const fans = Math.max(4, Math.round(((rx * ry) / (len * len)) * (fine ? 2.1 : 1.5) * density))
+    const own: string[][] = [[], [], []]
+    const spots = Array.from({ length: fans }, () => { const u = (r() * 2 - 1) * 0.96, v = r(); return [x + u * rx, y + ry * 0.42 - v * Math.sqrt(1 - u * u) * ry * 1.15, u, v] }).sort((a, b) => a[1] - b[1])
+    for (const [px, py, u, v] of spots) {
+      const n = fine ? 13 : 7, l = len * (0.8 + r() * 0.4), tilt = u * 0.35
+      const c = own[Math.min(2, Math.floor((v * 0.8 + r() * 0.35) * 2.6))]
+      for (let j = 0; j < n; j++) {
+        const a = -1.571 + tilt + ((j + 0.5) / n - 0.5) * 2.7, q = l * (0.82 + r() * 0.26) * (1 - 0.12 * Math.abs(a + 1.571))
+        c.push(`M${f(px)} ${f(py)}l${f(Math.cos(a) * q)} ${f(Math.sin(a) * q)}`)
+      }
+    }
+    needles += own.map((l, i) => `<path d="${l.join('')}" stroke="${P.needle[i]}"/>`).join('')
+    // Snow: the paper's white left along the top.
+    if (snow) {
+      const caps: string[] = []
+      for (let i = 0; i < Math.round((rx / len) * 0.9 * snow); i++) {
+        const u = -0.8 + r() * 1.5, q = len * (0.6 + r()), py = y + ry * 0.36 - Math.sqrt(1 - u * u) * ry * 1.2
+        caps.push(brush([x + u * rx - q, py + 1.5, x + u * rx, py - len * 0.12, x + u * rx + q * 0.8, py + u * 3 + 1], len * 0.34, i))
+      }
+      snows += `<path d="${caps.join('')}" fill="${SHELL}"/>`
+    }
   }
-  const sw = fine ? w * 0.0085 : w * 0.034
+  const o = P.o < 1 ? ` opacity="${P.o}"` : ''
   return {
-    bark: trunk ? `<g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="${f(fine ? w * 0.008 : w * 0.024)}">${bark.map((b, i) => `<path d="${b.join('')}" stroke="${BARK[pal][i]}"/>`).join('')}</g>` : '',
-    needles: `<g fill="none" stroke-linecap="round" stroke-width="${f(sw)}">${drawn.join('')}</g>`,
-    snow: snows.length ? `<path d="${snows.join('')}" fill="none" stroke="${SNOW}" stroke-width="${f(w * 0.012)}" stroke-linecap="round" opacity=".95"/>` : '',
+    washes: `<g${o}>${washes}</g>`,
+    trunk: `<g${o}>${lineWork}<path d="${branches.join('')}" fill="${P.ink}" opacity=".85"/></g>`,
+    needles: `<g fill="none" stroke-linecap="round" stroke-width="${f(Math.max(0.5, fine ? w * 0.0032 : w * 0.011))}"${o}>${needles}</g>`,
+    snow: snows ? `<g opacity="${pal === 'near' ? 0.9 : 0.6}">${snows}</g>` : '',
   }
 }
 
 export function tree(o: TreeOptions & { trunkLength?: number }): string {
   const p = pine(o, false)
-  return `<g>${p.bark}${p.needles}${p.snow}</g>`
+  return `<g>${p.washes}${p.trunk}${p.needles}${p.snow}</g>`
 }
 
 export function treeFine(o: Omit<TreeOptions, 'pal' | 'trunk'> & { trunkLength?: number }): string {
   const p = pine({ ...o, trunkLength: o.trunkLength ?? (o.h ?? 200) * 0.05 }, true)
-  return `<g filter="url(#crayon)">${p.bark}</g><g filter="url(#crayon-fine)">${p.needles}</g><g filter="url(#crayon-snow)">${p.snow}</g>`
+  return `${wash(p.washes)}<g filter="url(#crayon)">${p.trunk}</g><g filter="url(#crayon-fine)">${p.needles}</g><g filter="url(#crayon-snow)">${p.snow}</g>`
 }
 
-// Pines standing on snowy hills, one hill to a row.
+// A range of hills in one wash that fades into mist, with a few strokes of the brush down its slopes.
+function hills(r: () => number, W: number, y: number, h: number, pal: Pal): string {
+  const step = Math.max(26, W / 44), ph = r() * 9, peaks = W / (h * 2.4)
+  const ridge: [number, number][] = []
+  for (let x = -step; x <= W + step; x += step) {
+    const t = (x / W) * peaks * 3.1416 + ph
+    ridge.push([x, y - h * (0.3 + 0.7 * Math.pow(Math.abs(Math.sin(t)), 0.8) * (0.6 + 0.4 * Math.sin(t * 0.37 + ph))) - r() * h * 0.07])
+  }
+  const top = curve(ridge.flat(), false, 4)
+  const d = top.map(([x, yy], i) => `${i ? 'L' : 'M'}${f(x)} ${f(yy)}`).join('')
+  const folds: Pts[] = []
+  for (const [x, yy] of ridge) if (r() < 0.75) { const s = r() < 0.5 ? -1 : 1, q = h * (0.14 + r() * 0.2); folds.push([x, yy + 2, x + s * q * 0.25, yy + q * 0.5, x + s * q * 0.7, yy + q]) }
+  return `${wash(`<path d="${d}L${W + 40} ${y + 6}L-40 ${y + 6}Z" fill="url(#hill-${pal})"/>`)}<g filter="url(#crayon)" opacity="${pal === 'far' ? 0.28 : 0.42}">${lines(folds, Math.max(1.4, h * 0.022), PINE[pal === 'far' ? 'mid' : 'near'].shade)}<path d="${brush(ridge.flat(), Math.max(1.2, h * 0.014), 5, 'even')}" fill="${PINE[pal].shade}"/></g>`
+}
+
+// Pines before misty hills, on snow left as bare paper.
 export function forest({ seed = 9, W = 1600, G = 400, rows = [['far', 34, 120], ['mid', 22, 170], ['near', 12, 230]] }: Parameters<typeof base.forest>[0] = {}): string {
   const r = rng(seed)
-  let s = ''
+  let s = hills(r, W, G, rows[rows.length - 1][2] * 1.05, 'far') + hills(r, W, G, rows[0][2] * 0.85, 'mid')
   rows.forEach(([pal, count, hMax], ri) => {
     const y = G - ri * 6 + 6
     let g = ''
-    for (let i = 0; i < count; i++) {
-      const h = hMax * (0.5 + r() * 0.45), x = (i + 0.15 + r() * 0.7) * (W / count), foot = G - ri * 6 + (r() - 0.5) * 8
-      g += tree({ seed: (seed * 131 + ri * 977 + i * 31) | 0, cx: x, top: foot - h, h: h * 0.84, w: h * (0.62 + r() * 0.16), tiers: h > 120 ? 2 : 1, pal, snow: 0.8, density: 0.6, trunkLength: h * 0.16 })
+    // Fewer trees than the fir forest has: the empty paper is part of the picture.
+    const n = Math.max(1, Math.round(count * 0.62))
+    for (let i = 0; i < n; i++) {
+      const h = hMax * (0.5 + r() * 0.45), x = (i + 0.1 + r() * 0.8) * (W / n), foot = G - ri * 6 + (r() - 0.5) * 8
+      g += tree({ seed: (seed * 131 + ri * 977 + i * 31) | 0, cx: x, top: foot - h, h: h * 0.84, w: h * (0.66 + r() * 0.18), tiers: h > 120 ? 2 : 1, pal, snow: 0.7, density: 0.8, trunkLength: h * 0.16 })
     }
-    let hill = `M0 ${f(y - hMax * 0.2)}`
-    const step = Math.max(130, W / 7)
-    for (let x = 0; x < W; x += step) hill += `Q${f(x + step / 2)} ${f(y - hMax * (0.3 + r() * 0.4))} ${f(x + step)} ${f(y - hMax * (0.12 + r() * 0.12))}`
-    let d = `M0 ${y}`
-    for (let x = 0; x <= W; x += 80) d += `Q${x + 40} ${f(y - 10 - r() * 12)} ${x + 80} ${f(y + (r() - 0.5) * 6)}`
-    if (pal === 'far') s += `<path d="${hill}V${G + 200}H0Z" fill="#f3dcb4" filter="url(#crayon)"/>`
-    s += `<g filter="url(#crayon)">${g}</g><path d="${d}L${W} ${G + 200}L0 ${G + 200}Z" fill="${{ far: '#f6e6c8', mid: '#faf0dc', near: '#fffaf0' }[pal]}" filter="url(#crayon)"/>`
+    const land: number[] = []
+    for (let x = -80; x <= W + 80; x += 80) land.push(x, y - 3 - r() * 10)
+    const top = curve(land).map(([x, yy], i) => `${i ? 'L' : 'M'}${f(x)} ${f(yy)}`).join('')
+    s += `<g filter="url(#crayon-fine)">${g}</g><ellipse cx="${f(W * (0.25 + r() * 0.5))}" cy="${y - 10}" rx="${f(W * 0.42)}" ry="9" fill="${SHELL}" opacity=".8" filter="url(#mist)"/><path d="${top}V${G + 200}H-80Z" fill="${{ far: '#f1e8d3', mid: '#f6eedc', near: SHELL }[pal]}"/><path d="${brush(land, 1.8, ri, 'even')}" fill="${PINE.mid.ink}" opacity=".28" filter="url(#crayon)"/>`
   })
   return s
 }
 
 // Snow, with a plum petal among the flakes now and then.
-export const snow: typeof base.snow = (canvas, o) => base.snow(canvas, { ...o, colors: ['#ffffff', '#ffffff', '#e2574c', '#ffffff', '#f2b632'] })
+export const snow: typeof base.snow = (canvas, o) => base.snow(canvas, { ...o, colors: ['#ffffff', '#ffffff', '#c9685c', '#ffffff', '#ffffff'] })
 
 // ---------- small things ----------
+// A plum blossom in the boneless manner: five petals of wash, stamens in ink.
+const petals = (s: number, c: string) =>
+  [0, 72, 144, 216, 288].map((a) => `<ellipse rx="${f(5.6 * s)}" ry="${f(6 * s)}" cy="${f(-6.4 * s)}" transform="rotate(${a})" fill="${c}" fill-opacity=".82"/>`).join('')
+const stamens = (s: number) =>
+  `<path d="${Array.from({ length: 9 }, (_, i) => { const a = i * 0.698 + 0.3; return `M0 0L${f(Math.cos(a) * 5.4 * s)} ${f(Math.sin(a) * 5.4 * s)}` }).join('')}" stroke="${INK}" stroke-width="${f(0.7 * s)}"/>${Array.from({ length: 9 }, (_, i) => { const a = i * 0.698 + 0.3; return `<circle cx="${f(Math.cos(a) * 6 * s)}" cy="${f(Math.sin(a) * 6 * s)}" r="${f(1.05 * s)}" fill="${GOLD}"/>` }).join('')}`
 const blossom = (x: number, y: number, s: number, c = RED) =>
-  `<g transform="translate(${f(x)} ${f(y)}) scale(${s})">${[0, 72, 144, 216, 288].map((a) => `<circle r="5.4" cy="-6" transform="rotate(${a})" fill="${c}" stroke="${INK}" stroke-width=".8"/>`).join('')}<circle r="3.4" fill="${GOLD}"/></g>`
+  `<g transform="translate(${f(x)} ${f(y)})">${petals(s, SHELL)}${petals(s, c)}${[0, 72, 144, 216, 288].map((a) => `<path d="M0 ${f(-3 * s)}V${f(-9 * s)}" transform="rotate(${a + 8})" stroke="${INK}" stroke-width="${f(0.5 * s)}" opacity=".35"/>`).join('')}${stamens(s)}</g>`
 
 const sun = (x: number, y: number, r: number) =>
-  `<g filter="url(#crayon)"><circle cx="${x}" cy="${y}" r="${r}" fill="#e4483a"/><path d="${Array.from({ length: 9 }, (_, i) => { const v = -0.8 + i * 0.2, half = Math.sqrt(1 - v * v) * 0.86; return `M${f(x - r * half)} ${f(y + v * r + 3)}L${f(x + r * half * 0.9)} ${f(y + v * r - 4)}` }).join('')}" stroke="#ef6a51" stroke-width="${f(r * 0.07)}" stroke-linecap="round" opacity=".7"/></g>`
+  `<g filter="url(#wash)"><circle cx="${x}" cy="${y}" r="${r}" fill="#c4483a"/></g>`
 
-// The year's animal, a sheep in a red collar with a gold bell. In a 120-wide box, feet at y 118.
+// The year's animal: a sheep with curled horns, a red collar and a gold bell. In a 120-wide box, feet at y 118.
+const SCALLOPS: Pts[] = [
+  [40, 66, 42, 55, 52, 53, 58, 60], [57, 59, 62, 49, 74, 50, 77, 60], [76, 59, 86, 53, 95, 60, 93, 70], [92, 69, 104, 70, 107, 82, 99, 89],
+  [100, 88, 105, 98, 96, 106, 87, 102], [88, 102, 82, 111, 71, 109, 69, 103], [70, 104, 63, 111, 52, 109, 51, 102], [52, 103, 43, 106, 35, 100, 37, 92],
+]
 export const sheep = (accent = RED): string => {
-  const wool = [[38, 74, 15], [52, 64, 16], [68, 64, 16], [84, 72, 15], [90, 86, 13], [78, 96, 15], [60, 98, 16], [42, 94, 15], [32, 86, 12]]
-  return `<g stroke-linecap="round" stroke-linejoin="round">
-    <path d="M44 102V117M56 104V117M74 104V117M85 101V117" stroke="#4a3a34" stroke-width="6.5"/>
-    <g fill="#fffaf0" stroke="#c9b79c" stroke-width="2.4">${wool.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>
-    <ellipse cx="61" cy="82" rx="30" ry="21" fill="#fffaf0"/>
-    <path d="M46 80q5 -7 10 0q-5 5 -8 1M66 88q5 -7 10 0q-5 5 -8 1M62 72q4 -6 9 0" stroke="#d8c8ad" stroke-width="2" fill="none"/>
-    <path d="M19 58Q10 58 9 66Q17 70 23 64Z" fill="#e9cdb2" stroke="#8c6a55" stroke-width="1.6"/><path d="M45 56Q54 54 56 62Q49 68 42 63Z" fill="#e9cdb2" stroke="#8c6a55" stroke-width="1.6"/>
-    <path d="M20 54Q20 44 32 44Q45 44 45 56Q45 76 33 79Q21 76 20 54Z" fill="#f6e2cc" stroke="#8c6a55" stroke-width="2"/>
-    <g fill="#fffaf0" stroke="#c9b79c" stroke-width="2"><circle cx="24" cy="47" r="7"/><circle cx="41" cy="47" r="7"/><circle cx="32" cy="42" r="8"/></g>
-    <circle cx="27.5" cy="61" r="2.1" fill="#33251f"/><circle cx="38" cy="61" r="2.1" fill="#33251f"/>
-    <path d="M30 69q2.7 2.6 5.4 0M32.7 67v2" stroke="#8a4a3c" stroke-width="1.8" fill="none"/>
-    <circle cx="24" cy="67" r="2.6" fill="#ef9a86" opacity=".8"/><circle cx="41" cy="67" r="2.6" fill="#ef9a86" opacity=".8"/>
-    <path d="M23 79Q33 87 46 78" stroke="${accent}" stroke-width="5.5" fill="none"/><circle cx="34" cy="86" r="4.6" fill="${GOLD}" stroke="#94681a" stroke-width="1.5"/>
-  </g>`
+  const legs: Pts[] = [[46, 100, 45, 109, 46, 117], [57, 104, 57, 111, 57, 118], [77, 104, 78, 111, 77, 118], [89, 100, 91, 109, 89, 117]]
+  const curls: Pts[] = [[52, 74, 57, 68, 63, 73, 59, 79, 55, 76], [72, 68, 78, 63, 83, 69, 78, 74, 75, 71], [84, 83, 90, 79, 94, 85, 89, 90, 86, 86], [64, 90, 70, 85, 75, 91, 70, 96, 67, 92], [50, 91, 55, 88, 58, 93, 54, 96]]
+  return `<path d="${area(SCALLOPS.flatMap((s) => s.slice(0, 6)))}" fill="${SHELL}"/>
+    ${wash(`<path d="M44 96Q70 114 98 94Q102 104 88 106Q66 114 44 104Z" fill="#8d8172" opacity=".4"/><ellipse cx="74" cy="80" rx="22" ry="13" fill="#d9c9ac" opacity=".35"/>`)}
+    ${inked(`${lines(legs, 5.4, '#3a302a', 'even')}${lines(SCALLOPS, 2.9)}<g opacity=".62">${lines(curls, 1.9)}</g>
+    <path d="M22 58Q12 57 9 64Q17 70 24 65Z" fill="#e2c6a6"/><path d="M43 57Q53 55 56 61Q49 68 42 64Z" fill="#e2c6a6"/>
+    <path d="${area([32, 44, 43, 48, 45, 60, 40, 73, 33, 78, 25, 73, 20, 60, 22, 48])}" fill="#efd9bd"/>
+    ${lines([[22, 59, 12, 57, 9, 64, 17, 69, 23, 66], [43, 58, 53, 55, 56, 61, 49, 67, 42, 65], [21, 52, 20, 62, 25, 73, 33, 78.5, 40, 73, 45, 62, 44, 52]], 2.1)}
+    <path d="M24 49Q12 40 6 48Q3 56 11 57Q16 55 13 50" fill="none" stroke="#a88555" stroke-width="5"/><path d="M41 49Q53 40 59 48Q62 56 54 57Q49 55 52 50" fill="none" stroke="#a88555" stroke-width="5"/>
+    <path d="M22 50Q20 40 28 40Q33 33 39 40Q46 41 43 51Q37 47 33 52Q28 47 22 50Z" fill="${SHELL}"/>${lines([[22, 50, 20, 42, 28, 40], [28, 41, 33, 34, 39, 40], [39, 40, 46, 42, 43, 51], [22, 50, 28, 47, 33, 52, 37, 47, 43, 51]], 1.9)}
+    ${lines([[24, 60, 27, 57.5, 30.5, 60], [35, 60, 38.5, 57.5, 41.5, 60]], 2)}<circle cx="27.5" cy="60.5" r="1.7" fill="${INK}"/><circle cx="38.2" cy="60.5" r="1.7" fill="${INK}"/>
+    ${lines([[30, 69, 33, 71.5, 36, 69]], 1.6)}<path d="M33 69v2" stroke="${INK}" stroke-width="1"/>
+    <circle cx="24" cy="66.5" r="3" fill="#cf6a58" opacity=".5"/><circle cx="41.5" cy="66.5" r="3" fill="#cf6a58" opacity=".5"/>
+    <path d="${brush([22, 77, 32, 85, 46, 78], 6.4, 3, 'even')}" fill="${accent}"/><circle cx="33" cy="87" r="4.4" fill="${GOLD}"/><path d="M29.5 87.500h7M33 88v3" stroke="${INK}" stroke-width="1"/>`)}`
 }
 
-// A jar stand under snow, and a pair of lanterns: what stands on empty village spots beside the sheep.
-const jars = `<g stroke-linecap="round" stroke-linejoin="round">${[[34, 34, 40], [84, 32, 36], [60, 40, 48]].map(([x, w, h]) => `<path d="M${x - w * 0.34} ${118 - h}Q${x - w * 0.72} ${118 - h * 0.5} ${x - w * 0.34} 118H${x + w * 0.34}Q${x + w * 0.72} ${118 - h * 0.5} ${x + w * 0.34} ${118 - h}Z" fill="#7a4632" stroke="#46261a" stroke-width="2.4"/><path d="M${x - w * 0.42} ${118 - h * 0.55}Q${x} ${118 - h * 0.45} ${x + w * 0.42} ${118 - h * 0.55}" stroke="#a8694c" stroke-width="2.6" fill="none"/><path d="M${x - w * 0.42} ${117 - h}Q${x} ${106 - h} ${x + w * 0.42} ${117 - h}" stroke="${SNOW}" stroke-width="8" fill="none"/>`).join('')}</g>`
+const jars = [[32, 34, 40], [86, 32, 36], [60, 40, 48]].map(([x, w, h]) => {
+  const body = [x - w * 0.34, 118 - h, x - w * 0.6, 118 - h * 0.62, x - w * 0.5, 118 - h * 0.2, x - w * 0.3, 118, x + w * 0.3, 118, x + w * 0.5, 118 - h * 0.2, x + w * 0.6, 118 - h * 0.62, x + w * 0.34, 118 - h]
+  return `<path d="${area(body)}" fill="#8a5f49"/><path d="${area(body)}" fill="#4b352b" opacity=".35" transform="translate(${x * 0.45 + 4} 0) scale(.55 1)"/>${lines([body.slice(0, 8), body.slice(8)], 2.6)}${lines([[x - w * 0.5, 118 - h * 0.58, x, 118 - h * 0.5, x + w * 0.5, 118 - h * 0.58]], 1.6)}<path d="${brush([x - w * 0.5, 119 - h, x, 111 - h, x + w * 0.5, 119 - h], 9, 2)}" fill="${SHELL}"/>${lines([[x - w * 0.46, 120 - h, x, 117 - h, x + w * 0.46, 120 - h]], 1.4)}`
+}).join('')
 const lantern = (x: number, y: number, s: number) =>
-  `<g transform="translate(${x} ${y}) scale(${s})" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -20V-14" stroke="#6b4a33" stroke-width="2"/><path d="M-9 -13H9L11 0H-11Z" fill="#d3372f"/><path d="M-11 0H11L9 14H-9Z" fill="#2f62a0"/><path d="M-9 -13H9L11 0L9 14H-9L-11 0Z" fill="none" stroke="#5a2a20" stroke-width="1.6"/><path d="M-3.5 -13V14M3.5 -13V14" stroke="${GOLD}" stroke-width="1.2" opacity=".7"/><path d="M-10 -14H10M-10 15H10" stroke="${GOLD}" stroke-width="3"/><path d="M0 16V26" stroke="${RED}" stroke-width="2.4"/></g>`
-const lanterns = `<path d="M60 118V38M28 48Q60 34 92 48" stroke="#6b4a33" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M30 44Q60 30 90 44" stroke="${SNOW}" stroke-width="4" fill="none" stroke-linecap="round"/>${lantern(30, 72, 1.15)}${lantern(90, 72, 1.15)}`
-export const villageProps = [sheep(), jars, lanterns].map((art) => (x: number, y: number) =>
-  `<g transform="translate(${f(x - 30)} ${f(y - 59)}) scale(.5)"><g filter="url(#crayon)">${art}</g></g>`)
+  `<g transform="translate(${x} ${y}) scale(${s})" stroke-linecap="round" stroke-linejoin="round"><path d="M-9 -13H9L11 0H-11Z" fill="${RED}"/><path d="M-11 0H11L9 14H-9Z" fill="${BLUE}"/><path d="M0 -21V-14M-9 -13L-11 0L-9 14M9 -13L11 0L9 14M-3.5 -13V14M3.5 -13V14" fill="none" stroke="${INK}" stroke-width="1.1"/><path d="M-10 -14H10M-10 15H10" stroke="${GOLD}" stroke-width="2.6"/><path d="M-3 17V24M0 17V27M3 17V24" stroke="${RED}" stroke-width="1.5"/></g>`
+const lanterns = `${lines([[60, 40, 61, 80, 60, 118], [24, 50, 40, 38, 60, 40, 80, 38, 96, 50]], 5.5, WOOD, 'even')}${lantern(30, 72, 1.15)}${lantern(90, 72, 1.15)}`
+export const villageProps = [sheep(), inked(jars), inked(lanterns)].map((art) => (x: number, y: number) =>
+  `<g transform="translate(${f(x - 30)} ${f(y - 59)}) scale(.5)">${art}</g>`)
 
-const kite = (accent: string) => `<g stroke-linejoin="round" stroke-linecap="round" transform="rotate(12 60 60)"><path d="M34 24H86V92H34Z" fill="#fffaf0" stroke="#7a4a2a" stroke-width="2.6"/><path d="M34 24H86V38H34Z" fill="${accent}"/><path d="M34 78H60V92H34Z" fill="#2f62a0"/><path d="M60 78H86V92H60Z" fill="${GOLD}"/><path d="M34 24L86 92M86 24L34 92M60 24V92M34 58H86" stroke="#b08a5a" stroke-width="1.4"/><circle cx="60" cy="58" r="11.5" fill="#fffaf0" stroke="${accent}" stroke-width="5"/></g><path d="M52 92Q40 108 54 116T46 140" stroke="#7a4a2a" stroke-width="1.8" fill="none"/>`
-
-const roofed = (roof: string, x: number, y: number, k: number) => `<g transform="translate(${x} ${y}) scale(${k})">${hanok(roof, '#f1e2c4', true)}</g>`
+const kite = (accent: string) => `<g transform="rotate(12 60 60)"><path d="M34 24H86V92H34Z" fill="${SHELL}"/>${wash(`<path d="M34 24H86V38H34Z" fill="${accent}"/><path d="M34 79H60V92H34Z" fill="${BLUE}"/><path d="M60 79H86V92H60Z" fill="${GOLD}"/>`)}${inked(`<circle cx="60" cy="58" r="11.5" fill="none" stroke="${accent}" stroke-width="5"/><g opacity=".5">${lines([[34, 24, 60, 58, 86, 92], [86, 24, 60, 58, 34, 92], [60, 24, 60, 58, 60, 92], [34, 58, 60, 58, 86, 58]], 1.3, WOOD, 'even')}</g>${lines([[34, 24, 60, 23.5, 86, 24], [86, 24, 86.5, 58, 86, 92], [86, 92, 60, 92.5, 34, 92], [34, 92, 33.5, 58, 34, 24]], 2.2, INK, 'even')}`)}</g>${inked(lines([[52, 92, 42, 106, 52, 116, 46, 140]], 1.7))}`
 
 // ---------- card fronts ----------
-const BG: Record<string, string> = { snowflake: '#fbe2a6', sled: '#bcdcec', house: '#f7c65a', snowman: '#e2574a', tree: '#fbd37c', cookie: '#b92f2b' }
-export const templateBg = (id: string): string => BG[id] || '#fbe2a6'
+// The fronts are sheets of dyed paper, each in a quiet colour.
+const BG: Record<string, string> = { snowflake: '#f3e6c8', sled: '#cfdcd9', house: '#ecd09a', snowman: '#c9695a', tree: '#efdcb4', cookie: '#9c3a31' }
+export const templateBg = (id: string): string => BG[id] || '#f3e6c8'
 export function motifArt(id: string, accent: string, seed = 1): string {
   accent = esc(accent)
   switch (id) {
     case 'snowflake':
-      return `<path d="M18 126Q40 96 52 78T96 28M52 78Q34 66 28 44M66 62Q88 66 100 58" stroke="#6b3f2e" stroke-width="5" fill="none" stroke-linecap="round"/>${blossom(28, 44, 1.25, accent)}${blossom(56, 74, 1.4, accent)}${blossom(98, 58, 1.1, accent)}${blossom(92, 32, 1.35, accent)}${blossom(70, 50, 0.9, '#ef7a68')}<circle cx="42" cy="62" r="4" fill="${accent}"/><circle cx="80" cy="66" r="3.6" fill="${accent}"/><circle cx="36" cy="100" r="4" fill="${accent}"/>`
+      return `${inked(`${lines([[-6, 158, 14, 128, 34, 104, 48, 82, 72, 58, 100, 22]], 9, '#4a3a31', 'taper')}${lines([[49, 81, 34, 66, 26, 38], [66, 63, 86, 66, 106, 56], [40, 96, 24, 92, 12, 78]], 4, '#4a3a31', 'taper')}`)}${wash(blossom(28, 44, 1.3, accent) + blossom(54, 74, 1.5, accent) + blossom(92, 34, 1.4, accent) + blossom(98, 60, 1.1, accent) + blossom(72, 52, 0.9, '#d98a7c'))}${inked([[28, 44, 1.3], [54, 74, 1.5], [92, 34, 1.4], [98, 60, 1.1], [72, 52, 0.9]].map(([x, y, s]) => `<g transform="translate(${x} ${y})">${stamens(s)}</g>`).join('') + `<circle cx="37" cy="58" r="3.4" fill="${accent}"/><circle cx="82" cy="68" r="3" fill="${accent}"/><circle cx="14" cy="80" r="3.6" fill="${accent}"/><circle cx="103" cy="22" r="3" fill="${accent}"/>`)}`
     case 'sled':
-      return kite(accent)
+      return `<g opacity=".6">${wash(`<path d="M-6 118Q18 84 40 108Q66 78 90 106Q110 88 128 112V130H-6Z" fill="url(#hill-mid)"/>`)}</g>${kite(accent)}`
     case 'house':
-      return roofed('#4d5566', 6, 26, 1.08)
+      return `<g transform="translate(6 26) scale(1.08)">${hanok('#5a6470', '#f1e4c8', true)}</g>`
     case 'snowman':
       return sheep(accent)
     case 'tree':
-      return `<circle cx="84" cy="44" r="18" fill="#e4483a"/>${tree({ seed: seed * 7 + 3, cx: 56, top: 26, h: 84, w: 84, tiers: 2, density: 0.8, trunkLength: 18 })}`
+      return `${wash('<circle cx="84" cy="44" r="18" fill="#c4483a"/>')}<g opacity=".7">${wash(`<path d="M-6 116Q24 82 50 106Q84 70 126 110V130H-6Z" fill="url(#hill-far)"/>`)}</g>${treeFine({ seed: seed * 7 + 3, cx: 56, top: 26, h: 84, w: 84, tiers: 2, density: 0.7, snow: 0.5, trunkLength: 18 })}`
     case 'cookie':
-      return `<g stroke-linecap="round" stroke-linejoin="round"><path d="M48 34q-6 -8 0 -15M62 32q-6 -8 0 -15M76 34q-6 -8 0 -15" stroke="#fbe2a6" stroke-width="3" fill="none" opacity=".8"/><path d="M20 66Q22 108 60 108Q98 108 100 66Z" fill="#fffaf0" stroke="#8a5a3a" stroke-width="2.4"/><path d="M46 108H74L78 118H42Z" fill="#fffaf0" stroke="#8a5a3a" stroke-width="2.4"/><ellipse cx="60" cy="66" rx="40" ry="17" fill="#f3e3bd" stroke="#8a5a3a" stroke-width="2.4"/>${[[40, 64], [54, 72], [70, 60], [80, 69], [58, 58]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="8" ry="5" fill="#ffffff" stroke="#cdb98e" stroke-width="1.6"/>`).join('')}<path d="M44 58l12 5M66 70l12 -4" stroke="${GOLD}" stroke-width="4"/><path d="M52 66l9 -4M72 74l-8 2" stroke="#3f7a4e" stroke-width="3.4"/><path d="M68 64l7 3" stroke="${RED}" stroke-width="3.4"/><path d="M26 84Q60 100 94 84" stroke="${accent}" stroke-width="4" fill="none"/></g>`
+      return `${inked(`<g opacity=".7">${lines([[48, 38, 43, 30, 50, 24, 47, 14], [62, 36, 57, 28, 64, 22, 61, 12], [76, 38, 71, 30, 78, 24, 75, 14]], 2.6, '#f3e2bb')}</g>`)}<path d="M20 66Q22 98 48 108Q46 114 42 118H78Q74 114 72 108Q98 98 100 66Q60 40 20 66Z" fill="${SHELL}"/>${wash(`<path d="M72 74Q96 84 98 70Q96 106 66 107Q86 98 72 74Z" fill="#a39a88" opacity=".5"/><ellipse cx="60" cy="66" rx="38" ry="15.5" fill="#e9d5a6"/>`)}${inked(`${[[40, 64], [54, 72], [70, 60], [80, 69], [57, 58]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="8" ry="4.8" fill="#ffffff"/>${lines([[x - 8, y, x - 5, y + 3.8, x, y + 5, x + 5, y + 3.8, x + 8, y], [x - 8, y, x - 5, y - 3.8, x, y - 5, x + 5, y - 3.8, x + 8, y]], 1)}`).join('')}${lines([[44, 58, 50, 60, 57, 63], [66, 71, 72, 69, 78, 66]], 4, GOLD)}${lines([[52, 66, 57, 65, 61, 62], [72, 74, 68, 76, 64, 76]], 3.4, '#4f7358')}${lines([[67, 64, 71, 65, 76, 68]], 3.2, RED)}
+        ${lines([[20, 66, 23, 72.5, 31.7, 78, 44.7, 81.7, 60, 83, 75.3, 81.7, 88.3, 78, 97, 72.5, 100, 66], [20, 66, 23, 59.5, 31.7, 54, 44.7, 50.3, 60, 49, 75.3, 50.3, 88.3, 54, 97, 59.5, 100, 66], [20, 66, 25, 92, 48, 108, 42, 118], [100, 66, 95, 92, 72, 108, 78, 118], [42, 118, 60, 119, 78, 118]], 2.3)}<path d="${brush([27, 86, 60, 99, 93, 86], 3.4, 2, 'even')}" fill="${BLUE}"/>`)}`
   }
   return ''
 }
 export function motif(id: string, accent: string, seed = 1): string {
   const r = rng(seed + id.length * 17)
-  const dots = Array.from({ length: 14 }, () => `<circle cx="${f(r() * 120)}" cy="${f(r() * 120)}" r="${f(0.8 + r() * 1.6)}" fill="#ffffff" opacity="${f(0.5 + r() * 0.5)}"/>`).join('')
-  const ground = id === 'cookie' ? `<path d="M-5 114Q60 108 125 114V165H-5Z" fill="#8a2320" filter="url(#crayon)"/>` : `<path d="M-5 132 Q30 122 60 128 T125 126 L125 165 L-5 165Z" fill="${SNOW}" filter="url(#crayon)"/>`
-  const m = `<g filter="url(#crayon)">${motifArt(id, accent, seed)}</g>`
+  const flakes = Array.from({ length: 11 }, () => `<circle cx="${f(r() * 120)}" cy="${f(r() * 112)}" r="${f(0.7 + r() * 1.3)}" fill="#ffffff" opacity="${f(0.5 + r() * 0.4)}"/>`).join('')
+  const m = motifArt(id, accent, seed)
+  const land = (y: number) => `<path d="${area([-20, y, 10, y - 4, 40, y - 6, 70, y - 1, 100, y - 4, 140, y - 2, 140, 190, 60, 190, -20, 190])}" fill="${SHELL}"/>`
+  const ground = id === 'cookie' ? wash('<path d="M-9 116Q60 110 129 116V169H-9Z" fill="#6f2620"/>') : id === 'snowflake' ? '' : `${land(130)}${inked(`<g opacity=".3">${lines([[-6, 130, 30, 125, 66, 129, 126, 127]], 1.8)}</g>`)}`
+  // The painter's seal, in the corner away from the drawing.
+  const seal = `<g filter="url(#crayon-fine)"><rect x="98" y="135" width="14" height="16" rx="2" fill="${id === 'cookie' ? GOLD : RED}"/><path d="M34.5 46V52.5H45.5V46M34.5 49.2H45.5M40 52.5V56M31.5 56.5H48.5M34.5 60.2H45.5V65.5" transform="translate(81 109.5) scale(.6)" stroke="${SHELL}" stroke-width="2.3" fill="none"/></g>`
   // What stands on the ground is drawn over it.
-  const stands = id === 'snowman' || id === 'cookie' || id === 'house'
-  return `<svg viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="120" height="160" fill="${templateBg(id)}"/>${dots}${stands ? (id === 'snowman' ? `${ground}<g transform="translate(0 12)">${m}</g>` : ground + m) : m + ground}</svg>`
+  const over = id === 'snowman' ? `${ground}<g transform="translate(0 12)">${m}</g>` : id === 'cookie' || id === 'house' ? ground + m : m + ground
+  return `<svg viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="120" height="160" fill="${templateBg(id)}"/>${flakes}${over}${seal}</svg>`
 }
 
 // ---------- stickers ----------
+const ringOf = (n: number, from: number, to: number) => Array.from({ length: n }, (_, i): Pts => { const a = (i / n) * 6.283; return [20 + Math.cos(a) * from, 20 + Math.sin(a) * from, 20 + Math.cos(a) * ((from + to) / 2), 20 + Math.sin(a) * ((from + to) / 2), 20 + Math.cos(a) * to, 20 + Math.sin(a) * to] })
 export function sticker(id: string): string {
   const S: Record<string, string> = {
     // 해
-    star: `<path d="${Array.from({ length: 12 }, (_, i) => { const a = i * 0.5236; return `M${f(20 + Math.cos(a) * 13)} ${f(20 + Math.sin(a) * 13)}L${f(20 + Math.cos(a) * 17)} ${f(20 + Math.sin(a) * 17)}` }).join('')}" stroke="${GOLD}" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="20" r="10" fill="#e4483a" stroke="#9c2a20" stroke-width="1.5"/>`,
+    star: `${lines(ringOf(12, 12.5, 18), 2.6, GOLD)}<circle cx="20" cy="20" r="10" fill="#c4483a"/>${lines([[11, 24, 15, 30, 22, 30.5], [29, 16, 25, 10, 18, 9.5]], 1.4)}`,
     // 복주머니
-    ribbon: `<path d="M14 6Q17 9 20 6Q23 9 26 6L25 14H15Z" fill="${RED}" stroke="#7a1d16" stroke-width="1.4"/><path d="M15 14Q4 20 6 28Q8 36 20 36Q32 36 34 28Q36 20 25 14Z" fill="${RED}" stroke="#7a1d16" stroke-width="1.6"/><path d="M13 14.5H27M27 14Q33 14 32 21" stroke="${GOLD}" stroke-width="2.8" fill="none" stroke-linecap="round"/><circle cx="20" cy="26" r="5" fill="${GOLD}"/>`,
+    ribbon: `<path d="M13 6Q17 9 20 5Q23 9 27 6L25 14H15Z" fill="${RED}"/><path d="M15 14Q4 20 6 28Q8 36 20 36Q32 36 34 28Q36 20 25 14Z" fill="${RED}"/>${lines([[15, 14, 6, 22, 7, 31, 20, 36], [20, 36, 33, 31, 34, 22, 25, 14], [15, 14, 14, 9, 13, 6, 17, 8, 20, 5, 23, 8, 27, 6, 26, 9, 25, 14]], 1.7)}<path d="M13 14.500H27M27 14Q33 14 32 21" stroke="${GOLD}" stroke-width="2.6" fill="none"/><circle cx="20" cy="26" r="4.6" fill="${GOLD}"/>`,
     // 엽전
-    bell: `<circle cx="20" cy="20" r="14" fill="#e0a93a" stroke="#8a6420" stroke-width="2"/><circle cx="20" cy="20" r="10.5" fill="none" stroke="#8a6420" stroke-width="1.2"/><rect x="16" y="16" width="8" height="8" fill="#fffaf0" stroke="#8a6420" stroke-width="1.6"/><path d="M20 11.5v2.5M20 26v2.5M11.5 20h2.5M26 20h2.5" stroke="#8a6420" stroke-width="2"/>`,
+    bell: `<circle cx="20" cy="20" r="14" fill="#c99a44"/><rect x="16" y="16" width="8" height="8" fill="${SHELL}"/>${lines([[6, 20, 10, 10, 20, 6, 30, 10, 34, 20], [34, 20, 30, 30, 20, 34, 10, 30, 6, 20], [16, 16, 20, 15.5, 24, 16, 24.5, 20, 24, 24, 20, 24.5, 16, 24, 15.5, 20, 16, 16]], 1.8)}<path d="M20 9.500v4M18 11h4M20 27v4M18 29.500h4M10 18.500v3M12 18.500v3M28 18.500v3M30.5 18.500v3" stroke="${INK}" stroke-width="1.2"/>`,
     // 매화
-    holly: blossom(20, 21, 1.35),
+    holly: blossom(20, 21, 1.4),
     // 청사초롱
-    candle: lantern(20, 19, 0.86),
+    candle: lantern(20, 18, 0.88),
     // 양
     mitten: `<g transform="translate(.5 -7.5) scale(.34)">${sheep()}</g>`,
     // 윷
-    candy: [[-18, 10], [-6, 17], [7, 23.5], [20, 30]].map(([a, x], i) => `<g transform="translate(${x} 20) rotate(${a})"><rect x="-2.9" y="-14" width="5.8" height="28" rx="2.9" fill="${i === 1 ? '#8a5a36' : '#f0d6a4'}" stroke="#6b3f24" stroke-width="1.3"/>${i === 1 ? '' : '<path d="M-1.4 -7l2.8 2.8M1.4 -7l-2.8 2.8M-1.4 -1.4l2.8 2.8M1.4 -1.4l-2.8 2.8M-1.4 4.2l2.8 2.8M1.4 4.2l-2.8 2.8" stroke="#6b3f24" stroke-width="1"/>'}</g>`).join(''),
+    candy: [[-18, 10], [-6, 17], [7, 23.5], [20, 30]].map(([a, x], i) => `<g transform="translate(${x} 20) rotate(${a})"><rect x="-2.9" y="-14" width="5.8" height="28" rx="2.9" fill="${i === 1 ? '#8a5f42' : '#ecd5a8'}"/>${lines([[-2.9, -12, -3, 0, -2.9, 12], [2.9, -12, 3, 0, 2.9, 12]], 1.2)}${i === 1 ? '' : `<path d="M-1.4 -7l2.8 2.800M1.4 -7l-2.8 2.800M-1.4 -1.400l2.8 2.800M1.4 -1.400l-2.8 2.800M-1.4 4.200l2.8 2.800M1.4 4.200l-2.8 2.8" stroke="${INK}" stroke-width=".9"/>`}</g>`).join(''),
     // 연
     wreath: `<g transform="translate(-4 -3) scale(.4)">${kite(RED)}</g>`,
   }
-  return `<svg viewBox="0 0 40 40" aria-hidden="true"><g filter="url(#crayon)">${S[id] || ''}</g></svg>`
+  // The sheep and the kite bring their own brush.
+  const own = id === 'mitten' || id === 'wreath'
+  return `<svg viewBox="0 0 40 40" aria-hidden="true">${own ? S[id] : `<g filter="url(#crayon-fine)" stroke-linecap="round" stroke-linejoin="round">${S[id] || ''}</g>`}</svg>`
 }
 
 // ---------- lucky pouch ----------
 // 복주머니 for the gift box: `ribbon` is its cord, .lid the gathered mouth above it, which tips open.
 const BODY = 'M27 31Q10 38 9 54Q8 74 40 75Q72 74 71 54Q70 38 53 31Z'
 const MOUTH = 'M27 32Q23 20 18 13Q25 16 29 10Q34 15 40 9Q46 15 51 10Q55 16 62 13Q57 20 53 32Z'
+const BODY_INK = lines([[28, 31, 14, 40, 9, 54, 14, 68, 27, 74, 42, 75.5], [52, 31, 66, 40, 71, 54, 67, 67, 55, 73.5, 40, 75.5]], 2.5)
+const FOLDS = lines([[33, 35, 25, 41, 20, 51], [47, 35, 56, 41, 60, 51], [38, 36, 36, 39, 35, 43], [43, 36, 45, 39, 46, 42]], 1.5)
+const MOUTH_INK = lines([[27, 32, 24, 22, 18, 13, 24, 15, 29, 10, 34, 14, 40, 9], [40, 9, 46, 14, 51, 10, 56, 15, 62, 13, 56, 22, 53, 32]], 2.1) + `<g opacity=".7">${lines([[29, 15, 31, 22, 34, 30], [40, 14, 40, 22, 40, 30], [51, 15, 49, 22, 46, 30]], 1.3)}</g>`
 let uid = 0
 export function gift(box: string, ribbon: string, size = 64, seed = 1, art = ''): string {
   box = esc(box); ribbon = esc(ribbon); art = esc(art)
   const id = `pc${++uid}`
   const img = (clip: string) => (art ? `<image href="${art}" x="0" y="0" width="80" height="80" clip-path="url(#${id}${clip})" preserveAspectRatio="none"/>` : '')
   return `<svg viewBox="0 0 80 80" width="${size}" height="${size}" aria-hidden="true">${art ? `<defs><clipPath id="${id}b"><path d="${BODY}"/></clipPath><clipPath id="${id}l"><path d="${MOUTH}"/></clipPath></defs>` : ''}<g transform="rotate(${base.giftTilt(seed)} 40 50)" stroke-linecap="round" stroke-linejoin="round">
-    <g filter="url(#crayon)"><path d="${BODY}" fill="${box}" stroke="${INK}" stroke-width="2"/>
-    <path d="M31 35Q22 40 19 48M49 35Q58 40 61 48M40 35V41" stroke="${INK}" stroke-width="1.8" fill="none" opacity=".7"/>
-    <path d="M15 48Q17 41 23 38" stroke="#ffffff" stroke-width="3" fill="none" opacity=".5"/>
-    <circle cx="40" cy="55" r="14" fill="${ribbon}" stroke="${INK}" stroke-width="1.2"/>
-    <path d="M34.5 45V52H45.5V45M34.5 48.6H45.5M40 52V56M31.5 56.2H48.5M34.5 60.2H45.5V66" stroke="${box}" stroke-width="1.9" fill="none"/></g>${img('b')}
-    <g class="lid"><g filter="url(#crayon)"><path d="${MOUTH}" fill="${box}" stroke="${INK}" stroke-width="2"/>
-    <path d="M29 15L33 30M40 14V30M51 15L47 30" stroke="${INK}" stroke-width="1.6" fill="none" opacity=".7"/></g>${img('l')}</g>
-    <g filter="url(#crayon)" fill="none" stroke="${ribbon}"><path d="M26 32Q40 36 54 32" stroke-width="4.6"/><path d="M53 32Q64 24 66 31Q65 37 54 33Q64 40 61 50M54 33Q70 38 69 46" stroke-width="2.8"/><path d="M61 50V56M69 46V52" stroke-width="5"/></g>
+    <path d="${BODY}" fill="#f0e2c4"/><g filter="url(#wash)"><path d="${BODY}" fill="${box}"/><path d="M62 38Q72 48 70 58Q68 74 40 75Q24 75 15 68Q44 72 56 60Q64 51 62 38Z" fill="#2f1f1a" opacity=".28"/></g>
+    <g filter="url(#crayon)"><circle cx="40" cy="55" r="13" fill="${ribbon}"/><path d="M34.5 46V52.500H45.500V46M34.5 49.200H45.500M40 52.500V56M31.5 56.500H48.500M34.5 60.200H45.500V65.5" stroke="${box}" stroke-width="1.9" fill="none"/>${BODY_INK}<g opacity=".7">${FOLDS}</g></g>${img('b')}
+    <g class="lid"><path d="${MOUTH}" fill="#f0e2c4"/><g filter="url(#crayon)"><path d="${MOUTH}" fill="${box}"/>${MOUTH_INK}</g>${img('l')}</g>
+    <g filter="url(#crayon)" fill="none"><path d="M26 32Q40 36 54 32" stroke="${INK}" stroke-width="5.4" opacity=".55"/><path d="M26 32Q40 36 54 32" stroke="${ribbon}" stroke-width="4"/><path d="M53 32Q64 24 66 31Q65 37 54 33Q64 40 61 50M54 33Q70 38 69 46" stroke="${INK}" stroke-width="3.4" opacity=".5"/><path d="M53 32Q64 24 66 31Q65 37 54 33Q64 40 61 50M54 33Q70 38 69 46" stroke="${ribbon}" stroke-width="2.4"/><path d="M60 50L59 57M61 50V58M62 50L63 57M68 46L67 53M69 46V54M70 46L71 53" stroke="${ribbon}" stroke-width="1.6"/></g>
   </g></svg>`
 }
 
@@ -259,24 +346,24 @@ export function clipToWrapping(ctx: CanvasRenderingContext2D, size: number) {
 }
 
 // ---------- hanok (village) ----------
-export const ROOFS = ['#4d5566', '#8a3b30', '#5d6b58', '#c08a3e', '#6b4a58', '#3f5f70', '#7a5a44']
-const WALLS = ['#f1e2c4', '#ecd9b6', '#f5e9d2', '#e8d3ae']
+export const ROOFS = ['#5a6470', '#8a4a3e', '#647262', '#b98f52', '#75596a', '#4d6675', '#7b6352']
+const WALLS = ['#f1e4c8', '#ecdcbc', '#f5ead3', '#e8d6b4']
+const ROOF = 'M3 41Q18 40 27 21Q50 17 73 21Q82 40 97 41Q93 50 84 50Q50 44 16 50Q7 50 3 41Z'
+const HANOK_INK = lines([[3, 41, 15, 37, 22, 29, 27, 20], [97, 41, 85, 37, 78, 29, 73, 20], [3, 41, 8, 50, 17, 50, 34, 46.5, 50, 46, 66, 46.5, 83, 50, 92, 50, 97, 41]], 2.4) +
+  `<g opacity=".6">${lines([[33, 23, 30, 36, 23, 47], [39, 22, 38, 34, 33, 45], [45, 22, 45, 33, 43, 44], [50, 21, 50, 33, 50, 44], [55, 22, 55, 33, 57, 44], [61, 22, 62, 34, 67, 45], [67, 23, 70, 36, 77, 47]], 1.7)}</g>` +
+  lines([[25, 21, 37, 17, 50, 16, 63, 17, 75, 21]], 5, INK, 'even')
 // The wall keeps art.ts's <rect>, which village.ts repaints on the member's own house.
 function hanok(roof: string, wall: string, lit: boolean): string {
-  const door = (x: number, w: number) => `<rect x="${x}" y="56" width="${w}" height="24" fill="${lit ? '#ffd978' : '#8f8672'}" stroke="#6b4029" stroke-width="2"/><path d="M${x + w / 2} 56V80M${x + w / 4} 57V79M${x + w * 0.75} 57V79M${x} 64H${x + w}M${x} 72H${x + w}" stroke="#6b4029" stroke-width="1"/>`
-  return `<g stroke-linejoin="round" stroke-linecap="round">
-    <path d="M12 85H88" stroke="#a39a8b" stroke-width="7"/>
-    <rect x="20" y="44" width="60" height="38" fill="${wall}" stroke="rgb(0 0 0 / .4)" stroke-width="2"/>
-    <path d="M21 48V82M50 48V82M79 48V82M20 51H80" stroke="#8a4a30" stroke-width="3.6"/>
-    ${door(26, 19)}${door(55, 19)}
-    <path d="M3 41Q18 40 27 21Q50 17 73 21Q82 40 97 41Q93 50 84 50Q50 44 16 50Q7 50 3 41Z" fill="${roof}" stroke="rgb(0 0 0 / .45)" stroke-width="2"/>
-    <path d="M33 24Q30 38 22 47M42 23Q41 36 37 45M50 22V45M58 23Q59 36 63 45M67 24Q70 38 78 47" stroke="rgb(0 0 0 / .3)" stroke-width="2" fill="none"/>
-    <path d="M26 21Q50 15 74 21" stroke="rgb(0 0 0 / .5)" stroke-width="5" fill="none"/>
-    <path d="M25 18Q50 11 75 18M6 39Q17 37 23 28M94 39Q83 37 77 28M38 31Q46 29 54 31" stroke="${SNOW}" stroke-width="4.5" fill="none"/></g>`
+  const door = (x: number, w: number) => `<rect x="${x}" y="56" width="${w}" height="24" fill="${lit ? '#f6dc9c' : '#a89d88'}"/><path d="M${x} 56V80M${x + w} 56V80M${x} 56H${x + w}M${x} 80H${x + w}" stroke="${WOOD}" stroke-width="1.8"/><path d="M${x + w / 2} 56V80M${x + w / 4} 57V79M${x + w * 0.75} 57V79M${x} 64H${x + w}M${x} 72H${x + w}" stroke="${WOOD}" stroke-width=".8"/>`
+  return `<g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round"><path d="M12 85H88" stroke="#a89e8d" stroke-width="6"/>
+    <rect x="20" y="44" width="60" height="38" fill="${wall}"/>
+    ${door(26, 19)}${door(55, 19)}${lines([[21, 47, 21, 65, 21, 83], [50, 47, 50, 65, 50, 83], [79, 47, 79, 65, 79, 83], [19, 52, 50, 51, 81, 52]], 3.6, '#7d4a33', 'even')}
+    <path d="${ROOF}" fill="${roof}"/>${HANOK_INK}
+    <path d="${brush([25, 18, 37, 13.5, 50, 12.5, 63, 13.5, 75, 18], 4.6, 2)}${brush([5, 39, 15, 35, 21, 27], 4.2, 3)}${brush([95, 39, 85, 35, 79, 27], 4.2, 4)}${brush([36, 31, 45, 29, 56, 31], 3.4, 5)}" fill="${SHELL}"/></g>`
 }
 export function house(seed: number, roof: string, lit = true): string {
   const wall = WALLS[Math.floor(rng(seed)() * 4)]
-  return `<svg viewBox="0 0 100 92" aria-hidden="true">${lit ? '<ellipse cx="50" cy="66" rx="46" ry="26" fill="url(#glow)"/>' : ''}<g filter="url(#crayon)">${hanok(esc(roof), wall, lit)}<path d="M6 89Q50 83 94 89" stroke="${SNOW}" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>`
+  return `<svg viewBox="0 0 100 92" aria-hidden="true">${lit ? '<ellipse cx="50" cy="66" rx="46" ry="26" fill="url(#glow)"/>' : ''}${hanok(esc(roof), wall, lit)}<path d="${brush([6, 89, 50, 85, 94, 89], 5, 2)}" fill="${SHELL}" filter="url(#crayon)"/></svg>`
 }
 
 // ---------- decorations of the village and the room ----------
@@ -285,31 +372,51 @@ export const topper = (x: number, y: number, s = 1): string => blossom(x, y, s *
 
 // The plaza's pine wears lanterns.
 export const plazaDecor = (x: number, y: number): string =>
-  `<g filter="url(#crayon)">${lantern(x - 24, y - 26, 0.5)}${lantern(x + 25, y - 34, 0.5)}${lantern(x + 2, y - 60, 0.46)}${lantern(x - 4, y - 6, 0.5)}</g>`
+  `<g filter="url(#crayon-fine)">${lantern(x - 24, y - 26, 0.5)}${lantern(x + 25, y - 34, 0.5)}${lantern(x + 2, y - 60, 0.46)}${lantern(x - 4, y - 6, 0.5)}</g>`
 
-// A folding screen stands where the tree does in the other build, with a pine, a red sun and cranes' clouds painted on it.
+// A folding screen stands where the tree does in the other build, one painting across its four panels.
 export const roomTree = (): string => {
   const x0 = 206, w = 42, y0 = 44, h = 222
   const zig = (i: number) => (i % 2 ? 8 : 0)
   const panel = (i: number) => `M${x0 + i * w} ${y0 + zig(i)}L${x0 + (i + 1) * w} ${y0 + zig(i + 1)}V${y0 + h + zig(i + 1)}L${x0 + i * w} ${y0 + h + zig(i)}Z`
-  const four = [0, 1, 2, 3]
-  return `<g filter="url(#crayon)">${four.map((i) => `<path d="${panel(i)}" fill="${i % 2 ? '#f3d9a0' : '#fbe7b8'}"/>`).join('')}<circle cx="336" cy="92" r="19" fill="#e4483a"/><path d="M222 84q10 -9 20 0q11 -7 18 3q-19 6 -38 -3M236 126q8 -7 16 0q9 -5 14 3q-16 4 -30 -3" fill="#fffaf0" stroke="#d9b678" stroke-width="1.4"/><path d="M206 252Q250 214 292 238T374 226V272H206Z" fill="#8fb39a"/></g>
+  const four = [0, 1, 2, 3], r = rng(5)
+  return `${four.map((i) => `<path d="${panel(i)}" fill="${i % 2 ? '#eadbb9' : '#f3e7cb'}"/>`).join('')}
+    <svg x="${x0}" y="${y0 + 8}" width="${w * 4}" height="${h - 8}" viewBox="0 0 ${w * 4} ${h - 8}">${wash('<circle cx="130" cy="38" r="17" fill="#c4483a"/>')}${hills(r, 168, 150, 74, 'far')}${hills(r, 168, 186, 60, 'mid')}${inked(`<g opacity=".5">${lines([[14, 36, 22, 28, 32, 31, 42, 27, 52, 34], [32, 74, 40, 68, 50, 71, 58, 68, 66, 74]], 1.7)}</g>`)}${wash(`<path d="M-9 214Q30 176 84 196T178 184V224H-9Z" fill="#a9b89c"/>`)}</svg>
     ${treeFine({ seed: 33, cx: 292, top: 92, h: 130, w: 132, tiers: 3, density: 0.8, snow: 0, trunkLength: 26 })}
-    <g filter="url(#crayon)" fill="none" stroke-linejoin="round">${four.map((i) => `<path d="${panel(i)}" stroke="#a32a26" stroke-width="6"/><path d="${panel(i)}" stroke="${GOLD}" stroke-width="1.4"/>`).join('')}</g>`
+    <g filter="url(#crayon)" fill="none" stroke-linejoin="round">${four.map((i) => `<path d="${panel(i)}" stroke="#6b2f27" stroke-width="5.5"/><path d="${panel(i)}" stroke="${GOLD}" stroke-width="1.2"/>`).join('')}</g>`
 }
 
-// A wooden cart for the sleigh, on the same spot: the load shows above its side.
-export const sleighBack = `<path d="M100 250L104 226H232L238 250V276H100Z" fill="#7a4a2c"/><path d="M106 230H230" stroke="#c08a52" stroke-width="4" stroke-linecap="round"/>`
+// A wooden cart for the sleigh, on the same spot: the load shows above its side. village.ts puts #crayon on both.
+export const sleighBack = `<path d="M100 250L104 226H232L238 250V276H100Z" fill="#6d4c38"/>${lines([[104, 228, 168, 226, 232, 228]], 4, INK, 'even')}`
 export const sleighFront = `<g stroke-linecap="round" stroke-linejoin="round">
-    <path d="M98 268L62 238M98 280L60 250" stroke="#7a4a2c" stroke-width="6"/><path d="M58 236L66 254" stroke="#5a3420" stroke-width="6"/>
-    <path d="M92 252H244L236 300H102Z" fill="#c4854a" stroke="#6b3f24" stroke-width="2.6"/>
-    <path d="M95 268H241M99 284H238" stroke="#8f5a30" stroke-width="2.4"/><path d="M124 253L128 299M212 253L208 299" stroke="#6b3f24" stroke-width="6"/>
-    <path d="M94 252Q168 262 242 252" stroke="${RED}" stroke-width="6" fill="none"/><path d="M104 256l8 12 8 -10M144 259l8 12 8 -11M184 259l8 12 8 -11M222 256l8 12 6 -12" fill="${GOLD}" stroke="#94681a" stroke-width="1.4"/>
-    ${[126, 210].map((x) => `<circle cx="${x}" cy="300" r="21" fill="#e9c892" stroke="#5a3420" stroke-width="6"/><path d="M${x} 282V318M${x - 18} 300H${x + 18}M${x - 13} 287L${x + 13} 313M${x + 13} 287L${x - 13} 313" stroke="#5a3420" stroke-width="3"/><circle cx="${x}" cy="300" r="5" fill="${RED}"/>`).join('')}</g>`
+    ${lines([[100, 270, 80, 252, 60, 236], [100, 282, 80, 266, 58, 250], [57, 233, 61, 243, 64, 254]], 7, '#6d4c38', 'even')}
+    <path d="M92 252H244L236 300H102Z" fill="#b48a5e"/><path d="M102 284H238L236 300H102Z" fill="#5a4030" opacity=".3"/>
+    ${lines([[92, 252, 168, 254, 244, 252], [92, 252, 97, 276, 102, 300], [244, 252, 240, 276, 236, 300], [102, 300, 168, 301, 236, 300]], 3)}<g opacity=".6">${lines([[96, 268, 168, 270, 240, 268], [99, 284, 168, 286, 238, 284], [124, 254, 126, 276, 128, 299], [212, 254, 210, 276, 208, 299]], 2)}</g>
+    <path d="${brush([92, 253, 168, 263, 244, 253], 8, 3, 'even')}" fill="${RED}"/>
+    ${[126, 210].map((x) => `<circle cx="${x}" cy="300" r="21" fill="#d8bd90"/><path d="M${x} 282V318M${x - 18} 300H${x + 18}M${x - 13} 287L${x + 13} 313M${x + 13} 287L${x - 13} 313" stroke="#6d4c38" stroke-width="2.6"/>${lines([[x - 21, 300, x - 15, 285, x, 279, x + 15, 285, x + 21, 300], [x + 21, 300, x + 15, 315, x, 321, x - 15, 315, x - 21, 300]], 5.5, INK, 'even')}<circle cx="${x}" cy="300" r="4.5" fill="${RED}"/>`).join('')}</g>`
 
 // ---------- the home's picture (scripts/tree-images.mjs) ----------
-export const homeSun = sun(300, 118, 46)
-export const homeFoot = `<g transform="translate(272 404) scale(.92)"><g filter="url(#crayon)">${sheep()}</g></g><g transform="translate(-4 438) scale(.6)"><g filter="url(#crayon)"><g transform="translate(120 0) scale(-1 1)">${sheep(GOLD)}</g></g></g>`
+// The red sun over misty hills.
+export const homeSun = `${sun(300, 118, 44)}${hills(rng(12), 390, 470, 200, 'far')}<ellipse cx="150" cy="420" rx="190" ry="26" fill="#fbf3e0" opacity=".9" filter="url(#mist)"/>`
+export const homeFoot = `<g transform="translate(272 404) scale(.92)">${sheep()}</g><g transform="translate(-4 438) scale(.6)"><g transform="translate(120 0) scale(-1 1)">${sheep(GOLD)}</g></g>`
+
+// The drawing tool: a flat brush held at a slant, so a line thickens and thins as it turns, and runs dry at its edges.
+export const brushStroke: typeof base.brushStroke = (ctx, x0, y0, x1, y1, width, color, random) => {
+  const hairs = Math.max(5, Math.round(width / 1.6))
+  ctx.strokeStyle = color
+  ctx.lineCap = 'round'
+  ctx.lineWidth = Math.max(0.8, (width / hairs) * 1.7)
+  for (let i = 0; i < hairs; i++) {
+    const o = (i / (hairs - 1) - 0.5) * width, edge = Math.abs(o) / (width / 2)
+    if (random() < edge * edge * 0.45) continue
+    ctx.globalAlpha = 0.95 - edge * 0.35
+    ctx.beginPath()
+    ctx.moveTo(x0 + o * 0.78, y0 - o * 0.62)
+    ctx.lineTo(x1 + o * 0.78, y1 - o * 0.62)
+    ctx.stroke()
+  }
+  ctx.globalAlpha = 1
+}
 
 // ---------- icons ----------
 const line = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`

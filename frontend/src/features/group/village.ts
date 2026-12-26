@@ -129,7 +129,7 @@ const blob = (x: number, y: number, rx: number, ry: number, k: number) =>
 export const LAND = {
   evening: { floor: '#0f1a2c', rim: '#8696ae', snow: '#a4b3c8', road: ['#c9d4e2', '#eef3f8', '#a9b7ca'], plaza: '#cdd7e4' },
   // The Toss build's Seollal morning (design/light.css).
-  day: { floor: '#efd9ab', rim: '#f8e9c8', snow: '#fffaf0', road: ['#e6cd9c', '#f6e6c4', '#c9a66e'], plaza: '#efdcb2' },
+  day: { floor: '#e6dabd', rim: '#efe5cd', snow: '#fbf5e7', road: ['#dcc9a0', '#f0e3c4', '#a8906a'], plaza: '#e4d5b2' },
 }
 export function villageLand(n: number, land = LAND.evening): { svg: string; W: number; H: number; rings: number } {
   const { W, H, cx, cy, rings } = layout(n)

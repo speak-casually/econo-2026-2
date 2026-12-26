@@ -1,92 +1,94 @@
 /*
-  Eveday · 설날 아침. The bright theme of the Apps in Toss build, whose review asks for a light mode.
+  Eveday · 설날 아침, a painted scroll. The bright theme of the Apps in Toss build, whose review asks for a light mode.
   Same classes and custom properties as snow.css, with other values; <html data-theme="light"> turns it on.
-  - Primary is the pouch's red, on a page of pale gold: yellow does not read as text or a line on white. What deletes or
+  - Primary is the red of a seal, on hanji: yellow does not read as text or a line on white. What deletes or
     fails is a wine red, darker than the primary.
   - Letters, cards, boxes and the room inside a house keep their own colours.
 */
 :root[data-theme="light"] {
   color-scheme: light;
-  --well: #fdf1d8;
+  --hand: 'Song Myung', 'Gowun Batang', serif;
+  --pen: 'Nanum Brush Script', 'Eveday Pen', 'Nanum Pen Script', cursive;
+  --well: #f3e8cf;
   --veil: 255 255 255;
   --veil-2: 255 255 255;
   --veil-3: 255 255 255;
-  --lift: 96 52 28;
-  --lamp: 192 40 32;
+  --lift: 70 54 38;
+  --lamp: 158 46 36;
   --halo: 255 255 255;
   --hero-shadow: 255 255 255;
-  --sky-top: #ffdc94;
-  --sky-mid: #ffecc2;
-  --sky-low: #fff8e9;
-  --page: #fff8e9;
+  --sky-top: #ecdcb8;
+  --sky-mid: #f5ead0;
+  --sky-low: #fbf5e7;
+  --page: #fbf5e7;
   --card: #ffffff;
   --card-2: #ffffff;
-  --soft: #fbe6bd;
-  --ink: #3a1f18;
-  --ink-2: #5e4238;
-  --muted: #745a4c;
-  --line: rgb(96 52 28 / .1);
-  --line-strong: rgb(96 52 28 / .2);
-  --snow: #3a1f18;
-  --accent: #c02820;
+  --soft: #ecdcb8;
+  --ink: #2f2924;
+  --ink-2: #544a40;
+  --muted: #6b6054;
+  --line: rgb(70 54 38 / .1);
+  --line-strong: rgb(70 54 38 / .2);
+  --snow: #2f2924;
+  --accent: #9e2e24;
   --on-accent: #ffffff;
-  --pine: #2b6b4a;
-  --holly: #8e1f3f;
-  --holly-fill: #8e1f3f;
+  --pine: #4f7358;
+  --holly: #7a2140;
+  --holly-fill: #7a2140;
   --warn: #a55a08;
-  --tip: #3a1f18;
-  --shadow-pop: 0 18px 40px -12px rgb(96 52 28 / .28), 0 0 0 1px rgb(96 52 28 / .08);
+  --tip: #2f2924;
+  --shadow-pop: 0 18px 40px -12px rgb(70 54 38 / .28), 0 0 0 1px rgb(70 54 38 / .08);
 
-  --color-primary: #c02820;
+  --color-primary: #9e2e24;
   --color-primary-foreground: #ffffff;
-  --color-primary-soft: rgb(192 40 32 / 10%);
-  --color-primary-line: rgb(192 40 32 / 35%);
-  --color-accent: #fbe6bd;
-  --color-accent-foreground: #3a1f18;
+  --color-primary-soft: rgb(158 46 36 / 10%);
+  --color-primary-line: rgb(158 46 36 / 35%);
+  --color-accent: #ecdcb8;
+  --color-accent-foreground: #2f2924;
   --color-surface: #ffffff;
   --color-field: #ffffff;
-  --color-line: rgb(96 52 28 / 20%);
-  --color-avatar: rgb(192 40 32 / 12%);
-  --color-avatar-foreground: #c02820;
-  --color-like: #8e1f3f;
-  --color-danger: #8e1f3f;
-  --color-notice: rgb(192 40 32 / 7%);
-  --color-backdrop: rgb(58 28 20 / 45%);
-  --color-faint: #7d6455;
-  --color-muted: #745a4c;
-  --color-subtle: #5e4238;
-  --color-strong: #3a1f18;
+  --color-line: rgb(70 54 38 / 20%);
+  --color-avatar: rgb(158 46 36 / 12%);
+  --color-avatar-foreground: #9e2e24;
+  --color-like: #7a2140;
+  --color-danger: #7a2140;
+  --color-notice: rgb(158 46 36 / 7%);
+  --color-backdrop: rgb(47 41 36 / 45%);
+  --color-faint: #766a5d;
+  --color-muted: #6b6054;
+  --color-subtle: #544a40;
+  --color-strong: #2f2924;
 }
 
 [data-theme="light"] {
-  .shell { box-shadow: 0 30px 80px -30px rgb(96 52 28 / .4), 0 0 0 1px rgb(96 52 28 / .12); }
-  #scene .moon { background: radial-gradient(circle at 40% 40%, #f0624c, #e4483a 60%, transparent 62%); box-shadow: 0 0 80px 30px rgb(255 190 90 / .5); }
-  .treehero { background: linear-gradient(180deg, #ffdc94 0%, #ffecc2 55%, #fff8e9 100%); }
+  .shell { box-shadow: 0 30px 80px -30px rgb(70 54 38 / .4), 0 0 0 1px rgb(70 54 38 / .12); }
+  #scene .moon { background: radial-gradient(circle at 40% 40%, #cf5a4a, #c4483a 60%, transparent 62%); box-shadow: 0 0 80px 30px rgb(255 190 90 / .5); }
+  .treehero { background: linear-gradient(180deg, #ecdcb8 0%, #f5ead0 55%, #fbf5e7 100%); }
 
-  .btn.primary:hover { background: #9f1f18; }
-  .chip.warn, .kpi.alert .v { color: #8e1f3f; }
-  .chip.ok { color: #c02820; }
-  .avatar { background: rgb(192 40 32 / .12); color: #c02820; }
-  .input, textarea.input { background: #fff; border-color: rgb(96 52 28 / .55); }
+  .btn.primary:hover { background: #83241c; }
+  .chip.warn, .kpi.alert .v { color: #7a2140; }
+  .chip.ok { color: #9e2e24; }
+  .avatar { background: rgb(158 46 36 / .12); color: #9e2e24; }
+  .input, textarea.input { background: #fff; border-color: rgb(70 54 38 / .55); }
   .toast { color: #fff; }
-  .scrim, dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(58 28 20 / .45); }
+  .scrim, dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(47 41 36 / .45); }
   .dday { text-shadow: none; }
 
-  .cardface :is(.f, .b), .letter.invite { box-shadow: 0 16px 32px -16px rgb(96 52 28 / .45), 0 0 0 1px rgb(96 52 28 / .08); }
-  .paper { box-shadow: 0 10px 24px -14px rgb(96 52 28 / .5), 0 0 0 1px rgb(96 52 28 / .06); }
-  .paper:focus-within { box-shadow: 0 10px 24px -14px rgb(96 52 28 / .5), 0 0 0 2px var(--accent); }
-  .palette .dot, .mixer .code i, .sizes i, .swatch i { box-shadow: inset 0 0 0 1.5px rgb(96 52 28 / .25); }
+  .cardface :is(.f, .b), .letter.invite { box-shadow: 0 16px 32px -16px rgb(70 54 38 / .45), 0 0 0 1px rgb(70 54 38 / .08); }
+  .paper { box-shadow: 0 10px 24px -14px rgb(70 54 38 / .5), 0 0 0 1px rgb(70 54 38 / .06); }
+  .paper:focus-within { box-shadow: 0 10px 24px -14px rgb(70 54 38 / .5), 0 0 0 2px var(--accent); }
+  .palette .dot, .mixer .code i, .sizes i, .swatch i { box-shadow: inset 0 0 0 1.5px rgb(70 54 38 / .25); }
   .palette .dot[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent); }
 
-  .guide-art { background: linear-gradient(180deg, #ffc861 0%, #ffe7b3 100%); }
-  .vmap { background: #efd9ab; }
-  .vsolo { background: radial-gradient(80% 70% at 50% 40%, #ffffff 0%, #fff0cd 55%, #fbdc9f 100%); color: var(--ink); }
-  .vtag.lot rect { stroke: rgb(96 52 28 / .5); }
-  .ghdock .btn, .gh-pill, .gh-hud .chip { box-shadow: 0 6px 16px -8px rgb(96 52 28 / .4); }
-  .gh-sheet { box-shadow: 0 -10px 30px -12px rgb(96 52 28 / .35); }
-  .replybar { box-shadow: 0 10px 24px -10px rgb(96 52 28 / .4); }
-  .giftdrop { background: rgb(255 240 208 / .92); }
-  .turn-handle { background-color: #f2b632; }
+  .guide-art { background: linear-gradient(180deg, #ecdcb8 0%, #f7eedb 100%); }
+  .vmap { background: #e6dabd; }
+  .vsolo { background: radial-gradient(80% 70% at 50% 40%, #ffffff 0%, #f7ecd2 55%, #e6d4ab 100%); color: var(--ink); }
+  .vtag.lot rect { stroke: rgb(70 54 38 / .5); }
+  .ghdock .btn, .gh-pill, .gh-hud .chip { box-shadow: 0 6px 16px -8px rgb(70 54 38 / .4); }
+  .gh-sheet { box-shadow: 0 -10px 30px -12px rgb(70 54 38 / .35); }
+  .replybar { box-shadow: 0 10px 24px -10px rgb(70 54 38 / .4); }
+  .giftdrop { background: rgb(245 234 208 / .92); }
+  .turn-handle { background-color: #d6a03a; }
 
   /* Titles over the forest: red on the red sun and the pines does not read. */
   .treehero :is(h1, h2, .herotext, .herotext *) { color: var(--ink) !important; }
@@ -95,9 +97,13 @@
   .treehero > img { translate: 0 9%; }
 
   /* A house by day: pale walls, a light floor and the morning in the window. */
-  .room { background: linear-gradient(180deg, #f3e6d3 0%, #ead8bf 62%, #cfae88 62%, #b98f66 100%); }
-  .room rect[fill="#0d1628"] { fill: #ffe6b0; }
+  .room { background: linear-gradient(180deg, #f1e7d0 0%, #e6d8bb 62%, #c4a47c 62%, #a98560 100%); }
+  .room rect[fill="#0d1628"] { fill: #efe3c6; }
 
   /* The invitation's border, red and gold. */
-  .letter.invite { background: linear-gradient(#fffaf0, #fffaf0) padding-box, repeating-linear-gradient(-45deg, #c8322b 0 9px, #fffaf0 9px 16px, #f2b632 16px 25px, #fffaf0 25px 32px) border-box; }
+  .letter.invite { background: linear-gradient(#fbf5e7, #fbf5e7) padding-box, repeating-linear-gradient(-45deg, #b3392d 0 9px, #fbf5e7 9px 16px, #d6a03a 16px 25px, #fbf5e7 25px 32px) border-box; }
+
+  /* Hanji: a faint cloudiness in the paper, over the page and never over what is on it. */
+  .shell { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.05 .11' numOctaves='4' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .39 0 0 0 0 .24 .34 0 0 0 -.11'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23p)'/%3E%3C/svg%3E"); }
+  .hand { font-weight: 400; letter-spacing: 0; }
 }

@@ -14,6 +14,19 @@ const swap = (art: string, parts: [from: string, until: string, to: string][]): 
     return s.slice(0, at) + to + s.slice(end + until.length)
   }, art)
 
+// The flat drawing in the painter's hand: ink for its cream lines, cloth in washed indigo.
+const painted = (art: string, parts: [from: string, until: string, to: string][]): string =>
+  swap(art, parts)
+    .replaceAll('stroke="#f3ead7" stroke-width="3"', 'stroke="#2f2924" stroke-width="2.2"')
+    .replaceAll('stroke="#f3ead7"', 'stroke="#2f2924"')
+    .replace(/(<(?:path|rect)[^>]*fill=)"#0f1a2e"/g, '$1"#5f7488"')
+    .replaceAll('#2a3350', '#4a423b')
+    .replaceAll('#f3ead7', '#fbf5e7')
+    .replaceAll('#c8463f', '#b3392d')
+    .replaceAll('#f2c46d', '#d6a03a')
+    .replaceAll('#2f6b4f', '#5d8268')
+    .replace(/^(<svg[^>]*>)([^]*)<\/svg>$/, '$1<g filter="url(#crayon)">$2</g></svg>')
+
 // Its mouth's top is at y and it is about 36 wide and 42 high at scale 1.
 const pouch = (cx: number, y: number, k = 1, tail = true): string =>
   `<g transform="translate(${cx} ${y}) scale(${k})"><path d="M-6 12Q-9 6 -12 1Q-7 3 -5 -1Q-2 2 0 -2Q2 2 5 -1Q7 3 12 1Q9 6 6 12Z" fill="${RED}" ${LINE}/><path d="M-6 12Q-19 17 -18 28Q-17 40 0 40Q17 40 18 28Q19 17 6 12Z" fill="${RED}" ${LINE}/><circle cy="27" r="6" fill="${GOLD}"/><path d="M-7 12H7${tail ? 'Q15 8 14 18' : ''}" fill="none" stroke="${GOLD}" stroke-width="3.6" stroke-linecap="round"/></g>`
@@ -21,14 +34,14 @@ const pouch = (cx: number, y: number, k = 1, tail = true): string =>
 const cloud = (x: number, y: number, w: number): string =>
   `<path d="M${x - w} ${y}Q${x - w - 4} ${y - 14} ${x - w * 0.6} ${y - 15}Q${x - w * 0.3} ${y - 29} ${x} ${y - 23}Q${x + w * 0.35} ${y - 29} ${x + w * 0.6} ${y - 15}Q${x + w + 4} ${y - 14} ${x + w} ${y}Q${x} ${y + 7} ${x - w} ${y}Z" fill="#2f6b4f" ${LINE}/>`
 
-export const together = swap(base.together, [['<g><rect x="136" y="122"', '</g>', pouch(150, 108)]])
+export const together = painted(base.together, [['<g><rect x="136" y="122"', '</g>', pouch(150, 108)]])
 
-export const hangCard = swap(base.hangCard, [
+export const hangCard = painted(base.hangCard, [
   ['<rect x="200" y="196" width="16"', 'fill="#c8463f"/></g>',
     `<circle cx="262" cy="58" r="19" fill="${RED}"/><path d="M200 230Q212 190 204 158T210 70L216 70Q208 120 216 158T222 230Z" fill="#8a4a35" ${LINE}/>${cloud(208, 80, 30)}${cloud(232, 122, 34)}${cloud(180, 158, 34)}${cloud(238, 196, 40)}`],
 ])
 
-export const delivery = swap(base.delivery, [
+export const delivery = painted(base.delivery, [
   // A plain hat: a red one with a white bobble is Santa's.
   ['Q122 72 107 78 Z" fill="#c8463f"', '<circle cx="123" cy="59" r="4" fill="#f3ead7"/>', `Q122 72 107 78 Z" fill="#2f6b4f" ${LINE}/>`],
   ['<path d="M196 150', '<circle cx="254" cy="208" r="2" fill="#f2c46d"/>',
@@ -36,7 +49,7 @@ export const delivery = swap(base.delivery, [
   ['<g><rect x="140" y="132"', '</g>', pouch(157, 118, 1.1)],
 ])
 
-export const opening = swap(base.opening, [
+export const opening = painted(base.opening, [
   ['<rect x="187" y="68"', 'fill="#0f1a2e"/>', pouch(196, 56, 0.66, false)],
   ['<rect x="250" y="206"', '</g>', pouch(266, 190, 0.98)],
 ])

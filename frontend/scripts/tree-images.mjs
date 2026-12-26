@@ -26,10 +26,10 @@ const glow = `<ellipse cx="195" cy="300" rx="190" ry="230" fill="url(#glow)" opa
 const gifts = (
   light
     ? [
-        ['#c8322b', '#f2b632', 122, 486, 54],
-        ['#f2b632', '#c8322b', 252, 490, 48],
-        ['#c8322b', '#faf6ee', 218, 500, 36],
-        ['#1b5e43', '#f2b632', 86, 498, 36],
+        ['#b3392d', '#d6a03a', 122, 486, 54],
+        ['#d6a03a', '#b3392d', 252, 490, 48],
+        ['#b3392d', '#fbf5e7', 218, 500, 36],
+        ['#4f7358', '#d6a03a', 86, 498, 36],
       ]
     : [
         ['#c63428', '#f2c94c', 120, 470, 46],
@@ -40,14 +40,14 @@ const gifts = (
 )
   .map(([b, r, x, y, s], k) => `<g transform="translate(${x - s / 2} ${y - s * 0.85})">${gift(b, r, s, k + 3).replace('<svg ', '<svg overflow="visible" ')}</g>`)
   .join('')
-const drift = `<path d="M0 492Q60 470 130 486T260 480T390 488V570H0Z" fill="${light ? '#fffaf0' : '#dfe7f1'}" filter="url(#crayon)"/><path d="M0 506Q90 494 200 504T390 500" stroke="${light ? '#f3dfb6' : '#c6d2e1'}" stroke-width="3" fill="none" filter="url(#crayon)"/>`
+const drift = `<path d="M0 492Q60 470 130 486T260 480T390 488V570H0Z" fill="${light ? '#fbf5e7' : '#dfe7f1'}" filter="url(#crayon)"/><path d="M0 506Q90 494 200 504T390 500" stroke="${light ? '#d8cbb0' : '#c6d2e1'}" stroke-width="3" fill="none" filter="url(#crayon)"/>`
 
 // The sun behind the pine and the sheep at its foot.
 const sun = light ? seollal.homeSun : ''
 const foot = light ? seollal.homeFoot : ''
 
 const MOBILE_BG = light
-  ? 'linear-gradient(180deg, #ffdc94 0%, #ffecc2 55%, #fff8e9 100%)'
+  ? 'linear-gradient(180deg, #ecdcb8 0%, #f5ead0 50%, #fbf5e7 100%)'
   : 'radial-gradient(120% 70% at 50% 70%, #23324d 0%, #111b2e 55%, #0a1120 100%)'
 
 const TARGETS = [
@@ -64,7 +64,7 @@ for (let n = 1, done = 0; n <= 100; n++) {
   if (rings === done) continue
   done = rings
   // 1.5 looks the same as 2 here at half the bytes; 6 million pixels decode to 24 MB.
-  TARGETS.push({ file: `village-${rings}.webp`, w: W, h: H, dpr: Math.min(1.5, Math.sqrt(6e6 / (W * H))), quality: 50, bg: null, svg })
+  TARGETS.push({ file: `village-${rings}.webp`, w: W, h: H, dpr: Math.min(1.5, Math.sqrt(6e6 / (W * H))), quality: 50, bg: light ? village.LAND.day.floor : null, svg })
 }
 
 function findChromeBinary() {

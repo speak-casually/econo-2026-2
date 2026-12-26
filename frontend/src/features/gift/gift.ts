@@ -43,19 +43,19 @@ export const GIFT_LOOK: {
   stickers: readonly { id: string; label: string; emoji?: string }[]
 } = {
   box: [
-    { id: 'red', label: TOSS ? '다홍' : '홀리 레드', hex: '#c63428' },
-    { id: 'green', label: TOSS ? '솔잎 초록' : '전나무 그린', hex: '#1b5e43' },
-    { id: 'navy', label: TOSS ? '쪽빛' : '겨울밤 네이비', hex: '#233d5a' },
-    { id: 'ochre', label: TOSS ? '황금 노랑' : '꿀빛 오커', hex: TOSS ? '#f2b632' : '#c88d32' },
-    { id: 'pink', label: TOSS ? '자줏빛' : '멀드와인 플럼', hex: '#7a2e46' },
+    { id: 'red', label: TOSS ? '다홍' : '홀리 레드', hex: TOSS ? '#b3392d' : '#c63428' },
+    { id: 'green', label: TOSS ? '솔잎 초록' : '전나무 그린', hex: TOSS ? '#4f7358' : '#1b5e43' },
+    { id: 'navy', label: TOSS ? '쪽빛' : '겨울밤 네이비', hex: TOSS ? '#3b5a7c' : '#233d5a' },
+    { id: 'ochre', label: TOSS ? '황금 노랑' : '꿀빛 오커', hex: TOSS ? '#d6a03a' : '#c88d32' },
+    { id: 'pink', label: TOSS ? '자줏빛' : '멀드와인 플럼', hex: TOSS ? '#7d4456' : '#7a2e46' },
     { id: 'linen', label: TOSS ? '한지' : '눈꽃 아이보리', hex: '#ede6d6' },
   ],
   ribbon: [
-    { id: 'gold', label: TOSS ? '금빛' : '골드', hex: '#e6b84c' },
+    { id: 'gold', label: TOSS ? '금빛' : '골드', hex: TOSS ? '#d6a03a' : '#e6b84c' },
     { id: 'white', label: '아이보리', hex: '#faf6ee' },
-    { id: 'red', label: TOSS ? '빨강' : '베리 레드', hex: '#d9383a' },
-    { id: 'pine', label: TOSS ? '초록' : '포레스트', hex: '#144533' },
-    { id: 'sky', label: TOSS ? '하늘' : '윈터 블루', hex: '#5b9bd5' },
+    { id: 'red', label: TOSS ? '빨강' : '베리 레드', hex: TOSS ? '#b3392d' : '#d9383a' },
+    { id: 'pine', label: TOSS ? '초록' : '포레스트', hex: TOSS ? '#3f5f4d' : '#144533' },
+    { id: 'sky', label: TOSS ? '하늘' : '윈터 블루', hex: TOSS ? '#7fa3b5' : '#5b9bd5' },
     { id: 'silver', label: TOSS ? '은빛' : '실버', hex: '#c4cddb' },
   ],
   stickers: [
