@@ -1,8 +1,8 @@
--- BE-10 마니또 추첨: 자기 자신·지정 선물 상대는 피하고, 받은 수가 적은 멤버부터 준다
+-- BE-10 마니또 추첨: 자기 자신은 제외, 지정 선물 안 보낸 멤버 우선(없으면 폴백), 받은 수가 적은 멤버부터 준다
 begin;
-select plan(23);
+select plan(26);
 
--- 사용자 1~100. 일반 그룹 예시는 1~5(민지·서준·하은·지호·유나), 4명 그룹은 6~9(A·B·C·D), 2명 그룹은 10~11, 분산 그룹은 12~15. 30은 그룹 1의 외부인.
+-- 사용자 1~100. 일반 그룹 예시는 1~5(민지·서준·하은·지호·유나), 4명 그룹은 6~9(A·B·C·D), 2명 그룹은 10~11, 분산 그룹은 12~15, 혼자 그룹은 16, 3명 폴백 그룹은 17~19. 30은 그룹 1의 외부인.
 insert into auth.users (id, email)
 select ('00000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'u' || n || '@test.local'
   from generate_series(1, 100) n;
@@ -25,12 +25,14 @@ begin
   return v_id;
 end $$;
 
--- 그룹: 1 예시, 2 받은 수 최소, 3 후보 없음, 4 분산, 11·12·13·200 모두 마니또 1·2·3·100명
+-- 그룹: 1 예시, 2 받은 수 최소, 3 2명 폴백, 4 분산, 5 일반 1명 미전달, 6 3명 폴백 최소 수령, 11·12·13·200 모두 마니또 1·2·3·100명
 insert into public.groups (id, name, all_manito, created_by) values
   (pg_temp.g(1), '예시', false, pg_temp.u(1)),
   (pg_temp.g(2), '넷', false, pg_temp.u(6)),
   (pg_temp.g(3), '둘', false, pg_temp.u(10)),
   (pg_temp.g(4), '분산', false, pg_temp.u(12)),
+  (pg_temp.g(5), '혼자', false, pg_temp.u(16)),
+  (pg_temp.g(6), '셋폴백', false, pg_temp.u(17)),
   (pg_temp.g(11), '모두 1', true, pg_temp.u(1)),
   (pg_temp.g(12), '모두 2', true, pg_temp.u(1)),
   (pg_temp.g(13), '모두 3', true, pg_temp.u(1)),
@@ -40,6 +42,8 @@ select pg_temp.g(1), pg_temp.u(n) from generate_series(1, 5) n
 union all select pg_temp.g(2), pg_temp.u(n) from generate_series(6, 9) n
 union all select pg_temp.g(3), pg_temp.u(n) from generate_series(10, 11) n
 union all select pg_temp.g(4), pg_temp.u(n) from generate_series(12, 15) n
+union all select pg_temp.g(5), pg_temp.u(16)
+union all select pg_temp.g(6), pg_temp.u(n) from generate_series(17, 19) n
 union all select pg_temp.g(s), pg_temp.u(n) from (values (11, 1), (12, 2), (13, 3), (200, 100)) v(s, size), generate_series(1, size) n;
 
 -- 예시: 지정 서준→민지, 민지→유나, 지호→민지. 마니또는 서준·민지·지호.
@@ -50,12 +54,20 @@ select pg_temp.gift(pg_temp.g(1), 'manito', pg_temp.u(n), null) from (values (2)
 -- 받은 수 최소: 지정 A→B, C→B, D→B. A가 마니또.
 select pg_temp.gift(pg_temp.g(2), 'designated', pg_temp.u(n), pg_temp.u(7)) from (values (6), (8), (9)) v(n);
 select set_config('test.box_a', pg_temp.gift(pg_temp.g(2), 'manito', pg_temp.u(6), null)::text, true);
--- 후보 없음: 서로 지정 선물, 10이 마니또.
+-- 2명 일반 그룹 폴백: 서로 지정 선물 + 서로 마니또.
 select pg_temp.gift(pg_temp.g(3), 'designated', pg_temp.u(10), pg_temp.u(11));
 select pg_temp.gift(pg_temp.g(3), 'designated', pg_temp.u(11), pg_temp.u(10));
-select set_config('test.box_none', pg_temp.gift(pg_temp.g(3), 'manito', pg_temp.u(10), null)::text, true);
+select set_config('test.box_pair_10', pg_temp.gift(pg_temp.g(3), 'manito', pg_temp.u(10), null)::text, true);
+select set_config('test.box_pair_11', pg_temp.gift(pg_temp.g(3), 'manito', pg_temp.u(11), null)::text, true);
 -- 분산: 지정 선물 없이 12·13·14가 마니또.
 select pg_temp.gift(pg_temp.g(4), 'manito', pg_temp.u(n), null) from generate_series(12, 14) n;
+-- 일반 1명 그룹: 16 혼자 마니또 -> 미전달.
+select set_config('test.box_solo', pg_temp.gift(pg_temp.g(5), 'manito', pg_temp.u(16), null)::text, true);
+-- 3명 일반 그룹 폴백: 17이 18·19 모두에게 지정 선물, 19도 18에게 지정 선물(18은 2개, 19는 1개). 17의 마니또는 19로 폴백.
+select pg_temp.gift(pg_temp.g(6), 'designated', pg_temp.u(17), pg_temp.u(18));
+select pg_temp.gift(pg_temp.g(6), 'designated', pg_temp.u(17), pg_temp.u(19));
+select pg_temp.gift(pg_temp.g(6), 'designated', pg_temp.u(19), pg_temp.u(18));
+select pg_temp.gift(pg_temp.g(6), 'manito', pg_temp.u(17), null);
 -- 모두 마니또: 멤버마다 마니또 상자 하나
 select pg_temp.gift(m.group_id, 'manito', m.user_id, null)
   from public.group_members m where m.group_id in (pg_temp.g(11), pg_temp.g(12), pg_temp.g(13), pg_temp.g(200));
@@ -98,6 +110,13 @@ select isnt((select array_agg(recipient_id order by box_id) from public._draw_gr
             (select array_agg(recipient_id order by box_id) from public._draw_group(pg_temp.g(200), 2)),
             'different seed gives different 100-member cycle');
 
+-- 3명 폴백에서도 받은 수가 적은 멤버에게 간다(18은 2개, 19는 1개 -> 시드 1~20 모두 19)
+select is((select count(*)::int
+             from generate_series(1, 20) s
+             cross join lateral public._draw_group(pg_temp.g(6), s) r
+            where r.recipient_id is distinct from pg_temp.u(19)),
+          0, 'fallback prefers fewest-received member for seeds 1-20');
+
 -- 권한 -----------------------------------------------------------------------------
 set local role authenticated;
 select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', pg_temp.u(1)), true);
@@ -108,8 +127,8 @@ reset role;
 -- 실행 (run_draw) ---------------------------------------------------------------------
 create temp table first_run as select * from public.run_draw();
 select is((select count(*)::int from first_run where group_id in
-             (pg_temp.g(1), pg_temp.g(2), pg_temp.g(3), pg_temp.g(4), pg_temp.g(11), pg_temp.g(12), pg_temp.g(13), pg_temp.g(200))),
-          8, 'first run draws every test group');
+             (pg_temp.g(1), pg_temp.g(2), pg_temp.g(3), pg_temp.g(4), pg_temp.g(5), pg_temp.g(6), pg_temp.g(11), pg_temp.g(12), pg_temp.g(13), pg_temp.g(200))),
+          10, 'first run draws every test group');
 create temp table after_first as select id, recipient_id from public.gift_boxes;
 
 select is((select count(*)::int from public.run_draw()), 0, 'second run draws no group');
@@ -124,9 +143,21 @@ select is((select count(*)::int
             where d.group_id = pg_temp.g(1) and b.recipient_id is distinct from r.recipient_id),
           0, 'recorded seed reproduces the assignment');
 
-select is((select (undelivered_box_ids, assigned_box_ids) from public.draws where group_id = pg_temp.g(3)),
-          (array[current_setting('test.box_none')::uuid], '{}'::uuid[]),
-          'no candidate: box recorded as undelivered');
+-- 2명 일반 그룹: 서로 지정 선물을 보냈어도 마니또가 상대에게 폴백 배정된다
+select is((select (undelivered_box_ids, cardinality(assigned_box_ids)) from public.draws where group_id = pg_temp.g(3)),
+          ('{}'::uuid[], 2),
+          'two-member normal group with mutual designated gifts: both manito boxes assigned via fallback');
+select is((select array_agg(recipient_id order by id) from public.gift_boxes
+            where id in (current_setting('test.box_pair_10')::uuid, current_setting('test.box_pair_11')::uuid)),
+          (select array_agg(expected order by box_id) from (values
+             (current_setting('test.box_pair_10')::uuid, pg_temp.u(11)),
+             (current_setting('test.box_pair_11')::uuid, pg_temp.u(10))) v(box_id, expected)),
+          'two-member normal group fallback delivers each manito to the other member');
+
+-- 일반 1명 그룹: 자기 자신만 있으므로 미전달
+select is((select (undelivered_box_ids, assigned_box_ids) from public.draws where group_id = pg_temp.g(5)),
+          (array[current_setting('test.box_solo')::uuid], '{}'::uuid[]),
+          'solo normal group: manito box recorded as undelivered');
 
 -- 모두 마니또 1명은 미전달, 2·3·100명은 하나의 순환으로 정확히 1개씩 주고받는다
 select is((select (undelivered_box_ids, assigned_box_ids) from public.draws where group_id = pg_temp.g(11)),
