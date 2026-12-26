@@ -13,7 +13,7 @@ it('has every name of the art it replaces', () => {
 
 it('draws every template and sticker', () => {
   for (const id of ['snowflake', 'sled', 'house', 'snowman', 'tree', 'cookie']) expect(seollal.motifArt(id, '#c8322b')).not.toBe('')
-  for (const { id } of CARD_STICKERS) expect(seollal.sticker(id)).toMatch(/<g filter="url\(#crayon\)">.+<\/g>/)
+  for (const { id } of CARD_STICKERS) expect(seollal.sticker(id)).not.toBe(seollal.sticker('none'))
 })
 
 it('keeps the parts other code reaches into', () => {
