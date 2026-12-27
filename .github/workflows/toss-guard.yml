@@ -1,0 +1,17 @@
+name: toss-guard
+
+# 이 파일은 토스 전용 브랜치(toss/main)에만 있다. 이 브랜치나 여기서 딴 브랜치를 develop·main에 합치려 하면 실패한다.
+# develop은 운영 중인 웹사이트에 자동 배포되므로 토스 버전을 합치면 서비스를 덮어쓴다. docs/ops/toss.md 참고.
+on:
+  pull_request:
+    branches: [develop, main]
+
+permissions: {}
+
+jobs:
+  toss-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::토스 전용 브랜치는 develop·main에 merge하지 않습니다. docs/ops/toss.md를 보세요."
+          exit 1
