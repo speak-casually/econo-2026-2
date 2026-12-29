@@ -1,8 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
 import { forest, sticker } from '../design/art'
+import { crane, envelopeBack, envelopeFront, envelopeLid } from '../design/envelope'
 import { Art, Icon, Snow } from '../design/Svg'
 import {
   fetchInvite,
@@ -119,6 +121,9 @@ function InviteCard({ code, invite, notOpen }: { code: string; invite: Invite; n
   const [params, setParams] = useSearchParams()
   const [join, setJoin] = useState<Join>({ status: 'idle' })
   const autoJoined = useRef(false)
+  // Back from login the reader has opened it already, and a failed join must be in sight.
+  const [opened, setOpened] = useState(() => params.get('join') === '1')
+  const title = useRef<HTMLHeadingElement>(null)
 
   // A full group or a vanished code will not change on a retry.
   const settled = join.status === 'failed' && join.reason !== 'failed'
@@ -194,23 +199,40 @@ function InviteCard({ code, invite, notOpen }: { code: string; invite: Invite; n
           초대장이 도착했어요
         </div>
       </section>
-      <div className="pad" style={{ marginTop: -70, position: 'relative', zIndex: 4 }}>
-        <div className="letter invite" style={{ textAlign: 'center', boxShadow: '0 20px 40px -16px rgb(0 0 0 / .7)' }}>
-          <Art html={sticker('holly')} className="invite-deco tl" />
-          <Art html={sticker('bell')} className="invite-deco tr" />
-          <h2 className="to" style={{ margin: '0 0 6px', fontSize: 26, lineHeight: 1.2 }}>
-            [{invite.name}]에
-            <br />
-            초대받았어요
-          </h2>
-          <p style={{ margin: 0, fontSize: 14, textWrap: 'balance' }}>
-            마음을 담아 꾸민 선물 상자를 서로 주고받고,
-            <br />
-            {invite.openAt ? `${formatKst(invite.openAt)}에` : '우리가 정한 날'} 다 함께 열어요
-          </p>
-          <div className="invite-rule" aria-hidden="true">
-            <Art html={sticker('star')} />
+      <div className="pad invitepad">
+        <div className={opened ? 'envelope open' : 'envelope'}>
+          <Art html={envelopeBack} className="envelope-back" />
+          <Art html={envelopeLid} className="envelope-lid" />
+          <div className="envelope-slot">
+            <div className="letter invite" inert={!opened}>
+              <h2 className="to" ref={title} tabIndex={-1}>
+                [{invite.name}]에
+                <br />
+                초대받았어요
+              </h2>
+              <p>
+                마음을 담아 꾸민 선물 상자를 서로 주고받고,
+                <br />
+                {invite.openAt ? `${formatKst(invite.openAt)}에` : '우리가 정한 날'} 다 함께 열어요
+              </p>
+            </div>
           </div>
+          <Art html={envelopeFront} className="envelope-front" />
+          <Art html={sticker('holly')} className="envelope-seal" />
+          <Art html={crane} className="envelope-crane tr" />
+          <Art html={crane} className="envelope-crane bl" />
+          {!opened && (
+            <button
+              type="button"
+              className="envelope-tap"
+              onClick={() => {
+                flushSync(() => setOpened(true))
+                title.current?.focus({ preventScroll: true })
+              }}
+            >
+              <span className="btn">눌러서 초대장을 열어 보세요</span>
+            </button>
+          )}
         </div>
         <div className="stack" style={{ marginTop: 16 }}>
           {full && warn(JOIN_FAILURE_MESSAGE.group_full)}
