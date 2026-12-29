@@ -901,9 +901,11 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   /* opening gifts: steady two-column layout so picking an unopened box never shifts the page */
   main.view > .openpage { width: min(1080px, 100%); grid-template-columns: minmax(0, 1fr) 520px; margin-block: 0; gap: 24px 56px; }
   .openpage > h2 { grid-column: 1 / -1; font-size: 44px !important; }
-  .openpage > .notice { grid-column: 1 / -1; }
+  .openpage > :is(.notice, p) { grid-column: 1 / -1; }
   .openpage .giftrow, .deskstand .giftrow { zoom: 1.4; }
   .openpage > .deskcol:not(.giftcontents) { position: sticky; top: 0; }
+  /* Room for the lid of an opened gift, which this scrolling column would cut off. */
+  .openpage > .openside { margin-top: -24px; padding-top: 28px; }
 
   /* my page */
   main.view > .mypage { grid-template-columns: minmax(0, 400px) minmax(0, 520px); justify-content: center; }
