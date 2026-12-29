@@ -193,8 +193,9 @@ revoke execute on function public.draw_round(uuid) from public, anon;
 grant execute on function public.draw_round(uuid) to authenticated;
 
 -- 개봉일 정하기 -------------------------------------------------------------------------------
--- 이번 회차가 열리기 전이면 날짜를 바꾸고, 없거나 열렸으면 새 회차를 만든다.
--- p_round_id: 날짜를 바꾸려는 회차. 그 사이 열렸으면 거절한다. 그대로 새 회차를 만들면 방금 열린 선물이 방에서 치워진다.
+-- p_round_id가 있으면 그 회차의 날짜를 바꾸고, 없으면 새 회차를 만든다.
+-- 화면이 본 상태가 옛것이거나 기기 시계가 틀릴 수 있어, 서버의 회차와 맞지 않으면 다른 쪽으로 넘어가지 않고 거절한다.
+-- 넘어가면 방금 열린 선물이 방에서 치워지거나, 아직 열리지 않은 선물이 뒤로 밀린다.
 create function public.set_open_date(p_group_id uuid, p_open_at timestamptz, p_round_id uuid default null) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -216,12 +217,17 @@ begin
   end if;
 
   select * into v_round from public.gift_rounds where group_id = p_group_id order by open_at desc limit 1 for update;
-  if now() < v_round.open_at then
+  if p_round_id is not null then
+    -- now()는 잠금을 기다리기 전의 시각이라, 기다리는 사이 열렸는지는 지금 시각으로 본다.
+    if v_round.id is distinct from p_round_id or clock_timestamp() >= v_round.open_at
+       or exists (select 1 from public.draws where round_id = v_round.id) then
+      raise exception 'already_opened';
+    end if;
     update public.gift_rounds set open_at = p_open_at where id = v_round.id;
     return v_round.id;
   end if;
-  if p_round_id is not null then
-    raise exception 'already_opened';
+  if now() < v_round.open_at then
+    raise exception 'not_opened_yet';
   end if;
 
   -- 아무도 들어오지 않아 추첨 전인 회차를 두고 넘어가면 그 마니또 선물은 영영 전달되지 않는다.
@@ -605,8 +611,9 @@ $function$;
 drop trigger profiles_lock_nickname_after_deadline on public.profiles;
 drop function public.lock_nickname_after_deadline();
 
--- 파일: 올리기는 언제나, 바꾸기와 지우기는 개봉된 선물에 쓰이지 않은 것만 ------------------------------
+-- 파일: 개봉된 선물에 쓰인 이름에는 올리기, 바꾸기, 지우기를 모두 막는다 ------------------------------
 -- 전체 마감이 막아 주던 것이다. 없으면 보낸 사람이 이미 연 선물의 사진을 바꾸거나 지울 수 있다.
+-- 올리기도 막는 이유: 개봉 전에 지워 둔 이름으로 개봉 뒤에 다른 사진을 올릴 수 있다.
 create function public.is_opened_gift_file(p_path text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
@@ -625,7 +632,8 @@ drop policy "gift-photos: owner uploads before deadline" on storage.objects;
 drop policy "gift-photos: owner replaces before deadline" on storage.objects;
 drop policy "gift-photos: owner deletes before deadline" on storage.objects;
 create policy "gift-photos: owner uploads" on storage.objects for insert to authenticated
-  with check (bucket_id = 'gift-photos' and (storage.foldername(name))[1] = auth.uid()::text and public.is_service_open());
+  with check (bucket_id = 'gift-photos' and (storage.foldername(name))[1] = auth.uid()::text and public.is_service_open()
+              and not public.is_opened_gift_file(name));
 create policy "gift-photos: owner replaces until open" on storage.objects for update to authenticated
   using (bucket_id = 'gift-photos' and (storage.foldername(name))[1] = auth.uid()::text and not public.is_opened_gift_file(name))
   with check (bucket_id = 'gift-photos' and (storage.foldername(name))[1] = auth.uid()::text and not public.is_opened_gift_file(name));
@@ -638,7 +646,8 @@ drop policy "gift-faces: owner deletes before deadline" on storage.objects;
 create policy "gift-faces: owner uploads" on storage.objects for insert to authenticated
   with check (bucket_id = 'gift-faces' and owner_id = auth.uid()::text
               and name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$'
-              and public.is_gift_face_metadata(metadata) and public.is_service_open());
+              and public.is_gift_face_metadata(metadata) and public.is_service_open()
+              and not public.is_opened_gift_file(name));
 create policy "gift-faces: owner replaces until open" on storage.objects for update to authenticated
   using (bucket_id = 'gift-faces' and owner_id = auth.uid()::text and not public.is_opened_gift_file(name))
   with check (bucket_id = 'gift-faces' and owner_id = auth.uid()::text

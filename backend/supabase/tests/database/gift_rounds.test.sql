@@ -1,6 +1,6 @@
 -- 그룹장이 정하는 개봉일과 회차
 begin;
-select plan(45);
+select plan(51);
 
 -- a: 만든 사람, b·c: 멤버, d: 나중에 들어오는 사람, e: 다른 그룹의 그룹장, f: 그룹 밖
 insert into auth.users (id, email)
@@ -49,7 +49,8 @@ select throws_ok($$ insert into public.gift_rounds (group_id, open_at) values (p
 
 -- 준비 중 -----------------------------------------------------------------------------------
 select set_config('test.r1', public.set_open_date(pg_temp.g(1), now() + interval '10 minutes')::text, true);
-select is(public.set_open_date(pg_temp.g(1), now() + interval '3 days')::text, current_setting('test.r1'), 'a new date moves the same round');
+select throws_ok($$ select public.set_open_date(pg_temp.g(1), now() + interval '3 days') $$, 'P0001', 'not_opened_yet', 'a next date is refused while this round is shut');
+select is(public.set_open_date(pg_temp.g(1), now() + interval '3 days', current_setting('test.r1')::uuid)::text, current_setting('test.r1'), 'a new date moves the same round');
 select throws_ok($$ update public.gift_rounds set open_at = now() $$, '42501', null, 'no direct update');
 select results_eq($$ select open_at from public.gift_rounds $$, $$ values (now() + interval '3 days') $$, 'one round, at the new date');
 select is((select open_at from public.get_invite((select invite_code from public.groups where id = pg_temp.g(1)))), now() + interval '3 days', 'the invite tells the date');
@@ -83,6 +84,19 @@ select is(public.open_gift(current_setting('test.b1')::uuid) ->> 'letter', '고�
 select throws_ok($$ select public.open_gift(current_setting('test.b2')::uuid) $$, 'P0001', 'not_opened_yet', 'the other group''s does not');
 select is((select count(*)::int from public.gift_box_contents where box_id = current_setting('test.b2')::uuid), 0, 'and its contents stay hidden');
 
+-- 파일: 개봉 전에 지워 둔 이름으로 개봉 뒤에 다른 사진을 올릴 수 없다
+reset role;
+update public.gift_box_contents set photo_paths = array['00000000-0000-0000-0000-00000000000a/p.jpg'] where box_id = current_setting('test.b1')::uuid;
+update public.gift_boxes set faces = '{"front":"11111111-1111-4111-8111-111111111111.png"}' where id = current_setting('test.b1')::uuid;
+set local role authenticated;
+select pg_temp.as_user('a');
+select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id)
+  values ('gift-photos', '00000000-0000-0000-0000-00000000000a/p.jpg', '00000000-0000-0000-0000-00000000000a') $$, '42501', null, 'no new photo under an opened gift''s name');
+select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id, metadata)
+  values ('gift-faces', '11111111-1111-4111-8111-111111111111.png', '00000000-0000-0000-0000-00000000000a', '{"mimetype":"image/png","size":1000}') $$, '42501', null, 'nor a new drawing');
+select lives_ok($$ insert into storage.objects (bucket_id, name, owner_id)
+  values ('gift-photos', '00000000-0000-0000-0000-00000000000a/new.jpg', '00000000-0000-0000-0000-00000000000a') $$, 'a new name is fine');
+
 -- 추첨 ------------------------------------------------------------------------------------
 select pg_temp.as_user('f');
 select throws_ok($$ select public.draw_round(current_setting('test.r1')::uuid) $$, 'P0001', 'not_member', 'an outsider cannot draw');
@@ -99,6 +113,7 @@ set local role authenticated;
 select pg_temp.as_user('a');
 select throws_ok($$ select public.set_open_date(pg_temp.g(1), now() + interval '5 days', current_setting('test.r1')::uuid) $$, 'P0001', 'already_opened', 'moving a round that opened meanwhile starts no new one');
 select set_config('test.r2', public.set_open_date(pg_temp.g(1), now() + interval '5 days')::text, true);
+select throws_ok($$ select public.set_open_date(pg_temp.g(1), now() + interval '9 days', current_setting('test.r1')::uuid) $$, 'P0001', 'already_opened', 'an old round''s id does not move the new one');
 select isnt(current_setting('test.r2'), current_setting('test.r1'), 'after opening, a date starts a new round');
 select set_config('test.b3', pg_temp.give(1, 'b', '또 비에게')::text, true);
 select is((select round_id::text from public.gift_boxes where id = current_setting('test.b3')::uuid), current_setting('test.r2'), 'the same friend gets another gift in it');
@@ -127,11 +142,17 @@ delete from auth.users where id = pg_temp.u('a');
 set local role authenticated;
 select pg_temp.as_user('c');
 select is(public.group_leader(pg_temp.g(1)), pg_temp.u('c'), 'the earliest member leads next');
-select lives_ok($$ select public.set_open_date(pg_temp.g(1), now() + interval '4 days') $$, 'and sets the date');
+select lives_ok($$ select public.set_open_date(pg_temp.g(1), now() + interval '4 days', (select id from public.gift_rounds where group_id = pg_temp.g(1) order by open_at desc limit 1)) $$, 'and moves the date');
 
 set local role anon;
 select throws_ok($$ select count(*) from public.gift_rounds $$, '42501', null, 'signed out reads no round');
 select throws_ok($$ select public.set_open_date(pg_temp.g(1), now() + interval '1 day') $$, '42501', null, 'nor sets a date');
+
+reset role;
+insert into public.draws (round_id, group_id, seed) select id, group_id, 1 from public.gift_rounds where group_id = pg_temp.g(2);
+set local role authenticated;
+select pg_temp.as_user('e');
+select throws_ok($$ select public.set_open_date(pg_temp.g(2), now() + interval '4 days', (select id from public.gift_rounds where group_id = pg_temp.g(2))) $$, 'P0001', 'already_opened', 'a drawn round is never shut again');
 
 select * from finish();
 rollback;
