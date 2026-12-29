@@ -678,6 +678,11 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .giftpreview-art { display: grid; place-items: center; padding: 8px 0; }
 .giftsheet { padding-top: 6px; }
 .giftsheet .replybar { bottom: 0; }
+/* The X has no box of its own here: it lies in the title's panel, whose words keep clear of it. */
+.sheetclose:has(+ .giftsheet) { margin: 12px 0 -12px; }
+.sheetclose:has(+ .giftsheet) .iconbtn { background: none; border: 0; }
+.giftsheet > .panel:first-child { padding-inline: 36px; }
+.giftsheet > .panel:first-child h2 { font-size: 22px !important; }
 .giftphotos > :first-child:nth-last-child(odd) { grid-column: span 2; aspect-ratio: 16/9; }
 .replybar { position: sticky; bottom: 12px; z-index: 6; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 18px; font-size: 14px; line-height: 1.35;
   background: rgb(var(--veil-2) / .94); backdrop-filter: blur(10px); border: 1px solid var(--line-strong); box-shadow: 0 14px 30px -8px rgb(0 0 0 / .8); }
