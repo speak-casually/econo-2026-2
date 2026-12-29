@@ -127,6 +127,8 @@ main.view { flex: 1; overflow: auto; position: relative; scrollbar-width: thin; 
 /* A destructive confirm paints var(--holly) behind white text; inside a filled button that resolves to the darker fill. */
 .btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; --holly: var(--holly-fill); }
 .btn.primary:hover { background: #f6d185; }
+.btn.date-btn { background: rgb(var(--lamp) / .14); border-color: rgb(var(--lamp) / .38); color: var(--accent); font-weight: 600; }
+.btn.date-btn:hover { background: rgb(var(--lamp) / .22); }
 .btn.danger { color: var(--holly); }
 .btn.kakao { background: var(--kakao); color: var(--on-kakao); border-color: transparent; }
 /* Tailwind's `block` utility would otherwise turn the flex button into display:block and lose the centring. */

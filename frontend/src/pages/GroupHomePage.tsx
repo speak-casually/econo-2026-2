@@ -328,7 +328,7 @@ const boxHex = (b: BoxLook) => ({ box: giftHex('box', b.boxColor), ribbon: giftH
 const SENT_LEGEND = '내가 선물을 놓은 집'
 const DATE_LABEL: Record<Phase, string> = {
   none: '개봉일 정하기',
-  gifting: '선물, 언제 함께 열까요?',
+  gifting: '개봉일 다시 정하기',
   opened: '다음 특별한 날을 정해볼까요?',
 }
 const CENTER_NOTE = { className: 'muted small', style: { textAlign: 'center', margin: 0 } } as const
@@ -735,7 +735,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
         )
       )}
       {leads && (
-        <button type="button" className={phase === 'none' ? 'btn primary w-full' : 'btn w-full'} onClick={() => setSheet('date')}>
+        <button type="button" className={phase === 'none' ? 'btn primary w-full' : 'btn date-btn w-full'} onClick={() => setSheet('date')}>
           <Icon name="cal" />
           {DATE_LABEL[phase]}
         </button>

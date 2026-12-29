@@ -85,6 +85,12 @@ export function OpenDateSheet({
         </div>
         <p className="muted small" style={{ margin: 0 }}>
           이 시각까지 선물을 보낼 수 있어요
+          {!moving && (
+            <>
+              <br />
+              정하고 나면 24시간 안으로는 앞당길 수 없어요
+            </>
+          )}
           {hasGifts && (
             <>
               <br />

@@ -66,7 +66,11 @@ test('OpenDateSheet shows the warning alert and disables submit when the picked 
         }),
       )
 
+    const initialHtml = renderSheet(null)
+    expect(initialHtml).toContain('정하고 나면 24시간 안으로는 앞당길 수 없어요')
+
     const validHtml = renderSheet(new Date(now.getTime() + 3 * DAY))
+    expect(validHtml).not.toContain('정하고 나면 24시간 안으로는 앞당길 수 없어요')
     expect(validHtml).not.toContain('role="alert"')
     expect(validHtml).toContain('min="2027-01-05"')
     expect(validHtml).toMatch(/<button[^>]*class="btn primary block tnum"[^>]*>1월 8일 12:00에 열기<\/button>/)
