@@ -634,18 +634,18 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
     if (!solo && drawVillage) paintedGroups.add(group.id)
   }, [solo, drawVillage, group.id])
   const isMobileMap = useMobileMap()
-  const villageSheet = useBottomSheet(!solo && isMobileMap)
+  const villageSheet = useBottomSheet(isMobileMap)
   const openInvite = useCallback(() => setSheet('invite'), [])
 
   const headerCol = (
     <div className="deskcol">
-      <div className={`row${solo ? '' : ' gh-desk-only'}`} style={{ gap: 6, flexWrap: 'wrap' }}>
+      <div className="row gh-desk-only" style={{ gap: 6, flexWrap: 'wrap' }}>
         <span className="chip gold tnum">{[dLabel, `${formatKst(home.openAt)} 개봉`].filter(Boolean).join(' · ')}</span>
         {group.allManito && <span className="chip">마니또</span>}
       </div>
-      <div>
+      <div className="gh-desk-only">
         {/* Eight letters and the arrow are what fits the desk column on one line at full size. */}
-        <h2 className={`ghtitle hand${[...group.name].length > 8 ? ' long' : ''}${solo ? '' : ' gh-desk-only'}`}>
+        <h2 className={`ghtitle hand${[...group.name].length > 8 ? ' long' : ''}`}>
           <button type="button" aria-haspopup="dialog" onClick={() => setSheet('groups')}>
             {group.name}
             <Icon name="chev" />
@@ -655,10 +655,10 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
             <path d="M3 8 C 40 3, 70 11, 105 6 S 170 3, 197 7" filter="url(#crayon)" />
           </svg>
         </h2>
-        <div className={`small gh-sub${solo ? '' : ' gh-desk-only'}`}>
+        <div className="small gh-sub">
           {home.myGroups.length > 1 ? '그룹 이름을 눌러 다른 그룹을 선택할 수 있어요' : '그룹 이름을 눌러 새 그룹을 만들 수 있어요'}
         </div>
-        <div className={`muted tnum${solo ? '' : ' gh-desk-only'}`} style={{ marginTop: 6 }}>
+        <div className="muted tnum" style={{ marginTop: 6 }}>
           멤버 {group.members.length}명{phase === 'gifting' && !solo && !home.notOpen && ' · 집을 눌러 선물 상자를 놓아 보세요'}
         </div>
       </div>
@@ -703,32 +703,19 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
           </Link>
         ),
       )}
-      {solo ? (
-        null
-      ) : (
-        <div className="gh-actions-row">
-          {showInviteBtn && (
-            <button key="invite" type="button" onClick={openInvite} className="btn w-full">
-              초대하기
-            </button>
-          )}
-          <div className="ghdock">
-            <button type="button" onClick={() => setSheet('members')} className="btn w-full">
-              <Icon name="list" />
-              목록 보기
-            </button>
-          </div>
+      <div className="gh-actions-row">
+        {showInviteBtn && (
+          <button key="invite" type="button" onClick={openInvite} className="btn w-full">
+            초대하기
+          </button>
+        )}
+        <div className="ghdock">
+          <button type="button" onClick={() => setSheet('members')} className="btn w-full">
+            <Icon name="list" />
+            목록 보기
+          </button>
         </div>
-      )}
-    </div>
-  )
-
-  const membersDock = (
-    <div className="ghdock">
-      <button type="button" onClick={() => setSheet('members')} className="btn w-full">
-        <Icon name="list" />
-        목록 보기
-      </button>
+      </div>
     </div>
   )
 
@@ -741,109 +728,101 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
           </svg>
         </Link>
       </AppBarExtra>
-      <div ref={villageSheet.rootRef} className={`desk deskwide grouphome${solo ? '' : ' hasmap'}`}>
-        {solo ? (
-          <>
-            <div className="pad stack gh">
-              {headerCol}
-              <div className="deskcol villagecol">
-                <div className="vsolo">
-                  <div className="vsolo-house">
-                    <Art html={soloHouse()} />
-                  </div>
-                  <div className="pen" style={{ fontSize: 22, lineHeight: 1.3 }}>
-                    {!canInvite ? (
-                      '아무도 참여하지 않아 주고받은 선물이 없어요'
-                    ) : group.allManito ? (
-                      '친구를 초대해야 내 마니또 선물이 전달돼요'
-                    ) : (
-                      <>
-                        아직 아무도 없어요.
-                        <br />
-                        친구를 초대해야 선물을 주고받을 수 있어요
-                      </>
-                    )}
-                  </div>
-                  {canInvite && (
-                    <button type="button" onClick={openInvite} className="btn primary">
-                      초대하기
-                    </button>
+      <div ref={villageSheet.rootRef} className="desk deskwide grouphome hasmap">
+        <div className="pad stack gh">
+          <div className="deskcol villagecol">
+            {solo ? (
+              <div className="vsolo">
+                <div className="vsolo-house">
+                  <Art html={soloHouse()} />
+                </div>
+                <div className="pen" style={{ fontSize: 22, lineHeight: 1.3 }}>
+                  {!canInvite ? (
+                    '아무도 참여하지 않아 주고받은 선물이 없어요'
+                  ) : group.allManito ? (
+                    '친구를 초대해야 내 마니또 선물이 전달돼요'
+                  ) : (
+                    <>
+                      아직 아무도 없어요.
+                      <br />
+                      친구를 초대해야 선물을 주고받을 수 있어요
+                    </>
                   )}
                 </div>
+                {canInvite && (
+                  <button type="button" onClick={openInvite} className="btn primary">
+                    초대하기
+                  </button>
+                )}
               </div>
+            ) : (
+              <>
+                <div className="legend">
+                  <span>
+                    <i style={{ background: 'var(--accent)' }} />
+                    {SENT_LEGEND}
+                  </span>
+                </div>
+                {drawVillage ? (
+                  <VillageMap
+                    name={group.name}
+                    villagers={villagers}
+                    onInvite={canInvite ? openInvite : null}
+                    bottomInset={isMobileMap ? 200 : 0}
+                  />
+                ) : (
+                  VILLAGE_SPACE
+                )}
+              </>
+            )}
+          </div>
+          <div className="gh-hud">
+            <button type="button" className="gh-pill" aria-haspopup="dialog" onClick={() => setSheet('groups')}>
+              <span className="gh-pill-name">{group.name}</span>
+              <Icon name="chev" />
+              <span className="sr">{home.myGroups.length > 1 ? '다른 그룹으로 이동' : '그룹 만들기'}</span>
+            </button>
+            {dLabel && <span className="chip gold tnum gh-hud-chip">{dLabel}</span>}
+            {group.allManito && <span className="chip gh-hud-chip">마니또</span>}
+          </div>
+          <div
+            ref={villageSheet.sheetRef}
+            className="gh-sheet"
+            data-snap={villageSheet.snap}
+            style={villageSheet.sheetStyle}
+          >
+            <div ref={villageSheet.barRef} className="gh-sheet-bar" {...villageSheet.barHandlers}>
+              <button
+                type="button"
+                className="gh-sheet-handle"
+                aria-label={villageSheet.snap === 'collapsed' ? '그룹 정보 펼치기' : '그룹 정보 접기'}
+                aria-expanded={villageSheet.snap !== 'collapsed'}
+                onClick={villageSheet.toggleSnap}
+              >
+                <span aria-hidden="true" />
+              </button>
+              <div className="gh-sheet-bar-row">
+                <button type="button" className="gh-sheet-summary tnum" onClick={villageSheet.toggleSnap}>
+                  멤버 {group.members.length}명 · {formatKst(home.openAt)} 개봉
+                </button>
+                {villageSheet.snap === 'collapsed' && (
+                  <button
+                    type="button"
+                    data-sheet-action
+                    className="btn sm"
+                    onClick={() => setSheet('members')}
+                  >
+                    목록 보기
+                  </button>
+                )}
+              </div>
+            </div>
+            <div ref={villageSheet.bodyRef} className="gh-sheet-body" {...villageSheet.bodyHandlers}>
+              {headerCol}
               {actionsCol}
             </div>
-            {/* Always in reach: a house on a map that pans is hard to hit (FE-09). */}
-            {membersDock}
-          </>
-        ) : (
-          <div className="pad stack gh">
-            <div className="deskcol villagecol">
-              <div className="legend">
-                <span>
-                  <i style={{ background: 'var(--accent)' }} />
-                  {SENT_LEGEND}
-                </span>
-              </div>
-              {drawVillage ? (
-                <VillageMap
-                  name={group.name}
-                  villagers={villagers}
-                  onInvite={canInvite ? openInvite : null}
-                  bottomInset={isMobileMap ? 200 : 0}
-                />
-              ) : (
-                VILLAGE_SPACE
-              )}
-            </div>
-            <div className="gh-hud">
-              <button type="button" className="gh-pill" aria-haspopup="dialog" onClick={() => setSheet('groups')}>
-                <span className="gh-pill-name">{group.name}</span>
-                <Icon name="chev" />
-                <span className="sr">{home.myGroups.length > 1 ? '다른 그룹으로 이동' : '그룹 만들기'}</span>
-              </button>
-              {dLabel && <span className="chip gold tnum gh-hud-chip">{dLabel}</span>}
-              {group.allManito && <span className="chip gh-hud-chip">마니또</span>}
-            </div>
-            <div
-              ref={villageSheet.sheetRef}
-              className="gh-sheet"
-              data-snap={villageSheet.snap}
-              style={villageSheet.sheetStyle}
-            >
-              <div ref={villageSheet.barRef} className="gh-sheet-bar" {...villageSheet.barHandlers}>
-                <button
-                  type="button"
-                  className="gh-sheet-handle"
-                  aria-label={villageSheet.snap === 'collapsed' ? '그룹 정보 펼치기' : '그룹 정보 접기'}
-                  aria-expanded={villageSheet.snap !== 'collapsed'}
-                  onClick={villageSheet.toggleSnap}
-                >
-                  <span aria-hidden="true" />
-                </button>
-                <div className="gh-sheet-bar-row">
-                  <button type="button" className="gh-sheet-summary tnum" onClick={villageSheet.toggleSnap}>
-                    멤버 {group.members.length}명 · {formatKst(home.openAt)} 개봉
-                  </button>
-                  {villageSheet.snap === 'collapsed' && (
-                    <button
-                      type="button"
-                      data-sheet-action
-                      className="btn sm"
-                      onClick={() => setSheet('members')}
-                    >
-                      목록 보기
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div ref={villageSheet.bodyRef} className="gh-sheet-body" {...villageSheet.bodyHandlers}>
-                {headerCol}
-                {actionsCol}
-              </div>
-            </div>
           </div>
-        )}
+        </div>
       </div>
 
       {sheet === 'invite' && (
