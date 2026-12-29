@@ -72,10 +72,10 @@ test('while gifts are being sent the date shows to all, and only the leader can 
   const group = home({ members: [me, friend], round: { id: 'r1', openAt, undelivered: null } })
   const leader = html(<GroupHomeView home={{ ...group, leader: me }} me="me" />)
   expect(leader).toContain('12/25 12:25 개봉')
-  expect(leader).toContain('개봉일 바꾸기')
+  expect(leader).toMatch(/마니또 선물 보내기.*선물, 언제 함께 열까요\?/s)
   const member = html(<GroupHomeView home={group} me="me" />)
   expect(member).toContain('12/25 12:25 개봉')
-  expect(member).not.toContain('개봉일 바꾸기')
+  expect(member).not.toContain('언제 함께 열까요')
 })
 
 test('with a friend the map shows each house, mine as 내 집', () => {

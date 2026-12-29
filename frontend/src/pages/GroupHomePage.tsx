@@ -326,6 +326,11 @@ type OpenSheet = 'invite' | 'members' | 'groups' | 'date' | null
 
 const boxHex = (b: BoxLook) => ({ box: giftHex('box', b.boxColor), ribbon: giftHex('ribbon', b.ribbonColor) })
 const SENT_LEGEND = '내가 선물을 놓은 집'
+const DATE_LABEL: Record<Phase, string> = {
+  none: '개봉일 정하기',
+  gifting: '선물, 언제 함께 열까요?',
+  opened: '다음 개봉일 정하기',
+}
 const CENTER_NOTE = { className: 'muted small', style: { textAlign: 'center', margin: 0 } } as const
 
 // Groups whose village bitmap has already painted in this session skip the 2-rAF blank placeholder on revisit.
@@ -664,17 +669,11 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const isMobileMap = useMobileMap()
   const villageSheet = useBottomSheet(isMobileMap)
   const openInvite = useCallback(() => setSheet('invite'), [])
-  const changeDate = leads && phase === 'gifting' && (
-    <button type="button" data-sheet-action className="btn sm" onClick={() => setSheet('date')}>
-      개봉일 바꾸기
-    </button>
-  )
 
   const headerCol = (
     <div className="deskcol">
       <div className="row gh-desk-only" style={{ gap: 6, flexWrap: 'wrap' }}>
         <span className="chip gold tnum">{[dLabel, dateLabel].filter(Boolean).join(' · ')}</span>
-        {changeDate}
         {group.allManito && <span className="chip">마니또</span>}
       </div>
       <div className="gh-desk-only">
@@ -735,10 +734,10 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
           </Link>
         )
       )}
-      {leads && phase !== 'gifting' && (
+      {leads && (
         <button type="button" className={phase === 'none' ? 'btn primary w-full' : 'btn w-full'} onClick={() => setSheet('date')}>
           <Icon name="cal" />
-          {phase === 'none' ? '개봉일 정하기' : '다음 개봉일 정하기'}
+          {DATE_LABEL[phase]}
         </button>
       )}
       {!leads && phase === 'none' && !home.notOpen && (
@@ -842,7 +841,6 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
                 <button type="button" className="gh-sheet-summary tnum" onClick={villageSheet.toggleSnap}>
                   멤버 {group.members.length}명 · {dateLabel}
                 </button>
-                {villageSheet.snap !== 'collapsed' && changeDate}
                 {villageSheet.snap === 'collapsed' && (
                   <button
                     type="button"
