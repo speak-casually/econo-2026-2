@@ -80,7 +80,9 @@
   .palette .dot, .mixer .code i, .sizes i, .swatch i { box-shadow: inset 0 0 0 1.5px rgb(70 54 38 / .25); }
   .palette .dot[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent); }
 
-  .guide-art { background: linear-gradient(180deg, #ecdcb8 0%, #f7eedb 100%); }
+  .guide-art, .landing-art { background: linear-gradient(180deg, #ecdcb8 0%, #f7eedb 100%); }
+  .landing-card { box-shadow: 0 12px 26px -18px rgb(70 54 38 / .42); }
+  main.view > .landing { box-shadow: 0 30px 80px -30px rgb(70 54 38 / .4), 0 0 0 1px rgb(70 54 38 / .12); }
   .vmap { background: #e6dabd; }
   .vsolo { background: radial-gradient(80% 70% at 50% 40%, #ffffff 0%, #f7ecd2 55%, #e6d4ab 100%); color: var(--ink); }
   .vtag.lot rect { stroke: rgb(70 54 38 / .5); }

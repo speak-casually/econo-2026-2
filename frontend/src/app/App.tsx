@@ -10,9 +10,9 @@ import { ContactSetupPage } from '../pages/ContactSetupPage'
 import { GiftEditorPage } from '../pages/GiftEditorPage'
 import { GroupCreatePage } from '../pages/GroupCreatePage'
 import { GroupHomePage, GroupsPage, HousePage } from '../pages/GroupHomePage'
-import { HomePage } from '../pages/HomePage'
 import { InquiryPage } from '../pages/InquiryPage'
 import { InvitePage } from '../pages/InvitePage'
+import { LandingPage } from '../pages/LandingPage'
 import { LoginPage } from '../pages/LoginPage'
 import { MyPage } from '../pages/MyPage'
 import { OpenPage } from '../pages/OpenPage'
@@ -35,7 +35,7 @@ const guard: Record<Access, (element: ReactNode) => ReactNode> = {
 // A path needs an entry in chrome.ts (its app bar and tab), or this does not compile.
 type Screen = { path: Exclude<RoutePattern, '*'>; access: Access; element: ReactNode }
 const screens: Screen[] = [
-  { path: '/', access: 'public', element: <HomePage /> },
+  { path: '/', access: 'public', element: <LandingPage /> },
   { path: '/login', access: 'public', element: <LoginPage /> },
   { path: '/profile/setup', access: 'auth', element: <ProfileSetupPage /> },
   { path: '/cards', access: 'public', element: <CardListPage /> },

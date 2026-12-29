@@ -67,7 +67,7 @@ export function Layout() {
               {/* The screen's one h1. A screen with no bar title (the 404) carries its own. */}
               {barTitle ? <h1 className="t hand">{barTitle}</h1> : <div className="t" />}
               <span ref={setExtra} className="contents" />
-              <GuideButton />
+              {!chrome.hideGuide && <GuideButton />}
               <CarolButton />
             </header>
 

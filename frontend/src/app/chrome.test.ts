@@ -24,9 +24,14 @@ test('top-level screens have no back button', () => {
 })
 
 test('the tab bar is hidden where a screen is a task of its own', () => {
-  for (const path of ['/login', '/auth/callback', '/contact/setup', '/profile/setup', '/cards/new', '/g/ab12cd34', '/groups/g1/gifts/new', '/admin', '/inquiry'])
+  for (const path of ['/', '/login', '/auth/callback', '/contact/setup', '/profile/setup', '/cards/new', '/g/ab12cd34', '/groups/g1/gifts/new', '/admin', '/inquiry'])
     expect(chromeFor(path).tab).toBeNull()
   expect(chromeFor('/contact/setup')).toEqual({ title: '알림 연락처 등록', tab: null, back: undefined })
+})
+
+test('the landing screen hides both the tab bar and the guide button', () => {
+  expect(chromeFor('/')).toEqual({ title: 'Eveday', tab: null, hideGuide: true, back: undefined })
+  expect(chromeFor('/groups').hideGuide).toBeUndefined()
 })
 
 test('an unknown address gets the bare 404 chrome', () => {
