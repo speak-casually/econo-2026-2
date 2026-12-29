@@ -1,6 +1,6 @@
 -- 그룹장이 정하는 개봉일과 회차
 begin;
-select plan(51);
+select plan(59);
 
 -- a: 만든 사람, b·c: 멤버, d: 나중에 들어오는 사람, e: 다른 그룹의 그룹장, f: 그룹 밖
 insert into auth.users (id, email)
@@ -49,11 +49,22 @@ select throws_ok($$ insert into public.gift_rounds (group_id, open_at) values (p
 
 -- 준비 중 -----------------------------------------------------------------------------------
 select set_config('test.r1', public.set_open_date(pg_temp.g(1), now() + interval '10 minutes')::text, true);
+select is((select open_at from public.gift_rounds where id = current_setting('test.r1')::uuid), now() + interval '10 minutes', 'initial date can be 10 minutes away');
 select throws_ok($$ select public.set_open_date(pg_temp.g(1), now() + interval '3 days') $$, 'P0001', 'not_opened_yet', 'a next date is refused while this round is shut');
 select is(public.set_open_date(pg_temp.g(1), now() + interval '3 days', current_setting('test.r1')::uuid)::text, current_setting('test.r1'), 'a new date moves the same round');
 select throws_ok($$ update public.gift_rounds set open_at = now() $$, '42501', null, 'no direct update');
 select results_eq($$ select open_at from public.gift_rounds $$, $$ values (now() + interval '3 days') $$, 'one round, at the new date');
 select is((select open_at from public.get_invite((select invite_code from public.groups where id = pg_temp.g(1)))), now() + interval '3 days', 'the invite tells the date');
+select throws_ok($$ select public.set_open_date(pg_temp.g(1), now() + interval '23 hours 59 minutes 59 seconds', current_setting('test.r1')::uuid) $$, 'P0001', 'open_date_too_soon', 'pulling earlier under 24 hours is refused');
+select throws_ok($$ select public.set_open_date(pg_temp.g(1), now() - interval '1 second', current_setting('test.r1')::uuid) $$, 'P0001', 'invalid_open_date', 'moving to a past date is invalid_open_date');
+select is(public.set_open_date(pg_temp.g(1), now() + interval '24 hours', current_setting('test.r1')::uuid)::text, current_setting('test.r1'), 'pulling earlier to exact 24 hours succeeds');
+reset role;
+update public.gift_rounds set open_at = now() + interval '12 hours' where id = current_setting('test.r1')::uuid;
+set local role authenticated;
+select pg_temp.as_user('a');
+select throws_ok($$ select public.set_open_date(pg_temp.g(1), now() + interval '6 hours', current_setting('test.r1')::uuid) $$, 'P0001', 'open_date_too_soon', 'under 24 hours left, pulling earlier is refused');
+select is(public.set_open_date(pg_temp.g(1), now() + interval '18 hours', current_setting('test.r1')::uuid)::text, current_setting('test.r1'), 'under 24 hours left, pushing later within 24 hours succeeds');
+select is((select open_at from public.gift_rounds where id = current_setting('test.r1')::uuid), now() + interval '18 hours', 'open_at moved to 18 hours away');
 select set_config('test.b1', pg_temp.give(1, 'b', '비에게')::text, true);
 select set_config('test.m1', pg_temp.give(1, null, '마니또')::text, true);
 select throws_ok($$ select public.draw_round(current_setting('test.r1')::uuid) $$, 'P0001', 'not_opened_yet', 'no draw before the date');
@@ -143,6 +154,12 @@ set local role authenticated;
 select pg_temp.as_user('c');
 select is(public.group_leader(pg_temp.g(1)), pg_temp.u('c'), 'the earliest member leads next');
 select lives_ok($$ select public.set_open_date(pg_temp.g(1), now() + interval '4 days', (select id from public.gift_rounds where group_id = pg_temp.g(1) order by open_at desc limit 1)) $$, 'and moves the date');
+reset role;
+update public.gift_rounds set open_at = now() - interval '1 minute'
+ where id = (select id from public.gift_rounds where group_id = pg_temp.g(1) order by open_at desc limit 1);
+set local role authenticated;
+select pg_temp.as_user('c');
+select lives_ok($$ select public.set_open_date(pg_temp.g(1), now() + interval '10 minutes') $$, 'next round after opening can be 10 minutes away');
 
 set local role anon;
 select throws_ok($$ select count(*) from public.gift_rounds $$, '42501', null, 'signed out reads no round');
