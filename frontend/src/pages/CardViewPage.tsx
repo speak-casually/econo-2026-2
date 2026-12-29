@@ -79,9 +79,13 @@ function CardView({ id }: { id: string }) {
     // In place of this card, so Back leads to the house however many cards were passed.
     navigate(`/cards/${next.ids[next.index]}`, { state: { deck: next }, replace: true })
   }
-  const leave = useEffectEvent(() =>
-    navigate(load.status === 'ready' ? houseHref(load.card.groupId, load.card.houseId) : '/'),
-  )
+  // To the screen the card was opened from, scrolled as it was. A card that came first, from a link, leads to its house.
+  // idx is the router's place in this visit's history; ‹ › replace the card, so they keep it.
+  const leave = () => {
+    if (window.history.state?.idx > 0) navigate(-1)
+    else navigate(load.status === 'ready' ? houseHref(load.card.groupId, load.card.houseId) : '/', { replace: true })
+  }
+  const onEscape = useEffectEvent(leave)
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -93,7 +97,7 @@ function CardView({ id }: { id: string }) {
       )
         return
       e.preventDefault()
-      leave()
+      onEscape()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -187,7 +191,7 @@ function CardView({ id }: { id: string }) {
       )
     case 'ready':
       // Remount per user so signing out elsewhere drops the old user's like.
-      return <CardDetail key={userId} card={load.card} />
+      return <CardDetail key={userId} card={load.card} onLeave={leave} />
   }
 }
 
@@ -236,7 +240,7 @@ function ReportReasons({ reporting }: { reporting: ReturnType<typeof useReport> 
   )
 }
 
-function CardDetail({ card }: { card: TreeCard }) {
+function CardDetail({ card, onLeave }: { card: TreeCard; onLeave(): void }) {
   const navigate = useNavigate()
   const { session, profile, loading: authLoading } = useAuth()
   const userId = session?.user.id
@@ -535,6 +539,9 @@ function CardDetail({ card }: { card: TreeCard }) {
           </>
         )}
 
+        <button type="button" onClick={onLeave} className="btn w-full">
+          나가기
+        </button>
       </div>
       {overlay === 'author' && <AuthorSheet card={card} mine={mine} notOpen={notOpen} onClose={() => setOverlay(null)} />}
       {overlay === 'delete' && <DeleteModal onConfirm={remove} onClose={() => setOverlay(null)} />}

@@ -840,6 +840,11 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   /* a house */
   main.view > .housepage { grid-template-columns: minmax(0, min(640px, calc((100vh - 152px) * 390 / 360))) 360px; justify-content: center; align-items: start; }
   .housepage .room { border-radius: 28px; border: 1px solid var(--line-strong); }
+  /* As tall as the room, however many cards: they scroll inside, under their title. */
+  .housepage > .pad { display: flex; flex-direction: column; height: 0; min-height: 100%; overflow-y: auto; scrollbar-width: thin; }
+  .housepage > .pad > * { flex: none; }
+  .housepage > .pad > .housecards { flex: 1 0 200px; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+  .housecards .cardgrid { overflow-y: auto; grid-auto-rows: max-content; margin-right: -14px; padding: 2px 14px 2px 0; scrollbar-width: thin; }
 
   /* gift editor: the box on the left stays in sight while its steps change on the right */
   main.view > .giftedit { grid-template: auto 1fr / minmax(0, 1fr) 560px; }
