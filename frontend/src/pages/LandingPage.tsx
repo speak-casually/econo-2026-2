@@ -28,11 +28,13 @@ export function LandingPage() {
   return (
     <div className="landing">
       <div className="landing-scroll">
-        <SceneHeader height={270}>
-          <div className="hand landing-brand">{LANDING_HERO.brand}</div>
-          <div className="pen landing-sub">{LANDING_HERO.subtitle}</div>
-          <p className="landing-desc">{LANDING_HERO.description}</p>
-        </SceneHeader>
+        <div className="landing-hero">
+          <SceneHeader height={270}>
+            <div className="hand landing-brand">{LANDING_HERO.brand}</div>
+            <div className="pen landing-sub">{LANDING_HERO.subtitle}</div>
+            <p className="landing-desc">{LANDING_HERO.description}</p>
+          </SceneHeader>
+        </div>
 
         <ol className="landing-steps">
           {LANDING_STEPS.map((step) => (

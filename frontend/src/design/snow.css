@@ -959,7 +959,8 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .landing-sub { font-size: 25px; color: var(--accent); margin-top: 6px; }
 .landing-desc { margin: 8px auto 0; max-width: 270px; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); text-wrap: balance; }
 .landing-steps { list-style: none; margin: 0; padding: 14px 16px 24px; display: grid; gap: 14px; }
-.landing-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px 16px; }
+.landing-steps > li { display: flex; }
+.landing-card { display: flex; flex-direction: column; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px 16px; }
 .landing-kicker { display: flex; align-items: center; gap: 8px; }
 .landing-kicker::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgb(var(--lamp) / .38), transparent); }
 .landing-seal { display: inline-flex; align-items: center; justify-content: center; padding: 2px 7px; border: 1.5px solid var(--accent);
@@ -967,14 +968,28 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   box-shadow: inset 0 0 0 1px rgb(var(--lamp) / .16); flex: none; }
 .landing-label { font-size: 14px; line-height: 1.2; color: var(--ink-2); letter-spacing: .01em; flex: none; }
 .landing-card h2 { margin: 10px 0 6px; font-size: 22px; line-height: 1.3; }
-.landing-card p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
-.landing-art { margin-top: 14px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line);
+.landing-card p { margin: 0 0 14px; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.landing-art { margin-top: auto; border-radius: 16px; overflow: hidden; border: 1px solid var(--line);
   background: linear-gradient(180deg, #ecdcb8 0%, #f7eedb 100%); }
 .landing-art svg { display: block; width: 100%; height: auto; }
 .landing-cta { flex: none; padding: 12px 16px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line);
   background: rgb(var(--veil-3) / .96); }
 .landing-cta .btn { height: 52px; }
 @media (min-width: 960px) and (min-height: 600px) {
-  main.view > .landing { flex: 1; height: auto; min-height: 0; width: min(520px, 100%); margin: 0 auto; overflow: hidden;
-    background: var(--page); border: 1px solid var(--line-strong); border-radius: 28px; box-shadow: 0 30px 80px -30px rgb(0 0 0 / .45); }
+  #scene:has(~ .stage .landing)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 38%, rgb(var(--veil) / .52) 78%); }
+  main.view > .landing { flex: none; display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr;
+    gap: 0 56px; width: min(1180px, 100%); height: auto; margin: auto; overflow: visible; background: none; border: 0; border-radius: 0; box-shadow: none; }
+  .landing-scroll { display: contents; }
+  .landing-hero { grid-column: 1; grid-row: 2; }
+  .landing-hero .treehero { height: auto !important; overflow: visible; background: none; }
+  .landing-hero .treehero > :is(svg, img, canvas) { display: none; }
+  .landing-hero .herotext { position: static !important; text-align: left !important; text-shadow: none !important; }
+  .landing-hero .landing-brand { font-size: clamp(64px, 6.2vw, 92px); }
+  .landing-hero .landing-sub { font-size: 32px; margin-top: 10px; }
+  .landing-hero .landing-desc { margin: 14px 0 0; max-width: 320px; font-size: 15.5px; line-height: 1.6; }
+  .landing-cta { grid-column: 1; grid-row: 3; margin-top: 28px; padding: 0; border: 0; background: none; max-width: 280px; }
+  .landing-cta .btn { box-shadow: 0 14px 30px -12px rgb(var(--lamp) / .55); }
+  .landing-steps { grid-column: 2; grid-row: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 0; }
+  .landing-card { padding: 20px 18px 18px; }
+  .landing-card h2 { font-size: 21px; }
 }
