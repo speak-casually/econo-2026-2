@@ -38,7 +38,10 @@ export function LandingPage() {
           {LANDING_STEPS.map((step) => (
             <li key={step.id}>
               <article className="landing-card">
-                <span className="landing-badge">{step.badge}</span>
+                <div className="landing-kicker">
+                  <span className="landing-seal hand">{step.seal}</span>
+                  <span className="landing-label hand">{step.label}</span>
+                </div>
                 <h2 className="hand">{step.title}</h2>
                 <p>{step.text}</p>
                 <div className="landing-art">

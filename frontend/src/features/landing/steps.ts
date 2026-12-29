@@ -1,8 +1,9 @@
 import { delivery, opening } from '../guide/seollal'
 
 export type LandingStep = {
-  id: 'village' | 'house-cards' | 'pouches' | 'opening'
-  badge: string
+  id: 'village' | 'pouches' | 'house-cards' | 'opening'
+  seal: '첫째' | '둘째' | '셋째' | '넷째'
+  label: string
   title: string
   text: string
   art: string
@@ -13,7 +14,7 @@ export const SIGNING_OUT_STATE = { signingOut: true } as const
 export const LANDING_HERO = {
   brand: 'Eveday',
   subtitle: '우리가 정한 날, 함께 여는 복주머니',
-  description: '친구들과 마을을 만들고, 집 안에서 카드를 나누며 그날을 기다려요',
+  description: '집 안에서 선물과 카드를 나누며 그날을 기다려요',
   ctaLabel: '로그인하기',
 } as const
 
@@ -87,28 +88,32 @@ const houseCardsArt =
 export const LANDING_STEPS: readonly LandingStep[] = [
   {
     id: 'village',
-    badge: 'STEP 1 · 마을 만들기',
+    seal: '첫째',
+    label: '마을 만들기',
     title: '그룹장이 개봉일을 직접 정해요',
     text: '친구들끼리만 모이는 비공개 마을을 만들고 초대 링크로 모여요. 다 같이 열어볼 날도 원하는 날짜로 정할 수 있어요.',
     art: villageArt,
   },
   {
-    id: 'house-cards',
-    badge: 'STEP 2 · 집 안 소나무 & 댓글',
-    title: '친구 집에 들러 카드 보고 댓글 남겨요',
-    text: '마을 안 친구의 집에 들어가 소나무에 걸린 카드를 구경하고, 그룹 멤버끼리 댓글을 달며 개봉 전부터 소통해요.',
-    art: houseCardsArt,
-  },
-  {
     id: 'pouches',
-    badge: 'STEP 3 · 복주머니 & 마니또',
-    title: '집 앞에 비밀 복주머니를 놓아요',
-    text: '편지·사진·노래를 담아 붓과 스티커로 꾸며 보내요. 마감 뒤 추첨으로 배정되는 마니또 복주머니도 준비할 수 있어요.',
+    seal: '둘째',
+    label: '선물과 마니또',
+    title: '집 앞에 비밀 선물을 놓아요',
+    text: '편지·사진·노래를 담아 붓과 스티커로 복주머니를 꾸며 보내요. 마감 뒤 추첨으로 배정되는 마니또 선물도 준비할 수 있어요.',
     art: delivery,
   },
   {
+    id: 'house-cards',
+    seal: '셋째',
+    label: '집 안 소나무와 카드',
+    title: '친구 집에 들러 카드를 주고받아요',
+    text: '마을 안 친구의 집에 들러 소나무에 카드를 걸어 주고, 걸린 카드를 함께 보며 그룹 멤버끼리 댓글도 남길 수 있어요.',
+    art: houseCardsArt,
+  },
+  {
     id: 'opening',
-    badge: 'STEP 4 · 함께 열기',
+    seal: '넷째',
+    label: '함께 열기',
     title: '정한 개봉일에 다 같이 열어요',
     text: '개봉 전까지는 누가 보냈는지 비밀이에요. 우리가 정한 날이 오면 복주머니를 열어보고 감사 답장을 나눠요.',
     art: opening,

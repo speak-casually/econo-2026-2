@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest'
 import { LANDING_HERO, LANDING_STEPS } from './steps'
 
-test('defines the four storybook steps in order with valid minwha SVG markup', () => {
-  expect(LANDING_STEPS.map((s) => s.id)).toEqual(['village', 'house-cards', 'pouches', 'opening'])
+test('defines the four storybook steps in order with Korean seal labels and valid minwha SVG markup', () => {
+  expect(LANDING_STEPS.map((s) => s.id)).toEqual(['village', 'pouches', 'house-cards', 'opening'])
+  expect(LANDING_STEPS.map((s) => s.seal)).toEqual(['첫째', '둘째', '셋째', '넷째'])
   for (const step of LANDING_STEPS) {
-    expect(step.badge).toMatch(/^STEP [1-4] · /)
+    expect(step.label.length).toBeGreaterThan(0)
     expect(step.title.length).toBeGreaterThan(0)
     expect(step.text.length).toBeGreaterThan(0)
     expect(step.art).toMatch(/^<svg aria-hidden="true" viewBox="0 10 300 222"/)
@@ -13,24 +14,30 @@ test('defines the four storybook steps in order with valid minwha SVG markup', (
   }
 })
 
-test('hero and step copy match the group-opening and in-house card model without fixed holiday or auto-reworded terms', () => {
+test('hero and step copy match the group-opening, gift-first, and in-house card flow without fixed holiday or English STEP labels', () => {
   expect(LANDING_HERO).toEqual({
     brand: 'Eveday',
     subtitle: '우리가 정한 날, 함께 여는 복주머니',
-    description: '친구들과 마을을 만들고, 집 안에서 카드를 나누며 그날을 기다려요',
+    description: '집 안에서 선물과 카드를 나누며 그날을 기다려요',
     ctaLabel: '로그인하기',
   })
+
+  const [, giftStep, cardStep] = LANDING_STEPS
+  expect(`${giftStep.title} ${giftStep.text}`).toContain('선물')
+  expect(`${giftStep.title} ${giftStep.text}`).toContain('복주머니')
+  expect(`${cardStep.title} ${cardStep.text}`).toContain('카드')
+  expect(`${cardStep.title} ${cardStep.text}`).toContain('댓글')
 
   const allCopy = [
     LANDING_HERO.subtitle,
     LANDING_HERO.description,
-    ...LANDING_STEPS.flatMap((s) => [s.badge, s.title, s.text]),
+    ...LANDING_STEPS.flatMap((s) => [s.seal, s.label, s.title, s.text]),
   ].join('\n')
 
-  for (const required of ['개봉일', '소나무', '카드', '댓글', '복주머니', '마니또']) {
+  for (const required of ['개봉일', '선물', '소나무', '카드', '댓글', '복주머니', '마니또']) {
     expect(allCopy).toContain(required)
   }
-  for (const forbidden of ['설날', '크리스마스', '모두의 소나무', '공개 트리', '상자', '트리', '크레파스']) {
+  for (const forbidden of ['STEP', '설날', '크리스마스', '모두의 소나무', '공개 트리', '상자', '트리', '크레파스']) {
     expect(allCopy).not.toContain(forbidden)
   }
 })

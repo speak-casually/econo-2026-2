@@ -39,7 +39,8 @@ test('signed-out visitors see the hero, all four storybook cards, and the login 
   expect(html).toContain(LANDING_HERO.subtitle)
   expect(html).toContain(LANDING_HERO.description)
   for (const step of LANDING_STEPS) {
-    expect(html).toContain(step.badge.replaceAll('&', '&amp;'))
+    expect(html).toContain(step.seal)
+    expect(html).toContain(step.label)
     expect(html).toContain(step.title)
     expect(html).toContain(step.text)
   }
