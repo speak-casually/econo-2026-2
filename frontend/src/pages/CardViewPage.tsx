@@ -26,7 +26,7 @@ import { ReportReasons, useReport } from '../features/tree/Report'
 import { useMyLikes } from '../features/tree/useMyLikes'
 import { errorCode, NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
 import { keptScreens, useCorrected, useScreenData } from '../lib/screenData'
-import { fetchAppConfig, formatKst, isBeforeOpen, reactionsClosed } from '../lib/time'
+import { fetchAppConfig, isBeforeOpen } from '../lib/time'
 
 type ViewLoad = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ready'; card: TreeCard }
 
@@ -192,6 +192,18 @@ export function CardView({ id, inHouse = false }: { id: string; inHouse?: boolea
   }
 }
 
+// The deck around a card. On its last card the house's next page joins it; should that fail, ‹ › still walk what is here.
+async function houseDeck(card: TreeCard, userId: string | undefined, carried: Deck | null): Promise<Deck> {
+  if (!userId) return carried ?? deckFrom([], card.id)
+  const deck = carried ?? deckFrom((await deckCards(card, userId)).map((c) => c.id), card.id)
+  if (deck.index < deck.ids.length - 1) return deck
+  const cards = await deckCards(card, userId, deck.ids).catch((e) => {
+    console.error('more cards failed', e)
+    return []
+  })
+  return { ...deck, ids: [...deck.ids, ...cards.map((c) => c.id).filter((id) => !deck.ids.includes(id))] }
+}
+
 function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boolean; onLeave(): void }) {
   const navigate = useNavigate()
   const { state } = useLocation()
@@ -214,9 +226,6 @@ function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boole
   const wantLiked = useRef<boolean | null>(null)
   const sendingLike = useRef(false)
   const [likersVersion, setLikersVersion] = useState(0)
-  // Unknown until app_config loads; the server still rejects late likes if it never does.
-  const [reactDeadline, setReactDeadline] = useState<Date | null>(null)
-  const [likesClosed, setLikesClosed] = useState(false)
   // Likes and reports wait for service_open_at. null until app_config loads, so a tap cannot beat the check; false if it
   // fails, as the server refuses early writes anyway.
   const [beforeOpen, setBeforeOpen] = useState<boolean | null>(null)
@@ -235,7 +244,7 @@ function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boole
   useEffect(() => {
     let stale = false
     ;(async () => {
-      const deck = carried ?? deckFrom((await deckCards(card)).map((c) => c.id), card.id)
+      const deck = await houseDeck(card, userId, carried)
       if (stale || deck.ids.length < 2) return
       const [next, prev] = ([1, -1] as const).map((dir) => {
         const step = stepDeck(deck, dir)
@@ -247,7 +256,7 @@ function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boole
     return () => {
       stale = true
     }
-  }, [carried, card])
+  }, [carried, card, userId])
 
   const cancelReport = useEffectEvent(cardReport.cancel)
   useEffect(() => {
@@ -264,8 +273,6 @@ function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boole
   useEffect(() => {
     fetchAppConfig().then(
       (config) => {
-        setReactDeadline(config.reactDeadlineAt)
-        if (reactionsClosed(new Date(), config.reactDeadlineAt)) setLikesClosed(true)
         setBeforeOpen(isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin))
       },
       (e) => {
@@ -276,8 +283,6 @@ function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boole
   }, [isAdmin])
 
   function toggleLike() {
-    // A page left open past the deadline closes on the next press.
-    if (reactDeadline && reactionsClosed(new Date(), reactDeadline)) return setLikesClosed(true)
     if (!userId) return
     serverLiked.current ??= liked
     const next = !liked
@@ -325,7 +330,7 @@ function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boole
   async function move(dir: 1 | -1) {
     setBusy(true)
     try {
-      const deck = carried ?? deckFrom((await deckCards(card)).map((c) => c.id), card.id)
+      const deck = await houseDeck(card, userId, carried)
       // Back was pressed while a swipe slid or the deck loaded: replacing now would take the house out of the history.
       if (!swipeCard.current) return
       if (deck.ids.length < 2) {
@@ -457,7 +462,7 @@ function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boole
             type="button"
             onClick={toggleLike}
             aria-pressed={liked}
-            disabled={notOpen || likesClosed || authLoading || (!!userId && !myLikes.ready)}
+            disabled={notOpen || authLoading || (!!userId && !myLikes.ready)}
             className="btn sm"
           >
             <Icon name={liked ? 'heartFill' : 'heart'} style={liked ? { color: 'var(--holly)' } : undefined} />
@@ -490,12 +495,6 @@ function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boole
           </p>
         )}
 
-        {likesClosed && (
-          <p role="status" className="muted small" style={{ margin: '-4px 0 0' }}>
-            좋아요와 댓글은 마감됐어요{reactDeadline && ` · ${formatKst(reactDeadline)}까지 할 수 있었어요`}
-          </p>
-        )}
-
         {mine && (
           <>
             <div className="row">
@@ -511,7 +510,7 @@ function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boole
         )}
 
         {userId && (
-          <Comments id={commentsId} cardId={card.id} userId={userId} notOpen={notOpen} load={comments} retry={retryComments} closed={likesClosed} />
+          <Comments id={commentsId} cardId={card.id} userId={userId} notOpen={notOpen} load={comments} retry={retryComments} />
         )}
       </div>
       {overlay === 'author' && <AuthorSheet card={card} mine={mine} notOpen={notOpen} onClose={() => setOverlay(null)} />}

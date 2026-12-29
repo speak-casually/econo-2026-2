@@ -3,9 +3,9 @@ import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { NotifySheetContext } from '../features/notify/notify'
 import { giftHex } from '../features/gift/gift'
-import { houseCardsKey, type TreeCard } from '../features/tree/api'
+import { houseCardsKey, type HouseCards, type TreeCard } from '../features/tree/api'
 import { keptScreens } from '../lib/screenData'
-import type { Phase } from '../lib/time'
+import { msUntilNextKstDay, type Phase } from '../lib/time'
 import { GroupHomeView, HouseView, type GroupHome } from './GroupHomePage'
 
 // The map is drawn right after the rest of the screen, and a static render stops before that: draw it at once.
@@ -86,7 +86,6 @@ test('a house draws each box in its own colors, with no count', () => {
     // Fixed times with no 4 in them: the lock copy shows the deadline, and a clock time like 18:42 would match.
     deadlineAt: new Date('2099-12-20T12:00:00+09:00'),
     openAt: new Date('2099-12-25T12:25:00+09:00'),
-    treeDeadlineAt: new Date('2099-12-20T12:00:00+09:00'),
   }
   const markup = renderToStaticMarkup(
     <MemoryRouter>
@@ -127,7 +126,6 @@ const houseOf = (phase: Phase, over: Partial<Parameters<typeof HouseView>[0]['ho
   sentBoxId: null,
   notOpen: false,
   ...at(phase),
-  treeDeadlineAt: new Date(Date.now() + HOUR),
   ...over,
 })
 
@@ -249,8 +247,8 @@ const cardBy = (userId: string, i = 0): TreeCard => ({
   createdAt: new Date(),
   author: { nickname: `${userId}${i}`, avatarPath: null },
 })
-const hang = (houseId: string, cards: TreeCard[], hidden: TreeCard[] = []) =>
-  keptScreens().set(houseCardsKey({ groupId: 'g1', houseId }), { data: { cards, hidden }, at: Date.now() })
+const hang = (houseId: string, cards: TreeCard[], more: Partial<HouseCards> = {}) =>
+  keptScreens().set(houseCardsKey({ groupId: 'g1', houseId }), { data: { cards, total: cards.length, mine: null, next: null, ...more }, at: Date.now() })
 const many = (n: number) => Array.from({ length: n }, (_, i) => cardBy('x', i))
 
 test('the tree holds up to eight cards and the list below shows them all, before the boxes open', () => {
@@ -263,27 +261,38 @@ test('the tree holds up to eight cards and the list below shows them all, before
   }
 })
 
-test("a friend's house offers to hang a card, or shows mine once it hangs", () => {
-  hang('f', many(2))
-  expect(html(<HouseView house={houseOf('gifting')} me="me" />)).toContain('href="/groups/g1/members/f/cards/new"')
-  hang('f', [cardBy('me'), ...many(2)])
-  const mine = html(<HouseView house={houseOf('gifting')} me="me" />)
-  expect(mine).toContain('내 카드 보기')
-  expect(mine).not.toContain('/cards/new')
+test("a friend's house offers a new card each day, and today's once it hangs", () => {
+  const offers = (createdAt: Date | null) => {
+    hang('f', many(2), { mine: createdAt && { id: 'mine', createdAt } })
+    return html(<HouseView house={houseOf('gifting')} me="me" />)
+  }
+  const todayStart = new Date(Date.now() + msUntilNextKstDay(new Date()) - 24 * HOUR)
+  for (const none of [null, new Date(todayStart.getTime() - 1000)]) {
+    expect(offers(none)).toContain('href="/groups/g1/members/f/cards/new"')
+    expect(offers(none)).not.toContain('오늘 건 카드')
+  }
+  expect(offers(todayStart)).toContain('오늘 건 카드')
+  expect(offers(todayStart)).not.toContain('/cards/new')
 })
 
-test('my card hidden by an admin is in no list, but still counts as mine', () => {
-  hang('f', [], [cardBy('me')])
+test("today's card hidden by an admin is in no list, but still counts as today's", () => {
+  hang('f', [], { mine: { id: 'mine', createdAt: new Date() } })
   const markup = html(<HouseView house={houseOf('gifting')} me="me" />)
-  expect(markup).toContain('내 카드 보기')
+  expect(markup).toContain('오늘 건 카드')
   expect(markup).toContain('아직 걸린 카드가 없어요')
 })
 
-test('no card is offered in my own house, before the service opens, or past the card deadline', () => {
+test('no card is offered in my own house or before the service opens, and it is after the boxes open', () => {
   hang('f', [])
   hang('me', [])
-  const past = new Date(Date.now() - HOUR)
-  for (const house of [houseOf('gifting', { owner: me }), houseOf('gifting', { notOpen: true }), houseOf('opened', { treeDeadlineAt: past })])
+  for (const house of [houseOf('gifting', { owner: me }), houseOf('gifting', { notOpen: true })])
     expect(html(<HouseView house={house} me="me" />)).not.toContain('/cards/new')
-  expect(text(<HouseView house={houseOf('opened', { treeDeadlineAt: past })} me="me" />)).toContain('카드 걸기가 마감됐어요')
+  expect(html(<HouseView house={houseOf('opened')} me="me" />)).toContain('/cards/new')
+})
+
+test('a long list tells how many cards there are in all and offers the rest', () => {
+  hang('f', many(40), { total: 130, next: { at: '2026-12-01T00:00:00+00:00', id: 'c39' } })
+  const markup = html(<HouseView house={houseOf('gifting')} me="me" />)
+  expect(markup).toContain('130장')
+  expect(markup).toContain('카드 더 보기')
 })

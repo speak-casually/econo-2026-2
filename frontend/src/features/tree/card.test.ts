@@ -10,6 +10,7 @@ import {
   saveFailure,
   shouldLeaveCardOnEscape,
   stepDeck,
+  todaysCard,
   validateLetter,
 } from './card'
 
@@ -43,8 +44,8 @@ test('editing a card keeps its stored template id, even one this build does not 
 test.each([
   [{ code: '23505', message: 'duplicate key' }, 'duplicate'],
   [{ code: 'P0001', message: 'banned_word' }, 'banned'],
-  [{ code: '42501', message: 'new row violates row-level security policy' }, 'closed'],
-  [{ __isStorageError: true, status: 400, statusCode: '403', message: 'new row violates row-level security policy' }, 'closed'],
+  [{ code: '42501', message: 'new row violates row-level security policy' }, 'refused'],
+  [{ __isStorageError: true, status: 400, statusCode: '403', message: 'new row violates row-level security policy' }, 'refused'],
   [{ __isStorageError: true, status: 400, statusCode: '413', message: 'too large' }, 'failed'],
   [{ code: '23514', message: 'check constraint' }, 'invalid'],
   [new CardGoneError(), 'gone'],
@@ -52,6 +53,13 @@ test.each([
   [new TypeError('Failed to fetch'), 'failed'],
   [null, 'failed'],
 ])('saveFailure(%o) = %s', (e, reason) => expect(saveFailure(e)).toBe(reason))
+
+test("a card is today's until midnight in Korea", () => {
+  const latest = { id: 'c1', createdAt: new Date('2026-12-21T00:00:00+09:00') }
+  expect(todaysCard(latest, new Date('2026-12-21T23:59:59+09:00'))).toBe('c1')
+  expect(todaysCard(latest, new Date('2026-12-22T00:00:00+09:00'))).toBeNull()
+  expect(todaysCard(null, new Date())).toBeNull()
+})
 
 test('the deck is the house list, starting at the current card; a card the list leaves out goes first', () => {
   expect(deckFrom(['b', 'a', 'c'], 'a')).toEqual({ ids: ['b', 'a', 'c'], index: 1 })

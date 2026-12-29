@@ -50,8 +50,9 @@ import { ROOM, ROOM_PILE_MAX, room, roomLayout, SLEIGH_AREA, sleighFront, soloHo
 import { VillageMap } from '../features/group/VillageMap'
 import { ContactBanner } from '../features/notify/ContactBanner'
 import { fetchNotifyFallback, type NotifyFallback } from '../features/notify/notify'
-import { fetchHouseCards, houseCardsKey, report, REPORT_REASONS, type ReportReason, type ReportResult } from '../features/tree/api'
+import { fetchHouseCards, houseCardsKey, report, REPORT_REASONS, type CardPlace, type ReportReason, type ReportResult } from '../features/tree/api'
 import { Avatar } from '../features/tree/Avatar'
+import { todaysCard } from '../features/tree/card'
 import { HouseCardList, HungCards, useHouseCards } from '../features/tree/HouseCards'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
 import { cardHref, useLeaveCard, useVisit } from '../features/tree/cardPlace'
@@ -96,7 +97,6 @@ export type House = {
   notOpen: boolean
   deadlineAt: Date
   // No card can be hung from then on.
-  treeDeadlineAt: Date
   openAt: Date
 }
 
@@ -150,7 +150,6 @@ async function loadHouse(groupId: string, userId: string, me: string, isAdmin: b
     sentBoxId: findMySentBox(sent, groupId, userId),
     notOpen: isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin),
     deadlineAt: config.deadlineAt,
-    treeDeadlineAt: config.treeDeadlineAt,
     openAt: config.openAt,
   }
 }
@@ -206,7 +205,7 @@ export function HousePage() {
   return (
     <GroupLoader key={`${groupId}:${userId}`} keep={`house:${me}:${groupId}:${userId}`} load={() => {
       const place = { groupId, houseId: userId }
-      void warmScreen(houseCardsKey(place), () => fetchHouseCards(place))
+      void warmScreen(houseCardsKey(place), () => fetchHouseCards(place, me))
       return loadHouse(groupId, userId, me, isAdmin)
     }}>
       {(house) => <HouseView house={house} me={me} />}
@@ -944,10 +943,10 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
   const canOpen = mine && phase === 'opened'
 
   const cardId = useSearchParams()[0].get('card')
-  const cards = useHouseCards({ groupId: group.id, houseId: owner.userId })
+  const place = { groupId: group.id, houseId: owner.userId }
+  const cards = useHouseCards(place, me)
   const houseCards = cards.state.status === 'ready' ? cards.state.data : null
   const hung = houseCards?.cards
-  const myCard = houseCards && [...houseCards.cards, ...houseCards.hidden].find((c) => c.userId === me)
   const action = houseAction(phase, group.id, owner.userId, me, house.sentBoxId)
 
   const visit = useVisit()
@@ -985,7 +984,7 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
             {action.label}
           </Link>
         ))}
-      {!mine && !house.notOpen && <CardButton house={house} houseId={owner.userId} myCardId={myCard?.id} loading={cards.state.status === 'loading'} />}
+      {!mine && !house.notOpen && <CardButton place={place} todayId={todaysCard(houseCards?.mine ?? null, new Date())} loading={cards.state.status === 'loading'} />}
     </>
   )
   const [reporting, setReporting] = useState(false)
@@ -1125,7 +1124,7 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
                   <Icon name="close" />
                 </button>
               ) : (
-                !!hung?.length && <span className="muted tnum">{hung.length}장</span>
+                !!houseCards?.total && <span className="muted tnum">{houseCards.total}장</span>
               )}
               </div>
             </div>
@@ -1139,10 +1138,10 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
               onFocus={(e) => narrow && e.target.matches(':focus-visible') && sheet.setSnap('expanded')}
             >
               {cardId && <CardView key={cardId} id={cardId} inHouse />}
-              {/* Kept behind an open card: building up to 30 cards again made closing it slow. */}
+              {/* Kept behind an open card: building the whole list again made closing it slow. */}
               <div hidden={cardId !== null} className="min-w-0">
                 {narrow && !mine && <div className="gh-actions-row houseactions">{actions}</div>}
-                <HouseCardList load={cards} me={me} />
+                <HouseCardList load={cards} place={place} me={me} />
               </div>
             </div>
           </section>
@@ -1153,8 +1152,8 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
   )
 }
 
-// When the cards fail to load, the editor finds the card I already hung here, if any.
-function CardButton({ house, houseId, myCardId, loading }: { house: House; houseId: string; myCardId?: string; loading: boolean }) {
+// One card a day. When the cards fail to load, the editor finds the one I hung today, if any.
+function CardButton({ place, todayId, loading }: { place: CardPlace; todayId: string | null; loading: boolean }) {
   const visit = useVisit()
   if (loading)
     return (
@@ -1162,11 +1161,10 @@ function CardButton({ house, houseId, myCardId, loading }: { house: House; house
         확인 중…
       </button>
     )
-  if (!myCardId && new Date() >= house.treeDeadlineAt) return <p {...CENTER_NOTE}>카드 걸기가 마감됐어요</p>
   return (
-    <Link to={myCardId ? cardHref(myCardId, true) : `${houseHref(house.group.id, houseId)}/cards/new`} state={myCardId ? { visit } : undefined} className="btn w-full">
+    <Link to={todayId ? cardHref(todayId, true) : `${houseHref(place.groupId, place.houseId)}/cards/new`} state={todayId ? { visit } : undefined} className="btn w-full">
       <Icon name="cards" />
-      {myCardId ? '내 카드 보기' : '카드 걸기'}
+      {todayId ? '오늘 건 카드' : '카드 걸기'}
     </Link>
   )
 }

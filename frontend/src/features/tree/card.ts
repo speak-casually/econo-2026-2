@@ -1,6 +1,7 @@
 import { TOSS } from '../../lib/toss'
 import { errorCode, isBannedWord, isPermissionDenied, isStorageDenied, isUniqueViolation } from '../../lib/errors'
 import { countChars } from '../../lib/text'
+import { kstDay } from '../../lib/time'
 
 // accent colours the template's art (motif() in design/art.ts); the emoji stands in where there is no room for art.
 export type TemplateId = 'snowflake' | 'sled' | 'house' | 'snowman' | 'tree' | 'cookie'
@@ -52,7 +53,7 @@ export const LETTER_PROBLEM_MESSAGE: Record<LetterProblem, string> = {
   too_long: `편지는 ${LETTER_MAX}자까지 쓸 수 있어요`,
 }
 
-export type SaveFailure = 'duplicate' | 'banned' | 'closed' | 'invalid' | 'gone' | 'failed'
+export type SaveFailure = 'duplicate' | 'banned' | 'refused' | 'invalid' | 'gone' | 'failed'
 
 // The card being edited no longer exists, e.g. deleted in another tab.
 export class CardGoneError extends Error {
@@ -65,20 +66,26 @@ export function saveFailure(e: unknown): SaveFailure {
   if (e instanceof CardGoneError) return 'gone'
   if (isUniqueViolation(e)) return 'duplicate'
   if (isBannedWord(e)) return 'banned'
-  // Past the deadline Storage refuses the picture before Postgres sees the row; its error has no Postgres code.
-  if (isPermissionDenied(e) || isStorageDenied(e)) return 'closed'
+  // Storage refuses the picture before Postgres sees the row; its error has no Postgres code.
+  if (isPermissionDenied(e) || isStorageDenied(e)) return 'refused'
   if (errorCode(e) === '23514') return 'invalid'
   return 'failed'
 }
 
 export const SAVE_FAILURE_MESSAGE: Record<SaveFailure, string> = {
-  duplicate: '이미 카드를 걸었어요',
+  duplicate: '오늘은 이미 카드를 걸었어요. 내일 또 걸 수 있어요',
   banned: '쓸 수 없는 단어가 있어요',
-  closed: '카드 걸기가 마감됐어요',
+  refused: '지금은 카드를 걸 수 없어요',
   invalid: '편지를 확인해 주세요',
   gone: '카드를 찾을 수 없어요',
   failed: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요',
 }
+
+// My newest card in a house, and its id when it is today's: one card a day hangs in each house, and the day changes at
+// midnight in Korea (the unique index on tree_cards).
+export type MyLatest = { id: string; createdAt: Date } | null
+export const todaysCard = (latest: MyLatest, now: Date): string | null =>
+  latest && kstDay(latest.createdAt) === kstDay(now) ? latest.id : null
 
 // ‹ › walk one house's cards in the order its list shows them.
 export type Deck = { ids: string[]; index: number }

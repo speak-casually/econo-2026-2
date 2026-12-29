@@ -15,7 +15,7 @@ import {
   deleteCard,
   downloadCardImage,
   fetchCard,
-  fetchMyCardAt,
+  fetchMyCardToday,
   keptCard,
   updateCard,
   type CardPlace,
@@ -78,7 +78,6 @@ type EditorLoad =
   // Not my group, or nobody in it lives there.
   | { status: 'no_house' }
   | { status: 'not_open'; place: CardPlace }
-  | { status: 'closed'; place: CardPlace; cardId?: string }
   | { status: 'redirect'; to: string }
   | { status: 'ready'; card: TreeCard | null; place: CardPlace; prompt: NotifyPrompt | Promise<NotifyPrompt> }
 
@@ -104,7 +103,7 @@ async function loadEditor(at: EditorTarget, userId: string, isAdmin: boolean): P
     const [config, group, myCardId, settings, sentGift] = await Promise.all([
       fetchAppConfig(),
       fetchGroup(at.groupId),
-      fetchMyCardAt(userId, at),
+      fetchMyCardToday(userId, at),
       fetchNotifySettings(userId).catch(noPrompt),
       hasSentGift(userId).catch(noPrompt),
     ])
@@ -113,7 +112,6 @@ async function loadEditor(at: EditorTarget, userId: string, isAdmin: boolean): P
     if (at.houseId === userId) return { status: 'redirect', to: houseHref(at.groupId, at.houseId) }
     if (myCardId) return { status: 'redirect', to: `/cards/${myCardId}/edit` }
     if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'not_open', place: at }
-    if (new Date() >= config.treeDeadlineAt) return { status: 'closed', place: at }
     return { status: 'ready', card: null, place: at, prompt: sentGift === null ? null : notifyPrompt(settings, config, sentGift) }
   }
   // Only a save needs the settings, and a card that was just on screen is not loaded again, so its editor opens at once.
@@ -122,8 +120,6 @@ async function loadEditor(at: EditorTarget, userId: string, isAdmin: boolean): P
   const [config, card] = await Promise.all([fetchAppConfig(), kept?.fresh ? kept.card : fetchCard(at.id)])
   if (card?.userId !== userId) return { status: 'redirect', to: `/cards/${at.id}` }
   if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'not_open', place: card }
-  // Past the deadline the card can't be edited, but the owner may still delete it.
-  if (new Date() >= config.treeDeadlineAt) return { status: 'closed', place: card, cardId: card.id }
   return { status: 'ready', card, place: card, prompt: settings.then((s) => notifyPrompt(s, config, true)) }
 }
 
@@ -190,15 +186,6 @@ function CardEditor({ id, groupId, houseId, userId, isAdmin }: { id: string | un
           </Link>
         </Stop>
       )
-    case 'closed':
-      return (
-        <Stop title={SAVE_FAILURE_MESSAGE.closed} text="걸린 마음들은 계속 볼 수 있어요">
-          <Link to={houseHref(load.place.groupId, load.place.houseId)} className="btn primary" style={{ padding: '0 22px' }}>
-            집으로 가기
-          </Link>
-          {load.cardId && <DeleteCard cardId={load.cardId} place={load.place} />}
-        </Stop>
-      )
     case 'redirect':
       // Keep a carried draft: a new card's screen sends to the card another tab made, which then resumes the save.
       return <Navigate to={load.to} replace state={location.state} />
@@ -258,7 +245,7 @@ function CardForm({ card, place, userId, prompt }: { card: TreeCard | null; plac
   const busy = submit.status === 'saving' || deleting
   // When the deadline, an existing card or a deleted one rejects a save, the letter stays readable for copying but
   // nothing can be sent.
-  const kept = submit.status === 'failed' && (submit.reason === 'closed' || submit.reason === 'duplicate' || submit.reason === 'gone')
+  const kept = submit.status === 'failed' && (submit.reason === 'refused' || submit.reason === 'duplicate' || submit.reason === 'gone')
   const duplicate = submit.status === 'failed' && submit.reason === 'duplicate'
   const gone = submit.status === 'failed' && submit.reason === 'gone'
   const letterError = submit.status === 'invalid' || (submit.status === 'failed' && (submit.reason === 'banned' || submit.reason === 'invalid'))
@@ -364,7 +351,7 @@ function CardForm({ card, place, userId, prompt }: { card: TreeCard | null; plac
   }, [carried])
 
   async function goToMyCard() {
-    const myCardId = await fetchMyCardAt(userId, place).catch((e) => {
+    const myCardId = await fetchMyCardToday(userId, place).catch((e) => {
       console.error('my card lookup failed', e)
       return null
     })
@@ -410,7 +397,7 @@ function CardForm({ card, place, userId, prompt }: { card: TreeCard | null; plac
           </button>
           {duplicate && (
             <button type="button" className="btn primary block" onClick={goToMyCard}>
-              내 카드 보기
+              오늘 건 카드 보기
             </button>
           )}
         </div>
@@ -658,7 +645,7 @@ function CardForm({ card, place, userId, prompt }: { card: TreeCard | null; plac
   )
 }
 
-// [카드 삭제] with its confirmation. Deleting stays possible after the deadline, so it also sits on the closed screen.
+// [카드 삭제] with its confirmation.
 function DeleteCard({ cardId, place, disabled, onDeleting }: { cardId: string; place: CardPlace; disabled?: boolean; onDeleting?: (on: boolean) => void }) {
   const navigate = useNavigate()
   const [state, setState] = useState<'idle' | 'confirm' | 'deleting' | 'failed'>('idle')
