@@ -37,6 +37,32 @@ create policy "tree_cards: member hangs before tree deadline" on public.tree_car
               and now() < (select tree_deadline_at from public.app_config)
               and (drawing_path is null or public.is_own_card_image_path(drawing_path)));
 
+-- 신고: 그룹 밖 사람에게는 있는 카드와 없는 카드가 똑같이 보인다. 카드 조건 말고는 그대로다.
+create or replace function public.check_report_target() returns trigger
+  language plpgsql
+  security definer
+  set search_path = ''
+as $$
+begin
+  if (new.target_type = 'card' and not exists (
+        select 1 from public.tree_cards c
+         where c.id = new.target_id and (public.is_admin() or exists (
+           select 1 from public.group_members m where m.group_id = c.group_id and m.user_id = new.reporter_id))))
+     or (new.target_type = 'profile' and not exists (select 1 from public.profiles where id = new.target_id)) then
+    raise exception 'target_not_found';
+  end if;
+  if new.target_type = 'gift' then
+    if not exists (select 1 from public.gift_boxes where id = new.target_id and recipient_id = new.reporter_id) then
+      raise exception 'not_recipient';
+    end if;
+    if now() < (select open_at from public.app_config) then
+      raise exception 'not_opened_yet';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
 -- 한 집의 카드는 최대 99장이라 앱이 한 번에 받아 그중에서 고른다
 drop function public.random_tree_cards(int);
 

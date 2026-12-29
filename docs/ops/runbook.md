@@ -190,6 +190,8 @@ curl -sS -X POST "$SUPABASE_URL/functions/v1/send-open-notifications" \
 UID_=<삭제할 사용자 uuid>
 # 1) 세 버킷의 <uid>/ 아래 파일 이름 확인 (SQL 편집기, 읽기만 한다)
 #    select bucket_id, name from storage.objects where bucket_id in ('avatars','gift-photos','card-images') and name like '<uid>/%';
+#    토스 버전: 이 사용자의 집에 걸린 친구들의 카드도 함께 지워진다. 그 그림은 친구의 폴더에 남으므로 이름을 따로 적어 두고 card-images에서 함께 지운다.
+#    select drawing_path from public.tree_cards where house_id = '<uid>' and drawing_path is not null;
 # 2) 버킷마다 Storage API로 삭제. 이름은 1)에서 나온 것을 prefixes에 넣는다
 curl -sS -X DELETE "$SUPABASE_URL/storage/v1/object/gift-photos" \
   -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H 'Content-Type: application/json' \

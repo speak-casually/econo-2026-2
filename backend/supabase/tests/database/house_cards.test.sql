@@ -1,6 +1,6 @@
 -- 집에 거는 카드: 그룹 멤버만 읽고, 친구 집마다 한 장
 begin;
-select plan(26);
+select plan(28);
 
 -- 지표를 셀 때 개발 DB의 데이터가 섞이지 않게 비운다(롤백되므로 안전하다)
 delete from public.groups;
@@ -49,6 +49,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select is((select count(*)::int from public.tree_cards), 2, 'member reads every card of the group at once, before open_at');
 select is((select count(*)::int from public.tree_cards where letter = '둘의 비에게'), 0, 'and none of the other group');
 select lives_ok($$ insert into public.card_likes (card_id) select id from public.tree_cards where letter = '하나의 비에게' $$, 'member likes a card at a friend''s house');
+select lives_ok($$ insert into public.reports (target_type, target_id, reason) select 'card', id, 'abuse' from public.tree_cards where letter = '하나의 비에게' $$, 'member reports a card');
 select throws_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values
   ('20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000b', 'tree', '남의 그룹') $$, '42501', null, 'cannot hang in a group I am not in');
 
@@ -59,6 +60,8 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select is((select count(*)::int from public.tree_cards), 0, 'outsider reads no card');
 select is((select count(*)::int from public.tree_cards where id = :'card_id'), 0, 'outsider reads no card by id');
 select throws_ok(format($$ insert into public.card_likes (card_id) values (%L) $$, :'card_id'), '42501', null, 'outsider cannot like by id');
+select throws_ok(format($$ insert into public.reports (target_type, target_id, reason) values ('card', %L, 'abuse') $$, :'card_id'),
+  'P0001', 'target_not_found', 'reporting a card of another group looks like a missing card');
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 select is((select count(*)::int from public.tree_cards), 0, 'signed out reads no card');

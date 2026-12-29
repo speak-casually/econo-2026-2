@@ -112,12 +112,18 @@ select is((select numerator || '/' || denominator from public.admin_metrics() wh
 -- 신고 목록 ---------------------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', true);  -- 쓰기 횟수 제한이 관리자 id를 세지 않게
+-- 카드는 같은 그룹의 멤버만 신고하므로, c·d를 신고하는 동안만 g1에 넣는다
+insert into public.group_members (group_id, user_id) values
+  ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000c'),
+  ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000d');
 insert into public.reports (reporter_id, target_type, target_id, reason, created_at) values
   ('00000000-0000-0000-0000-00000000000c', 'card', '10000000-0000-0000-0000-00000000000a', 'spam', now() - interval '2 hours'),
   ('00000000-0000-0000-0000-00000000000d', 'card', '10000000-0000-0000-0000-00000000000a', 'abuse', now() - interval '1 hour'),
   ('00000000-0000-0000-0000-00000000000b', 'card', '10000000-0000-0000-0000-00000000000a', 'spam', now()),
   ('00000000-0000-0000-0000-00000000000a', 'profile', '00000000-0000-0000-0000-00000000000d', 'abuse', now()),
   ('00000000-0000-0000-0000-00000000000a', 'gift', '30000000-0000-0000-0000-00000000000b', 'other', now());
+delete from public.group_members where group_id = '20000000-0000-0000-0000-000000000001'
+  and user_id in ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000d');
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e","role":"authenticated","app_metadata":{"role":"admin"}}', true);
 create temp table rp on commit drop as select * from public.admin_list_reports();
