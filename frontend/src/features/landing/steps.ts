@@ -85,6 +85,25 @@ const houseCardsArt =
   `<line x1="0" y1="230" x2="300" y2="230" stroke="${INK}" stroke-width="2.2"/>` +
   `</g></svg>`
 
+const attachNeck = (art: string, torso: string, neck: string): string => {
+  const at = art.indexOf(torso)
+  if (at < 0) throw new Error(`landing art anchor missing: ${torso}`)
+  return `${art.slice(0, at)}${neck}${art.slice(at)}`
+}
+
+// Reused guide illustrations lacked a neck path between head and shoulders; paint the neck behind both.
+const deliveryArt = attachNeck(
+  delivery,
+  '<path d="M106 108',
+  `<rect x="116" y="94" width="10" height="15" rx="3" fill="${PAPER}" ${LINE}/>`,
+)
+
+const openingArt = attachNeck(
+  opening,
+  '<path d="M128 118',
+  `<rect x="144" y="103" width="12" height="15" rx="3" fill="${PAPER}" ${LINE}/>`,
+)
+
 export const LANDING_STEPS: readonly LandingStep[] = [
   {
     id: 'village',
@@ -99,8 +118,8 @@ export const LANDING_STEPS: readonly LandingStep[] = [
     seal: '둘째',
     label: '선물과 마니또',
     title: '집 앞에 비밀 선물을 놓아요',
-    text: '편지·사진·노래를 담아 붓과 스티커로 복주머니를 꾸며 보내요. 마감 뒤 추첨으로 배정되는 마니또 선물도 준비할 수 있어요.',
-    art: delivery,
+    text: '편지·사진·기프티콘·노래를 담아 붓과 스티커로 복주머니를 꾸며 보내요. 마감 뒤 추첨으로 배정되는 마니또 선물도 준비할 수 있어요.',
+    art: deliveryArt,
   },
   {
     id: 'house-cards',
@@ -116,6 +135,6 @@ export const LANDING_STEPS: readonly LandingStep[] = [
     label: '함께 열기',
     title: '정한 개봉일에 다 같이 열어요',
     text: '개봉 전까지는 누가 보냈는지 비밀이에요. 우리가 정한 날이 오면 복주머니를 열어보고 감사 답장을 나눠요.',
-    art: opening,
+    art: openingArt,
   },
 ]

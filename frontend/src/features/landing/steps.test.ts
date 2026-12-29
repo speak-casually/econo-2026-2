@@ -22,11 +22,14 @@ test('hero and step copy match the group-opening, gift-first, and in-house card 
     ctaLabel: '로그인하기',
   })
 
-  const [, giftStep, cardStep] = LANDING_STEPS
+  const [, giftStep, cardStep, openStep] = LANDING_STEPS
   expect(`${giftStep.title} ${giftStep.text}`).toContain('선물')
+  expect(`${giftStep.title} ${giftStep.text}`).toContain('편지·사진·기프티콘·노래를 담아')
   expect(`${giftStep.title} ${giftStep.text}`).toContain('복주머니')
   expect(`${cardStep.title} ${cardStep.text}`).toContain('카드')
   expect(`${cardStep.title} ${cardStep.text}`).toContain('댓글')
+  expect(giftStep.art).toMatch(/<rect x="116" y="94"[^>]*\/><path d="M106 108/)
+  expect(openStep.art).toMatch(/<rect x="144" y="103"[^>]*\/><path d="M128 118/)
 
   const allCopy = [
     LANDING_HERO.subtitle,
