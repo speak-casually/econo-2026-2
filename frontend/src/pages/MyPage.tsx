@@ -9,6 +9,7 @@ import { Modal } from '../design/ui'
 import { fetchSentGifts, type SentGift } from '../features/gift/api'
 import { SentGifts } from '../features/gift/SentGifts'
 import { fetchInquiryUnread } from '../features/inquiry/inquiry'
+import { SIGNING_OUT_STATE } from '../features/landing/steps'
 import {
   clearContact,
   CONTACT_FAILURE_MESSAGE,
@@ -115,8 +116,8 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
 
   async function logout() {
     // Leave the profile-only route first, so its guard does not send the signed-out user to the login screen.
-    // flushSync renders home before the session goes; a transition would still show /me when it does.
-    await navigate('/', { replace: true, flushSync: true })
+    // flushSync renders landing before the session goes; signingOut keeps '/' from bouncing back to /groups.
+    await navigate('/', { replace: true, flushSync: true, state: SIGNING_OUT_STATE })
     await signOut()
   }
 

@@ -1,10 +1,11 @@
 import type { Session } from '@supabase/supabase-js'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, type InitialEntry } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AuthContext, type AuthState } from '../auth/auth'
-import { LANDING_HERO, LANDING_STEPS } from '../features/landing/steps'
+import { LANDING_HERO, LANDING_STEPS, SIGNING_OUT_STATE } from '../features/landing/steps'
 import { LANDING_LOGIN_HREF, LandingPage, landingRedirect } from './LandingPage'
+import myPageSource from './MyPage.tsx?raw'
 
 beforeEach(() => {
   vi.stubGlobal('location', { origin: 'https://app.test' })
@@ -17,10 +18,10 @@ afterEach(() => {
 const fakeSession = { user: { id: 'u1' } } as Session
 const fakeProfile = { id: 'u1', nickname: '민수', avatarPath: null }
 
-const renderLanding = (over: Partial<AuthState> = {}) =>
+const renderLanding = (over: Partial<AuthState> = {}, initialEntries: InitialEntry[] = ['/']) =>
   renderToStaticMarkup(
     <AuthContext value={{ session: null, profile: null, loading: false, error: false, refreshProfile: async () => {}, ...over }}>
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={initialEntries}>
         <LandingPage />
       </MemoryRouter>
     </AuthContext>,
@@ -58,4 +59,14 @@ test('loading and auth-error states render AuthPending instead of flashing landi
 
 test('signed-in users do not render landing markup while redirecting', () => {
   expect(renderLanding({ session: fakeSession, profile: fakeProfile })).toBe('')
+})
+
+test('logout navigation to / skips the signed-in redirect so sign-out lands on the landing page', () => {
+  expect(landingRedirect({ session: fakeSession, profile: fakeProfile, signingOut: true })).toBeNull()
+  const html = renderLanding(
+    { session: fakeSession, profile: fakeProfile },
+    [{ pathname: '/', state: SIGNING_OUT_STATE }],
+  )
+  expect(html).toContain(LANDING_HERO.ctaLabel)
+  expect(myPageSource).toContain("navigate('/', { replace: true, flushSync: true, state: SIGNING_OUT_STATE })")
 })

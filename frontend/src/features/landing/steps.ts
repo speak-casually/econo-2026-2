@@ -8,6 +8,8 @@ export type LandingStep = {
   art: string
 }
 
+export const SIGNING_OUT_STATE = { signingOut: true } as const
+
 export const LANDING_HERO = {
   brand: 'Eveday',
   subtitle: '우리가 정한 날, 함께 여는 복주머니',

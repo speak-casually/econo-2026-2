@@ -1,4 +1,4 @@
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 import { SceneHeader } from '../app/pages'
 import { postLoginPath, useAuth, type AuthState } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
@@ -7,15 +7,22 @@ import { LANDING_HERO, LANDING_STEPS } from '../features/landing/steps'
 
 export const LANDING_LOGIN_HREF = '/login?returnTo=%2Fgroups'
 
-export function landingRedirect({ session, profile }: Pick<AuthState, 'session' | 'profile'>): string | null {
+export function landingRedirect({
+  session,
+  profile,
+  signingOut = false,
+}: Pick<AuthState, 'session' | 'profile'> & { signingOut?: boolean }): string | null {
+  if (signingOut) return null
   return session ? postLoginPath(profile, '/groups') : null
 }
 
 export function LandingPage() {
   const { session, profile, loading, error } = useAuth()
+  const { state } = useLocation()
+  const signingOut = Boolean((state as { signingOut?: unknown } | null)?.signingOut)
   if (loading || error) return <AuthPending />
 
-  const redirectTo = landingRedirect({ session, profile })
+  const redirectTo = landingRedirect({ session, profile, signingOut })
   if (redirectTo) return <Navigate to={redirectTo} replace />
 
   return (
