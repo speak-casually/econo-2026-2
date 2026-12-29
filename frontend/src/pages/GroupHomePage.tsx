@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { AppBarExtra, useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
@@ -337,7 +337,7 @@ type SheetDrag = {
 }
 
 // above is what the sheet stands under: at rest it takes the room left below it. Without one it takes a third.
-function useBottomSheet(active: boolean, initial: VillageSheetSnap = 'peek', above?: RefObject<HTMLElement | null>) {
+function useBottomSheet(active: boolean, initial: VillageSheetSnap = 'peek') {
   const [snap, setSnap] = useState<VillageSheetSnap>(initial)
   const [heights, setHeights] = useState<VillageSheetHeights>(DEFAULT_SHEET_HEIGHTS)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -376,10 +376,7 @@ function useBottomSheet(active: boolean, initial: VillageSheetSnap = 'peek', abo
       const rootH = root.clientHeight
       const collapsed = Math.max(56, Math.round(barRef.current?.offsetHeight || 68))
       const expanded = Math.max(collapsed, Math.round(sheetEl.offsetHeight))
-      const aboveEl = above?.current
-      const targetPeek = aboveEl
-        ? Math.max(collapsed + 44, rootH - aboveEl.offsetTop - aboveEl.offsetHeight)
-        : Math.min(228, Math.max(collapsed + 44, Math.round(rootH * 0.32)))
+      const targetPeek = Math.min(228, Math.max(collapsed + 44, Math.round(rootH * 0.32)))
       const peek = expanded <= targetPeek + 28 ? expanded : Math.min(expanded, Math.max(collapsed, targetPeek))
       setHeights((prev) =>
         prev.collapsed === collapsed && prev.peek === peek && prev.expanded === expanded
@@ -393,14 +390,13 @@ function useBottomSheet(active: boolean, initial: VillageSheetSnap = 'peek', abo
     ro.observe(root)
     ro.observe(sheetEl)
     if (barRef.current) ro.observe(barRef.current)
-    if (above?.current) ro.observe(above.current)
     return () => {
       ro.disconnect()
       dragRef.current = null
       sheetEl.classList.remove('dragging')
       sheetEl.style.transform = ''
     }
-  }, [active, above])
+  }, [active])
 
   const startDrag = (id: number, clientY: number, timeStamp: number, downOnly: boolean) => {
     const startTranslateY = sheetTranslateY(snap, heights)
@@ -979,8 +975,7 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
   const leaveCard = useLeaveCard()
   const closeCard = () => leaveCard(houseHref(group.id, owner.userId))
   const narrow = useMobileMap()
-  const aboveRef = useRef<HTMLDivElement>(null)
-  const sheet = useBottomSheet(narrow, cardId ? 'expanded' : leftCards.get(visit)?.snap, aboveRef)
+  const sheet = useBottomSheet(narrow, cardId ? 'expanded' : leftCards.get(visit)?.snap)
   const { snap, setSnap, bodyRef } = sheet
   const expanded = snap === 'expanded'
   const loaded = !!hung
@@ -997,8 +992,58 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
   })
   useEffect(() => onSnap(), [snap])
 
+  const boxNote = house.boxes.length === 0 ? '아직 놓인 선물이 없어요' : canOpen ? '상자를 눌러 선물을 열어 보세요' : null
+  const closedNote = phase === 'waiting' && !mine ? '선물 놓기가 마감됐어요' : null
+  const actions = (
+    <>
+      {action &&
+        (house.notOpen ? (
+          <button type="button" disabled className="btn primary w-full">
+            {NOT_OPEN_MESSAGE}
+          </button>
+        ) : (
+          <Link to={action.to} className={house.sentBoxId ? 'btn w-full' : 'btn primary w-full'}>
+            {action.label}
+          </Link>
+        ))}
+      {!mine && !house.notOpen && <CardButton house={house} houseId={owner.userId} myCardId={myCard?.id} loading={cards.state.status === 'loading'} />}
+    </>
+  )
+  const [reporting, setReporting] = useState(false)
+
   return (
     <div ref={sheet.rootRef} className="desk deskwide housepage">
+      <AppBarExtra>
+        <Link className="iconbtn" to={`/groups/${group.id}`} aria-label="그룹 마을로 가기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M2 12l5-4.5 5 4.5M3.5 11v8h7v-8M12.5 9.5L17 5.5l5 4.5M20.5 9v10h-7M6 19v-3.5h2V19M16 19v-4h2v4" />
+          </svg>
+        </Link>
+      </AppBarExtra>
+      {narrow && (
+        <div className="gh-hud">
+          {phase !== 'opened' && (
+            <span className="chip gold tnum">
+              <Icon name="lock" />
+              {formatKst(house.openAt)}에 열려요
+            </span>
+          )}
+          {boxNote && <span className="chip">{boxNote}</span>}
+          {closedNote && <span className="chip">{closedNote}</span>}
+        </div>
+      )}
+      {narrow && !mine && (
+        <button type="button" className="iconbtn roomflag" aria-label="프로필 신고" onClick={() => setReporting(true)}>
+          <Icon name="flag" />
+        </button>
+      )}
+      {reporting && (
+        <Sheet aria-label={`${owner.nickname}님의 프로필 신고`} onClose={() => setReporting(false)}>
+          <SheetClose />
+          <h2 className="hand">{owner.nickname}님</h2>
+          <ProfileReport userId={owner.userId} notOpen={house.notOpen} />
+        </Sheet>
+      )}
       <div className="housebase" style={narrow ? { paddingBottom: sheet.heights.peek } : undefined}>
         <div className="room">
           <Art html={room(house.boxes.length)} aria-hidden />
@@ -1051,41 +1096,30 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
             <BoxSheet house={house} box={house.boxes[picked]} seed={picked + 9} onClose={() => setPickedId(null)} />
           )}
         </div>
-        <div ref={aboveRef} className={`pad stack${cardId ? ' cardopen' : ''}`}>
-          {canOpen && house.boxes.length > 0 && (
-            <p className="muted" style={{ margin: 0 }}>
-              상자를 눌러 선물을 열어 보세요
-            </p>
+        <div className={`pad stack${cardId ? ' cardopen' : ''}`}>
+          {!narrow && (
+            <>
+              {boxNote && (
+                <p className="muted" style={{ margin: 0 }}>
+                  {boxNote}
+                </p>
+              )}
+              {phase !== 'opened' && (
+                <div className="notice">
+                  <Icon name="lock" />
+                  <span>
+                    선물 상자를 보낸 사람과 속은{' '}
+                    <b className="tnum" style={{ color: 'var(--ink)' }}>
+                      {formatKst(house.openAt)}
+                    </b>
+                    까지 잠겨 있어요
+                  </span>
+                </div>
+              )}
+              {closedNote && <p {...CENTER_NOTE}>{closedNote}</p>}
+              {actions}
+            </>
           )}
-          {house.boxes.length === 0 && (
-            <p className="muted" style={{ margin: 0 }}>
-              아직 놓인 선물이 없어요
-            </p>
-          )}
-          {phase !== 'opened' && (
-            <div className="notice">
-              <Icon name="lock" />
-              <span>
-                선물 상자를 보낸 사람과 속은{' '}
-                <b className="tnum" style={{ color: 'var(--ink)' }}>
-                  {formatKst(house.openAt)}
-                </b>
-                까지 잠겨 있어요
-              </span>
-            </div>
-          )}
-          {phase === 'waiting' && !mine && <p {...CENTER_NOTE}>선물 놓기가 마감됐어요</p>}
-          {action &&
-            (house.notOpen ? (
-              <button type="button" disabled className="btn primary w-full">
-                {NOT_OPEN_MESSAGE}
-              </button>
-            ) : (
-              <Link to={action.to} className={house.sentBoxId ? 'btn w-full' : 'btn primary w-full'}>
-                {action.label}
-              </Link>
-            ))}
-          {!mine && !house.notOpen && <CardButton house={house} houseId={owner.userId} myCardId={myCard?.id} loading={cards.state.status === 'loading'} />}
           {/* On a phone it slides up over the room; beside the room on a desk it is a frame that scrolls (snow.css). */}
           <section ref={sheet.sheetRef} className="gh-sheet housecards" aria-labelledby="house-cards-title" data-snap={snap} style={sheet.sheetStyle}>
             <div ref={sheet.barRef} className="gh-sheet-bar" {...sheet.barHandlers} onClick={() => narrow && setSnap(expanded ? 'peek' : 'expanded')}>
@@ -1128,11 +1162,12 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
               {cardId && <CardView key={cardId} id={cardId} inHouse />}
               {/* Kept behind an open card: building up to 30 cards again made closing it slow. */}
               <div hidden={cardId !== null} className="min-w-0">
+                {narrow && !mine && <div className="gh-actions-row houseactions">{actions}</div>}
                 <HouseCardList load={cards} me={me} />
               </div>
             </div>
           </section>
-          {!mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}
+          {!narrow && !mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}
         </div>
       </div>
     </div>

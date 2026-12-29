@@ -74,7 +74,7 @@ const at = { groupId: 'g1', houseId: 'u2' }
 const unused = { data: [], error: null }
 // The row a save answers with.
 const saved = (over = {}) => ({
-  data: { id: 'c1', user_id: 'u1', group_id: 'g1', house_id: 'u2', template: 'tree', drawing_path: null, stickers: [], letter: '새 편지', like_count: 3, hidden: false, created_at: '2026-12-29T00:00:00Z', profiles: { nickname: '루돌프', avatar_path: null }, ...over },
+  data: { id: 'c1', user_id: 'u1', group_id: 'g1', house_id: 'u2', template: 'tree', drawing_path: null, stickers: [], letter: '새 편지', like_count: 3, comment_count: 0, hidden: false, created_at: '2026-12-29T00:00:00Z', profiles: { nickname: '루돌프', avatar_path: null }, ...over },
   error: null,
 })
 
