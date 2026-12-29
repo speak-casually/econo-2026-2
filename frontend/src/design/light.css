@@ -114,6 +114,7 @@
   .shell { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.05 .11' numOctaves='4' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .39 0 0 0 0 .24 .34 0 0 0 -.11'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23p)'/%3E%3C/svg%3E"); }
   .hand { font-weight: 400; letter-spacing: 0; }
   @media (min-width: 960px) and (min-height: 600px) {
+    .landing-hero .treehero { background: none; }
     .landing-hero .treehero .landing-eyebrow,
     .landing-hero .treehero .landing-headline-accent { color: var(--accent) !important; }
     .landing-art { border-color: rgb(70 54 38 / .18);
