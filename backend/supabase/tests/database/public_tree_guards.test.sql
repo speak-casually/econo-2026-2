@@ -1,7 +1,7 @@
 -- BE-03 막혀야 하는 경로: PR #2 기획 리뷰(11/27) 반영분
 -- 공개 전 잠금, 좋아요 반응 마감, 신고 사유, 쓰기 횟수 제한
 begin;
-select plan(27);
+select plan(24);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local'),
@@ -18,19 +18,26 @@ insert into auth.users (id, email)
 insert into public.profiles (id, nickname)
   select format('50000000-0000-0000-0000-%s', lpad(i::text, 12, '0'))::uuid, format('사람%s', i)
     from generate_series(1, 60) i;
-insert into public.tree_cards (user_id, template, letter, updated_at)
-  select format('50000000-0000-0000-0000-%s', lpad(i::text, 12, '0'))::uuid, 'tree', format('카드 %s', i), '2026-01-01'
+insert into public.groups (id, name, created_by) values ('20000000-0000-0000-0000-0000000000f1', '우리', '00000000-0000-0000-0000-00000000000a');
+insert into public.group_members (group_id, user_id) values
+  ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000a'),
+  ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000b'),
+  ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000e');
+insert into public.group_members (group_id, user_id)
+  select '20000000-0000-0000-0000-0000000000f1', format('50000000-0000-0000-0000-%s', lpad(i::text, 12, '0'))::uuid from generate_series(1, 60) i;
+insert into public.tree_cards (group_id, house_id, user_id, template, letter, updated_at)
+  select '20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000b', format('50000000-0000-0000-0000-%s', lpad(i::text, 12, '0'))::uuid, 'tree', format('카드 %s', i), '2026-01-01'
     from generate_series(1, 60) i;
 insert into public.banned_words values ('나쁜말') on conflict do nothing;
 
 -- 공개 전 -------------------------------------------------------------------------
 update public.app_config set service_open_at = now() + interval '1 day';
-insert into public.tree_cards (id, user_id, template, letter) values
-  ('40000000-0000-0000-0000-00000000000e', '00000000-0000-0000-0000-00000000000e', 'tree', '첫 카드 준비');
+insert into public.tree_cards (id, group_id, house_id, user_id, template, letter) values
+  ('40000000-0000-0000-0000-00000000000e', '20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000e', 'tree', '첫 카드 준비');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
-select throws_ok($$ insert into public.tree_cards (template, letter) values ('tree', '일찍 왔다') $$, '42501', null, 'card rejected before open');
+select throws_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000b', 'tree', '일찍 왔다') $$, '42501', null, 'card rejected before open');
 select throws_ok($$ insert into public.card_likes (card_id) values ('40000000-0000-0000-0000-00000000000e') $$, '42501', null, 'like rejected before open');
 select throws_ok($$ insert into public.reports (target_type, target_id, reason) values ('card', '40000000-0000-0000-0000-00000000000e', 'spam') $$,
   '42501', null, 'report rejected before open');
@@ -66,7 +73,7 @@ select throws_ok($$ insert into public.reports (target_type, target_id, reason) 
 
 -- 카드 저장 분당 10회: 걸기 1 + 수정 9 = 10회까지 되고, 11번째는 rate_limited ------------------------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
-select lives_ok($$ insert into public.tree_cards (template, letter) values ('tree', '저장 1') $$, 'card save 1');
+select lives_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000b', 'tree', '저장 1') $$, 'card save 1');
 select lives_ok($$ do $do$ begin
                      for i in 2..10 loop
                        update public.tree_cards set letter = '저장 ' || i where user_id = auth.uid();
@@ -91,17 +98,12 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select lives_ok($$ insert into public.card_likes (card_id)
                    select id from public.tree_cards where letter like '카드 %' order by letter limit 10 $$,
   '10 likes in a minute');
-select lives_ok($$ insert into public.tree_cards (template, letter) values ('tree', '좋아요 뒤에도 걸 수 있다') $$,
+select lives_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000a', 'tree', '좋아요 뒤에도 걸 수 있다') $$,
   'card save allowed after 10 likes');
 select lives_ok($$ insert into public.card_likes (card_id) select id from public.tree_cards where letter = '카드 20' $$,
   '11th like in the same minute allowed');
 select is((select count(*)::int from public.tree_cards where letter like '카드 %' and updated_at <> '2026-01-01'), 0,
   'like does not touch updated_at');
-
--- 무작위 조회는 1~50장 -----------------------------------------------------------------
-select is((select count(*)::int from public.random_tree_cards(null)), 50, 'random cards: null limit gives 50');
-select is((select count(*)::int from public.random_tree_cards(1000)), 50, 'random cards: at most 50');
-select is((select count(*)::int from public.random_tree_cards(-1)), 1, 'random cards: negative limit gives 1');
 
 -- 좋아요 반응 마감 --------------------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);

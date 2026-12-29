@@ -20,6 +20,7 @@ import {
   forgetGroup,
   homeActions,
   houseAction,
+  houseHref,
   openBoxHref,
   isUndelivered,
   lastGroupId,
@@ -51,9 +52,11 @@ import { ContactBanner } from '../features/notify/ContactBanner'
 import { fetchNotifyFallback, type NotifyFallback } from '../features/notify/notify'
 import { report, REPORT_REASONS, type ReportReason, type ReportResult } from '../features/tree/api'
 import { Avatar } from '../features/tree/Avatar'
+import { HouseCardList, HungCards, useHouseCards } from '../features/tree/HouseCards'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
 import { NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
 import { keptScreens, useScreenData, warmScreen } from '../lib/screenData'
+import { supabase } from '../lib/supabase'
 import { usePainted } from '../lib/usePainted'
 import {
   dDayLabel,
@@ -90,6 +93,8 @@ export type House = {
   sentBoxId: string | null
   notOpen: boolean
   deadlineAt: Date
+  // No card can be hung from then on.
+  treeDeadlineAt: Date
   openAt: Date
 }
 
@@ -143,6 +148,7 @@ async function loadHouse(groupId: string, userId: string, me: string, isAdmin: b
     sentBoxId: findMySentBox(sent, groupId, userId),
     notOpen: isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin),
     deadlineAt: config.deadlineAt,
+    treeDeadlineAt: config.treeDeadlineAt,
     openAt: config.openAt,
   }
 }
@@ -287,7 +293,6 @@ function GroupHomeFrame() {
 
 type OpenSheet = 'invite' | 'members' | 'groups' | null
 
-const houseHref = (groupId: string, userId: string) => `/groups/${groupId}/members/${userId}`
 const boxHex = (b: BoxLook) => ({ box: giftHex('box', b.boxColor), ribbon: giftHex('ribbon', b.ribbonColor) })
 const SENT_LEGEND = '내가 선물을 놓은 집'
 const CENTER_NOTE = { className: 'muted small', style: { textAlign: 'center', margin: 0 } } as const
@@ -556,6 +561,21 @@ function useVillageSheet(active: boolean) {
   }
 }
 
+// For the operators' numbers. The server keeps only the first visit, so one call per page load is enough.
+let homeVisitMarkedFor: string | null = null
+
+function useMarkHomeVisit(me: string) {
+  useEffect(() => {
+    if (homeVisitMarkedFor === me) return
+    homeVisitMarkedFor = me
+    supabase.rpc('mark_home_visit').then(({ error }) => {
+      if (!error) return
+      homeVisitMarkedFor = null
+      console.error('mark_home_visit failed', error)
+    })
+  }, [me])
+}
+
 export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const { group } = home
   const phase = usePhase(home)
@@ -568,6 +588,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   }, [today])
   // The 그룹 tab comes back to this group.
   useEffect(() => rememberGroup(me, group.id), [me, group.id])
+  useMarkHomeVisit(me)
   const dLabel = dDayLabel(today, home.openAt)
   // A full group turns people away, so it stops asking for them.
   const full = group.members.length >= GROUP_MEMBER_MAX
@@ -899,17 +920,7 @@ function MemberSheet({ group, me, sentTo, onClose }: { group: Group; me: string;
 }
 
 export function HouseView({ house, me }: { house: House; me: string }) {
-  const { group, owner } = house
-  const phase = usePhase(house)
-  const mine = owner?.userId === me
-  useAppBarTitle(owner && (mine ? '내 집' : `${owner.nickname}님의 집`))
-  // By id: a reload may bring in a box ahead of it.
-  const [pickedId, setPickedId] = useState<string | null>(null)
-  const picked = house.boxes.findIndex((b) => b.id === pickedId)
-  const [sleighOpen, setSleighOpen] = useState(false)
-  const layout = roomLayout(house.boxes.length)
-  const canOpen = mine && phase === 'opened'
-
+  const { owner, group } = house
   if (!owner)
     return (
       <StopView icon="info" title="이 그룹에 없는 멤버예요">
@@ -918,12 +929,30 @@ export function HouseView({ house, me }: { house: House; me: string }) {
         </Link>
       </StopView>
     )
+  return <HouseRoom house={house} owner={owner} me={me} />
+}
 
+function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: string }) {
+  const { group } = house
+  const phase = usePhase(house)
+  const mine = owner.userId === me
+  useAppBarTitle(mine ? '내 집' : `${owner.nickname}님의 집`)
+  // By id: a reload may bring in a box ahead of it.
+  const [pickedId, setPickedId] = useState<string | null>(null)
+  const picked = house.boxes.findIndex((b) => b.id === pickedId)
+  const [sleighOpen, setSleighOpen] = useState(false)
+  const layout = roomLayout(house.boxes.length)
+  const canOpen = mine && phase === 'opened'
+
+  const cards = useHouseCards({ groupId: group.id, houseId: owner.userId })
+  const hung = cards.state.status === 'ready' ? cards.state.data?.cards : undefined
+  const myCard = hung?.find((c) => c.userId === me)
   const action = houseAction(phase, group.id, owner.userId, me, house.sentBoxId)
   return (
     <div className="desk deskwide housepage">
       <div className="room">
         <Art html={room(house.boxes.length)} aria-hidden />
+        {hung && <HungCards cards={hung} />}
         {house.boxes.length > 0 && (
           // One picture for the whole pile, so a screen reader does not count the boxes either. Once the boxes are
           // open, each box in my own house is mine to open, so each is a button, and so is the sleigh.
@@ -973,9 +1002,6 @@ export function HouseView({ house, me }: { house: House; me: string }) {
         )}
       </div>
       <div className="pad stack">
-        <div className="pen" style={{ fontSize: 26 }}>
-          {mine ? '내 트리 아래' : `${owner.nickname}님의 트리 아래`}
-        </div>
         {canOpen && house.boxes.length > 0 && (
           <p className="muted" style={{ margin: 0 }}>
             상자를 눌러 선물을 열어 보세요
@@ -990,7 +1016,7 @@ export function HouseView({ house, me }: { house: House; me: string }) {
           <div className="notice">
             <Icon name="lock" />
             <span>
-              보낸 사람·속은{' '}
+              선물 상자를 보낸 사람과 속은{' '}
               <b className="tnum" style={{ color: 'var(--ink)' }}>
                 {formatKst(house.openAt)}
               </b>
@@ -1009,9 +1035,28 @@ export function HouseView({ house, me }: { house: House; me: string }) {
               {action.label}
             </Link>
           ))}
+        {!mine && !house.notOpen && <CardButton house={house} houseId={owner.userId} myCardId={myCard?.id} loading={cards.state.status === 'loading'} />}
+        <HouseCardList title={mine ? '내 트리에 걸린 카드' : `${owner.nickname}님의 트리에 걸린 카드`} load={cards} me={me} />
         {!mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}
       </div>
     </div>
+  )
+}
+
+// When the cards fail to load, the editor finds the card I already hung here, if any.
+function CardButton({ house, houseId, myCardId, loading }: { house: House; houseId: string; myCardId?: string; loading: boolean }) {
+  if (loading)
+    return (
+      <button type="button" disabled className="btn w-full">
+        확인 중…
+      </button>
+    )
+  if (!myCardId && new Date() >= house.treeDeadlineAt) return <p {...CENTER_NOTE}>카드 걸기가 마감됐어요</p>
+  return (
+    <Link to={myCardId ? `/cards/${myCardId}` : `${houseHref(house.group.id, houseId)}/cards/new`} className="btn w-full">
+      <Icon name="cards" />
+      {myCardId ? '내 카드 보기' : '카드 걸기'}
+    </Link>
   )
 }
 

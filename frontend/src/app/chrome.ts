@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { generatePath, matchRoutes } from 'react-router'
 import { TOSS } from '../lib/toss'
 
-export type Tab = 'home' | 'cards' | 'groups' | 'me'
+export type Tab = 'groups' | 'me'
 
 // back: the parent route's pattern, filled in with this route's params. backToPrevious: a screen with no one parent
 // (opened from more than one place), whose back button returns to the screen it came from and falls back to back
@@ -13,14 +13,13 @@ export type Chrome = { title: string; back?: string; backToPrevious?: true; tab:
 
 // The app bar and tab bar of every route in App.tsx, keyed by its path. '*' is the 404 screen.
 export const CHROME = {
-  '/': { title: 'Eveday', tab: 'home' },
+  '/': { title: 'Eveday', tab: 'groups' },
   '/login': { title: '로그인', tab: null },
   '/auth/callback': { title: '', tab: null },
   '/contact/setup': { title: '알림 연락처 등록', tab: null },
   '/profile/setup': { title: '프로필 설정', tab: null },
-  '/cards': { title: '전체 카드', tab: 'cards' },
-  '/cards/new': { title: '카드 꾸미기', back: '/', tab: null },
-  '/cards/:id': { title: '카드 보기', back: '/', tab: 'cards' },
+  // Opened from a house or from the my page.
+  '/cards/:id': { title: '카드 보기', back: '/', backToPrevious: true, tab: 'groups' },
   '/cards/:id/edit': { title: '카드 수정', back: '/cards/:id', tab: null },
   // Finds which group to open, and is replaced by it.
   '/groups': { title: '그룹', tab: 'groups' },
@@ -29,6 +28,7 @@ export const CHROME = {
   '/g/:code': { title: '초대장', tab: null },
   '/groups/:groupId': { title: '그룹', tab: 'groups' },
   '/groups/:groupId/members/:userId': { title: '집', back: '/groups/:groupId', tab: 'groups' },
+  '/groups/:groupId/members/:userId/cards/new': { title: '카드 꾸미기', back: '/groups/:groupId/members/:userId', tab: null },
   '/groups/:groupId/gifts/new': { title: '선물상자 꾸미기', back: '/groups/:groupId', tab: null },
   '/groups/:groupId/gifts/:boxId/edit': { title: '선물상자 꾸미기', back: '/groups/:groupId', tab: null },
   '/groups/:groupId/open': { title: '개봉까지', back: '/groups/:groupId', tab: 'groups' },
@@ -46,7 +46,7 @@ export type RoutePattern = keyof typeof CHROME
 const routes = Object.keys(CHROME).map((path) => ({ path }))
 
 // The chrome for an address, with back resolved to a real path. matchRoutes ranks as the router does, so
-// /cards/new is the editor and not a card called "new".
+// /groups/new is the form and not a group called "new".
 export function chromeFor(pathname: string): Chrome {
   const match = matchRoutes(routes, pathname)?.[0]
   const chrome: Chrome = CHROME[(match?.route.path ?? '*') as RoutePattern]

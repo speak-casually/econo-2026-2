@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { OCCASION } from '../lib/occasion'
 import { AppBarExtra } from '../app/chrome'
 import { useAuth } from '../auth/auth'
+import { fetchGroup, houseHref } from '../features/group/home'
 import { motif, sticker as stickerArt } from '../design/art'
 import { StickerPick } from '../design/StickerPick'
 import { Art, Icon } from '../design/Svg'
@@ -14,8 +15,9 @@ import {
   deleteCard,
   downloadCardImage,
   fetchCard,
-  fetchMyCard,
+  fetchMyCardAt,
   updateCard,
+  type CardPlace,
   type TreeCard,
 } from '../features/tree/api'
 import {
@@ -70,10 +72,12 @@ import { useLetterFont } from '../lib/useLetterFont'
 type EditorLoad =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'not_open' }
-  | { status: 'closed'; cardId?: string }
+  // Not my group, or nobody in it lives there.
+  | { status: 'no_house' }
+  | { status: 'not_open'; place: CardPlace }
+  | { status: 'closed'; place: CardPlace; cardId?: string }
   | { status: 'redirect'; to: string }
-  | { status: 'ready'; card: TreeCard | null; prompt: NotifyPrompt }
+  | { status: 'ready'; card: TreeCard | null; place: CardPlace; prompt: NotifyPrompt }
 
 type Submit =
   | { status: 'idle' }
@@ -89,41 +93,48 @@ const noPrompt = (e: unknown) => {
   return null
 }
 
-async function loadEditor(id: string | undefined, userId: string, isAdmin: boolean): Promise<EditorLoad> {
-  if (!id) {
-    const [config, myCardId, settings, sentGift] = await Promise.all([
+// at: the card to edit, or the house to hang a new one in.
+type EditorTarget = { id: string } | CardPlace
+
+async function loadEditor(at: EditorTarget, userId: string, isAdmin: boolean): Promise<EditorLoad> {
+  if (!('id' in at)) {
+    const [config, group, myCardId, settings, sentGift] = await Promise.all([
       fetchAppConfig(),
-      fetchMyCard(userId),
+      fetchGroup(at.groupId),
+      fetchMyCardAt(userId, at),
       fetchNotifySettings(userId).catch(noPrompt),
       hasSentGift(userId).catch(noPrompt),
     ])
+    if (!group?.members.some((m) => m.userId === at.houseId)) return { status: 'no_house' }
+    // Nobody hangs a card at their own house.
+    if (at.houseId === userId) return { status: 'redirect', to: houseHref(at.groupId, at.houseId) }
     if (myCardId) return { status: 'redirect', to: `/cards/${myCardId}/edit` }
-    if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'not_open' }
-    if (new Date() >= config.treeDeadlineAt) return { status: 'closed' }
-    return { status: 'ready', card: null, prompt: sentGift === null ? null : notifyPrompt(settings, config, sentGift) }
+    if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'not_open', place: at }
+    if (new Date() >= config.treeDeadlineAt) return { status: 'closed', place: at }
+    return { status: 'ready', card: null, place: at, prompt: sentGift === null ? null : notifyPrompt(settings, config, sentGift) }
   }
   const [config, card, settings] = await Promise.all([
     fetchAppConfig(),
-    fetchCard(id),
+    fetchCard(at.id),
     fetchNotifySettings(userId).catch(noPrompt),
   ])
-  if (card?.userId !== userId) return { status: 'redirect', to: `/cards/${id}` }
-  if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'not_open' }
+  if (card?.userId !== userId) return { status: 'redirect', to: `/cards/${at.id}` }
+  if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'not_open', place: card }
   // Past the deadline the card can't be edited, but the owner may still delete it.
-  if (new Date() >= config.treeDeadlineAt) return { status: 'closed', cardId: card.id }
-  return { status: 'ready', card, prompt: notifyPrompt(settings, config, true) }
+  if (new Date() >= config.treeDeadlineAt) return { status: 'closed', place: card, cardId: card.id }
+  return { status: 'ready', card, place: card, prompt: notifyPrompt(settings, config, true) }
 }
 
 export function CardEditorPage() {
-  const { id } = useParams()
+  const { id, groupId = '', userId: houseId = '' } = useParams()
   const { session } = useAuth()
   if (!session) return null
-  // Remount on /cards/new -> /cards/:id/edit so no load or draft state carries over.
+  // Remount from a new card to its edit screen so no load or draft state carries over.
   const isAdmin = session.user.app_metadata.role === 'admin'
-  return <CardEditor key={`${session.user.id}:${id ?? 'new'}`} id={id} userId={session.user.id} isAdmin={isAdmin} />
+  return <CardEditor key={`${session.user.id}:${id ?? `${groupId}:${houseId}`}`} id={id} groupId={groupId} houseId={houseId} userId={session.user.id} isAdmin={isAdmin} />
 }
 
-function CardEditor({ id, userId, isAdmin }: { id: string | undefined; userId: string; isAdmin: boolean }) {
+function CardEditor({ id, groupId, houseId, userId, isAdmin }: { id: string | undefined; groupId: string; houseId: string; userId: string; isAdmin: boolean }) {
   useLetterFont()
   const location = useLocation()
   const [load, setLoad] = useState<EditorLoad>({ status: 'loading' })
@@ -131,7 +142,7 @@ function CardEditor({ id, userId, isAdmin }: { id: string | undefined; userId: s
 
   useEffect(() => {
     let stale = false
-    loadEditor(id, userId, isAdmin).then(
+    loadEditor(id ? { id } : { groupId, houseId }, userId, isAdmin).then(
       (next) => !stale && setLoad(next),
       (e) => {
         console.error('card editor load failed', e)
@@ -141,7 +152,7 @@ function CardEditor({ id, userId, isAdmin }: { id: string | undefined; userId: s
     return () => {
       stale = true
     }
-  }, [id, userId, isAdmin, attempt])
+  }, [id, groupId, houseId, userId, isAdmin, attempt])
 
   switch (load.status) {
     case 'loading':
@@ -161,28 +172,36 @@ function CardEditor({ id, userId, isAdmin }: { id: string | undefined; userId: s
           </button>
         </Stop>
       )
+    case 'no_house':
+      return (
+        <Stop title="카드를 걸 수 없는 집이에요" text="같은 그룹에 있는 친구의 집에만 걸 수 있어요">
+          <Link to="/groups" className="btn primary" style={{ padding: '0 22px' }}>
+            그룹으로
+          </Link>
+        </Stop>
+      )
     case 'not_open':
       return (
         <Stop title={NOT_OPEN_MESSAGE} text={`${OCCASION.notOpenFrom}카드를 걸 수 있어요`}>
-          <Link to="/cards" className="btn primary" style={{ padding: '0 22px' }}>
-            전체 카드 보기
+          <Link to={houseHref(load.place.groupId, load.place.houseId)} className="btn primary" style={{ padding: '0 22px' }}>
+            집으로 가기
           </Link>
         </Stop>
       )
     case 'closed':
       return (
         <Stop title={SAVE_FAILURE_MESSAGE.closed} text="걸린 마음들은 계속 볼 수 있어요">
-          <Link to="/cards" className="btn primary" style={{ padding: '0 22px' }}>
-            전체 카드 보기
+          <Link to={houseHref(load.place.groupId, load.place.houseId)} className="btn primary" style={{ padding: '0 22px' }}>
+            집으로 가기
           </Link>
-          {load.cardId && <DeleteCard cardId={load.cardId} />}
+          {load.cardId && <DeleteCard cardId={load.cardId} place={load.place} />}
         </Stop>
       )
     case 'redirect':
-      // Keep a carried draft: /cards/new sends to the card another tab made, which then resumes the save.
+      // Keep a carried draft: a new card's screen sends to the card another tab made, which then resumes the save.
       return <Navigate to={load.to} replace state={location.state} />
     case 'ready':
-      return <CardForm card={load.card} userId={userId} prompt={load.prompt} />
+      return <CardForm card={load.card} place={load.place} userId={userId} prompt={load.prompt} />
   }
 }
 
@@ -218,7 +237,7 @@ const Stroked = ({ d }: { d: string }) => (
   </svg>
 )
 
-function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: string; prompt: NotifyPrompt }) {
+function CardForm({ card, place, userId, prompt }: { card: TreeCard | null; place: CardPlace; userId: string; prompt: NotifyPrompt }) {
   const navigate = useNavigate()
   const location = useLocation()
   const openNotifySheet = useNotifySheet()
@@ -313,7 +332,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
       const input = { template: draft.template, letter: draft.letter, stickers: draft.stickers, drawing: await picture() }
       let savedId = card?.id
       if (card) await updateCard(card, input)
-      else savedId = await createCard(userId, input)
+      else savedId = await createCard(userId, place, input)
       toast(card ? '카드를 고쳤어요' : '트리에 카드를 걸었어요')
       navigate(`/cards/${savedId}`, { replace: true })
       if (prompt === 'after_save') void openNotifySheet()
@@ -340,11 +359,11 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
   }, [carried])
 
   async function goToMyCard() {
-    const myCardId = await fetchMyCard(userId).catch((e) => {
+    const myCardId = await fetchMyCardAt(userId, place).catch((e) => {
       console.error('my card lookup failed', e)
       return null
     })
-    navigate(myCardId ? `/cards/${myCardId}` : '/')
+    navigate(myCardId ? `/cards/${myCardId}` : houseHref(place.groupId, place.houseId))
   }
 
   function copyLetter() {
@@ -358,7 +377,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
 
   const message = submitMessage(submit)
   const length = countChars(draft.letter.trim())
-  const remove = card && <DeleteCard cardId={card.id} disabled={submit.status === 'saving'} onDeleting={setDeleting} />
+  const remove = card && <DeleteCard cardId={card.id} place={place} disabled={submit.status === 'saving'} onDeleting={setDeleting} />
 
   if (kept)
     return (
@@ -635,7 +654,7 @@ function CardForm({ card, userId, prompt }: { card: TreeCard | null; userId: str
 }
 
 // [카드 삭제] with its confirmation. Deleting stays possible after the deadline, so it also sits on the closed screen.
-function DeleteCard({ cardId, disabled, onDeleting }: { cardId: string; disabled?: boolean; onDeleting?: (on: boolean) => void }) {
+function DeleteCard({ cardId, place, disabled, onDeleting }: { cardId: string; place: CardPlace; disabled?: boolean; onDeleting?: (on: boolean) => void }) {
   const navigate = useNavigate()
   const [state, setState] = useState<'idle' | 'confirm' | 'deleting' | 'failed'>('idle')
 
@@ -645,7 +664,7 @@ function DeleteCard({ cardId, disabled, onDeleting }: { cardId: string; disabled
     try {
       await deleteCard(cardId)
       toast('카드를 삭제했어요')
-      navigate('/', { replace: true })
+      navigate(houseHref(place.groupId, place.houseId), { replace: true })
     } catch (e) {
       console.error('card delete failed', e)
       setState('failed')

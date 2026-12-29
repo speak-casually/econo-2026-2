@@ -22,9 +22,6 @@ insert into public.user_settings (user_id, privacy_agreed_at, age14_agreed_at, f
   ('00000000-0000-0000-0000-00000000000b', now(), now(), now()),
   ('00000000-0000-0000-0000-00000000000c', now(), now(), now()),
   ('00000000-0000-0000-0000-00000000000d', now(), now(), null);
-insert into public.tree_cards (id, user_id, template, letter) values
-  ('10000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 't1', repeat('가', 60)),
-  ('10000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000b', 't1', '비의 카드');
 insert into public.groups (id, name, all_manito, created_by) values
   ('20000000-0000-0000-0000-000000000001', '일반', false, '00000000-0000-0000-0000-00000000000a'),
   ('20000000-0000-0000-0000-000000000002', '모두', true, '00000000-0000-0000-0000-00000000000c');
@@ -33,6 +30,9 @@ insert into public.group_members (group_id, user_id) values
   ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b'),
   ('20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000c'),
   ('20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000d');
+insert into public.tree_cards (id, group_id, house_id, user_id, template, letter) values
+  ('10000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000a', 't1', repeat('가', 60)),
+  ('10000000-0000-0000-0000-00000000000b', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b', 't1', '비의 카드');
 update public.app_config set service_open_at = now() - interval '10 days',
                              open_at = now() - interval '1 hour',
                              tree_deadline_at = now() + interval '1 day';
@@ -135,14 +135,13 @@ select is((select preview from rp where target_type = 'gift'), '30000000-0000-00
 select lives_ok($$ select public.admin_set_card_hidden('10000000-0000-0000-0000-00000000000a', true) $$, 'admin hides card');
 select throws_ok($$ select public.admin_set_card_hidden('10000000-0000-0000-0000-00000000000a', null) $$, 'P0001', 'invalid_hidden', 'null hidden rejected, card stays hidden');
 select is((select hidden from public.admin_list_reports() where target_type = 'card'), true, 'list shows hidden');
-set local role anon;
-select set_config('request.jwt.claims', '{"role":"anon"}', true);
-select is((select count(*)::int from public.tree_cards where id = '10000000-0000-0000-0000-00000000000a'), 0, 'anon cannot see hidden card');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
+select is((select count(*)::int from public.tree_cards where id = '10000000-0000-0000-0000-00000000000a'), 0, 'member cannot see hidden card');
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e","role":"authenticated","app_metadata":{"role":"admin"}}', true);
 select public.admin_set_card_hidden('10000000-0000-0000-0000-00000000000a', false);
-set local role anon;
-select is((select count(*)::int from public.tree_cards where id = '10000000-0000-0000-0000-00000000000a'), 1, 'anon sees card after unhide');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
+select is((select count(*)::int from public.tree_cards where id = '10000000-0000-0000-0000-00000000000a'), 1, 'member sees card after unhide');
 
 -- 프로필 초기화 (닉네임 마감 뒤에도 된다) ------------------------------------------------------
 reset role;

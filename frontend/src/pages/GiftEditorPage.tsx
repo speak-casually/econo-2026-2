@@ -6,7 +6,7 @@ import { draftFrom, emptyDraft, isGiftBoxInput, type GiftBoxInput, type GiftKind
 import { GiftForm, type CarriedGift, type EditorMode } from '../features/gift/GiftForm'
 import { fetchGroup, fetchSentBoxes, findMyManitoBox, findMySentBox, giftCandidates } from '../features/group/home'
 import { fetchNotifySettings, notifyPrompt } from '../features/notify/notify'
-import { fetchMyCard } from '../features/tree/api'
+import { hasHungCard } from '../features/tree/api'
 import { NOT_OPEN_MESSAGE } from '../lib/errors'
 import { fetchAppConfig, isBeforeOpen, phaseAt } from '../lib/time'
 import { GroupLoader } from './GroupHomePage'
@@ -49,12 +49,12 @@ async function loadNewGift(
   isAdmin: boolean,
   carriedPaths: string[],
 ): Promise<GiftLoad | null> {
-  const [config, group, sent, settings, myCardId, previews] = await Promise.all([
+  const [config, group, sent, settings, hungCard, previews] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
     fetchSentBoxes(me),
     fetchNotifySettings(me),
-    fetchMyCard(me),
+    hasHungCard(me),
     signPreviews(carriedPaths),
   ])
   if (!group) return null
@@ -76,7 +76,7 @@ async function loadNewGift(
       // No house was named, so the 받는 사람 step offers the members to choose from.
       candidates: recipient ? [] : giftCandidates(sent, group, me),
       hasManito: !!myManitoBoxId,
-      prompt: notifyPrompt(settings, config, !!myCardId || sent.length > 0),
+      prompt: notifyPrompt(settings, config, hungCard || sent.length > 0),
       deadlineAt: config.deadlineAt,
     },
     stored: null,

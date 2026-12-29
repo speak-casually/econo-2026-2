@@ -111,7 +111,7 @@ canvas.snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-e
 .iconbtn svg { width: 20px; height: 20px; }
 main.view { flex: 1; overflow: auto; position: relative; scrollbar-width: thin; }
 .pad { padding: 16px; }
-.tabbar { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 8px 16px; border-top: 1px solid var(--line);
+.tabbar { flex: none; display: grid; grid-template-columns: repeat(2, 1fr); padding: 6px 8px 16px; border-top: 1px solid var(--line);
   background: rgb(var(--veil-3) / .96); z-index: 3; }
 .tabbar a { display: grid; justify-items: center; gap: 2px; padding: 6px 0; font-size: 11px; color: var(--muted); text-decoration: none; border-radius: 12px; }
 .tabbar a svg { width: 22px; height: 22px; }
@@ -248,37 +248,11 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   }
 }
 
-/* ---------- home tree ---------- */
+/* ---------- hero band of the login, invite and open screens ---------- */
 .treehero { position: relative; overflow: hidden; background: radial-gradient(120% 70% at 50% 70%, #23324d 0%, #111b2e 55%, #0a1120 100%); }
 .treehero .treesvg { position: relative; display: block; width: 100%; height: auto; }
-.treehero .treeart, .treehero .treeart img { display: block; width: 100%; height: auto; }
-.treehero .treeoverlay { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.treehero .treesparks { position: absolute; inset: 0; pointer-events: none; }
-.treehero .treecards { position: absolute; inset: 0; pointer-events: none; }
-.treecard { position: absolute; overflow: hidden; border-radius: 2px; }
 .treehero canvas.snow { z-index: 2; }
-.treehero .hud { position: absolute; left: 16px; right: 16px; top: 12px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 3; pointer-events: none; }
-.treehero .hud > * { pointer-events: auto; }
-.dday { font-size: 40px; line-height: .9; color: var(--accent); text-shadow: 0 0 24px rgb(var(--lamp) / .35); }
-.dday small { display: block; font: 400 12px var(--sans); color: var(--ink-2); text-shadow: none; margin-top: 6px; }
-.treehero .hud { gap: 8px; }
-/* At 200% zoom the hud is too narrow for the count chip on one line. */
-.treehero .hud .chip { white-space: normal; word-break: keep-all; height: auto; min-height: 26px; padding-block: 3px; text-align: right; }
-.slot { cursor: pointer; }
-.slot:focus-visible { outline: none; }
-.slot:hover .tag { stroke: var(--accent); stroke-width: 2; }
-/* My own ornament already wears the gold ring, so the focus ring is snow white and thicker. */
-.slot:focus-visible .tag { stroke: var(--snow); stroke-width: 2.5; }
-.slot:focus-visible .ring, .slot:hover .ring { stroke: var(--accent); stroke-opacity: 1; }
-.slot .halo { transition: opacity .15s; }
-.spark { position: absolute; translate: -50% -50%; width: 2.15%; aspect-ratio: 1; background: #fff3c9; clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%); animation: twinkle 2.6s ease-in-out infinite; will-change: transform, opacity; }
-.spark.sm { width: 1.74%; }
 @keyframes twinkle { 0%,100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.1); } }
-.treehero .dday { font-size: 24px; }
-/* Two short lines beside the count chip, which would wrap next to one long one. */
-.treehero .dday small { max-width: 130px; }
-.homepanel { margin-top: -6px; }
-.nametip { display: none; }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
 .introlink { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-block: -8px; padding: 0 8px; border: 0; background: none; color: var(--accent); font-size: 13px; cursor: pointer; }
 .introlink svg { width: 16px; height: 16px; flex: none; }
@@ -540,6 +514,10 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .roombox:hover { transform: translateY(-3px); }
 .roombox:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .roombox svg { display: block; width: 100%; height: auto; }
+.hungcard { position: absolute; aspect-ratio: 3/4; overflow: hidden; border: 1.5px solid #fffaf0; border-radius: 3px; background: #fffaf0; box-shadow: 0 2px 5px rgb(70 40 20 / .45); }
+.hungcard > * { display: block; width: 100%; height: 100%; }
+.hungcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cardnav .iconbtn { width: 44px; height: 44px; }
 .room .roomlayer { position: absolute; inset: 0; height: 100%; pointer-events: none; }
 /* The sleigh is one button over its whole picture; the boxes under the tree stay on top of it. */
 .roomsleigh { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 24px; }
@@ -630,8 +608,6 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .cardart .cstk { position: absolute; width: 17%; aspect-ratio: 1; translate: -50% -50%; }
 .cardart .cstk svg { width: 100%; height: 100%; }
 .reasons { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
-.notice.nudge { align-items: center; }
-.treeempty { position: absolute; left: 0; right: 0; top: 46%; text-align: center; font-size: 26px; line-height: 1.3; color: var(--snow); text-shadow: 0 2px 14px rgb(var(--halo) / .9); z-index: 3; pointer-events: none; }
 .panel.focus { box-shadow: 0 0 0 2px rgb(var(--lamp) / .6); transition: box-shadow .6s; }
 
 /* photo zoom (F9-04) */
@@ -775,7 +751,6 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .tabbar a { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; font-size: 14px; color: var(--ink-2); }
   .tabbar a:hover { background: rgb(var(--lift) / .06); }
   .tabbar a svg { width: 20px; height: 20px; }
-  .shell:has(.homepanel) :is(.appbar, .tabbar) { border-color: transparent; }
 
   /* Clear of the tabs above and of the open time on the home. */
   #scene .moon { top: max(8vh, 84px); left: calc(50% + 36vw); }
@@ -783,14 +758,14 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   /* A wide page has text straight on the scene, so there the evening is darker, and darker still where that text
      scrolls over the snow at the foot of the scene. */
   #scene:has(~ .stage .deskwide)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgb(var(--veil) / .55) 75%); }
-  #scene:has(~ .stage :is(.cardlist, .grouphome, .mypage, .adminpage, .openpage))::after { background: linear-gradient(rgb(var(--veil) / .1) 40%, rgb(var(--veil) / .84) 80%); }
+  #scene:has(~ .stage :is(.grouphome, .mypage, .adminpage, .openpage))::after { background: linear-gradient(rgb(var(--veil) / .1) 40%, rgb(var(--veil) / .84) 80%); }
 
   main.view { grid-area: 2 / 1 / 3 / 3; display: flex; flex-direction: column; padding: 32px 32px 48px; }
   .notice { background: linear-gradient(rgb(var(--lamp) / .08), rgb(var(--lamp) / .08)) var(--card); }
   .notice.warn { background: linear-gradient(rgb(236 106 98 / .08), rgb(236 106 98 / .08)) var(--card); }
 
   /* A page that is one .pad, and every card beside or under something. The closed screens ask for 70% of a phone. */
-  main.view > .pad:not(p, .deskwide, .homepanel), .deskcard, :is(.deskstand, .desksplit, .housepage) > .pad { background: var(--page); border: 1px solid var(--line-strong); border-radius: 28px;
+  main.view > .pad:not(p, .deskwide), .deskcard, :is(.deskstand, .desksplit, .housepage) > .pad { background: var(--page); border: 1px solid var(--line-strong); border-radius: 28px;
     box-shadow: 0 30px 80px -30px rgb(0 0 0 / .8); padding: 28px; }
   main.view > .pad { flex: none; width: min(560px, 100%); margin: auto; min-height: 0 !important; }
 
@@ -817,34 +792,6 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .deskstand .herotext .pen { font-size: 32px !important; }
   .deskstand > .pad { margin-top: 0 !important; }
   .deskstand .countdown b { font-size: 48px; }
-
-  /* Home: the tree stands on the snow of #scene. --snow-h is how high that snow reaches (76 of the forest's 420 units,
-     scaled as its object-fit cover does), and --u is one unit of the tree's 390x560 viewBox: as large as fits between
-     the bar and the snow, or beside the panel. */
-  main.view:has(> .homepanel) {
-    --snow-h: max(4.75vw, 8.3vh);
-    --u: min(calc((100vh - 76px - var(--snow-h)) / 440), .1375vw);
-    --tree-x: calc(50% - min(15vw, 330px));
-    --panel-x: calc(50% + min(11vw, 240px));
-    position: static; display: block; padding: 0; overflow: hidden;
-  }
-  main.view > .treehero { position: absolute; inset: 0; background: none; }
-  main.view > .treehero .treesvg { position: absolute; left: var(--tree-x); bottom: calc(var(--snow-h) - 82 * var(--u)); width: calc(390 * var(--u)); transform: translateX(-50%); overflow: visible; }
-  .treeempty { left: calc(var(--tree-x) - 160px); right: auto; width: 320px; padding: 16px; border-radius: 18px; background: rgb(var(--veil) / .8); }
-  .nametip { display: block; font: 400 15px var(--pen); text-anchor: middle; fill: var(--snow); stroke: var(--page); stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
-  /* The open time and the count end at the middle of the page and the rest starts there, so a banner that loads late
-     moves nothing above it. */
-  .treehero .hud { left: var(--panel-x); right: auto; top: auto; bottom: 50%; width: 320px; flex-direction: column; gap: 20px; padding-bottom: 8px; }
-  .treehero .hud .dday { font-size: 72px; white-space: nowrap; }
-  .treehero .hud .dday small { font-size: 16px; margin-top: 10px; max-width: none; }
-  .treehero .hud .chip { font-size: 14px; min-height: 32px; padding-inline: 14px; text-align: left; }
-  main.view > .homepanel { position: absolute; z-index: 3; left: var(--panel-x); top: 50%; width: 320px; margin: 0; padding: 8px 0 0; }
-
-  /* all cards */
-  main.view > .cardlist { grid-template-columns: 360px minmax(0, 1fr); align-items: center; }
-  /* the sort tabs keep the left column; everything below them spans the page */
-  .cardlist > :nth-child(n + 2) { grid-column: 1 / -1; }
-  .cardlist .cardgrid { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 18px; }
 
   /* one card, and the card editor: the card on the left, as large as the window allows */
   main.view > :is(.cardview, .cardedit) { --card-w: min(400px, calc((100vh - 270px) * .75)); grid-template-columns: var(--card-w) 420px; justify-content: center; gap: 72px; margin-block: auto; }
@@ -891,7 +838,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .villagecol > p.muted { margin-top: 0 !important; }
 
   /* a house */
-  main.view > .housepage { grid-template-columns: minmax(0, min(640px, calc((100vh - 152px) * 390 / 360))) 360px; justify-content: center; align-items: center; margin-block: auto; }
+  main.view > .housepage { grid-template-columns: minmax(0, min(640px, calc((100vh - 152px) * 390 / 360))) 360px; justify-content: center; align-items: start; }
   .housepage .room { border-radius: 28px; border: 1px solid var(--line-strong); }
 
   /* gift editor: the box on the left stays in sight while its steps change on the right */

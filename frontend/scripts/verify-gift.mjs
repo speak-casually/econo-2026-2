@@ -263,7 +263,7 @@ try {
   await shoot(mine, 'open__after')
   await mine.goto(`${APP}/groups/${EMPTY_GROUP}/open`, { waitUntil: 'networkidle' })
   check(await mine.getByText('이번엔 도착한 선물이 없어요.').isVisible(), 'a group with nothing received shows the empty state')
-  check(await mine.getByRole('link', { name: '공개 트리 보러 가기' }).isVisible(), 'the empty state points to the public tree')
+  check(await mine.getByRole('link', { name: '친구 집 둘러보기' }).isVisible(), 'the empty state points to the village')
   await shoot(mine, 'open__empty')
   await mine.context().close()
 

@@ -1,14 +1,17 @@
 import type { Tables } from '../../lib/database.types'
 import { errorCode, isUniqueViolation, raisedMessage } from '../../lib/errors'
-import { correctScreens, isFresh, keepFor, keptScreens, type Kept } from '../../lib/screenData'
+import { correctScreens, isFresh, keptScreens, type Kept } from '../../lib/screenData'
 import { PICTURE_CACHE_SECONDS } from '../../lib/image'
 import { supabase } from '../../lib/supabase'
-import { CardGoneError, keysetAfter, type StoredTemplate } from './card'
+import { CardGoneError, type StoredTemplate } from './card'
 import { parseStickers, type CardSticker } from './stickers'
 
 export type TreeCard = {
   id: string
   userId: string
+  groupId: string
+  // Whose house it hangs in.
+  houseId: string
   template: StoredTemplate
   drawingPath: string | null
   stickers: CardSticker[]
@@ -18,6 +21,9 @@ export type TreeCard = {
   createdAt: Date
   author: { nickname: string; avatarPath: string | null }
 }
+
+// Where a card hangs: a member's house in one group. Both are fixed once it hangs.
+export type CardPlace = Pick<TreeCard, 'groupId' | 'houseId'>
 
 // drawing: a Blob is a new picture to upload, a string is the stored path to keep, null is no picture (the template shows).
 export type CardInput = { template: StoredTemplate; letter: string; stickers: CardSticker[]; drawing: Blob | string | null }
@@ -29,6 +35,8 @@ type CardRow = Tables<'tree_cards'> & { profiles: { nickname: string; avatar_pat
 const toTreeCard = (row: CardRow): TreeCard => ({
   id: row.id,
   userId: row.user_id,
+  groupId: row.group_id,
+  houseId: row.house_id,
   template: row.template,
   drawingPath: row.drawing_path,
   stickers: parseStickers(row.stickers),
@@ -39,14 +47,13 @@ const toTreeCard = (row: CardRow): TreeCard => ({
   author: { nickname: row.profiles.nickname, avatarPath: row.profiles.avatar_path },
 })
 
-// FE-13's random list and FE-06's deck draw this many; the tree shows TREE_CARD_LIMIT, sized to its art.
-export const RANDOM_BATCH = 50
-
-// The tree and the card lists are not loaded again within this time.
+// A card opened from a house is not loaded again within this time.
 export const CARDS_FRESH_MS = 60_000
 
 // Screens that show cards keep them under `cards:…`, as { cards }.
-type KeptCards = { cards: TreeCard[] }
+export type KeptCards = { cards: TreeCard[] }
+
+export const houseCardsKey = ({ groupId, houseId }: CardPlace) => `cards:house:${groupId}:${houseId}`
 
 // A card some screen already showed, so opening it need not wait. The newest copy wins.
 export function keptCard(id: string, screens = keptScreens()): { card: TreeCard; fresh: boolean } | null {
@@ -91,27 +98,19 @@ function keepLike(cardId: string, liked: boolean): (result: 'changed' | 'already
     })
 }
 
-export async function fetchRandomCards(limit: number): Promise<TreeCard[]> {
-  const { data, error } = await supabase.rpc('random_tree_cards', { p_limit: limit }).select(CARD_SELECT)
+// Every card in one house, newest first: at most one per other member, so it comes whole.
+// RLS lets authors and admins read hidden cards, so the list filters them out itself.
+export async function fetchHouseCards({ groupId, houseId }: CardPlace): Promise<TreeCard[]> {
+  const { data, error } = await supabase
+    .from('tree_cards')
+    .select(CARD_SELECT)
+    .eq('group_id', groupId)
+    .eq('house_id', houseId)
+    .eq('hidden', false)
+    .order('created_at', { ascending: false })
+    .order('id')
   if (error) throw error
   return data.map(toTreeCard)
-}
-
-// after: the cursor for the next page, null when this page came back empty.
-export type CardsPage = { cards: TreeCard[]; after: string | null }
-
-// RLS lets authors and admins read hidden cards, so the list filters them out itself.
-// Keyset paging: `after` filters past the last row (raw key, no Date rounding), so deletes or likes on
-// cards already shown don't shift later pages the way offsets do. A card not yet shown that gains likes
-// past the cursor is still missed until the list reloads. The id tie-break makes the key unique.
-export async function fetchCardsPage(sort: 'likes' | 'latest', after: string | null, size = 20): Promise<CardsPage> {
-  const key = sort === 'likes' ? 'like_count' : 'created_at'
-  let query = supabase.from('tree_cards').select(CARD_SELECT).eq('hidden', false)
-  if (after) query = query.or(after)
-  const { data, error } = await query.order(key, { ascending: false }).order('id').limit(size)
-  if (error) throw error
-  const last = data.at(-1)
-  return { cards: data.map(toTreeCard), after: last ? keysetAfter(key, last[key], last.id) : null }
 }
 
 export async function fetchCard(id: string): Promise<TreeCard | null> {
@@ -120,31 +119,38 @@ export async function fetchCard(id: string): Promise<TreeCard | null> {
   return data && toTreeCard(data)
 }
 
-export async function countVisibleCards(): Promise<number> {
-  const { count, error } = await supabase
+export type MyCard = TreeCard & { houseNickname: string; groupName: string }
+
+// Every card I wrote, newest first, with where each hangs.
+export async function fetchMyCards(userId: string): Promise<MyCard[]> {
+  const { data, error } = await supabase
     .from('tree_cards')
-    .select('*', { count: 'exact', head: true })
-    .eq('hidden', false)
+    .select(`${CARD_SELECT}, house:profiles!tree_cards_house_id_fkey(nickname), groups!tree_cards_group_id_fkey(name)`)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .order('id')
   if (error) throw error
-  return count ?? 0
+  return data.map((row) => ({ ...toTreeCard(row), houseNickname: row.house.nickname, groupName: row.groups.name }))
 }
 
-// tree_cards.user_id is unique: one card per person.
-export async function fetchCardBy(userId: string): Promise<TreeCard | null> {
-  const { data, error } = await supabase.from('tree_cards').select(CARD_SELECT).eq('user_id', userId).maybeSingle()
-  if (error) throw error
-  return data && toTreeCard(data)
-}
-
-export async function fetchMyCard(userId: string): Promise<string | null> {
-  const { data, error } = await supabase.from('tree_cards').select('id').eq('user_id', userId).maybeSingle()
+// One card per writer in each house. Asked anew: a second one would be refused after the letter is written.
+export async function fetchMyCardAt(userId: string, { groupId, houseId }: CardPlace): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('tree_cards')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('group_id', groupId)
+    .eq('house_id', houseId)
+    .maybeSingle()
   if (error) throw error
   return data?.id ?? null
 }
 
-// For the home, where an answer up to a minute old will do; the editors ask anew.
-export const keptMyCard = (userId: string): Promise<string | null> =>
-  keepFor(`mycard:${userId}`, CARDS_FRESH_MS, () => fetchMyCard(userId))
+export async function hasHungCard(userId: string): Promise<boolean> {
+  const { data, error } = await supabase.from('tree_cards').select('id').eq('user_id', userId).limit(1)
+  if (error) throw error
+  return data.length > 0
+}
 
 // The cards I liked show a filled heart. RLS lets a liker read their own likes.
 // ponytail: at most 1000 rows (max_rows). Past that a liked card may open unfilled, and a tap corrects it; page it then.
@@ -167,7 +173,8 @@ async function removeDrawing(path: string): Promise<void> {
 // FE-15: upload the new picture, write the row, then delete the picture the row no longer points to. When the row
 // is refused, the picture just uploaded goes instead. The update policy matches the owner's own card whatever the
 // deadline, so 0 rows (single() makes that PGRST116) means the card was deleted, e.g. in another tab.
-async function writeCard(userId: string, input: CardInput, previous: { id: string; drawingPath: string | null } | null): Promise<string> {
+async function writeCard(userId: string, input: CardInput, target: CardPlace | { id: string; drawingPath: string | null }): Promise<string> {
+  const previous = 'id' in target ? target : null
   let drawing_path = input.drawing instanceof Blob ? null : input.drawing
   if (input.drawing instanceof Blob) {
     // card-images takes png and webp only; the type is the one the browser could encode.
@@ -178,7 +185,12 @@ async function writeCard(userId: string, input: CardInput, previous: { id: strin
   }
   const row = { template: input.template, letter: input.letter.trim(), stickers: input.stickers, drawing_path }
   const cards = supabase.from('tree_cards')
-  const { data, error } = await (previous ? cards.update(row).eq('id', previous.id) : cards.insert(row)).select('id').single()
+  const { data, error } = await ('id' in target
+    ? cards.update(row).eq('id', target.id)
+    : cards.insert({ ...row, group_id: target.groupId, house_id: target.houseId })
+  )
+    .select('id')
+    .single()
   if (error) {
     if (drawing_path && input.drawing instanceof Blob) await removeDrawing(drawing_path)
     throw previous && errorCode(error) === 'PGRST116' ? new CardGoneError() : error
@@ -187,7 +199,7 @@ async function writeCard(userId: string, input: CardInput, previous: { id: strin
   return data.id
 }
 
-export const createCard = (userId: string, input: CardInput): Promise<string> => writeCard(userId, input, null)
+export const createCard = (userId: string, place: CardPlace, input: CardInput): Promise<string> => writeCard(userId, input, place)
 
 export async function updateCard(card: Pick<TreeCard, 'id' | 'userId' | 'drawingPath'>, input: CardInput): Promise<void> {
   await writeCard(card.userId, input, card)
@@ -278,21 +290,14 @@ export async function report(targetType: ReportTarget, targetId: string, reason:
   return 'ok'
 }
 
-let drawing: Promise<TreeCard[]> | null = null
-
-// The cards ‹ › walk when a card was opened without an order (from the tree or a link). Drawn whole, not as ids, and
-// kept like a list's cards, so each next card shows from here at once instead of being asked for after the tap.
-export function deckCards(): Promise<TreeCard[]> {
-  const held = keptScreens().get('cards:deck')
-  if (held && isFresh(held, CARDS_FRESH_MS)) return Promise.resolve((held.data as KeptCards).cards)
+// The cards ‹ › walk when a card was opened without an order (from the my page or a link): those of its house, kept as
+// the house keeps them.
+export async function deckCards(place: CardPlace): Promise<TreeCard[]> {
+  const key = houseCardsKey(place)
+  const held = keptScreens().get(key)
+  if (held && isFresh(held, CARDS_FRESH_MS)) return (held.data as KeptCards).cards
   const into = keptScreens()
-  drawing ??= fetchRandomCards(RANDOM_BATCH)
-    .then((cards) => {
-      into.set('cards:deck', { data: { cards }, at: Date.now() })
-      return cards
-    })
-    .finally(() => {
-      drawing = null
-    })
-  return drawing
+  const cards = await fetchHouseCards(place)
+  into.set(key, { data: { cards }, at: Date.now() })
+  return cards
 }

@@ -1,6 +1,6 @@
 -- BE-03 공개 트리: 카드·좋아요·신고·금칙어
 begin;
-select plan(25);
+select plan(26);
 
 -- 준비 (기본 역할 postgres): a·b·c와 각자 프로필, 금칙어 하나
 insert into auth.users (id, email) values
@@ -11,6 +11,11 @@ insert into public.profiles (id, nickname) values
   ('00000000-0000-0000-0000-00000000000a', '에이'),
   ('00000000-0000-0000-0000-00000000000b', '비'),
   ('00000000-0000-0000-0000-00000000000c', '씨');
+insert into public.groups (id, name, created_by) values ('20000000-0000-0000-0000-0000000000f1', '우리', '00000000-0000-0000-0000-00000000000a');
+insert into public.group_members (group_id, user_id) values
+  ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000a'),
+  ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000b'),
+  ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000c');
 -- seed에도 같은 금칙어가 있으므로 이미 있으면 넘어간다
 insert into public.banned_words values ('나쁜말') on conflict do nothing;
 -- 공개 전 잠금은 public_tree_guards.test.sql에서 본다. 여기서는 공개 후 상태로 둔다.
@@ -19,8 +24,8 @@ update public.app_config set service_open_at = now() - interval '1 day';
 -- a: 카드 걸기와 쓰기 규칙 -----------------------------------------------------------
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
-select lives_ok($$ insert into public.tree_cards (template, letter) values ('snowman', '메리 크리스마스') $$, 'a hangs a card');
-select throws_ok($$ insert into public.tree_cards (template, letter) values ('tree', '두 번째') $$, '23505', null, 'one card per user');
+select lives_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000c', 'snowman', '메리 크리스마스') $$, 'a hangs a card');
+select throws_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000c', 'tree', '두 번째') $$, '23505', null, 'one card per house');
 select throws_ok($$ update public.tree_cards set like_count = 999 where user_id = auth.uid() $$, '42501', null, 'client cannot set like_count');
 select throws_ok($$ update public.tree_cards set hidden = false where user_id = auth.uid() $$, '42501', null, 'client cannot set hidden');
 select throws_ok($$ update public.tree_cards set letter = '   ' where user_id = auth.uid() $$, '23514', null, 'whitespace-only letter rejected');
@@ -29,7 +34,7 @@ select throws_ok($$ update public.tree_cards set letter = '나 쁜 말 이야' w
 
 -- b: 이모지 편지, 좋아요, 신고 --------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
-select lives_ok($$ insert into public.tree_cards (template, letter) values ('tree', repeat('🎄', 300)) $$, '300 emoji letter accepted');
+select lives_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000c', 'tree', repeat('🎄', 300)) $$, '300 emoji letter accepted');
 select lives_ok($$ insert into public.card_likes (card_id) select id from public.tree_cards where letter = '메리 크리스마스' $$, 'b likes a card');
 select throws_ok($$ insert into public.card_likes (card_id) select id from public.tree_cards where letter = '메리 크리스마스' $$, '23505', null, 'double like rejected');
 select is((select like_count from public.tree_cards where letter = '메리 크리스마스'), 1, 'like_count incremented');
@@ -60,6 +65,7 @@ select is((select count(*)::int from public.tree_cards where letter = '메리 �
 -- c는 숨긴 카드의 id를 알고 있다고 가정한다
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
+select is((select count(*)::int from public.tree_cards where letter = '메리 크리스마스'), 0, 'hidden card invisible to its house owner');
 select throws_ok(format($$ insert into public.card_likes (card_id) values (%L) $$, :'card_id'), '42501', null, 'cannot like hidden card by id');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
@@ -71,7 +77,7 @@ update public.app_config set tree_deadline_at = now() - interval '1 minute';
 set local role authenticated;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
-select throws_ok($$ insert into public.tree_cards (template, letter) values ('tree', '늦었다') $$, '42501', null, 'new card rejected after tree deadline');
+select throws_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000a', 'tree', '늦었다') $$, '42501', null, 'new card rejected after tree deadline');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select throws_ok($$ update public.tree_cards set letter = '고쳐 보기' where user_id = auth.uid() $$, '42501', null, 'edit rejected after tree deadline');

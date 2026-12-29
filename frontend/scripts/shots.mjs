@@ -30,9 +30,8 @@ const hideMyCard = (page) =>
 // prepare: runs on the page before it opens the route.
 const SCREENS = [
   { screen: 'home', route: () => '/' },
-  { screen: 'cards', route: () => '/cards' },
   { screen: 'card-view', route: (id) => `/cards/${id.card}` },
-  { screen: 'card-editor', route: () => '/cards/new', prepare: hideMyCard },
+  { screen: 'card-editor', route: (id) => `/groups/${id.group}/members/${id.member}/cards/new`, prepare: hideMyCard },
   { screen: 'card-edit', proto: 'card-editor/edit', route: (id) => `/cards/${id.myCard}/edit` },
   { screen: 'login', route: () => '/login', as: null },
   { screen: 'auth-callback', route: () => '/auth/callback' },

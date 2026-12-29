@@ -25,13 +25,16 @@ export function Layout() {
   useWarmTabs(chrome.tab !== null)
 
   const view = useRef<HTMLElement>(null)
+  // How far each visited screen was scrolled, so Back from a card finds the same place in the house's list.
+  const scrolled = useRef(new Map<string, number>())
   useEffect(() => {
     // Newer browsers return a promise from scrollTo, which an effect must not return.
-    view.current?.scrollTo(0, 0)
+    view.current?.scrollTo(0, scrolled.current.get(key) ?? 0)
+    // Only when the screen changes: key alone also changes when a screen replaces its own state.
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [pathname])
 
   const barTitle = title ?? chrome.title
-  const tab = (name: typeof chrome.tab) => (chrome.tab === name ? 'page' : undefined)
 
   return (
     <AppBarContext value={bar}>
@@ -71,23 +74,15 @@ export function Layout() {
               <CarolButton />
             </header>
 
-            <main className="view" ref={view} tabIndex={-1}>
+            <main className="view" ref={view} tabIndex={-1} onScroll={(e) => e.target === e.currentTarget && scrolled.current.set(key, e.currentTarget.scrollTop)}>
               <Outlet />
             </main>
           </NotifySheetProvider>
 
           {chrome.tab && (
             <nav className="tabbar" aria-label="하단 탭">
-              <Link to="/" aria-current={tab('home')}>
-                <Icon name="tree" />
-                <span>트리</span>
-              </Link>
-              <Link to="/cards" aria-current={tab('cards')}>
-                <Icon name="cards" />
-                <span>카드</span>
-              </Link>
               <MyGroupsButton current={chrome.tab === 'groups'} />
-              <Link to="/me" aria-current={tab('me')}>
+              <Link to="/me" aria-current={chrome.tab === 'me' ? 'page' : undefined}>
                 <Icon name="me" />
                 <span>마이</span>
               </Link>

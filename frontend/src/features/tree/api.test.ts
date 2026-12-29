@@ -10,11 +10,13 @@ const result = vi.fn()
 const insert = vi.fn()
 // Every builder step returns the same chain; awaiting it resolves to the next queued result.
 const update = vi.fn()
-const chain = {
+const eq = vi.fn((_column: string, _value: unknown) => chain)
+const chain: Record<string, unknown> = {
   insert,
   update,
   delete: () => chain,
-  eq: () => chain,
+  eq,
+  order: () => chain,
   select: () => chain,
   limit: () => chain,
   single: () => chain,
@@ -68,23 +70,24 @@ test('report sends the reason and names each known rejection', async () => {
 const png = new Blob(['png'], { type: 'image/png' })
 const letter = { template: 'tree', letter: ' 편지 ', stickers: [{ id: 'star' as const, x: 0.5, y: 0.1 }] }
 const mine = { id: 'c1', userId: 'u1', drawingPath: 'u1/old.png' }
+const at = { groupId: 'g1', houseId: 'u2' }
 const unused = { data: [], error: null }
 
 test('a new card uploads its drawing into my folder and stores that path with the stickers', async () => {
   result.mockReturnValueOnce({ data: { id: 'c1' }, error: null })
-  expect(await createCard('u1', { ...letter, drawing: png })).toBe('c1')
+  expect(await createCard('u1', at, { ...letter, drawing: png })).toBe('c1')
   const [path, body, options] = upload.mock.calls[0]
   expect(path).toMatch(/^u1\/[0-9a-f-]{36}\.png$/)
   expect(body).toBe(png)
   expect(options).toEqual({ contentType: 'image/png', cacheControl: '31536000' })
-  expect(insert).toHaveBeenLastCalledWith({ template: 'tree', letter: '편지', stickers: letter.stickers, drawing_path: path })
+  expect(insert).toHaveBeenLastCalledWith({ template: 'tree', letter: '편지', stickers: letter.stickers, drawing_path: path, group_id: 'g1', house_id: 'u2' })
   expect(remove).not.toHaveBeenCalled()
 })
 
 test('a WebP drawing goes up as .webp with its type', async () => {
   const webp = new Blob(['webp'], { type: 'image/webp' })
   result.mockReturnValueOnce({ data: { id: 'c1' }, error: null })
-  await createCard('u1', { ...letter, drawing: webp })
+  await createCard('u1', at, { ...letter, drawing: webp })
   const [path, , options] = upload.mock.calls.at(-1)!
   expect(path).toMatch(/^u1\/[0-9a-f-]{36}\.webp$/)
   expect(options).toEqual({ contentType: 'image/webp', cacheControl: '31536000' })
@@ -92,13 +95,13 @@ test('a WebP drawing goes up as .webp with its type', async () => {
 
 test('a card the database refuses does not leave its drawing behind', async () => {
   result.mockReturnValueOnce({ data: null, error: { code: '23505', message: 'dup' } }).mockReturnValueOnce(unused)
-  await expect(createCard('u1', { ...letter, drawing: png })).rejects.toMatchObject({ code: '23505' })
+  await expect(createCard('u1', at, { ...letter, drawing: png })).rejects.toMatchObject({ code: '23505' })
   expect(remove).toHaveBeenCalledWith([upload.mock.calls[0][0]])
 })
 
 test('a drawing the bucket refuses stops the save before the card is written', async () => {
   upload.mockResolvedValueOnce({ error: { statusCode: '403', message: 'denied' } })
-  await expect(createCard('u1', { ...letter, drawing: png })).rejects.toMatchObject({ statusCode: '403' })
+  await expect(createCard('u1', at, { ...letter, drawing: png })).rejects.toMatchObject({ statusCode: '403' })
   expect(insert).not.toHaveBeenCalled()
 })
 
@@ -209,14 +212,14 @@ test('a like another tab already made keeps the heart, and the count is loaded a
   forgetScreens()
 })
 
-test('the deck ‹ › walks is drawn once, whole, so its next card opens without asking', async () => {
+test('the deck ‹ › walks is the cards of the house, kept so its next card opens without asking', async () => {
   forgetScreens()
-  const row = (id: string) => ({ id, user_id: 'u', template: 'tree', drawing_path: null, stickers: [], letter: '', like_count: 0, hidden: false, created_at: '2026-12-20T00:00:00Z', profiles: { nickname: '눈', avatar_path: null } })
-  vi.mocked(supabase.rpc).mockReturnValue({ select: () => Promise.resolve({ data: [row('a'), row('b')], error: null }) } as never)
-  const [one, two] = await Promise.all([deckCards(), deckCards()])
-  expect(one.map((c) => c.id)).toEqual(['a', 'b'])
-  expect(two).toBe(one)
-  await deckCards()
-  expect(supabase.rpc).toHaveBeenCalledTimes(1)
+  const row = (id: string) => ({ id, user_id: 'u', group_id: 'g1', house_id: 'u2', template: 'tree', drawing_path: null, stickers: [], letter: '', like_count: 0, hidden: false, created_at: '2026-12-20T00:00:00Z', profiles: { nickname: '눈', avatar_path: null } })
+  eq.mockClear()
+  result.mockReturnValueOnce({ data: [row('a'), row('b')], error: null })
+  expect((await deckCards(at)).map((c) => c.id)).toEqual(['a', 'b'])
+  expect(eq.mock.calls).toEqual([['group_id', 'g1'], ['house_id', 'u2'], ['hidden', false]])
+  await deckCards(at)
+  expect(result).toHaveBeenCalledTimes(1)
   expect(keptCard('b')?.card.id).toBe('b')
 })

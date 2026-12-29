@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { postLoginPath, useAuth, type Profile } from '../auth/auth'
+import { useAuth, type Profile } from '../auth/auth'
 import { Icon } from '../design/Svg'
 import { toast } from '../design/toast'
 import { Modal, Sheet } from '../design/ui'
+import { houseHref } from '../features/group/home'
 import { Avatar } from '../features/tree/Avatar'
 import {
   deleteCard,
@@ -25,8 +26,6 @@ import { CardPreview } from '../features/tree/CardPreview'
 import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, shouldLeaveCardOnEscape, stepDeck, swipeStep, type Deck } from '../features/tree/card'
 import { useMyLikes } from '../features/tree/useMyLikes'
 import { errorCode, NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
-import { copyText, TOSS, tossShare } from '../lib/toss'
-import { useShareUrl } from '../lib/useShareUrl'
 import { keptScreens, useCorrected, useScreenData } from '../lib/screenData'
 import { fetchAppConfig, formatKst, isBeforeOpen, reactionsClosed } from '../lib/time'
 
@@ -66,7 +65,7 @@ export function CardViewPage() {
 }
 
 function CardView({ id }: { id: string }) {
-  // Opened from the tree, a list or ‹ ›, the card is usually here already.
+  // Opened from a house or ‹ ›, the card is usually here already.
   const [load, setLoad] = useState<ViewLoad>(() => {
     const kept = keptCard(id)
     return kept ? { status: 'ready', card: kept.card } : { status: 'loading' }
@@ -77,8 +76,12 @@ function CardView({ id }: { id: string }) {
   const userId = useAuth().session?.user.id
   const step = (deck: Deck, dir: 1 | -1) => {
     const next = stepDeck(deck, dir)
-    navigate(`/cards/${next.ids[next.index]}`, { state: { deck: next } })
+    // In place of this card, so Back leads to the house however many cards were passed.
+    navigate(`/cards/${next.ids[next.index]}`, { state: { deck: next }, replace: true })
   }
+  const leave = useEffectEvent(() =>
+    navigate(load.status === 'ready' ? houseHref(load.card.groupId, load.card.houseId) : '/'),
+  )
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -90,11 +93,11 @@ function CardView({ id }: { id: string }) {
       )
         return
       e.preventDefault()
-      navigate('/')
+      leave()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [navigate])
+  }, [])
 
   // My own card shows who liked it, so its count is always asked anew.
   const isMine = useEffectEvent((card: TreeCard) => card.userId === userId)
@@ -164,7 +167,7 @@ function CardView({ id }: { id: string }) {
             카드를 찾을 수 없어요
           </div>
           <p className="muted m-0">지워졌거나 숨겨진 카드예요</p>
-          <div className="row mt-1.5">
+          <div className="row mt-1.5 cardnav">
             {/* A card hidden or deleted mid-walk must not end the ‹ › walk. */}
             {carried && (
               <button type="button" onClick={() => step(carried, -1)} aria-label="이전 카드" className="iconbtn">
@@ -188,22 +191,6 @@ function CardView({ id }: { id: string }) {
   }
 }
 
-// Sends a signed-out user to log in, and one without a profile to set it up, then back to this card.
-function useLoginGate(cardId: string) {
-  const navigate = useNavigate()
-  const { session, profile, loading } = useAuth()
-  return (): string | null => {
-    // Unknown yet: a signed-in user must not be sent to /login.
-    if (loading) return null
-    const back = `/cards/${cardId}`
-    if (!session) navigate(`/login?returnTo=${encodeURIComponent(back)}`)
-    // likes and reports reference profiles, so they fail without one.
-    else if (!profile) navigate(postLoginPath(null, back))
-    else return session.user.id
-    return null
-  }
-}
-
 const REPORT_NOTICE: Record<Exclude<ReportResult, 'missing'>, string> = {
   ok: '신고했어요',
   already: '이미 신고했어요',
@@ -212,14 +199,9 @@ const REPORT_NOTICE: Record<Exclude<ReportResult, 'missing'>, string> = {
 const MISSING_TARGET: Record<ReportTarget, string> = { card: '카드를 찾을 수 없어요', profile: '프로필을 찾을 수 없어요' }
 
 // Results show as toasts, which sit above an open sheet too.
-function useReport(cardId: string, targetType: ReportTarget, targetId: string, notOpen: boolean) {
-  const requireLogin = useLoginGate(cardId)
+function useReport(targetType: ReportTarget, targetId: string, notOpen: boolean) {
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
-
-  function start() {
-    if (requireLogin()) setPicking(true)
-  }
 
   async function send(reason: ReportReason) {
     setPicking(false)
@@ -235,7 +217,7 @@ function useReport(cardId: string, targetType: ReportTarget, targetId: string, n
     }
   }
 
-  return { start, send, cancel: () => setPicking(false), picking, busy }
+  return { start: () => setPicking(true), send, cancel: () => setPicking(false), picking, busy }
 }
 
 function ReportReasons({ reporting }: { reporting: ReturnType<typeof useReport> }) {
@@ -260,7 +242,6 @@ function CardDetail({ card }: { card: TreeCard }) {
   const userId = session?.user.id
   const isAdmin = session?.user.app_metadata.role === 'admin'
   const mine = userId === card.userId
-  const requireLogin = useLoginGate(card.id)
 
   const [flipped, setFlipped] = useState(false)
   const myLikes = useMyLikes(userId)
@@ -284,8 +265,8 @@ function CardDetail({ card }: { card: TreeCard }) {
   const [beforeOpen, setBeforeOpen] = useState<boolean | null>(null)
   const notOpen = beforeOpen !== false
   const [busy, setBusy] = useState(false)
-  const cardReport = useReport(card.id, 'card', card.id, notOpen)
-  const [overlay, setOverlay] = useState<'author' | 'share' | 'delete' | null>(null)
+  const cardReport = useReport('card', card.id, notOpen)
+  const [overlay, setOverlay] = useState<'author' | 'delete' | null>(null)
   const carried = useCarriedDeck(card.id)
 
   // The cards on either side, ready before ‹ › is pressed or the card is swiped: the deck, when this card came without
@@ -294,7 +275,7 @@ function CardDetail({ card }: { card: TreeCard }) {
   useEffect(() => {
     let stale = false
     ;(async () => {
-      const deck = carried ?? deckFrom((await deckCards()).map((c) => c.id), card.id)
+      const deck = carried ?? deckFrom((await deckCards(card)).map((c) => c.id), card.id)
       if (stale || deck.ids.length < 2) return
       const [next, prev] = ([1, -1] as const).map((dir) => {
         const step = stepDeck(deck, dir)
@@ -306,7 +287,7 @@ function CardDetail({ card }: { card: TreeCard }) {
     return () => {
       stale = true
     }
-  }, [carried, card.id])
+  }, [carried, card])
 
   const cancelReport = useEffectEvent(cardReport.cancel)
   useEffect(() => {
@@ -337,14 +318,13 @@ function CardDetail({ card }: { card: TreeCard }) {
   function toggleLike() {
     // A page left open past the deadline closes on the next press.
     if (reactDeadline && reactionsClosed(new Date(), reactDeadline)) return setLikesClosed(true)
-    const uid = requireLogin()
-    if (!uid) return
+    if (!userId) return
     serverLiked.current ??= liked
     const next = !liked
     setTappedLike(next)
     addLike(next ? 1 : -1)
     wantLiked.current = next
-    if (!sendingLike.current) void sendLike(uid)
+    if (!sendingLike.current) void sendLike(userId)
   }
 
   async function sendLike(uid: string) {
@@ -385,13 +365,13 @@ function CardDetail({ card }: { card: TreeCard }) {
   async function move(dir: 1 | -1) {
     setBusy(true)
     try {
-      const deck = carried ?? deckFrom((await deckCards()).map((c) => c.id), card.id)
+      const deck = carried ?? deckFrom((await deckCards(card)).map((c) => c.id), card.id)
       if (deck.ids.length < 2) {
         toast('아직 다른 카드가 없어요')
         return
       }
       const next = stepDeck(deck, dir)
-      navigate(`/cards/${next.ids[next.index]}`, { state: { deck: next } })
+      navigate(`/cards/${next.ids[next.index]}`, { state: { deck: next }, replace: true })
     } catch (e) {
       console.error('card deck load failed', e)
       toast(FAILED)
@@ -406,7 +386,7 @@ function CardDetail({ card }: { card: TreeCard }) {
     try {
       await deleteCard(card.id)
       toast('카드를 삭제했어요')
-      navigate('/', { replace: true })
+      navigate(houseHref(card.groupId, card.houseId), { replace: true })
     } catch (e) {
       console.error('card delete failed', e)
       toast(FAILED)
@@ -469,7 +449,7 @@ function CardDetail({ card }: { card: TreeCard }) {
             )
           })}
         </div>
-        <div className="row between">
+        <div className="row between cardnav">
           <button type="button" onClick={() => move(-1)} disabled={busy} aria-label="이전 카드" className="iconbtn">
             <Icon name="left" />
           </button>
@@ -545,10 +525,6 @@ function CardDetail({ card }: { card: TreeCard }) {
               <Link to={`/cards/${card.id}/edit`} className="btn primary w-full">
                 수정하기
               </Link>
-              <button type="button" onClick={() => setOverlay('share')} className="btn w-full">
-                <Icon name="share" />
-                공유
-              </button>
               <button type="button" onClick={() => setOverlay('delete')} disabled={busy} className="btn danger w-full">
                 삭제
               </button>
@@ -559,7 +535,6 @@ function CardDetail({ card }: { card: TreeCard }) {
 
       </div>
       {overlay === 'author' && <AuthorSheet card={card} mine={mine} notOpen={notOpen} onClose={() => setOverlay(null)} />}
-      {overlay === 'share' && <ShareSheet cardId={card.id} onClose={() => setOverlay(null)} />}
       {overlay === 'delete' && <DeleteModal onConfirm={remove} onClose={() => setOverlay(null)} />}
     </div>
   )
@@ -592,61 +567,6 @@ function DeleteModal({ onConfirm, onClose }: { onConfirm(): void; onClose(): voi
   )
 }
 
-// The link opens this card directly for whoever receives it.
-function ShareSheet({ cardId, onClose }: { cardId: string; onClose(): void }) {
-  const title = useId()
-  const { url, failed } = useShareUrl(`/cards/${cardId}`)
-
-  function copy() {
-    if (!url) return
-    Promise.resolve()
-      .then(() => copyText(url))
-      .then(
-        () => toast('카드 링크를 복사했어요'),
-        () => toast('복사하지 못했어요. 링크를 길게 눌러 직접 복사해 주세요'),
-      )
-  }
-
-  function shareMore() {
-    if (!url) return
-    if (TOSS) return void tossShare(`공개 트리에 건 내 카드예요\n${url}`).catch((e: unknown) => console.error('toss share failed', e))
-    if (!navigator.share) return copy()
-    // Closing the system share sheet rejects with AbortError, which needs no fallback.
-    navigator.share({ title: 'Eveday', text: '공개 트리에 건 내 카드예요', url }).catch((e: unknown) => {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) copy()
-    })
-  }
-
-  return (
-    <Sheet aria-labelledby={title} onClose={onClose}>
-      <h2 id={title} className="hand">
-        내 카드 공유
-      </h2>
-      <p className="muted small" style={{ marginTop: -6 }}>
-        링크를 받은 사람은 이 카드를 바로 열어 봐요
-      </p>
-      <div className="row" style={{ padding: 12, borderRadius: 14, background: 'var(--well)', border: '1px solid var(--line-strong)' }}>
-        <span className="grow small truncate select-all">{url ?? (failed ? '링크를 만들지 못했어요' : '링크를 만드는 중이에요')}</span>
-      </div>
-      <div className="stack" style={{ marginTop: 12 }}>
-        <button type="button" onClick={copy} disabled={!url} className="btn primary w-full">
-          <Icon name="copy" />
-          링크 복사
-        </button>
-        <button type="button" onClick={shareMore} disabled={!url} className="btn w-full">
-          <Icon name="share" />
-          {TOSS ? '친구에게 보내기' : '더보기'}
-        </button>
-        <form method="dialog">
-          <button type="submit" className="btn w-full" style={{ background: 'transparent', borderColor: 'transparent', color: 'var(--muted)' }}>
-            닫기
-          </button>
-        </form>
-      </div>
-    </Sheet>
-  )
-}
-
 // Kept per card, so opening my card again shows its likers at once while they are asked anew.
 // tapped: my like as my last tap left it, shown here at once (newest first) rather than after the server answers.
 type LikersProps = { cardId: string; userId: string; version: number; me: Profile | null; tapped: boolean | null }
@@ -676,7 +596,7 @@ function Likers({ cardId, userId, version, me, tapped }: LikersProps) {
 }
 
 function AuthorSheet({ card, mine, notOpen, onClose }: { card: TreeCard; mine: boolean; notOpen: boolean; onClose(): void }) {
-  const profileReport = useReport(card.id, 'profile', card.userId, notOpen)
+  const profileReport = useReport('profile', card.userId, notOpen)
   const authLoading = useAuth().loading
   return (
     <Sheet aria-label={`${card.author.nickname}의 프로필`} onClose={onClose}>
@@ -687,7 +607,6 @@ function AuthorSheet({ card, mine, notOpen, onClose }: { card: TreeCard; mine: b
         <h2 className="hand" style={{ margin: '4px 0 0' }}>
           {card.author.nickname}
         </h2>
-        <div className="muted">공개 트리에 카드 1장을 걸었어요</div>
       </div>
       {!mine && (
         <div style={{ marginTop: 16 }}>

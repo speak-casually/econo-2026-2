@@ -8,6 +8,8 @@ import { CardTile } from './CardTile'
 const card: TreeCard = {
   id: 'c1',
   userId: 'u1',
+  groupId: 'g1',
+  houseId: 'u2',
   template: 'tree',
   drawingPath: 'u1/pic.png',
   stickers: [],

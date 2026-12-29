@@ -21,7 +21,7 @@ import {
 } from '../features/notify/notify'
 import { ProfileEditSheet } from '../features/profile/ProfileEditSheet'
 import { ProfileAvatar } from '../features/profile/ProfileFields'
-import { avatarUrl, fetchCardBy, type TreeCard } from '../features/tree/api'
+import { avatarUrl, fetchMyCards, type MyCard } from '../features/tree/api'
 import { CardArt } from '../features/tree/CardPreview'
 import { useScreenData, warmScreen } from '../lib/screenData'
 import { TOSS } from '../lib/toss'
@@ -29,7 +29,7 @@ import { fetchAppConfig, formatKst, phaseAt, type Phase } from '../lib/time'
 
 // notify is null when I have no settings row.
 export type MyPageData = {
-  card: TreeCard | null
+  cards: MyCard[]
   // Empty until gifts open, since no reply can exist before that; null when they could not be loaded.
   sentGifts: SentGift[] | null
   notify: NotifySettings | null
@@ -41,9 +41,9 @@ export type MyPageData = {
 }
 
 async function loadMyPage(userId: string, shown: MyPageData | null): Promise<MyPageData> {
-  const [{ config, phase, sentGifts }, card, notify, inquiryUnread] = await Promise.all([
+  const [{ config, phase, sentGifts }, cards, notify, inquiryUnread] = await Promise.all([
     loadSentGifts(userId, shown),
-    fetchCardBy(userId),
+    fetchMyCards(userId),
     fetchNotifySettings(userId),
     // Only a dot: without it the page still shows.
     fetchInquiryUnread().catch((e: unknown) => {
@@ -51,7 +51,7 @@ async function loadMyPage(userId: string, shown: MyPageData | null): Promise<MyP
       return false
     }),
   ])
-  return { card, notify, inquiryUnread, sentGifts, phase, deadlineAt: config.deadlineAt, openAt: config.openAt }
+  return { cards, notify, inquiryUnread, sentGifts, phase, deadlineAt: config.deadlineAt, openAt: config.openAt }
 }
 
 // Sent gifts show only once the boxes are open, so they alone wait for the config.
@@ -108,16 +108,15 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
   const openNotifySheet = useNotifySheet()
   const [editing, setEditing] = useState(false)
   const [leaving, setLeaving] = useState(false)
-  const { card } = data
+  const { cards } = data
   const contact = contactRow(data.notify, data.phase)
   const [clearing, setClearing] = useState<ContactChannel | null>(null)
   const openAt = formatKst(data.openAt)
 
   async function logout() {
-    // Leave the profile-only route first, so its guard does not send the signed-out user to the login screen.
-    // flushSync renders home before the session goes; a transition would still show /me when it does.
-    await navigate('/', { replace: true, flushSync: true })
     await signOut()
+    // The guard sends a signed-out user to log in and come back here; this one is done with this page.
+    navigate('/login', { replace: true })
   }
 
   return (
@@ -139,25 +138,28 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
 
         <section className="panel">
           <h3>내 카드</h3>
-          {card ? (
-            <Link className="row" to={`/cards/${card.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
-              <div style={{ width: 64, borderRadius: 10, overflow: 'hidden', aspectRatio: '3/4', flex: 'none' }}>
-                <CardArt template={card.template} drawingPath={card.drawingPath} stickers={card.stickers} />
+          {cards.length === 0 && (
+            <div className="row">
+              <span className="grow muted">아직 카드를 걸지 않았어요</span>
+              <Link className="btn sm primary" to="/groups">
+                친구 집 가기
+              </Link>
+            </div>
+          )}
+          {cards.map((card) => (
+            <Link key={card.id} className="listrow" to={`/cards/${card.id}`}>
+              <div style={{ width: 48, borderRadius: 8, overflow: 'hidden', aspectRatio: '3/4', flex: 'none' }}>
+                <CardArt template={card.template} drawingPath={card.drawingPath} stickers={card.stickers} lazy />
               </div>
-              <div className="grow">
-                <div>공개 트리에 건 카드</div>
+              <div className="grow" style={{ minWidth: 0 }}>
+                <div className="truncate">
+                  {card.houseNickname}님의 집 · {card.groupName}
+                </div>
                 <div className="muted small tnum">♥ {card.likeCount}</div>
               </div>
               <Icon name="right" />
             </Link>
-          ) : (
-            <div className="row">
-              <span className="grow muted">아직 카드를 걸지 않았어요</span>
-              <Link className="btn sm primary" to="/cards/new">
-                카드 걸기
-              </Link>
-            </div>
-          )}
+          ))}
         </section>
 
       </div>

@@ -8,6 +8,10 @@ insert into auth.users (id, email) values
 insert into public.profiles (id, nickname) values
   ('00000000-0000-0000-0000-00000000000a', '에이'),
   ('00000000-0000-0000-0000-00000000000b', '비');
+insert into public.groups (id, name, created_by) values ('20000000-0000-0000-0000-0000000000f1', '우리', '00000000-0000-0000-0000-00000000000a');
+insert into public.group_members (group_id, user_id) values
+  ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000a'),
+  ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000b');
 update public.app_config set service_open_at = now() - interval '1 day',
                              tree_deadline_at = now() + interval '1 day';
 
@@ -31,7 +35,7 @@ select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id)
   '42501', null, 'traversal name denied');
 
 -- drawing_path
-select lives_ok($$ insert into public.tree_cards (template, letter) values ('tree', '그림 없음') $$, 'null drawing_path ok');
+select lives_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000b', 'tree', '그림 없음') $$, 'null drawing_path ok');
 select lives_ok($$ update public.tree_cards set drawing_path = '00000000-0000-0000-0000-00000000000a/11111111-1111-1111-1111-111111111111.png' where user_id = auth.uid() $$,
   'own-folder drawing_path on update ok');
 select throws_ok($$ update public.tree_cards set drawing_path = '00000000-0000-0000-0000-00000000000b/11111111-1111-1111-1111-111111111111.png' where user_id = auth.uid() $$,
@@ -54,8 +58,8 @@ select throws_ok($$ update storage.objects set name = '00000000-0000-0000-0000-0
   '42501', null, 'rename to non-uuid name denied');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
-select throws_ok($$ insert into public.tree_cards (template, letter, drawing_path)
-  values ('tree', '남의 그림', '00000000-0000-0000-0000-00000000000a/11111111-1111-1111-1111-111111111111.png') $$,
+select throws_ok($$ insert into public.tree_cards (group_id, house_id, template, letter, drawing_path)
+  values ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000a', 'tree', '남의 그림', '00000000-0000-0000-0000-00000000000a/11111111-1111-1111-1111-111111111111.png') $$,
   '42501', null, 'other folder drawing_path on insert denied');
 
 -- 비로그인: 버킷이 공개라 공개 URL로 읽는다. 객체 행 조회는 열지 않았다(목록 노출 방지).

@@ -29,7 +29,6 @@ const MARK = (name) => `"><i id=xss-${name}>`
 
 const SCREENS = [
   { screen: 'home', route: '/' },
-  { screen: 'cards', route: '/cards' },
   { screen: 'card-view', route: `/cards/${ADMIN_CARD}` },
   { screen: 'group-home', route: `/groups/${GROUP}` },
   { screen: 'house', route: `/groups/${GROUP}/members/${ADMIN}` },
