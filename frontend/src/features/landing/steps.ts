@@ -1,11 +1,18 @@
 import { delivery, opening } from '../guide/seollal'
 
+export type LandingOverviewItem = {
+  num: string
+  title: string
+  text: string
+}
+
 export type LandingStep = {
   id: 'village' | 'pouches' | 'house-cards' | 'opening'
   seal: '첫째' | '둘째' | '셋째' | '넷째'
   label: string
   title: string
   text: string
+  highlights: readonly string[]
   art: string
 }
 
@@ -13,9 +20,37 @@ export const SIGNING_OUT_STATE = { signingOut: true } as const
 
 export const LANDING_HERO = {
   brand: 'Eveday',
+  eyebrow: '우리끼리 여는 비밀 복주머니',
+  headline: ['우리가 정한 날,', '함께 여는 복주머니'],
   subtitle: '우리가 정한 날, 함께 여는 복주머니',
   description: '집 안에서 선물과 카드를 나누며 그날을 기다려요',
+  scrollLabel: '아래로 내려 사용법 보기',
   ctaLabel: '로그인하기',
+} as const
+
+export const LANDING_OVERVIEW: readonly LandingOverviewItem[] = [
+  {
+    num: '01',
+    title: '우리끼리 정하는 개봉일',
+    text: '초대받은 친구들과 비공개 마을을 만들고, 그룹장이 원하는 개봉일을 정해요.',
+  },
+  {
+    num: '02',
+    title: '개봉 전엔 비밀, 복주머니 선물',
+    text: '편지·사진·기프티콘·노래를 담아 집 앞에 두고, 추첨 마니또도 준비해요.',
+  },
+  {
+    num: '03',
+    title: '기다리는 동안 집 안 카드·댓글',
+    text: '친구 집에 들러 소나무에 카드를 걸어 주고, 그룹 멤버끼리 댓글로 소통해요.',
+  },
+]
+
+export const LANDING_FINALE = {
+  eyebrow: '준비되셨나요?',
+  title: '이제 친구들과 우리만의 마을을 열어볼까요?',
+  text: '로그인하고 마을을 만들거나, 친구에게 받은 초대 링크로 바로 참여해 보세요.',
+  ctaLabel: '로그인하고 시작하기',
 } as const
 
 const INK = '#2f2924'
@@ -111,6 +146,7 @@ export const LANDING_STEPS: readonly LandingStep[] = [
     label: '마을 만들기',
     title: '그룹장이 개봉일을 직접 정해요',
     text: '친구들끼리만 모이는 비공개 마을을 만들고 초대 링크로 모여요. 다 같이 열어볼 날도 원하는 날짜로 정할 수 있어요.',
+    highlights: ['비공개 초대 링크', '그룹장 개봉일 설정'],
     art: villageArt,
   },
   {
@@ -119,6 +155,7 @@ export const LANDING_STEPS: readonly LandingStep[] = [
     label: '선물과 마니또',
     title: '집 앞에 비밀 선물을 놓아요',
     text: '편지·사진·기프티콘·노래를 담아 붓과 스티커로 복주머니를 꾸며 보내요. 마감 뒤 추첨으로 배정되는 마니또 선물도 준비할 수 있어요.',
+    highlights: ['편지·사진·기프티콘·노래', '붓·스티커 꾸미기', '추첨 마니또'],
     art: deliveryArt,
   },
   {
@@ -127,6 +164,7 @@ export const LANDING_STEPS: readonly LandingStep[] = [
     label: '집 안 소나무와 카드',
     title: '친구 집에 들러 카드를 주고받아요',
     text: '마을 안 친구의 집에 들러 소나무에 카드를 걸어 주고, 걸린 카드를 함께 보며 그룹 멤버끼리 댓글도 남길 수 있어요.',
+    highlights: ['친구 집 소나무 카드', '그룹 내 댓글 소통'],
     art: houseCardsArt,
   },
   {
@@ -135,6 +173,7 @@ export const LANDING_STEPS: readonly LandingStep[] = [
     label: '함께 열기',
     title: '정한 개봉일에 다 같이 열어요',
     text: '개봉 전까지는 누가 보냈는지 비밀이에요. 우리가 정한 날이 오면 복주머니를 열어보고 감사 답장을 나눠요.',
+    highlights: ['개봉 전 비밀 보장', '정해진 날 함께 오픈', '감사 답장'],
     art: openingArt,
   },
 ]

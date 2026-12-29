@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, type InitialEntry } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AuthContext, type AuthState } from '../auth/auth'
-import { LANDING_HERO, LANDING_STEPS, SIGNING_OUT_STATE } from '../features/landing/steps'
+import { LANDING_FINALE, LANDING_HERO, LANDING_OVERVIEW, LANDING_STEPS, SIGNING_OUT_STATE } from '../features/landing/steps'
 import { LANDING_LOGIN_HREF, LandingPage, landingRedirect } from './LandingPage'
 import myPageSource from './MyPage.tsx?raw'
 
@@ -33,19 +33,27 @@ test('landingRedirect sends signed-in users to /groups or /profile/setup, and ke
   expect(landingRedirect({ session: fakeSession, profile: null })).toBe('/profile/setup?returnTo=%2Fgroups')
 })
 
-test('signed-out visitors see the hero, all four storybook cards, and the login CTA link', () => {
+test('signed-out visitors see the hero, overview summary, all four storybook chapters, finale, and login CTAs', () => {
   const html = renderLanding()
   expect(html).toContain('class="landing-hero"')
   expect(html).toContain('class="landing-copy"')
-  expect(html).toContain(LANDING_HERO.brand)
-  expect(html).toContain(LANDING_HERO.subtitle)
+  expect(html).toContain(LANDING_HERO.eyebrow)
+  for (const line of LANDING_HERO.headline) expect(html).toContain(line)
   expect(html).toContain(LANDING_HERO.description)
+  expect(html).toContain(LANDING_HERO.scrollLabel)
+  for (const item of LANDING_OVERVIEW) {
+    expect(html).toContain(item.title)
+    expect(html).toContain(item.text)
+  }
   for (const step of LANDING_STEPS) {
     expect(html).toContain(step.seal)
     expect(html).toContain(step.label)
     expect(html).toContain(step.title)
     expect(html).toContain(step.text)
+    for (const tag of step.highlights) expect(html).toContain(tag)
   }
+  expect(html).toContain(LANDING_FINALE.title)
+  expect(html).toContain(LANDING_FINALE.ctaLabel)
   expect(html).toContain(`href="${LANDING_LOGIN_HREF}"`)
   expect(html).toContain(LANDING_HERO.ctaLabel)
 })
