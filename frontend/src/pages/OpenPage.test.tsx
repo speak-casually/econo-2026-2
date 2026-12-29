@@ -123,6 +123,12 @@ test('?box= of an earlier round opens that round while the next one is still loc
 test('without a date there is nothing to open yet', () =>
   expect(visibleText(html(<OpenView data={open({ round: null })} />))).toContain('아직 개봉일이 없어요'))
 
+test('an opened round not drawn yet waits, and never says nothing came', () => {
+  const markup = html(<OpenView data={open({ round: { ...OPENED, undelivered: null } })} />)
+  expect(markup).toContain('선물을 나눠 드리고 있어요')
+  expect(markup).not.toContain('도착한 선물이 없어요')
+})
+
 test('nothing received links to what I sent and to the group', () => {
   const markup = html(<OpenView data={open({ undelivered: true, hasSent: true })} />)
   const shown = visibleText(markup)

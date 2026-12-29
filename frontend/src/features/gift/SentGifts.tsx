@@ -3,7 +3,8 @@ import { Avatar } from '../tree/Avatar'
 import { giftFaceUrl, type SentGift } from './api'
 import { GiftBoxArt } from './GiftBoxArt'
 
-const receiver = (g: SentGift) => (g.recipient ? `${g.recipient.nickname}님에게` : '받을 친구가 없어 전달되지 않았어요')
+const receiver = (g: SentGift) =>
+  g.recipient ? `${g.recipient.nickname}님에게` : g.drawn ? '받을 친구가 없어 전달되지 않았어요' : '그룹에 들어가면 받을 친구가 정해져요'
 
 function Row({ gift: g }: { gift: SentGift }) {
   return (

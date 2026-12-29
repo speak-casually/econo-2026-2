@@ -3,6 +3,7 @@ import { Icon } from '../../design/Svg'
 import { Sheet } from '../../design/ui'
 import { raisedMessage } from '../../lib/errors'
 import { fromKstInputs, kstInputs } from '../../lib/kst'
+import { correctScreens } from '../../lib/screenData'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 import { setOpenDate, type Round } from './home'
 
@@ -19,16 +20,17 @@ const FAILURE: Record<string, string> = {
   invalid_open_date: OUT_OF_RANGE,
   not_leader: '그룹장만 개봉일을 정할 수 있어요',
   already_opened: '방금 선물이 열렸어요. 다음 개봉일은 닫고 다시 정해 주세요',
+  not_opened_yet: '아직 열리지 않은 개봉일이 있어요. 잠시 후 다시 확인해 주세요',
 }
 
 // moving: the round whose date changes; null sets a new round's. hasGifts: gifts from the last round still lie in the
-// houses and go to 지난 선물 with it.
+// houses and go to 지난 선물 with it. Both stay as they were when the sheet opened: the round may open meanwhile, and a
+// save must then be refused, not start the next round.
 export function OpenDateSheet({
   groupId,
-  moving,
-  hasGifts,
   onSet,
   onClose,
+  ...opened
 }: {
   groupId: string
   moving: Round | null
@@ -36,6 +38,7 @@ export function OpenDateSheet({
   onSet(round: Round): void
   onClose(): void
 }) {
+  const [{ moving, hasGifts }] = useState(opened)
   const [now] = useState(() => new Date())
   const [picked, setPicked] = useState(() =>
     moving ? kstInputs(moving.openAt) : { date: kstInputs(new Date(now.getTime() + 7 * DAY)).date, time: '20:00' },
@@ -60,6 +63,8 @@ export function OpenDateSheet({
       onSet(await setOpenDate(groupId, openAt, moving))
     } catch (e) {
       console.error('open date save failed', e)
+      // The group on screen is out of date: load it again behind the sheet.
+      if (['already_opened', 'not_opened_yet'].includes(raisedMessage(e) ?? '')) correctScreens((_, entry) => ({ ...entry, at: 0 }))
       setFailure(FAILURE[raisedMessage(e) ?? ''] ?? SAVE_FAILURE_MESSAGE.failed)
       setSaving(false)
     }

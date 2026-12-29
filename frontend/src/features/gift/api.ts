@@ -328,13 +328,15 @@ export type SentGift = {
   kind: GiftKind
   groupName: string
   openAt: Date
-  // null for a manito gift the draw found no one for.
+  // null for a manito gift the draw found no one for, or one not drawn yet.
   recipient: { nickname: string; avatarPath: string | null } | null
   boxColor: string
   ribbonColor: string
   stickers: GiftSticker[]
   face: string | null
   reply: string | null
+  // The first member to come in after the opening draws; until then a manito gift has no recipient.
+  drawn: boolean
 }
 
 // Every box I sent that has opened, the newest round first, with the thank-you line its recipient wrote. Policies let me read only replies to boxes I sent
@@ -343,7 +345,7 @@ export async function fetchSentGifts(userId: string): Promise<SentGift[]> {
   const [sent, replies] = await Promise.all([
     supabase
       .from('gift_box_contents')
-      .select('box_id, gift_boxes!inner(kind, box_color, ribbon_color, stickers, faces, groups(name), gift_rounds!inner(open_at), profiles(nickname, avatar_path))')
+      .select('box_id, gift_boxes!inner(kind, box_color, ribbon_color, stickers, faces, groups(name), gift_rounds!inner(open_at, draws(round_id)), profiles(nickname, avatar_path))')
       .lte('gift_boxes.gift_rounds.open_at', new Date().toISOString())
       .eq('sender_id', userId)
       .order('box_id'),
@@ -364,6 +366,7 @@ export async function fetchSentGifts(userId: string): Promise<SentGift[]> {
       stickers: parseStickers(b.stickers),
       face: frontFace(b.faces),
       reply: messages.get(box_id) ?? null,
+      drawn: b.gift_rounds.draws.length > 0,
     }))
     .sort((a, b) => b.openAt.getTime() - a.openAt.getTime())
 }

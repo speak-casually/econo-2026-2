@@ -112,24 +112,20 @@ function markOpenedInKept(boxId: string, openedAt: string): void {
 export function OpenPage() {
   const { groupId = '' } = useParams()
   const me = useAuth().profile?.id
-  const [visit, setVisit] = useState(0)
   const key = openKey(me ?? '', groupId)
-  // Once opened, the gifts of a round no longer change.
+  // Once drawn, the gifts of a round no longer change.
   const [freshMs] = useState(() => {
-    const openAt = (keptScreens().get(key)?.data as OpenData | undefined)?.round?.openAt
-    return openAt && Date.now() >= openAt.getTime() ? OPEN_FRESH_MS : 0
+    const round = (keptScreens().get(key)?.data as OpenData | undefined)?.round
+    return round?.undelivered ? OPEN_FRESH_MS : 0
   })
   if (!me) return null
   return (
-    <GroupLoader key={`${key}:${visit}`} keep={key} freshMs={freshMs} load={() => loadOpen(groupId, me)}>
+    <GroupLoader key={key} keep={key} freshMs={freshMs} load={() => loadOpen(groupId, me)}>
       {(data) => (
         <OpenView
           data={data}
-          onUnlock={() => {
-            // The group and its houses load again too: the draw has moved the manito gifts.
-            correctScreens((k, entry) => (k === key ? undefined : { ...entry, at: 0 }))
-            setVisit((n) => n + 1)
-          }}
+          // The group and its houses load again too: the draw moves the manito gifts.
+          onUnlock={() => correctScreens((_, entry) => ({ ...entry, at: 0 }))}
         />
       )}
     </GroupLoader>
@@ -191,18 +187,25 @@ export function OpenView({ data, onUnlock }: { data: OpenData; onUnlock?(): void
 
 function RoundView({ data, openAt, boxes, past, onUnlock }: { data: OpenData; openAt: Date; boxes: ReceivedGift[]; past: boolean; onUnlock?(): void }) {
   const left = useCountdown(openAt)
-  const [lockedAtLoad] = useState(!left.done)
-  const unlocked = lockedAtLoad && left.done
-  // Spread over 0-2s so every open page does not refetch in the same second.
+  // Opened here, but what is loaded is from before the draw.
+  const undrawn = left.done && !past && !data.round?.undelivered
+  const unlock = useEffectEvent(() => onUnlock?.())
+  // Spread over 0-2s so every open page does not refetch in the same second. Then again, ever more slowly: a phone whose
+  // clock runs ahead asks before the server has opened the round.
   useEffect(() => {
-    if (!unlocked || !onUnlock) return
-    const id = setTimeout(onUnlock, Math.random() * 2000)
+    if (!undrawn) return
+    let wait = Math.random() * 2000
+    let id = setTimeout(function ask() {
+      unlock()
+      wait = Math.min(Math.max(wait * 2, 3000), 60_000)
+      id = setTimeout(ask, wait)
+    }, wait)
     return () => clearTimeout(id)
-  }, [unlocked, onUnlock])
+  }, [undrawn])
   useAppBarTitle(left.done ? 'Eveday' : null)
   if (!left.done) return <Locked left={left} openAt={openAt} boxes={boxes} />
-  // The gifts loaded before the opening are not all of them: the manito ones come with the draw.
-  if (unlocked)
+  // The gifts loaded before the draw are not all of them: the manito ones come with it.
+  if (undrawn)
     return (
       <p className="pad muted" role="status" style={{ textAlign: 'center', paddingBlock: 64 }}>
         선물을 나눠 드리고 있어요
