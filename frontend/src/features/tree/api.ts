@@ -3,7 +3,7 @@ import { errorCode, isUniqueViolation, raisedMessage } from '../../lib/errors'
 import { correctScreens, isFresh, keptScreens, type Kept } from '../../lib/screenData'
 import { PICTURE_CACHE_SECONDS } from '../../lib/image'
 import { supabase } from '../../lib/supabase'
-import { CardGoneError, type StoredTemplate } from './card'
+import { CardGoneError, todaysCard, type MyLatest, type StoredTemplate } from './card'
 import { parseStickers, type CardSticker } from './stickers'
 
 export type TreeCard = {
@@ -54,9 +54,11 @@ export const CARDS_FRESH_MS = 60_000
 
 // Screens that show cards keep them under `cards:…`, as { cards }.
 type KeptCards = { cards: TreeCard[] }
-// hidden: taken down by an admin; RLS shows these to their writer and admins only. No list has them, but a writer whose
-// card is hidden still cannot hang another there.
-export type HouseCards = KeptCards & { hidden: TreeCard[] }
+// A house gets new cards every day, so its list comes a page at a time, newest first.
+export const CARDS_PAGE = 40
+// total counts the cards not loaded yet too. mine is my newest card there, even one an admin hid, which no list has.
+// next is the last card loaded, as the server wrote its time (a Date drops the microseconds); null when that was all.
+export type HouseCards = KeptCards & { total: number; mine: MyLatest; next: { at: string; id: string } | null }
 
 export const houseCardsKey = ({ groupId, houseId }: CardPlace) => `cards:house:${groupId}:${houseId}`
 
@@ -105,18 +107,17 @@ function keepLike(cardId: string, liked: boolean): (result: 'changed' | 'already
 
 // A card I saved (or deleted: null) shows at once on the kept screens, which load again on their next visit. Everything
 // else they hold stays, so going back to the house does not wait.
-function keepWritten(id: string, card: TreeCard | null): void {
-  const put = (key: string, cards: TreeCard[]) => {
-    if (!card) return cards.filter((c) => c.id !== id)
-    const isNew = key === houseCardsKey(card) && !card.hidden && !cards.some((c) => c.id === id)
-    return isNew ? [card, ...cards] : cards.map((c) => (c.id === id ? { ...c, ...card } : c))
-  }
+function keepWritten(id: string, card: TreeCard | null, created = false): void {
   correctScreens((key, entry) => {
     if (key.startsWith('me:')) return undefined
     if (!key.startsWith('cards:')) return entry
-    const kept = entry.data as KeptCards & Partial<HouseCards>
-    const data = { ...kept, cards: put(key, kept.cards), ...(kept.hidden && { hidden: kept.hidden.flatMap((c) => (c.id !== id ? [c] : card ? [card] : [])) }) }
-    return { data, at: 0 }
+    const kept = entry.data as KeptCards | HouseCards
+    const cards = card ? kept.cards.map((c) => (c.id === id ? { ...c, ...card } : c)) : kept.cards.filter((c) => c.id !== id)
+    if (!('total' in kept)) return { data: { ...kept, cards }, at: 0 }
+    if (card && created && key === houseCardsKey(card))
+      return { data: { ...kept, cards: [card, ...cards], total: kept.total + 1, mine: { id, createdAt: card.createdAt } }, at: 0 }
+    const total = kept.total - (kept.cards.length - cards.length)
+    return { data: { ...kept, cards, total, mine: !card && kept.mine?.id === id ? null : kept.mine }, at: 0 }
   })
   if (card) keptScreens().set(`cards:view:${id}`, { data: { cards: [card] }, at: Date.now() })
 }
@@ -124,18 +125,60 @@ function keepWritten(id: string, card: TreeCard | null): void {
 // A save with no clear answer may have reached the server, so what is kept is asked for again.
 const doubtCards = () => correctScreens((key, entry) => (/^(cards|me):/.test(key) ? { ...entry, at: 0 } : entry))
 
-// Every card in one house, newest first: at most one per other member, so it comes whole.
-export async function fetchHouseCards({ groupId, houseId }: CardPlace): Promise<HouseCards> {
-  const { data, error } = await supabase
+// A page of a house's list, after the card `after` names.
+async function fetchPage({ groupId, houseId }: CardPlace, after: HouseCards['next']) {
+  const cards = supabase
     .from('tree_cards')
-    .select(CARD_SELECT)
+    .select(CARD_SELECT, { count: 'exact' })
     .eq('group_id', groupId)
     .eq('house_id', houseId)
+    .eq('hidden', false)
+  const { data, count, error } = await (after ? cards.or(`created_at.lt."${after.at}",and(created_at.eq."${after.at}",id.gt.${after.id})`) : cards)
     .order('created_at', { ascending: false })
     .order('id')
+    .limit(CARDS_PAGE)
   if (error) throw error
-  const rows = (hidden: boolean) => data.filter((row) => row.hidden === hidden).map(toTreeCard)
-  return { cards: rows(false), hidden: rows(true) }
+  const last = data.at(-1)
+  const next = last && (count ?? 0) > data.length ? { at: last.created_at, id: last.id } : null
+  return { cards: data.map(toTreeCard), count: count ?? data.length, next }
+}
+
+const without = (cards: TreeCard[], known: TreeCard[]) => {
+  const ids = new Set(known.map((c) => c.id))
+  return cards.filter((c) => !ids.has(c.id))
+}
+
+// The first page of a house. Older pages already loaded stay after it, so coming back finds the list as long as it was;
+// with a gap between them they go, as the cards in the gap would be missing.
+export async function fetchHouseCards(place: CardPlace, userId: string): Promise<HouseCards> {
+  const [{ cards, count, next }, mine] = await Promise.all([fetchPage(place, null), fetchMyLatest(userId, place)])
+  const held = keptScreens().get(houseCardsKey(place))?.data as HouseCards | undefined
+  const joint = next && held ? held.cards.findIndex((c) => c.id === next.id) : -1
+  const older = held && joint >= 0 ? without(held.cards.slice(joint + 1), cards) : []
+  return { cards: [...cards, ...older], total: count, mine, next: held && older.length > 0 ? held.next : next }
+}
+
+const loadingMore = new Map<string, Promise<void>>()
+
+// Adds the next page to a house's kept list, and to the screens showing it. Asked twice at once, it loads once.
+export function loadMoreCards(place: CardPlace): Promise<void> {
+  const key = houseCardsKey(place)
+  const after = (keptScreens().get(key)?.data as HouseCards | undefined)?.next
+  if (!after) return Promise.resolve()
+  const running = loadingMore.get(key)
+  if (running) return running
+  const load = fetchPage(place, after)
+    .then((page) =>
+      correctScreens((k, entry) => {
+        const kept = entry.data as HouseCards
+        // The list was loaded anew meanwhile and ends elsewhere.
+        if (k !== key || kept.next?.id !== after.id) return entry
+        return { ...entry, data: { ...kept, cards: [...kept.cards, ...without(page.cards, kept.cards)], next: page.next } }
+      }),
+    )
+    .finally(() => loadingMore.delete(key))
+  loadingMore.set(key, load)
+  return load
 }
 
 export async function fetchCard(id: string): Promise<TreeCard | null> {
@@ -149,6 +192,7 @@ export async function fetchCard(id: string): Promise<TreeCard | null> {
 export type MyCard = TreeCard & { houseNickname: string; groupName: string }
 
 // Every card I wrote, newest first, with where each hangs.
+// ponytail: at most 1000 rows (max_rows). One a day per house gets there in time; page it like a house's list then.
 export async function fetchMyCards(userId: string): Promise<MyCard[]> {
   const { data, error } = await supabase
     .from('tree_cards')
@@ -160,18 +204,23 @@ export async function fetchMyCards(userId: string): Promise<MyCard[]> {
   return data.map((row) => ({ ...toTreeCard(row), houseNickname: row.house.nickname, groupName: row.groups.name }))
 }
 
-// One card per writer in each house. Asked anew: a second one would be refused after the letter is written.
-export async function fetchMyCardAt(userId: string, { groupId, houseId }: CardPlace): Promise<string | null> {
+async function fetchMyLatest(userId: string, { groupId, houseId }: CardPlace): Promise<MyLatest> {
   const { data, error } = await supabase
     .from('tree_cards')
-    .select('id')
+    .select('id, created_at')
     .eq('user_id', userId)
     .eq('group_id', groupId)
     .eq('house_id', houseId)
+    .order('created_at', { ascending: false })
+    .limit(1)
     .maybeSingle()
   if (error) throw error
-  return data?.id ?? null
+  return data && { id: data.id, createdAt: new Date(data.created_at) }
 }
+
+// One card a day per writer in each house. Asked anew: a second one would be refused after the letter is written.
+export const fetchMyCardToday = async (userId: string, place: CardPlace): Promise<string | null> =>
+  todaysCard(await fetchMyLatest(userId, place), new Date())
 
 export async function hasHungCard(userId: string): Promise<boolean> {
   const { data, error } = await supabase.from('tree_cards').select('id').eq('user_id', userId).limit(1)
@@ -227,7 +276,7 @@ async function writeCard(userId: string, input: CardInput, target: CardPlace | {
     if (drawing_path && input.drawing instanceof Blob) await removeDrawing(drawing_path)
     throw previous && errorCode(error) === 'PGRST116' ? new CardGoneError() : error
   }
-  keepWritten(data.id, toTreeCard(data))
+  keepWritten(data.id, toTreeCard(data), !previous)
   if (previous?.drawingPath && previous.drawingPath !== drawing_path) await removeDrawing(previous.drawingPath)
   return data.id
 }
@@ -332,14 +381,18 @@ export async function report(targetType: ReportTarget, targetId: string, reason:
   return 'ok'
 }
 
-// The cards ‹ › walk when a card was opened without an order (from the my page or a link): those of its house, kept as
-// the house keeps them.
-export async function deckCards(place: CardPlace): Promise<TreeCard[]> {
+// The cards ‹ › walk: those of the card's house, kept as the house keeps them. after: the cards walked so far; when
+// they are all there is, the next page is loaded.
+export async function deckCards(place: CardPlace, userId: string, after?: string[]): Promise<TreeCard[]> {
   const key = houseCardsKey(place)
-  const held = keptScreens().get(key)
-  if (held && isFresh(held, CARDS_FRESH_MS)) return (held.data as KeptCards).cards
-  const into = keptScreens()
-  const data = await fetchHouseCards(place)
-  into.set(key, { data, at: Date.now() })
-  return data.cards
+  const held = () => (keptScreens().get(key)?.data as HouseCards | undefined)?.cards
+  if (!held()) {
+    const into = keptScreens()
+    const data = await fetchHouseCards(place, userId)
+    // The house may have loaded meanwhile, and its screen shows that very list.
+    if (!held()) into.set(key, { data, at: Date.now() })
+    if (!held()) return data.cards
+  }
+  if (after && held()!.every((c) => after.includes(c.id))) await loadMoreCards(place)
+  return held() ?? []
 }

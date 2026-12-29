@@ -1,7 +1,7 @@
 -- BE-03 막혀야 하는 경로: PR #2 기획 리뷰(11/27) 반영분
 -- 공개 전 잠금, 좋아요 반응 마감, 신고 사유, 쓰기 횟수 제한
 begin;
-select plan(24);
+select plan(21);
 -- 실제 마감일이 지나도 테스트가 돌도록 상대 시각으로 둔다
 update public.app_config set deadline_at = now() + interval '1 day', open_at = now() + interval '2 days',
   tree_deadline_at = now() + interval '3 days', react_deadline_at = now() + interval '4 days';
@@ -107,19 +107,6 @@ select lives_ok($$ insert into public.card_likes (card_id) select id from public
   '11th like in the same minute allowed');
 select is((select count(*)::int from public.tree_cards where letter like '카드 %' and updated_at <> '2026-01-01'), 0,
   'like does not touch updated_at');
-
--- 좋아요 반응 마감 --------------------------------------------------------------------
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
-select lives_ok($$ insert into public.card_likes (card_id) values ('40000000-0000-0000-0000-00000000000e') $$, 'like before react deadline');
-
-reset role;
-update public.app_config set react_deadline_at = now() - interval '1 minute';
-set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
-select throws_ok($$ insert into public.card_likes (card_id) values ('40000000-0000-0000-0000-00000000000e') $$, '42501', null, 'like rejected after react deadline');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
-select results_eq($$ with d as (delete from public.card_likes where user_id = auth.uid() returning 1) select count(*)::int from d $$,
-  $$ values (0) $$, 'cancel does nothing after react deadline');
 
 select * from finish();
 rollback;

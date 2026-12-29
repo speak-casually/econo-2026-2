@@ -1,4 +1,4 @@
--- 집에 거는 카드: 그룹 멤버만 읽고, 친구 집마다 한 장
+-- 집에 거는 카드: 그룹 멤버만 읽고, 친구 집마다 하루 한 장
 begin;
 select plan(28);
 
@@ -32,7 +32,7 @@ select lives_ok($$ insert into public.tree_cards (group_id, house_id, template, 
 select lives_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values
   ('20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000b', 'tree', '둘의 비에게') $$, 'and at the same friend in another group');
 select throws_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values
-  ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'tree', '두 번째') $$, '23505', null, 'second card at one house rejected');
+  ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'tree', '두 번째') $$, '23505', null, 'second card at one house on one day rejected');
 select throws_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values
   ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'tree', '나에게') $$, '23514', null, 'own house rejected');
 select throws_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values

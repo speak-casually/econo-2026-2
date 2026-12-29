@@ -9,7 +9,7 @@ import { SAVE_FAILURE_MESSAGE } from './card'
 import { addComment, COMMENT_MAX, deleteComment, setCommentLike, type Comment } from './commentApi'
 import { ReportReasons, useReport } from './Report'
 
-type Props = { id: string; cardId: string; userId: string; load: ScreenData<Comment[]>; retry(): void; notOpen: boolean; closed: boolean }
+type Props = { id: string; cardId: string; userId: string; load: ScreenData<Comment[]>; retry(): void; notOpen: boolean }
 
 const failure = (e: unknown, notOpen: boolean): string =>
   isBannedWord(e)
@@ -20,7 +20,7 @@ const failure = (e: unknown, notOpen: boolean): string =>
         ? NOT_OPEN_MESSAGE
         : SAVE_FAILURE_MESSAGE.failed
 
-export function Comments({ id, cardId, userId, load, retry, notOpen, closed }: Props) {
+export function Comments({ id, cardId, userId, load, retry, notOpen }: Props) {
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
 
@@ -51,26 +51,24 @@ export function Comments({ id, cardId, userId, load, retry, notOpen, closed }: P
   return (
     <section id={id} className="panel comments" aria-label="댓글">
       <h3>댓글</h3>
-      {!closed && (
-        <form className="row" onSubmit={send}>
-          <input
-            ref={box}
-            className="input"
-            aria-label="댓글 쓰기"
-            placeholder="댓글을 남겨 보세요"
-            maxLength={COMMENT_MAX}
-            enterKeyHint="send"
-            autoComplete="off"
-            value={draft}
-            disabled={notOpen}
-            readOnly={sending}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <button type="submit" className="btn primary" disabled={notOpen || sending || !draft.trim()}>
-            {sending ? '올리는 중' : '올리기'}
-          </button>
-        </form>
-      )}
+      <form className="row" onSubmit={send}>
+        <input
+          ref={box}
+          className="input"
+          aria-label="댓글 쓰기"
+          placeholder="댓글을 남겨 보세요"
+          maxLength={COMMENT_MAX}
+          enterKeyHint="send"
+          autoComplete="off"
+          value={draft}
+          disabled={notOpen}
+          readOnly={sending}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <button type="submit" className="btn primary" disabled={notOpen || sending || !draft.trim()}>
+          {sending ? '올리는 중' : '올리기'}
+        </button>
+      </form>
       {load.status === 'loading' && <p className="muted small m-0">불러오는 중이에요</p>}
       {load.status === 'error' && (
         <p className="muted small m-0">
@@ -84,7 +82,7 @@ export function Comments({ id, cardId, userId, load, retry, notOpen, closed }: P
       {load.status === 'ready' && !!load.data?.length && (
         <ul>
           {load.data.map((c) => (
-            <CommentRow key={c.id} cardId={cardId} comment={c} userId={userId} notOpen={notOpen} closed={closed} />
+            <CommentRow key={c.id} cardId={cardId} comment={c} userId={userId} notOpen={notOpen} />
           ))}
         </ul>
       )}
@@ -92,9 +90,9 @@ export function Comments({ id, cardId, userId, load, retry, notOpen, closed }: P
   )
 }
 
-type RowProps = { cardId: string; comment: Comment; userId: string; notOpen: boolean; closed: boolean }
+type RowProps = { cardId: string; comment: Comment; userId: string; notOpen: boolean }
 
-function CommentRow({ cardId, comment, userId, notOpen, closed }: RowProps) {
+function CommentRow({ cardId, comment, userId, notOpen }: RowProps) {
   const mine = comment.userId === userId
   const reporting = useReport('comment', comment.id, notOpen)
   const [deleting, setDeleting] = useState<'asking' | 'sending' | null>(null)
@@ -138,7 +136,7 @@ function CommentRow({ cardId, comment, userId, notOpen, closed }: RowProps) {
         </div>
         <p>{comment.body}</p>
         <div className="row">
-          <button type="button" className="commentact" aria-pressed={comment.liked} disabled={notOpen || closed} onClick={toggleLike}>
+          <button type="button" className="commentact" aria-pressed={comment.liked} disabled={notOpen} onClick={toggleLike}>
             <Icon name={comment.liked ? 'heartFill' : 'heart'} />
             <span className="sr-only">댓글 좋아요 </span>
             <span className="tnum">{comment.likeCount}</span>
