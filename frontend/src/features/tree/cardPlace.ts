@@ -1,10 +1,10 @@
 import { useLocation, useNavigate } from 'react-router'
 
-// A card shows on its own page, or in the card sheet of its house on a phone. There the house's address carries the
-// card, so Back closes it and a reload opens it again.
-export const cardHref = (id: string, inSheet: boolean) => (inSheet ? `?card=${id}` : `/cards/${id}`)
+// A card opened in a house shows there, in the place of the card list. The house's address carries it, so Back closes it
+// and a reload opens it again. From anywhere else a card has its own page.
+export const cardHref = (id: string, inHouse: boolean) => (inHouse ? `?card=${id}` : `/cards/${id}`)
 
-// The visit to a house (the router's location key). A card opened in the sheet has an entry of its own but belongs to
+// The visit to a house (the router's location key). A card opened in it has an entry of its own but belongs to
 // the visit it was opened from, so the tree and the list behind it stay as they were.
 export function useVisit(): string {
   const { key, state } = useLocation()

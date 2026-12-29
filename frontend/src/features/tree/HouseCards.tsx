@@ -9,14 +9,14 @@ import { HUNG_CARD, hungFor, TREE_PLACES } from './houseTree'
 import { useMyLikes } from './useMyLikes'
 
 // Apart from the house's own data, so the room and its boxes show even when the cards fail to load.
-// A card open in the sheet may be deleted there, so the list loads again when cardOpen changes.
+// A card open in the house may be deleted there, so the list loads again when cardOpen changes.
 export const useHouseCards = (place: CardPlace, cardOpen: boolean) =>
   useScreenData<HouseCards>(houseCardsKey(place), () => fetchHouseCards(place), cardOpen)
 
 const deckAt = (cards: TreeCard[], index: number) => ({ ids: cards.map((c) => c.id), index })
 
-// The cards on the tree of the room picture, each a way into the card view.
-export function HungCards({ cards, inSheet }: { cards: TreeCard[]; inSheet: boolean }) {
+// The cards on the tree of the room picture, each a way to open it.
+export function HungCards({ cards }: { cards: TreeCard[] }) {
   const visit = useVisit()
   const hung = hungFor(visit, cards.map((c) => c.id))
   return hung.map((id, i) => {
@@ -27,7 +27,7 @@ export function HungCards({ cards, inSheet }: { cards: TreeCard[]; inSheet: bool
     return (
       <Link
         key={card.id}
-        to={cardHref(card.id, inSheet)}
+        to={cardHref(card.id, true)}
         state={{ deck: deckAt(cards, index), visit }}
         className="hungcard"
         aria-label={`${card.author.nickname}의 카드`}
@@ -45,7 +45,7 @@ export function HungCards({ cards, inSheet }: { cards: TreeCard[]; inSheet: bool
 }
 
 // Every card of the house, including those the tree had no room for.
-export function HouseCardList({ load, me, inSheet }: { load: ReturnType<typeof useHouseCards>; me: string; inSheet: boolean }) {
+export function HouseCardList({ load, me }: { load: ReturnType<typeof useHouseCards>; me: string }) {
   const { state, retry } = load
   const liked = new Set(useMyLikes(me).cardIds)
   const cards = state.status === 'ready' ? (state.data?.cards ?? []) : null
@@ -68,7 +68,7 @@ export function HouseCardList({ load, me, inSheet }: { load: ReturnType<typeof u
       {!!cards?.length && (
         <div className="cardgrid">
           {cards.map((card, i) => (
-            <CardTile key={card.id} card={card} deck={deckAt(cards, i)} mine={card.userId === me} liked={liked.has(card.id)} inSheet={inSheet} />
+            <CardTile key={card.id} card={card} deck={deckAt(cards, i)} mine={card.userId === me} liked={liked.has(card.id)} />
           ))}
         </div>
       )}

@@ -972,7 +972,6 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
   const action = houseAction(phase, group.id, owner.userId, me, house.sentBoxId)
 
   const visit = useVisit()
-  const { state } = useLocation()
   const leaveCard = useLeaveCard()
   const closeCard = () => leaveCard(houseHref(group.id, owner.userId))
   const narrow = useMobileMap()
@@ -994,14 +993,12 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
   })
   useEffect(() => onSnap(), [snap])
 
-  // The sheet is a phone's; a wide screen has the card's page.
-  if (cardId && !narrow) return <Navigate to={cardHref(cardId, false)} state={state} replace />
   return (
     <div ref={sheet.rootRef} className="desk deskwide housepage">
       <div className="housebase" style={narrow ? { paddingBottom: sheet.heights.peek } : undefined}>
         <div className="room">
           <Art html={room(house.boxes.length)} aria-hidden />
-          {hung && <HungCards cards={hung} inSheet={narrow} />}
+          {hung && <HungCards cards={hung} />}
           {house.boxes.length > 0 && (
             // One picture for the whole pile, so a screen reader does not count the boxes either. Once the boxes are
             // open, each box in my own house is mine to open, so each is a button, and so is the sleigh.
@@ -1050,7 +1047,7 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
             <BoxSheet house={house} box={house.boxes[picked]} seed={picked + 9} onClose={() => setPickedId(null)} />
           )}
         </div>
-        <div ref={aboveRef} className="pad stack">
+        <div ref={aboveRef} className={`pad stack${cardId ? ' cardopen' : ''}`}>
           {canOpen && house.boxes.length > 0 && (
             <p className="muted" style={{ margin: 0 }}>
               상자를 눌러 선물을 열어 보세요
@@ -1084,10 +1081,10 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
                 {action.label}
               </Link>
             ))}
-          {!mine && !house.notOpen && <CardButton house={house} houseId={owner.userId} myCardId={myCard?.id} inSheet={narrow} loading={cards.state.status === 'loading'} />}
+          {!mine && !house.notOpen && <CardButton house={house} houseId={owner.userId} myCardId={myCard?.id} loading={cards.state.status === 'loading'} />}
           {/* On a phone it slides up over the room; beside the room on a desk it is a frame that scrolls (snow.css). */}
           <section ref={sheet.sheetRef} className="gh-sheet housecards" aria-labelledby="house-cards-title" data-snap={snap} style={sheet.sheetStyle}>
-            <div ref={sheet.barRef} className="gh-sheet-bar" {...sheet.barHandlers} onClick={() => sheet.setSnap(expanded ? 'peek' : 'expanded')}>
+            <div ref={sheet.barRef} className="gh-sheet-bar" {...sheet.barHandlers} onClick={() => narrow && setSnap(expanded ? 'peek' : 'expanded')}>
               {narrow && (
                 <button type="button" className="gh-sheet-handle" aria-label={expanded ? '카드 목록 내리기' : '카드 목록 올리기'} aria-expanded={expanded}>
                   <span aria-hidden="true" />
@@ -1124,7 +1121,7 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
               onDragStart={(e) => e.preventDefault()}
               onFocus={(e) => narrow && e.target.matches(':focus-visible') && sheet.setSnap('expanded')}
             >
-              {cardId ? <CardView key={cardId} id={cardId} inSheet /> : <HouseCardList load={cards} me={me} inSheet={narrow} />}
+              {cardId ? <CardView key={cardId} id={cardId} inHouse /> : <HouseCardList load={cards} me={me} />}
             </div>
           </section>
           {!mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}
@@ -1135,7 +1132,7 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
 }
 
 // When the cards fail to load, the editor finds the card I already hung here, if any.
-function CardButton({ house, houseId, myCardId, inSheet, loading }: { house: House; houseId: string; myCardId?: string; inSheet: boolean; loading: boolean }) {
+function CardButton({ house, houseId, myCardId, loading }: { house: House; houseId: string; myCardId?: string; loading: boolean }) {
   const visit = useVisit()
   if (loading)
     return (
@@ -1145,7 +1142,7 @@ function CardButton({ house, houseId, myCardId, inSheet, loading }: { house: Hou
     )
   if (!myCardId && new Date() >= house.treeDeadlineAt) return <p {...CENTER_NOTE}>카드 걸기가 마감됐어요</p>
   return (
-    <Link to={myCardId ? cardHref(myCardId, inSheet) : `${houseHref(house.group.id, houseId)}/cards/new`} state={myCardId ? { visit } : undefined} className="btn w-full">
+    <Link to={myCardId ? cardHref(myCardId, true) : `${houseHref(house.group.id, houseId)}/cards/new`} state={myCardId ? { visit } : undefined} className="btn w-full">
       <Icon name="cards" />
       {myCardId ? '내 카드 보기' : '카드 걸기'}
     </Link>

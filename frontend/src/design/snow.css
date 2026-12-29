@@ -525,7 +525,8 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .hungcard > * { display: block; width: 100%; height: 100%; }
 .hungcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cardnav .iconbtn, .cardclose { width: 44px; height: 44px; }
-.cardclose { justify-self: end; }
+/* On the corner of the card, which is at most 300px wide and in the middle. */
+.cardclose { position: absolute; z-index: 1; top: -14px; right: calc(50% - min(150px, 50%) - 14px); border-radius: 50%; background: var(--card); box-shadow: 0 4px 12px -4px rgb(0 0 0 / .4); }
 .room .roomlayer { position: absolute; inset: 0; height: 100%; pointer-events: none; }
 /* The sleigh is one button over its whole picture; the boxes under the tree stay on top of it. */
 .roomsleigh { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 24px; }
@@ -803,13 +804,14 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 
   /* one card, and the card editor: the card on the left, as large as the window allows */
   main.view > :is(.cardview, .cardedit) { --card-w: min(400px, calc((100vh - 270px) * .75)); grid-template-columns: var(--card-w) 420px; justify-content: center; gap: 72px; margin-block: auto; }
-  main.view > .cardview { --card-w: min(400px, calc((100vh - 330px) * .75)); align-items: center; }
-  .cardview .cardface .b.paper { --lh: 34px; padding: 26px 22px 20px 54px; }
-  .cardview .cardface .b.paper::before { left: 42px; }
-  .cardview .cardface .b.paper :is(.lines, .to, .from) { font-size: 26px; }
-  .cardview .cardface { max-width: none; }
+  main.view > .cardview { align-items: center; overflow: visible; }
+  .cardclose { right: -14px; }
+  main.view > .cardview .cardface .b.paper { --lh: 34px; padding: 26px 22px 20px 54px; }
+  main.view > .cardview .cardface .b.paper::before { left: 42px; }
+  main.view > .cardview .cardface .b.paper :is(.lines, .to, .from) { font-size: 26px; }
+  main.view > .cardview .cardface { max-width: none; }
   /* These stand on the forest, so they carry their own ground. */
-  .cardview > .deskcol > p.muted { justify-self: center; padding: 2px 12px; border-radius: 99px; background: rgb(var(--veil) / .8); }
+  main.view > .cardview > .deskcol > p.muted { justify-self: center; padding: 2px 12px; border-radius: 99px; background: rgb(var(--veil) / .8); }
   .cardview .iconbtn { background: var(--card); }
   .giftstage .chip:not(.gold) { background: var(--card-2); }
   .giftstage .chip.gold { background: linear-gradient(rgb(var(--lamp) / .14), rgb(var(--lamp) / .14)) var(--card-2); }
@@ -855,6 +857,12 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .housebase > .pad > .housecards { flex: 1 0 200px; min-height: 0; display: flex; flex-direction: column; gap: 12px; box-shadow: none; }
   .housecards .gh-sheet-bar { display: block; }
   .housecards .gh-sheet-body { display: block; flex: 1; min-height: 0; overflow-y: auto; margin-right: -14px; padding: 2px 14px 2px 0; scrollbar-width: thin; }
+  /* An open card takes the whole frame, sized so that the card and its buttons fit without scrolling. */
+  .cardopen > :not(.housecards) { display: none; }
+  .cardopen .gh-sheet-body { container-type: size; }
+  .housecards .cardview { margin: 0; padding: 0; }
+  .housecards .cardview .cardface { max-width: clamp(180px, calc((100cqh - 156px) * .75), 300px); }
+  .housecards .cardview .deskcard { padding: 0; border: 0; background: none; box-shadow: none; }
 
   /* gift editor: the box on the left stays in sight while its steps change on the right */
   main.view > .giftedit { grid-template: auto 1fr / minmax(0, 1fr) 560px; }

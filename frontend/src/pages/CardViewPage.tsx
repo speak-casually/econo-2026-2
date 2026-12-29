@@ -65,8 +65,8 @@ export function CardViewPage() {
   return <CardView key={id} id={id} />
 }
 
-// inSheet: in the card sheet of its house, which has its own X.
-export function CardView({ id, inSheet = false }: { id: string; inSheet?: boolean }) {
+// inHouse: in the place of its house's card list, which has its own X.
+export function CardView({ id, inHouse = false }: { id: string; inHouse?: boolean }) {
   // Opened from a house or ‹ ›, the card is usually here already.
   const [load, setLoad] = useState<ViewLoad>(() => {
     const kept = keptCard(id)
@@ -80,7 +80,7 @@ export function CardView({ id, inSheet = false }: { id: string; inSheet?: boolea
   const step = (deck: Deck, dir: 1 | -1) => {
     const next = stepDeck(deck, dir)
     // In place of this card, so Back leads to the house however many cards were passed.
-    navigate(cardHref(next.ids[next.index], inSheet), { state: { ...state, deck: next }, replace: true })
+    navigate(cardHref(next.ids[next.index], inHouse), { state: { ...state, deck: next }, replace: true })
   }
   const leaveCard = useLeaveCard()
   const leave = () => leaveCard(load.status === 'ready' ? houseHref(load.card.groupId, load.card.houseId) : '/')
@@ -190,7 +190,7 @@ export function CardView({ id, inSheet = false }: { id: string; inSheet?: boolea
       )
     case 'ready':
       // Remount per user so signing out elsewhere drops the old user's like.
-      return <CardDetail key={userId} card={load.card} inSheet={inSheet} onLeave={leave} />
+      return <CardDetail key={userId} card={load.card} inHouse={inHouse} onLeave={leave} />
   }
 }
 
@@ -239,7 +239,7 @@ function ReportReasons({ reporting }: { reporting: ReturnType<typeof useReport> 
   )
 }
 
-function CardDetail({ card, inSheet, onLeave }: { card: TreeCard; inSheet: boolean; onLeave(): void }) {
+function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boolean; onLeave(): void }) {
   const navigate = useNavigate()
   const { state } = useLocation()
   const { session, profile, loading: authLoading } = useAuth()
@@ -377,7 +377,7 @@ function CardDetail({ card, inSheet, onLeave }: { card: TreeCard; inSheet: boole
         return
       }
       const next = stepDeck(deck, dir)
-      navigate(cardHref(next.ids[next.index], inSheet), { state: { ...state, deck: next }, replace: true })
+      navigate(cardHref(next.ids[next.index], inHouse), { state: { ...state, deck: next }, replace: true })
     } catch (e) {
       console.error('card deck load failed', e)
       toast(FAILED)
@@ -403,11 +403,6 @@ function CardDetail({ card, inSheet, onLeave }: { card: TreeCard; inSheet: boole
   return (
     <div className="pad stack deskwide cardview">
       <div className="deskcol">
-        {!inSheet && (
-          <button type="button" onClick={onLeave} aria-label="카드 닫기" className="iconbtn cardclose">
-            <Icon name="close" />
-          </button>
-        )}
         <div
           ref={swipeCard}
           className="cardswipe"
@@ -449,6 +444,11 @@ function CardDetail({ card, inSheet, onLeave }: { card: TreeCard; inSheet: boole
             flipped={flipped}
             onFlip={() => setFlipped((f) => !f)}
           />
+          {!inHouse && (
+            <button type="button" onClick={onLeave} aria-label="카드 닫기" className="iconbtn cardclose">
+              <Icon name="close" />
+            </button>
+          )}
           {(['prev', 'next'] as const).map((side) => {
             const c = beside[side]
             return (

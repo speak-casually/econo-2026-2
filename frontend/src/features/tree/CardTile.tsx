@@ -8,11 +8,10 @@ import { cardHref, useVisit } from './cardPlace'
 
 // A card in the list grid: its front, the author and the like count. deck is the order ‹ › will walk. The link's name
 // comes from what it shows plus hidden words, so the name a voice user reads off the tile works (WCAG 2.5.3).
-// inSheet: opens in the sheet the list is in.
-export function CardTile({ card, deck, mine, liked = false, inSheet = false }: { card: TreeCard; deck: Deck; mine: boolean; liked?: boolean; inSheet?: boolean }) {
+export function CardTile({ card, deck, mine, liked = false }: { card: TreeCard; deck: Deck; mine: boolean; liked?: boolean }) {
   const visit = useVisit()
   return (
-    <Link className="mini" to={cardHref(card.id, inSheet)} state={{ deck, visit }}>
+    <Link className="mini" to={cardHref(card.id, true)} state={{ deck, visit }}>
       <div className="art">
         <CardArt template={card.template} drawingPath={card.drawingPath} stickers={card.stickers} lazy />
       </div>
