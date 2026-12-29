@@ -1,6 +1,6 @@
 -- BE-15 직접 그리기 이미지: card-images 버킷과 drawing_path 소유 검사
 begin;
-select plan(17);
+select plan(15);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local'),
@@ -74,20 +74,14 @@ select results_eq($$ with d as (delete from storage.objects where bucket_id = 'c
     and name = '00000000-0000-0000-0000-00000000000a/11111111-1111-1111-1111-111111111111.png' returning 1) select count(*)::int from d $$,
   $$ values (0) $$, 'other user cannot delete');
 
--- 마감 후: 올리기는 거부, 지우기는 허용
+-- 주인은 언제든 지운다 (올리기는 cards_anytime.test.sql)
 reset role;
 update public.app_config set tree_deadline_at = now() - interval '1 hour';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select set_config('storage.allow_delete_query', 'true', true);
-select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id)
-  values ('card-images', '00000000-0000-0000-0000-00000000000a/22222222-2222-2222-2222-222222222222.png', '00000000-0000-0000-0000-00000000000a') $$,
-  '42501', null, 'upload after tree deadline denied');
-select results_eq($$ with u as (update storage.objects set name = '00000000-0000-0000-0000-00000000000a/33333333-3333-3333-3333-333333333333.png'
-    where bucket_id = 'card-images' and name = '00000000-0000-0000-0000-00000000000a/11111111-1111-1111-1111-111111111111.png' returning 1) select count(*)::int from u $$,
-  $$ values (0) $$, 'replace after tree deadline matches nothing');
 select results_eq($$ with d as (delete from storage.objects where bucket_id = 'card-images'
     and name = '00000000-0000-0000-0000-00000000000a/11111111-1111-1111-1111-111111111111.png' returning 1) select count(*)::int from d $$,
-  $$ values (1) $$, 'owner deletes after deadline');
+  $$ values (1) $$, 'owner deletes');
 select * from finish();
 rollback;

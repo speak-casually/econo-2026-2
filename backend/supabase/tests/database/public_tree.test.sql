@@ -1,6 +1,6 @@
 -- BE-03 공개 트리: 카드·좋아요·신고·금칙어
 begin;
-select plan(26);
+select plan(24);
 -- 실제 마감일이 지나도 테스트가 돌도록 상대 시각으로 둔다
 update public.app_config set deadline_at = now() + interval '1 day', open_at = now() + interval '2 days',
   tree_deadline_at = now() + interval '3 days', react_deadline_at = now() + interval '4 days';
@@ -74,16 +74,10 @@ select throws_ok(format($$ insert into public.card_likes (card_id) values (%L) $
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select is((select count(*)::int from public.tree_cards where letter = '메리 크리스마스'), 1, 'owner still sees own hidden card');
 
--- 걸기 마감 후: 새 카드·수정은 거부, 삭제는 허용 ------------------------------------------
+-- 쓴 사람은 언제든 지운다 ------------------------------------------
 reset role;
 update public.app_config set tree_deadline_at = now() - interval '1 minute';
 set local role authenticated;
-
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
-select throws_ok($$ insert into public.tree_cards (group_id, house_id, template, letter) values ('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000a', 'tree', '늦었다') $$, '42501', null, 'new card rejected after tree deadline');
-
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
-select throws_ok($$ update public.tree_cards set letter = '고쳐 보기' where user_id = auth.uid() $$, '42501', null, 'edit rejected after tree deadline');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 select results_eq(

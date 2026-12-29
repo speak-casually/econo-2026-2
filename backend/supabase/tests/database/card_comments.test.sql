@@ -1,6 +1,6 @@
 -- 카드 댓글과 댓글 좋아요: 카드를 읽는 사람만 읽고 쓰고, 지우기는 쓴 사람만, 숨김은 관리자만
 begin;
-select plan(40);
+select plan(39);
 
 delete from public.groups;
 delete from auth.users;
@@ -98,16 +98,10 @@ select pg_temp.as_user('c');
 delete from public.card_comments where body = '둘째 댓글';
 select is(pg_temp.shown(), 1, 'the writer deletes theirs');
 
--- 횟수 제한과 마감 ------------------------------------------------------------------------
+-- 횟수 제한 ------------------------------------------------------------------------
 -- c는 이미 둘을 썼다. 거부된 쓰기는 되돌려져 세지 않는다.
 do $$ begin for i in 1..8 loop execute pg_temp.say('연속 ' || i); end loop; end $$;
 select throws_ok(pg_temp.say('열한 번째'), 'P0001', 'rate_limited', 'ten a minute');
-reset role;
-update public.app_config set react_deadline_at = now() - interval '1 second', tree_deadline_at = now() - interval '2 seconds',
-  open_at = now() - interval '3 seconds', deadline_at = now() - interval '4 seconds';
-set local role authenticated;
-select pg_temp.as_user('b');
-select throws_ok(pg_temp.say('늦은 댓글'), '42501', null, 'closed with the likes');
 reset role;
 delete from public.tree_cards;
 select is((select count(*)::int from public.card_comments), 0, 'comments go with their card');
