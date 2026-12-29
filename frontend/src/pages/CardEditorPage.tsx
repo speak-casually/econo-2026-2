@@ -376,11 +376,7 @@ function CardForm({ card, place, userId, prompt }: { card: TreeCard | null; plac
       <div className="pad stack">
         <div className="notice warn" role="alert">
           <Icon name="info" />
-          <span>
-            {message}
-            <br />
-            <span className="muted small">쓰던 편지는 지우지 않고 남겨 뒀어요</span>
-          </span>
+          <span>{message}</span>
         </div>
         <div className="field">
           <span>쓰던 편지</span>
