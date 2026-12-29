@@ -86,6 +86,7 @@ test('a write forgets the kept screens, whether or not it succeeds; a read keeps
   expect(await keeps('/rest/v1/gift_replies', 'POST')).toBe(true)
   expect(await keeps('/functions/v1/youtube-meta', 'POST')).toBe(true)
   expect(await keeps('/rest/v1/card_likes', 'POST')).toBe(true)
+  expect(await keeps('/rest/v1/tree_cards?id=eq.1', 'PATCH')).toBe(true)
   expect(await keeps('/rest/v1/rpc/place_gift', 'POST')).toBe(false)
   expect(await keeps('/rest/v1/profiles?id=eq.1', 'PATCH')).toBe(false)
   expect(await keeps('/functions/v1/connect-kakao-message', 'POST')).toBe(false)
@@ -94,7 +95,7 @@ test('a write forgets the kept screens, whether or not it succeeds; a read keeps
 
   // Forgotten from the start of the write, not only once it is answered.
   keptScreens().set('me', { data: 1, at: 0 })
-  const write = fetchWithTimeout(api + '/rest/v1/tree_cards', { method: 'POST' })
+  const write = fetchWithTimeout(api + '/rest/v1/profiles', { method: 'POST' })
   expect(keptScreens().has('me')).toBe(false)
   await write
 

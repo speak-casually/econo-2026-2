@@ -4,7 +4,7 @@ import { OCCASION } from '../lib/occasion'
 import { AppBarExtra } from '../app/chrome'
 import { useAuth } from '../auth/auth'
 import { fetchGroup, houseHref } from '../features/group/home'
-import { motif, sticker as stickerArt } from '../design/art'
+import { sticker as stickerArt } from '../design/art'
 import { StickerPick } from '../design/StickerPick'
 import { Art, Icon } from '../design/Svg'
 import { toast } from '../design/toast'
@@ -16,6 +16,7 @@ import {
   downloadCardImage,
   fetchCard,
   fetchMyCardAt,
+  keptCard,
   updateCard,
   type CardPlace,
   type TreeCard,
@@ -32,6 +33,7 @@ import {
   type SaveFailure,
 } from '../features/tree/card'
 import { CardFace, PaperGrain, StickerMarks } from '../features/tree/CardPreview'
+import { cardHref } from '../features/tree/cardPlace'
 import { DrawCanvas } from '../features/tree/DrawCanvas'
 import {
   addStep,
@@ -46,6 +48,7 @@ import {
   pictureChange,
   redo,
   renderDrawing,
+  templateArt,
   TOOLS,
   undo,
   type CardDraft,
@@ -77,7 +80,7 @@ type EditorLoad =
   | { status: 'not_open'; place: CardPlace }
   | { status: 'closed'; place: CardPlace; cardId?: string }
   | { status: 'redirect'; to: string }
-  | { status: 'ready'; card: TreeCard | null; place: CardPlace; prompt: NotifyPrompt }
+  | { status: 'ready'; card: TreeCard | null; place: CardPlace; prompt: NotifyPrompt | Promise<NotifyPrompt> }
 
 type Submit =
   | { status: 'idle' }
@@ -113,16 +116,15 @@ async function loadEditor(at: EditorTarget, userId: string, isAdmin: boolean): P
     if (new Date() >= config.treeDeadlineAt) return { status: 'closed', place: at }
     return { status: 'ready', card: null, place: at, prompt: sentGift === null ? null : notifyPrompt(settings, config, sentGift) }
   }
-  const [config, card, settings] = await Promise.all([
-    fetchAppConfig(),
-    fetchCard(at.id),
-    fetchNotifySettings(userId).catch(noPrompt),
-  ])
+  // Only a save needs the settings, and a card that was just on screen is not loaded again, so its editor opens at once.
+  const settings = fetchNotifySettings(userId).catch(noPrompt)
+  const kept = keptCard(at.id)
+  const [config, card] = await Promise.all([fetchAppConfig(), kept?.fresh ? kept.card : fetchCard(at.id)])
   if (card?.userId !== userId) return { status: 'redirect', to: `/cards/${at.id}` }
   if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'not_open', place: card }
   // Past the deadline the card can't be edited, but the owner may still delete it.
   if (new Date() >= config.treeDeadlineAt) return { status: 'closed', place: card, cardId: card.id }
-  return { status: 'ready', card, place: card, prompt: notifyPrompt(settings, config, true) }
+  return { status: 'ready', card, place: card, prompt: settings.then((s) => notifyPrompt(s, config, true)) }
 }
 
 export function CardEditorPage() {
@@ -237,7 +239,7 @@ const Stroked = ({ d }: { d: string }) => (
   </svg>
 )
 
-function CardForm({ card, place, userId, prompt }: { card: TreeCard | null; place: CardPlace; userId: string; prompt: NotifyPrompt }) {
+function CardForm({ card, place, userId, prompt }: { card: TreeCard | null; place: CardPlace; userId: string; prompt: NotifyPrompt | Promise<NotifyPrompt> }) {
   const navigate = useNavigate()
   const location = useLocation()
   const openNotifySheet = useNotifySheet()
@@ -326,8 +328,9 @@ function CardForm({ card, place, userId, prompt }: { card: TreeCard | null; plac
       setSide('back')
       return
     }
-    if (prompt === 'before_save' && !(await openNotifySheet())) return
     setSubmit({ status: 'saving' })
+    const ask = await prompt
+    if (ask === 'before_save' && !(await openNotifySheet())) return setSubmit({ status: 'idle' })
     try {
       const input = { template: draft.template, letter: draft.letter, stickers: draft.stickers, drawing: await picture() }
       let savedId = card?.id
@@ -336,8 +339,8 @@ function CardForm({ card, place, userId, prompt }: { card: TreeCard | null; plac
       toast(card ? '카드를 고쳤어요' : '트리에 카드를 걸었어요')
       // Back to the card's own entry, as a second one would take Back two presses to leave.
       if (card && location.state?.fromCard) navigate(-1)
-      else navigate(`/cards/${savedId}`, { replace: true })
-      if (prompt === 'after_save') void openNotifySheet()
+      else navigate(houseHref(place.groupId, place.houseId) + cardHref(savedId!, true), { replace: true })
+      if (ask === 'after_save') void openNotifySheet()
     } catch (e) {
       const reason = saveFailure(e)
       console.error('card save failed', e)
@@ -510,7 +513,7 @@ function CardForm({ card, place, userId, prompt }: { card: TreeCard | null; plac
                     onClick={() => edit({ template: t.id, base: 'template' })}
                   >
                     <span style={{ width: '100%', borderRadius: 8, overflow: 'hidden', display: 'block' }}>
-                      <Art html={motif(t.id, t.accent, 4)} viewBox="0 20 120 100" />
+                      <Art html={templateArt(t.id, t.accent)} viewBox="0 20 120 100" />
                     </span>
                     {t.label}
                   </button>

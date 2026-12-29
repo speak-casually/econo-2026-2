@@ -101,6 +101,27 @@ function keepLike(cardId: string, liked: boolean): (result: 'changed' | 'already
     })
 }
 
+// A card I saved (or deleted: null) shows at once on the kept screens, which load again on their next visit. Everything
+// else they hold stays, so going back to the house does not wait.
+function keepWritten(id: string, card: TreeCard | null): void {
+  const put = (key: string, cards: TreeCard[]) => {
+    if (!card) return cards.filter((c) => c.id !== id)
+    const isNew = key === houseCardsKey(card) && !card.hidden && !cards.some((c) => c.id === id)
+    return isNew ? [card, ...cards] : cards.map((c) => (c.id === id ? { ...c, ...card } : c))
+  }
+  correctScreens((key, entry) => {
+    if (key.startsWith('me:')) return undefined
+    if (!key.startsWith('cards:')) return entry
+    const kept = entry.data as KeptCards & Partial<HouseCards>
+    const data = { ...kept, cards: put(key, kept.cards), ...(kept.hidden && { hidden: kept.hidden.flatMap((c) => (c.id !== id ? [c] : card ? [card] : [])) }) }
+    return { data, at: 0 }
+  })
+  if (card) keptScreens().set(`cards:view:${id}`, { data: { cards: [card] }, at: Date.now() })
+}
+
+// A save with no clear answer may have reached the server, so what is kept is asked for again.
+const doubtCards = () => correctScreens((key, entry) => (/^(cards|me):/.test(key) ? { ...entry, at: 0 } : entry))
+
 // Every card in one house, newest first: at most one per other member, so it comes whole.
 export async function fetchHouseCards({ groupId, houseId }: CardPlace): Promise<HouseCards> {
   const { data, error } = await supabase
@@ -118,6 +139,8 @@ export async function fetchHouseCards({ groupId, houseId }: CardPlace): Promise<
 export async function fetchCard(id: string): Promise<TreeCard | null> {
   const { data, error } = await supabase.from('tree_cards').select(CARD_SELECT).eq('id', id).maybeSingle()
   if (error) throw error
+  // Gone since its list was loaded, so the list drops it too.
+  if (!data) keepWritten(id, null)
   return data && toTreeCard(data)
 }
 
@@ -164,6 +187,9 @@ export async function fetchMyLikes(userId: string): Promise<KeptLikes> {
 
 const cardImages = () => supabase.storage.from('card-images')
 
+// The pictures saved on this visit, by path, so a card just saved shows its own without downloading it.
+const savedPictures = new Map<string, string>()
+
 // Best effort, and never a picture some card still points to: a save whose reply was lost may have stored the path.
 async function removeDrawing(path: string): Promise<void> {
   const used = await supabase.from('tree_cards').select('id').eq('drawing_path', path).limit(1)
@@ -184,6 +210,7 @@ async function writeCard(userId: string, input: CardInput, target: CardPlace | {
     drawing_path = `${userId}/${crypto.randomUUID()}.${type}`
     const { error } = await cardImages().upload(drawing_path, input.drawing, { contentType: `image/${type}`, cacheControl: PICTURE_CACHE_SECONDS })
     if (error) throw error
+    savedPictures.set(drawing_path, URL.createObjectURL(input.drawing))
   }
   const row = { template: input.template, letter: input.letter.trim(), stickers: input.stickers, drawing_path }
   const cards = supabase.from('tree_cards')
@@ -191,12 +218,14 @@ async function writeCard(userId: string, input: CardInput, target: CardPlace | {
     ? cards.update(row).eq('id', target.id)
     : cards.insert({ ...row, group_id: target.groupId, house_id: target.houseId })
   )
-    .select('id')
+    .select(CARD_SELECT)
     .single()
   if (error) {
+    doubtCards()
     if (drawing_path && input.drawing instanceof Blob) await removeDrawing(drawing_path)
     throw previous && errorCode(error) === 'PGRST116' ? new CardGoneError() : error
   }
+  keepWritten(data.id, toTreeCard(data))
   if (previous?.drawingPath && previous.drawingPath !== drawing_path) await removeDrawing(previous.drawingPath)
   return data.id
 }
@@ -210,14 +239,23 @@ export async function updateCard(card: Pick<TreeCard, 'id' | 'userId' | 'drawing
 // 0 rows deleted (RLS, already gone) becomes an error instead of a silent success. The card's picture goes with it.
 export async function deleteCard(id: string): Promise<void> {
   const { data, error } = await supabase.from('tree_cards').delete().eq('id', id).select('id, drawing_path').single()
-  if (error) throw error
+  if (error) {
+    doubtCards()
+    throw error
+  }
+  keepWritten(id, null)
   if (data.drawing_path) await removeDrawing(data.drawing_path)
 }
 
-// The stored picture's bytes, for drawing on top of it. Not the public URL: the browser may hold that response
-// from an <img> without CORS headers, and a canvas cannot export pixels read from it. Deleting a card deletes its
+// The stored picture's bytes, for drawing on top of it. The browser has them already, as the card was on screen; should
+// it hold them without CORS headers, which a canvas cannot export, they are downloaded. Deleting a card deletes its
 // picture, so a missing picture is reported as the card gone when the card is gone too.
 export async function downloadCardImage(card: { id: string; drawingPath: string }): Promise<Blob> {
+  const held = await Promise.resolve()
+    .then(() => fetch(cardImageUrl(card.drawingPath), { cache: 'force-cache', signal: AbortSignal.timeout(10_000) }))
+    .then((r) => (r.ok ? r.blob() : null))
+    .catch(() => null)
+  if (held) return held
   const { data, error } = await cardImages().download(card.drawingPath)
   if (!error) return data
   const row = await supabase.from('tree_cards').select('id').eq('id', card.id).maybeSingle()
@@ -225,7 +263,7 @@ export async function downloadCardImage(card: { id: string; drawingPath: string 
 }
 
 export const cardImageUrl = (path: string): string =>
-  cardImages().getPublicUrl(path).data.publicUrl
+  savedPictures.get(path) ?? cardImages().getPublicUrl(path).data.publicUrl
 
 export const avatarUrl = (path: string): string =>
   supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl

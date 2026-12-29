@@ -9,9 +9,9 @@ import { HUNG_CARD, hungFor, TREE_PLACES } from './houseTree'
 import { useMyLikes } from './useMyLikes'
 
 // Apart from the house's own data, so the room and its boxes show even when the cards fail to load.
-// A card open in the house may be deleted there, so the list loads again when cardOpen changes.
-export const useHouseCards = (place: CardPlace, cardOpen: boolean) =>
-  useScreenData<HouseCards>(houseCardsKey(place), () => fetchHouseCards(place), cardOpen)
+// HousePage asks for them along with the house, so an answer that just came is not asked for again.
+export const useHouseCards = (place: CardPlace) =>
+  useScreenData<HouseCards>(houseCardsKey(place), () => fetchHouseCards(place), null, 10_000)
 
 const deckAt = (cards: TreeCard[], index: number) => ({ ids: cards.map((c) => c.id), index })
 

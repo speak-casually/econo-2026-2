@@ -344,7 +344,15 @@ export const sleighFront = (): string => `<svg viewBox="0 0 ${ROOM.w} ${ROOM.h}"
 // Inside a house: the window, the tree, the floor that n boxes stand on and, once the pile is full, the back of the
 // sleigh. The boxes are drawn over it at roomLayout by the gift unit's GiftBoxArt, and sleighFront over the sleigh's
 // boxes. Nothing here counts the boxes.
+// Kept, as drawing one takes a phone hundreds of milliseconds and the screen around it changes often.
+const rooms = new Map<number, string>()
 export function room(n: number): string {
+  const art = rooms.get(n) ?? drawRoom(n)
+  rooms.set(n, art)
+  return art
+}
+
+function drawRoom(n: number): string {
   const shadow = n > 3 ? { cy: 310, ry: 28 } : { cy: 318, ry: 16 }
   return `<svg viewBox="0 0 ${ROOM.w} ${ROOM.h}">
     <rect x="40" y="40" width="120" height="120" rx="6" fill="#0d1628" stroke="#6b4a33" stroke-width="8"/>

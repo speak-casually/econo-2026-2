@@ -50,7 +50,7 @@ import { ROOM, ROOM_PILE_MAX, room, roomLayout, SLEIGH_AREA, sleighFront, soloHo
 import { VillageMap } from '../features/group/VillageMap'
 import { ContactBanner } from '../features/notify/ContactBanner'
 import { fetchNotifyFallback, type NotifyFallback } from '../features/notify/notify'
-import { report, REPORT_REASONS, type ReportReason, type ReportResult } from '../features/tree/api'
+import { fetchHouseCards, houseCardsKey, report, REPORT_REASONS, type ReportReason, type ReportResult } from '../features/tree/api'
 import { Avatar } from '../features/tree/Avatar'
 import { HouseCardList, HungCards, useHouseCards } from '../features/tree/HouseCards'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
@@ -204,7 +204,11 @@ export function HousePage() {
   if (!me) return null
   const isAdmin = session?.user.app_metadata.role === 'admin'
   return (
-    <GroupLoader key={`${groupId}:${userId}`} keep={`house:${me}:${groupId}:${userId}`} load={() => loadHouse(groupId, userId, me, isAdmin)}>
+    <GroupLoader key={`${groupId}:${userId}`} keep={`house:${me}:${groupId}:${userId}`} load={() => {
+      const place = { groupId, houseId: userId }
+      void warmScreen(houseCardsKey(place), () => fetchHouseCards(place))
+      return loadHouse(groupId, userId, me, isAdmin)
+    }}>
       {(house) => <HouseView house={house} me={me} />}
     </GroupLoader>
   )
@@ -965,7 +969,7 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
   const canOpen = mine && phase === 'opened'
 
   const cardId = useSearchParams()[0].get('card')
-  const cards = useHouseCards({ groupId: group.id, houseId: owner.userId }, cardId !== null)
+  const cards = useHouseCards({ groupId: group.id, houseId: owner.userId })
   const houseCards = cards.state.status === 'ready' ? cards.state.data : null
   const hung = houseCards?.cards
   const myCard = houseCards && [...houseCards.cards, ...houseCards.hidden].find((c) => c.userId === me)
@@ -1121,7 +1125,11 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
               onDragStart={(e) => e.preventDefault()}
               onFocus={(e) => narrow && e.target.matches(':focus-visible') && sheet.setSnap('expanded')}
             >
-              {cardId ? <CardView key={cardId} id={cardId} inHouse /> : <HouseCardList load={cards} me={me} />}
+              {cardId && <CardView key={cardId} id={cardId} inHouse />}
+              {/* Kept behind an open card: building up to 30 cards again made closing it slow. */}
+              <div hidden={cardId !== null} className="min-w-0">
+                <HouseCardList load={cards} me={me} />
+              </div>
             </div>
           </section>
           {!mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}

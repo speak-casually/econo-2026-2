@@ -17,8 +17,8 @@ export const UPLOAD_TIMEOUT_MS = 60_000
 const READS = /(\/rpc\/(kakao_message_ready|get_invite)|\/functions\/v1\/youtube-meta)\b/
 
 // Writes that leave the kept screens true: no screen keeps a report, a home visit or an inquiry, likeCard, unlikeCard,
-// openGift and sendReply update their own caches directly, and the my page loads its inquiry dot again on every visit.
-const KEEPS = /\/(rpc\/mark_home_visit|rpc\/open_gift|rpc\/send_inquiry|rpc\/mark_inquiry_read|reports|card_likes|gift_replies)\b/
+// a card's save and delete, openGift and sendReply update their own caches directly, and the my page loads its inquiry dot again on every visit.
+const KEEPS = /\/(rpc\/mark_home_visit|rpc\/open_gift|rpc\/send_inquiry|rpc\/mark_inquiry_read|reports|card_likes|tree_cards|gift_replies)\b/
 
 // What I just changed must not show in its old form when I go back to a screen.
 const changesData = (href: string, method = 'GET') =>
