@@ -27,7 +27,8 @@
    supabase functions deploy toss-login youtube-meta --use-api
    ```
    `db push`는 링크된 프로젝트에 적용된다. 실행 전에 ref가 토스 프로젝트인지 확인한다.
-3. `app_config`의 다섯 시각을 토스 버전 일정으로 바꾼다.
+3. `app_config`의 `service_open_at`을 토스 버전을 여는 시각으로 바꾼다. 나머지 네 시각은 토스 버전 화면이 쓰지 않는다.
+   개봉일은 그룹장이 앱에서 정하고, 마니또 추첨은 개봉 시각이 지난 뒤 멤버가 처음 들어올 때 DB가 한다. 운영자가 돌릴 것은 없다.
 4. `frontend/.env.toss.local`에 토스 프로젝트의 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`를 넣고 빌드한다.
    ```bash
    cd frontend

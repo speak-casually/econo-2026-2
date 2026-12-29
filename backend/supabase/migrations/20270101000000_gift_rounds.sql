@@ -194,7 +194,8 @@ grant execute on function public.draw_round(uuid) to authenticated;
 
 -- 개봉일 정하기 -------------------------------------------------------------------------------
 -- 이번 회차가 열리기 전이면 날짜를 바꾸고, 없거나 열렸으면 새 회차를 만든다.
-create function public.set_open_date(p_group_id uuid, p_open_at timestamptz) returns uuid
+-- p_round_id: 날짜를 바꾸려는 회차. 그 사이 열렸으면 거절한다. 그대로 새 회차를 만들면 방금 열린 선물이 방에서 치워진다.
+create function public.set_open_date(p_group_id uuid, p_open_at timestamptz, p_round_id uuid default null) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
   v_round public.gift_rounds;
@@ -219,6 +220,9 @@ begin
     update public.gift_rounds set open_at = p_open_at where id = v_round.id;
     return v_round.id;
   end if;
+  if p_round_id is not null then
+    raise exception 'already_opened';
+  end if;
 
   -- 아무도 들어오지 않아 추첨 전인 회차를 두고 넘어가면 그 마니또 선물은 영영 전달되지 않는다.
   if v_round.id is not null then
@@ -228,8 +232,8 @@ begin
   return v_round.id;
 end;
 $$;
-revoke execute on function public.set_open_date(uuid, timestamptz) from public, anon;
-grant execute on function public.set_open_date(uuid, timestamptz) to authenticated;
+revoke execute on function public.set_open_date(uuid, timestamptz, uuid) from public, anon;
+grant execute on function public.set_open_date(uuid, timestamptz, uuid) to authenticated;
 
 -- 선물 쓰기: 회차가 열리기 전에만 ----------------------------------------------------------------
 -- 회차 줄을 함께 잠가, 저장이 끝나기 전에 추첨하거나 추첨한 뒤에 저장되는 일이 없게 한다.

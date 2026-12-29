@@ -1,6 +1,6 @@
 -- 그룹장이 정하는 개봉일과 회차
 begin;
-select plan(44);
+select plan(45);
 
 -- a: 만든 사람, b·c: 멤버, d: 나중에 들어오는 사람, e: 다른 그룹의 그룹장, f: 그룹 밖
 insert into auth.users (id, email)
@@ -97,6 +97,7 @@ reset role;
 update public.gift_rounds set open_at = now() - interval '1 day' where group_id = pg_temp.g(1);
 set local role authenticated;
 select pg_temp.as_user('a');
+select throws_ok($$ select public.set_open_date(pg_temp.g(1), now() + interval '5 days', current_setting('test.r1')::uuid) $$, 'P0001', 'already_opened', 'moving a round that opened meanwhile starts no new one');
 select set_config('test.r2', public.set_open_date(pg_temp.g(1), now() + interval '5 days')::text, true);
 select isnt(current_setting('test.r2'), current_setting('test.r1'), 'after opening, a date starts a new round');
 select set_config('test.b3', pg_temp.give(1, 'b', '또 비에게')::text, true);
