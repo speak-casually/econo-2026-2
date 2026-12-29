@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
-import { Link, Navigate, useLocation, useParams } from 'react-router'
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { AppBarExtra, useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
 import { Art, Icon } from '../design/Svg'
@@ -54,6 +54,7 @@ import { report, REPORT_REASONS, type ReportReason, type ReportResult } from '..
 import { Avatar } from '../features/tree/Avatar'
 import { HouseCardList, HungCards, useHouseCards } from '../features/tree/HouseCards'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
+import { cardHref, useLeaveCard, useVisit } from '../features/tree/cardPlace'
 import { NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
 import { keptScreens, useScreenData, warmScreen } from '../lib/screenData'
 import { supabase } from '../lib/supabase'
@@ -69,6 +70,7 @@ import {
   type Phase,
   type PhaseTimes,
 } from '../lib/time'
+import { CardView } from './CardViewPage'
 
 export type GroupHome = {
   group: Group
@@ -340,6 +342,7 @@ function useBottomSheet(active: boolean, initial: VillageSheetSnap = 'peek', abo
   const bodyRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<SheetDrag | null>(null)
   const draggedRef = useRef(false)
+  const bodyTouchX = useRef(0)
   const clearDraggedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -461,15 +464,23 @@ function useBottomSheet(active: boolean, initial: VillageSheetSnap = 'peek', abo
 
   const onBodyTouchStart = useEffectEvent((e: TouchEvent) => {
     const bodyEl = bodyRef.current
-    if (!bodyEl || snap !== 'expanded' || e.touches.length !== 1 || bodyEl.scrollTop > 0) return
+    if (!bodyEl || snap !== 'expanded' || e.touches.length !== 1) return
+    // Something scrolled down, the body or a long letter in it, scrolls back up first.
+    for (let el = e.target as Element | null; el; el = el === bodyEl ? null : el.parentElement) if (el.scrollTop > 0) return
     const t = e.touches[0]
     startDrag(t.identifier, t.clientY, e.timeStamp, true)
+    bodyTouchX.current = t.clientX
   })
   const onBodyTouchMove = useEffectEvent((e: TouchEvent) => {
     const d = dragRef.current
     if (!d) return
     const t = Array.from(e.touches).find((x) => x.identifier === d.id)
     if (!t) return
+    // Sideways is the card's own swipe.
+    if (!d.moved && Math.abs(t.clientX - bodyTouchX.current) > Math.max(5, Math.abs(t.clientY - d.startY))) {
+      dragRef.current = null
+      return
+    }
     if (moveDrag(t.identifier, t.clientY, e.timeStamp)) e.preventDefault()
   })
   const onBodyTouchEnd = useEffectEvent((e: TouchEvent) => {
@@ -953,31 +964,44 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
   const layout = roomLayout(house.boxes.length)
   const canOpen = mine && phase === 'opened'
 
-  const cards = useHouseCards({ groupId: group.id, houseId: owner.userId })
+  const cardId = useSearchParams()[0].get('card')
+  const cards = useHouseCards({ groupId: group.id, houseId: owner.userId }, cardId !== null)
   const houseCards = cards.state.status === 'ready' ? cards.state.data : null
   const hung = houseCards?.cards
   const myCard = houseCards && [...houseCards.cards, ...houseCards.hidden].find((c) => c.userId === me)
   const action = houseAction(phase, group.id, owner.userId, me, house.sentBoxId)
 
-  const { key } = useLocation()
+  const visit = useVisit()
+  const { state } = useLocation()
+  const leaveCard = useLeaveCard()
+  const closeCard = () => leaveCard(houseHref(group.id, owner.userId))
   const narrow = useMobileMap()
   const aboveRef = useRef<HTMLDivElement>(null)
-  const sheet = useBottomSheet(narrow, leftCards.get(key)?.snap, aboveRef)
-  const { snap, bodyRef } = sheet
+  const sheet = useBottomSheet(narrow, cardId ? 'expanded' : leftCards.get(visit)?.snap, aboveRef)
+  const { snap, setSnap, bodyRef } = sheet
   const expanded = snap === 'expanded'
   const loaded = !!hung
   useLayoutEffect(() => {
-    if (loaded && bodyRef.current) bodyRef.current.scrollTop = leftCards.get(key)?.top ?? 0
-  }, [loaded, key, bodyRef])
+    if (loaded && bodyRef.current) bodyRef.current.scrollTop = cardId ? 0 : (leftCards.get(visit)?.top ?? 0)
+  }, [loaded, visit, cardId, bodyRef])
+  // A card opens the sheet, and pulling the sheet down closes the card.
   useEffect(() => {
-    leftCards.set(key, { top: 0, ...leftCards.get(key), snap })
-  }, [key, snap])
+    if (cardId) setSnap('expanded')
+  }, [cardId, setSnap])
+  const onSnap = useEffectEvent(() => {
+    leftCards.set(visit, { top: 0, ...leftCards.get(visit), snap })
+    if (cardId && !expanded) closeCard()
+  })
+  useEffect(() => onSnap(), [snap])
+
+  // The sheet is a phone's; a wide screen has the card's page.
+  if (cardId && !narrow) return <Navigate to={cardHref(cardId, false)} state={state} replace />
   return (
     <div ref={sheet.rootRef} className="desk deskwide housepage">
       <div className="housebase" style={narrow ? { paddingBottom: sheet.heights.peek } : undefined}>
         <div className="room">
           <Art html={room(house.boxes.length)} aria-hidden />
-          {hung && <HungCards cards={hung} />}
+          {hung && <HungCards cards={hung} inSheet={narrow} />}
           {house.boxes.length > 0 && (
             // One picture for the whole pile, so a screen reader does not count the boxes either. Once the boxes are
             // open, each box in my own house is mine to open, so each is a button, and so is the sleigh.
@@ -1060,7 +1084,7 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
                 {action.label}
               </Link>
             ))}
-          {!mine && !house.notOpen && <CardButton house={house} houseId={owner.userId} myCardId={myCard?.id} loading={cards.state.status === 'loading'} />}
+          {!mine && !house.notOpen && <CardButton house={house} houseId={owner.userId} myCardId={myCard?.id} inSheet={narrow} loading={cards.state.status === 'loading'} />}
           {/* On a phone it slides up over the room; beside the room on a desk it is a frame that scrolls (snow.css). */}
           <section ref={sheet.sheetRef} className="gh-sheet housecards" aria-labelledby="house-cards-title" data-snap={snap} style={sheet.sheetStyle}>
             <div ref={sheet.barRef} className="gh-sheet-bar" {...sheet.barHandlers} onClick={() => sheet.setSnap(expanded ? 'peek' : 'expanded')}>
@@ -1073,19 +1097,34 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
                 <h2 id="house-cards-title" className="pen" style={{ fontSize: 26, margin: 0, fontWeight: 'inherit' }}>
                   {mine ? '내 트리에 걸린 카드' : `${owner.nickname}님의 트리에 걸린 카드`}
                 </h2>
-                {!!hung?.length && <span className="muted tnum">{hung.length}장</span>}
+                {cardId ? (
+                <button
+                  type="button"
+                  data-sheet-action
+                  className="iconbtn"
+                  aria-label="카드 닫기"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    closeCard()
+                  }}
+                >
+                  <Icon name="close" />
+                </button>
+              ) : (
+                !!hung?.length && <span className="muted tnum">{hung.length}장</span>
+              )}
               </div>
             </div>
             <div
               ref={bodyRef}
               className="gh-sheet-body"
               {...sheet.bodyHandlers}
-              onScroll={(e) => leftCards.set(key, { snap, top: e.currentTarget.scrollTop })}
+              onScroll={(e) => !cardId && leftCards.set(visit, { snap, top: e.currentTarget.scrollTop })}
               // A mouse drag on a card pulls the sheet, not the card's link.
               onDragStart={(e) => e.preventDefault()}
               onFocus={(e) => narrow && e.target.matches(':focus-visible') && sheet.setSnap('expanded')}
             >
-              <HouseCardList load={cards} me={me} />
+              {cardId ? <CardView key={cardId} id={cardId} inSheet /> : <HouseCardList load={cards} me={me} inSheet={narrow} />}
             </div>
           </section>
           {!mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}
@@ -1096,7 +1135,8 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
 }
 
 // When the cards fail to load, the editor finds the card I already hung here, if any.
-function CardButton({ house, houseId, myCardId, loading }: { house: House; houseId: string; myCardId?: string; loading: boolean }) {
+function CardButton({ house, houseId, myCardId, inSheet, loading }: { house: House; houseId: string; myCardId?: string; inSheet: boolean; loading: boolean }) {
+  const visit = useVisit()
   if (loading)
     return (
       <button type="button" disabled className="btn w-full">
@@ -1105,7 +1145,7 @@ function CardButton({ house, houseId, myCardId, loading }: { house: House; house
     )
   if (!myCardId && new Date() >= house.treeDeadlineAt) return <p {...CENTER_NOTE}>카드 걸기가 마감됐어요</p>
   return (
-    <Link to={myCardId ? `/cards/${myCardId}` : `${houseHref(house.group.id, houseId)}/cards/new`} className="btn w-full">
+    <Link to={myCardId ? cardHref(myCardId, inSheet) : `${houseHref(house.group.id, houseId)}/cards/new`} state={myCardId ? { visit } : undefined} className="btn w-full">
       <Icon name="cards" />
       {myCardId ? '내 카드 보기' : '카드 걸기'}
     </Link>

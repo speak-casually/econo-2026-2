@@ -23,6 +23,7 @@ import {
   type TreeCard,
 } from '../features/tree/api'
 import { CardPreview } from '../features/tree/CardPreview'
+import { cardHref, useLeaveCard } from '../features/tree/cardPlace'
 import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, shouldLeaveCardOnEscape, stepDeck, swipeStep, type Deck } from '../features/tree/card'
 import { useMyLikes } from '../features/tree/useMyLikes'
 import { errorCode, NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
@@ -64,7 +65,8 @@ export function CardViewPage() {
   return <CardView key={id} id={id} />
 }
 
-function CardView({ id }: { id: string }) {
+// inSheet: in the card sheet of its house, which has its own X.
+export function CardView({ id, inSheet = false }: { id: string; inSheet?: boolean }) {
   // Opened from a house or ‹ ›, the card is usually here already.
   const [load, setLoad] = useState<ViewLoad>(() => {
     const kept = keptCard(id)
@@ -73,18 +75,16 @@ function CardView({ id }: { id: string }) {
   const [attempt, setAttempt] = useState(0)
   const navigate = useNavigate()
   const carried = useCarriedDeck(id)
+  const { state } = useLocation()
   const userId = useAuth().session?.user.id
   const step = (deck: Deck, dir: 1 | -1) => {
     const next = stepDeck(deck, dir)
     // In place of this card, so Back leads to the house however many cards were passed.
-    navigate(`/cards/${next.ids[next.index]}`, { state: { deck: next }, replace: true })
+    navigate(cardHref(next.ids[next.index], inSheet), { state: { ...state, deck: next }, replace: true })
   }
-  // To the screen the card was opened from, scrolled as it was. A card that came first, from a link, leads to its house.
-  // idx is the router's place in this visit's history; ‹ › replace the card, so they keep it.
-  const leave = useEffectEvent(() => {
-    if (window.history.state?.idx > 0) navigate(-1)
-    else navigate(load.status === 'ready' ? houseHref(load.card.groupId, load.card.houseId) : '/', { replace: true })
-  })
+  const leaveCard = useLeaveCard()
+  const leave = () => leaveCard(load.status === 'ready' ? houseHref(load.card.groupId, load.card.houseId) : '/')
+  const onEscape = useEffectEvent(leave)
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -96,7 +96,7 @@ function CardView({ id }: { id: string }) {
       )
         return
       e.preventDefault()
-      leave()
+      onEscape()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -190,7 +190,7 @@ function CardView({ id }: { id: string }) {
       )
     case 'ready':
       // Remount per user so signing out elsewhere drops the old user's like.
-      return <CardDetail key={userId} card={load.card} />
+      return <CardDetail key={userId} card={load.card} inSheet={inSheet} onLeave={leave} />
   }
 }
 
@@ -239,8 +239,9 @@ function ReportReasons({ reporting }: { reporting: ReturnType<typeof useReport> 
   )
 }
 
-function CardDetail({ card }: { card: TreeCard }) {
+function CardDetail({ card, inSheet, onLeave }: { card: TreeCard; inSheet: boolean; onLeave(): void }) {
   const navigate = useNavigate()
+  const { state } = useLocation()
   const { session, profile, loading: authLoading } = useAuth()
   const userId = session?.user.id
   const isAdmin = session?.user.app_metadata.role === 'admin'
@@ -376,7 +377,7 @@ function CardDetail({ card }: { card: TreeCard }) {
         return
       }
       const next = stepDeck(deck, dir)
-      navigate(`/cards/${next.ids[next.index]}`, { state: { deck: next }, replace: true })
+      navigate(cardHref(next.ids[next.index], inSheet), { state: { ...state, deck: next }, replace: true })
     } catch (e) {
       console.error('card deck load failed', e)
       toast(FAILED)
@@ -391,7 +392,7 @@ function CardDetail({ card }: { card: TreeCard }) {
     try {
       await deleteCard(card.id)
       toast('카드를 삭제했어요')
-      navigate(houseHref(card.groupId, card.houseId), { replace: true })
+      onLeave()
     } catch (e) {
       console.error('card delete failed', e)
       toast(FAILED)
@@ -402,6 +403,11 @@ function CardDetail({ card }: { card: TreeCard }) {
   return (
     <div className="pad stack deskwide cardview">
       <div className="deskcol">
+        {!inSheet && (
+          <button type="button" onClick={onLeave} aria-label="카드 닫기" className="iconbtn cardclose">
+            <Icon name="close" />
+          </button>
+        )}
         <div
           ref={swipeCard}
           className="cardswipe"

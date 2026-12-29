@@ -501,6 +501,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .housepage { position: relative; flex: 1; min-height: 0; overflow: clip; display: block; }
   .housebase { height: 100%; overflow-y: auto; }
   .housecards.gh-sheet { max-height: calc(100% - 40px); }
+  .housecards .cardview { margin: 0 -16px; padding: 0 16px; }
 }
 
 /* open */
@@ -523,7 +524,8 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .hungcard { position: absolute; aspect-ratio: 3/4; overflow: hidden; border: 1.5px solid #fffaf0; border-radius: 3px; background: #fffaf0; box-shadow: 0 2px 5px rgb(70 40 20 / .45); }
 .hungcard > * { display: block; width: 100%; height: 100%; }
 .hungcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.cardnav .iconbtn { width: 44px; height: 44px; }
+.cardnav .iconbtn, .cardclose { width: 44px; height: 44px; }
+.cardclose { justify-self: end; }
 .room .roomlayer { position: absolute; inset: 0; height: 100%; pointer-events: none; }
 /* The sleigh is one button over its whole picture; the boxes under the tree stay on top of it. */
 .roomsleigh { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 24px; }
@@ -801,7 +803,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 
   /* one card, and the card editor: the card on the left, as large as the window allows */
   main.view > :is(.cardview, .cardedit) { --card-w: min(400px, calc((100vh - 270px) * .75)); grid-template-columns: var(--card-w) 420px; justify-content: center; gap: 72px; margin-block: auto; }
-  main.view > .cardview { align-items: center; }
+  main.view > .cardview { --card-w: min(400px, calc((100vh - 330px) * .75)); align-items: center; }
   .cardview .cardface .b.paper { --lh: 34px; padding: 26px 22px 20px 54px; }
   .cardview .cardface .b.paper::before { left: 42px; }
   .cardview .cardface .b.paper :is(.lines, .to, .from) { font-size: 26px; }

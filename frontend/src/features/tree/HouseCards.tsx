@@ -1,22 +1,24 @@
-import { Link, useLocation } from 'react-router'
+import { Link } from 'react-router'
 import { useScreenData } from '../../lib/screenData'
 import { ROOM } from '../group/village'
 import { fetchHouseCards, houseCardsKey, type CardPlace, type HouseCards, type TreeCard } from './api'
 import { CardArt } from './CardPreview'
+import { cardHref, useVisit } from './cardPlace'
 import { CardTile } from './CardTile'
 import { HUNG_CARD, hungFor, TREE_PLACES } from './houseTree'
 import { useMyLikes } from './useMyLikes'
 
 // Apart from the house's own data, so the room and its boxes show even when the cards fail to load.
-export const useHouseCards = (place: CardPlace) =>
-  useScreenData<HouseCards>(houseCardsKey(place), () => fetchHouseCards(place))
+// A card open in the sheet may be deleted there, so the list loads again when cardOpen changes.
+export const useHouseCards = (place: CardPlace, cardOpen: boolean) =>
+  useScreenData<HouseCards>(houseCardsKey(place), () => fetchHouseCards(place), cardOpen)
 
 const deckAt = (cards: TreeCard[], index: number) => ({ ids: cards.map((c) => c.id), index })
 
 // The cards on the tree of the room picture, each a way into the card view.
-export function HungCards({ cards }: { cards: TreeCard[] }) {
-  const { key } = useLocation()
-  const hung = hungFor(key, cards.map((c) => c.id))
+export function HungCards({ cards, inSheet }: { cards: TreeCard[]; inSheet: boolean }) {
+  const visit = useVisit()
+  const hung = hungFor(visit, cards.map((c) => c.id))
   return hung.map((id, i) => {
     const index = cards.findIndex((c) => c.id === id)
     if (index < 0) return null
@@ -25,8 +27,8 @@ export function HungCards({ cards }: { cards: TreeCard[] }) {
     return (
       <Link
         key={card.id}
-        to={`/cards/${card.id}`}
-        state={{ deck: deckAt(cards, index) }}
+        to={cardHref(card.id, inSheet)}
+        state={{ deck: deckAt(cards, index), visit }}
         className="hungcard"
         aria-label={`${card.author.nickname}의 카드`}
         style={{
@@ -43,7 +45,7 @@ export function HungCards({ cards }: { cards: TreeCard[] }) {
 }
 
 // Every card of the house, including those the tree had no room for.
-export function HouseCardList({ load, me }: { load: ReturnType<typeof useHouseCards>; me: string }) {
+export function HouseCardList({ load, me, inSheet }: { load: ReturnType<typeof useHouseCards>; me: string; inSheet: boolean }) {
   const { state, retry } = load
   const liked = new Set(useMyLikes(me).cardIds)
   const cards = state.status === 'ready' ? (state.data?.cards ?? []) : null
@@ -66,7 +68,7 @@ export function HouseCardList({ load, me }: { load: ReturnType<typeof useHouseCa
       {!!cards?.length && (
         <div className="cardgrid">
           {cards.map((card, i) => (
-            <CardTile key={card.id} card={card} deck={deckAt(cards, i)} mine={card.userId === me} liked={liked.has(card.id)} />
+            <CardTile key={card.id} card={card} deck={deckAt(cards, i)} mine={card.userId === me} liked={liked.has(card.id)} inSheet={inSheet} />
           ))}
         </div>
       )}
