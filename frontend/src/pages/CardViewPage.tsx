@@ -366,6 +366,8 @@ function CardDetail({ card }: { card: TreeCard }) {
     setBusy(true)
     try {
       const deck = carried ?? deckFrom((await deckCards(card)).map((c) => c.id), card.id)
+      // Back was pressed while a swipe slid or the deck loaded: replacing now would take the house out of the history.
+      if (!swipeCard.current) return
       if (deck.ids.length < 2) {
         toast('아직 다른 카드가 없어요')
         return
@@ -522,7 +524,7 @@ function CardDetail({ card }: { card: TreeCard }) {
         {mine && (
           <>
             <div className="row">
-              <Link to={`/cards/${card.id}/edit`} className="btn primary w-full">
+              <Link to={`/cards/${card.id}/edit`} state={{ fromCard: true }} className="btn primary w-full">
                 수정하기
               </Link>
               <button type="button" onClick={() => setOverlay('delete')} disabled={busy} className="btn danger w-full">

@@ -51,7 +51,10 @@ const toTreeCard = (row: CardRow): TreeCard => ({
 export const CARDS_FRESH_MS = 60_000
 
 // Screens that show cards keep them under `cards:…`, as { cards }.
-export type KeptCards = { cards: TreeCard[] }
+type KeptCards = { cards: TreeCard[] }
+// hidden: taken down by an admin; RLS shows these to their writer and admins only. No list has them, but a writer whose
+// card is hidden still cannot hang another there.
+export type HouseCards = KeptCards & { hidden: TreeCard[] }
 
 export const houseCardsKey = ({ groupId, houseId }: CardPlace) => `cards:house:${groupId}:${houseId}`
 
@@ -99,18 +102,17 @@ function keepLike(cardId: string, liked: boolean): (result: 'changed' | 'already
 }
 
 // Every card in one house, newest first: at most one per other member, so it comes whole.
-// RLS lets authors and admins read hidden cards, so the list filters them out itself.
-export async function fetchHouseCards({ groupId, houseId }: CardPlace): Promise<TreeCard[]> {
+export async function fetchHouseCards({ groupId, houseId }: CardPlace): Promise<HouseCards> {
   const { data, error } = await supabase
     .from('tree_cards')
     .select(CARD_SELECT)
     .eq('group_id', groupId)
     .eq('house_id', houseId)
-    .eq('hidden', false)
     .order('created_at', { ascending: false })
     .order('id')
   if (error) throw error
-  return data.map(toTreeCard)
+  const rows = (hidden: boolean) => data.filter((row) => row.hidden === hidden).map(toTreeCard)
+  return { cards: rows(false), hidden: rows(true) }
 }
 
 export async function fetchCard(id: string): Promise<TreeCard | null> {
@@ -297,7 +299,7 @@ export async function deckCards(place: CardPlace): Promise<TreeCard[]> {
   const held = keptScreens().get(key)
   if (held && isFresh(held, CARDS_FRESH_MS)) return (held.data as KeptCards).cards
   const into = keptScreens()
-  const cards = await fetchHouseCards(place)
-  into.set(key, { data: { cards }, at: Date.now() })
-  return cards
+  const data = await fetchHouseCards(place)
+  into.set(key, { data, at: Date.now() })
+  return data.cards
 }

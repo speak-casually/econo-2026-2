@@ -945,8 +945,9 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
   const canOpen = mine && phase === 'opened'
 
   const cards = useHouseCards({ groupId: group.id, houseId: owner.userId })
-  const hung = cards.state.status === 'ready' ? cards.state.data?.cards : undefined
-  const myCard = hung?.find((c) => c.userId === me)
+  const houseCards = cards.state.status === 'ready' ? cards.state.data : null
+  const hung = houseCards?.cards
+  const myCard = houseCards && [...houseCards.cards, ...houseCards.hidden].find((c) => c.userId === me)
   const action = houseAction(phase, group.id, owner.userId, me, house.sentBoxId)
   return (
     <div className="desk deskwide housepage">

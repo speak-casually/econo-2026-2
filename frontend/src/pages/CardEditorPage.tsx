@@ -334,7 +334,9 @@ function CardForm({ card, place, userId, prompt }: { card: TreeCard | null; plac
       if (card) await updateCard(card, input)
       else savedId = await createCard(userId, place, input)
       toast(card ? '카드를 고쳤어요' : '트리에 카드를 걸었어요')
-      navigate(`/cards/${savedId}`, { replace: true })
+      // Back to the card's own entry, as a second one would take Back two presses to leave.
+      if (card && location.state?.fromCard) navigate(-1)
+      else navigate(`/cards/${savedId}`, { replace: true })
       if (prompt === 'after_save') void openNotifySheet()
     } catch (e) {
       const reason = saveFailure(e)

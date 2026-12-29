@@ -214,11 +214,11 @@ test('a like another tab already made keeps the heart, and the count is loaded a
 
 test('the deck ‹ › walks is the cards of the house, kept so its next card opens without asking', async () => {
   forgetScreens()
-  const row = (id: string) => ({ id, user_id: 'u', group_id: 'g1', house_id: 'u2', template: 'tree', drawing_path: null, stickers: [], letter: '', like_count: 0, hidden: false, created_at: '2026-12-20T00:00:00Z', profiles: { nickname: '눈', avatar_path: null } })
+  const row = (id: string, hidden = false) => ({ id, user_id: 'u', group_id: 'g1', house_id: 'u2', template: 'tree', drawing_path: null, stickers: [], letter: '', like_count: 0, hidden, created_at: '2026-12-20T00:00:00Z', profiles: { nickname: '눈', avatar_path: null } })
   eq.mockClear()
-  result.mockReturnValueOnce({ data: [row('a'), row('b')], error: null })
+  result.mockReturnValueOnce({ data: [row('a'), row('gone', true), row('b')], error: null })
   expect((await deckCards(at)).map((c) => c.id)).toEqual(['a', 'b'])
-  expect(eq.mock.calls).toEqual([['group_id', 'g1'], ['house_id', 'u2'], ['hidden', false]])
+  expect(eq.mock.calls).toEqual([['group_id', 'g1'], ['house_id', 'u2']])
   await deckCards(at)
   expect(result).toHaveBeenCalledTimes(1)
   expect(keptCard('b')?.card.id).toBe('b')

@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router'
 import { useScreenData } from '../../lib/screenData'
 import { ROOM } from '../group/village'
-import { fetchHouseCards, houseCardsKey, type CardPlace, type KeptCards, type TreeCard } from './api'
+import { fetchHouseCards, houseCardsKey, type CardPlace, type HouseCards, type TreeCard } from './api'
 import { CardArt } from './CardPreview'
 import { CardTile } from './CardTile'
 import { HUNG_CARD, hungFor, TREE_PLACES } from './houseTree'
@@ -9,7 +9,7 @@ import { useMyLikes } from './useMyLikes'
 
 // Apart from the house's own data, so the room and its boxes show even when the cards fail to load.
 export const useHouseCards = (place: CardPlace) =>
-  useScreenData<KeptCards>(houseCardsKey(place), async () => ({ cards: await fetchHouseCards(place) }))
+  useScreenData<HouseCards>(houseCardsKey(place), () => fetchHouseCards(place))
 
 const deckAt = (cards: TreeCard[], index: number) => ({ ids: cards.map((c) => c.id), index })
 

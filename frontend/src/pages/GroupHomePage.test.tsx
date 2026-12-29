@@ -248,8 +248,8 @@ const cardBy = (userId: string, i = 0): TreeCard => ({
   createdAt: new Date(),
   author: { nickname: `${userId}${i}`, avatarPath: null },
 })
-const hang = (houseId: string, cards: TreeCard[]) =>
-  keptScreens().set(houseCardsKey({ groupId: 'g1', houseId }), { data: { cards }, at: Date.now() })
+const hang = (houseId: string, cards: TreeCard[], hidden: TreeCard[] = []) =>
+  keptScreens().set(houseCardsKey({ groupId: 'g1', houseId }), { data: { cards, hidden }, at: Date.now() })
 const many = (n: number) => Array.from({ length: n }, (_, i) => cardBy('x', i))
 
 test('the tree holds up to eight cards and the list below shows them all, before the boxes open', () => {
@@ -269,6 +269,13 @@ test("a friend's house offers to hang a card, or shows mine once it hangs", () =
   const mine = html(<HouseView house={houseOf('gifting')} me="me" />)
   expect(mine).toContain('내 카드 보기')
   expect(mine).not.toContain('/cards/new')
+})
+
+test('my card hidden by an admin is in no list, but still counts as mine', () => {
+  hang('f', [], [cardBy('me')])
+  const markup = html(<HouseView house={houseOf('gifting')} me="me" />)
+  expect(markup).toContain('내 카드 보기')
+  expect(markup).toContain('아직 걸린 카드가 없어요')
 })
 
 test('no card is offered in my own house, before the service opens, or past the card deadline', () => {
