@@ -1,6 +1,9 @@
 -- BE-02 개봉 전 잠금: 그룹·선물 테이블과 읽기 권한
 begin;
 select plan(26);
+-- 실제 마감일이 지나도 테스트가 돌도록 상대 시각으로 둔다
+update public.app_config set deadline_at = now() + interval '1 day', open_at = now() + interval '2 days',
+  tree_deadline_at = now() + interval '3 days', react_deadline_at = now() + interval '4 days';
 
 -- 준비 (기본 역할 postgres): a 보낸 사람, b 받는 사람, c 같은 그룹, d 그룹 밖
 insert into auth.users (id, email) values

@@ -4,7 +4,7 @@ import { safeReturnTo } from './returnTo'
 beforeEach(() => vi.stubGlobal('location', { origin: 'https://app.test' }))
 
 test.each([
-  ['/cards/new', '/cards/new'],
+  ['/cards/c1', '/cards/c1'],
   ['/g/ab12?join=1#top', '/g/ab12?join=1#top'],
   ['//evil.com', '/'],
   ['/\\evil.com', '/'],

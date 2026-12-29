@@ -4,7 +4,6 @@ import { RequireAuth, RequireProfile } from '../auth/guards'
 import { AdminPage } from '../pages/AdminPage'
 import { AuthCallbackPage } from '../pages/AuthCallbackPage'
 import { CardEditorPage } from '../pages/CardEditorPage'
-import { CardListPage } from '../pages/CardListPage'
 import { CardViewPage } from '../pages/CardViewPage'
 import { ContactSetupPage } from '../pages/ContactSetupPage'
 import { GiftEditorPage } from '../pages/GiftEditorPage'
@@ -38,15 +37,14 @@ const screens: Screen[] = [
   { path: '/', access: 'public', element: <LandingPage /> },
   { path: '/login', access: 'public', element: <LoginPage /> },
   { path: '/profile/setup', access: 'auth', element: <ProfileSetupPage /> },
-  { path: '/cards', access: 'public', element: <CardListPage /> },
-  { path: '/cards/new', access: 'profile', element: <CardEditorPage /> },
-  { path: '/cards/:id', access: 'public', element: <CardViewPage /> },
+  { path: '/cards/:id', access: 'profile', element: <CardViewPage /> },
   { path: '/cards/:id/edit', access: 'profile', element: <CardEditorPage /> },
   { path: '/groups', access: 'profile', element: <GroupsPage /> },
   { path: '/groups/new', access: 'profile', element: <GroupCreatePage /> },
   { path: '/g/:code', access: 'public', element: <InvitePage /> },
   { path: '/groups/:groupId', access: 'profile', element: <GroupHomePage /> },
   { path: '/groups/:groupId/members/:userId', access: 'profile', element: <HousePage /> },
+  { path: '/groups/:groupId/members/:userId/cards/new', access: 'profile', element: <CardEditorPage /> },
   { path: '/groups/:groupId/gifts/new', access: 'profile', element: <GiftEditorPage /> },
   { path: '/groups/:groupId/gifts/:boxId/edit', access: 'profile', element: <GiftEditorPage /> },
   { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage /> },

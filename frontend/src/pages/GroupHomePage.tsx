@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
-import { Link, Navigate, useLocation, useParams } from 'react-router'
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { AppBarExtra, useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
 import { Art, Icon } from '../design/Svg'
@@ -20,6 +20,7 @@ import {
   forgetGroup,
   homeActions,
   houseAction,
+  houseHref,
   openBoxHref,
   isUndelivered,
   lastGroupId,
@@ -49,11 +50,14 @@ import { ROOM, ROOM_PILE_MAX, room, roomLayout, SLEIGH_AREA, sleighFront, soloHo
 import { VillageMap } from '../features/group/VillageMap'
 import { ContactBanner } from '../features/notify/ContactBanner'
 import { fetchNotifyFallback, type NotifyFallback } from '../features/notify/notify'
-import { report, REPORT_REASONS, type ReportReason, type ReportResult } from '../features/tree/api'
+import { fetchHouseCards, houseCardsKey, report, REPORT_REASONS, type ReportReason, type ReportResult } from '../features/tree/api'
 import { Avatar } from '../features/tree/Avatar'
+import { HouseCardList, HungCards, useHouseCards } from '../features/tree/HouseCards'
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
+import { cardHref, useLeaveCard, useVisit } from '../features/tree/cardPlace'
 import { NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
 import { keptScreens, useScreenData, warmScreen } from '../lib/screenData'
+import { supabase } from '../lib/supabase'
 import { usePainted } from '../lib/usePainted'
 import {
   dDayLabel,
@@ -66,6 +70,7 @@ import {
   type Phase,
   type PhaseTimes,
 } from '../lib/time'
+import { CardView } from './CardViewPage'
 
 export type GroupHome = {
   group: Group
@@ -90,6 +95,8 @@ export type House = {
   sentBoxId: string | null
   notOpen: boolean
   deadlineAt: Date
+  // No card can be hung from then on.
+  treeDeadlineAt: Date
   openAt: Date
 }
 
@@ -143,6 +150,7 @@ async function loadHouse(groupId: string, userId: string, me: string, isAdmin: b
     sentBoxId: findMySentBox(sent, groupId, userId),
     notOpen: isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin),
     deadlineAt: config.deadlineAt,
+    treeDeadlineAt: config.treeDeadlineAt,
     openAt: config.openAt,
   }
 }
@@ -196,7 +204,11 @@ export function HousePage() {
   if (!me) return null
   const isAdmin = session?.user.app_metadata.role === 'admin'
   return (
-    <GroupLoader key={`${groupId}:${userId}`} keep={`house:${me}:${groupId}:${userId}`} load={() => loadHouse(groupId, userId, me, isAdmin)}>
+    <GroupLoader key={`${groupId}:${userId}`} keep={`house:${me}:${groupId}:${userId}`} load={() => {
+      const place = { groupId, houseId: userId }
+      void warmScreen(houseCardsKey(place), () => fetchHouseCards(place))
+      return loadHouse(groupId, userId, me, isAdmin)
+    }}>
       {(house) => <HouseView house={house} me={me} />}
     </GroupLoader>
   )
@@ -287,7 +299,6 @@ function GroupHomeFrame() {
 
 type OpenSheet = 'invite' | 'members' | 'groups' | null
 
-const houseHref = (groupId: string, userId: string) => `/groups/${groupId}/members/${userId}`
 const boxHex = (b: BoxLook) => ({ box: giftHex('box', b.boxColor), ribbon: giftHex('ribbon', b.ribbonColor) })
 const SENT_LEGEND = '내가 선물을 놓은 집'
 const CENTER_NOTE = { className: 'muted small', style: { textAlign: 'center', margin: 0 } } as const
@@ -325,8 +336,9 @@ type SheetDrag = {
   downOnly: boolean
 }
 
-function useVillageSheet(active: boolean) {
-  const [snap, setSnap] = useState<VillageSheetSnap>('peek')
+// above is what the sheet stands under: at rest it takes the room left below it. Without one it takes a third.
+function useBottomSheet(active: boolean, initial: VillageSheetSnap = 'peek') {
+  const [snap, setSnap] = useState<VillageSheetSnap>(initial)
   const [heights, setHeights] = useState<VillageSheetHeights>(DEFAULT_SHEET_HEIGHTS)
   const rootRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -334,11 +346,12 @@ function useVillageSheet(active: boolean) {
   const bodyRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<SheetDrag | null>(null)
   const draggedRef = useRef(false)
+  const bodyTouchX = useRef(0)
   const clearDraggedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    if (snap !== 'expanded' && bodyRef.current) bodyRef.current.scrollTop = 0
-  }, [snap])
+    if (active && snap !== 'expanded' && bodyRef.current) bodyRef.current.scrollTop = 0
+  }, [active, snap])
 
   useEffect(
     () => () => {
@@ -451,15 +464,23 @@ function useVillageSheet(active: boolean) {
 
   const onBodyTouchStart = useEffectEvent((e: TouchEvent) => {
     const bodyEl = bodyRef.current
-    if (!bodyEl || snap !== 'expanded' || e.touches.length !== 1 || bodyEl.scrollTop > 0) return
+    if (!bodyEl || snap !== 'expanded' || e.touches.length !== 1) return
+    // Something scrolled down, the body or a long letter in it, scrolls back up first.
+    for (let el = e.target as Element | null; el; el = el === bodyEl ? null : el.parentElement) if (el.scrollTop > 0) return
     const t = e.touches[0]
     startDrag(t.identifier, t.clientY, e.timeStamp, true)
+    bodyTouchX.current = t.clientX
   })
   const onBodyTouchMove = useEffectEvent((e: TouchEvent) => {
     const d = dragRef.current
     if (!d) return
     const t = Array.from(e.touches).find((x) => x.identifier === d.id)
     if (!t) return
+    // Sideways is the card's own swipe.
+    if (!d.moved && Math.abs(t.clientX - bodyTouchX.current) > Math.max(5, Math.abs(t.clientY - d.startY))) {
+      dragRef.current = null
+      return
+    }
     if (moveDrag(t.identifier, t.clientY, e.timeStamp)) e.preventDefault()
   })
   const onBodyTouchEnd = useEffectEvent((e: TouchEvent) => {
@@ -538,6 +559,7 @@ function useVillageSheet(active: boolean) {
 
   return {
     snap,
+    setSnap,
     heights,
     rootRef,
     sheetRef,
@@ -556,6 +578,21 @@ function useVillageSheet(active: boolean) {
   }
 }
 
+// For the operators' numbers. The server keeps only the first visit, so one call per page load is enough.
+let homeVisitMarkedFor: string | null = null
+
+function useMarkHomeVisit(me: string) {
+  useEffect(() => {
+    if (homeVisitMarkedFor === me) return
+    homeVisitMarkedFor = me
+    supabase.rpc('mark_home_visit').then(({ error }) => {
+      if (!error) return
+      homeVisitMarkedFor = null
+      console.error('mark_home_visit failed', error)
+    })
+  }, [me])
+}
+
 export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const { group } = home
   const phase = usePhase(home)
@@ -568,6 +605,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   }, [today])
   // The 그룹 tab comes back to this group.
   useEffect(() => rememberGroup(me, group.id), [me, group.id])
+  useMarkHomeVisit(me)
   const dLabel = dDayLabel(today, home.openAt)
   // A full group turns people away, so it stops asking for them.
   const full = group.members.length >= GROUP_MEMBER_MAX
@@ -596,7 +634,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
     if (!solo && drawVillage) paintedGroups.add(group.id)
   }, [solo, drawVillage, group.id])
   const isMobileMap = useMobileMap()
-  const villageSheet = useVillageSheet(!solo && isMobileMap)
+  const villageSheet = useBottomSheet(!solo && isMobileMap)
   const openInvite = useCallback(() => setSheet('invite'), [])
 
   const headerCol = (
@@ -899,17 +937,7 @@ function MemberSheet({ group, me, sentTo, onClose }: { group: Group; me: string;
 }
 
 export function HouseView({ house, me }: { house: House; me: string }) {
-  const { group, owner } = house
-  const phase = usePhase(house)
-  const mine = owner?.userId === me
-  useAppBarTitle(owner && (mine ? '내 집' : `${owner.nickname}님의 집`))
-  // By id: a reload may bring in a box ahead of it.
-  const [pickedId, setPickedId] = useState<string | null>(null)
-  const picked = house.boxes.findIndex((b) => b.id === pickedId)
-  const [sleighOpen, setSleighOpen] = useState(false)
-  const layout = roomLayout(house.boxes.length)
-  const canOpen = mine && phase === 'opened'
-
+  const { owner, group } = house
   if (!owner)
     return (
       <StopView icon="info" title="이 그룹에 없는 멤버예요">
@@ -918,100 +946,249 @@ export function HouseView({ house, me }: { house: House; me: string }) {
         </Link>
       </StopView>
     )
+  return <HouseRoom house={house} owner={owner} me={me} />
+}
 
+// The card list as each visit left it, so coming back from a card finds the same place.
+const leftCards = new Map<string, { snap: VillageSheetSnap; top: number }>()
+
+function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: string }) {
+  const { group } = house
+  const phase = usePhase(house)
+  const mine = owner.userId === me
+  useAppBarTitle(mine ? '내 집' : `${owner.nickname}님의 집`)
+  // By id: a reload may bring in a box ahead of it.
+  const [pickedId, setPickedId] = useState<string | null>(null)
+  const picked = house.boxes.findIndex((b) => b.id === pickedId)
+  const [sleighOpen, setSleighOpen] = useState(false)
+  const layout = roomLayout(house.boxes.length)
+  const canOpen = mine && phase === 'opened'
+
+  const cardId = useSearchParams()[0].get('card')
+  const cards = useHouseCards({ groupId: group.id, houseId: owner.userId })
+  const houseCards = cards.state.status === 'ready' ? cards.state.data : null
+  const hung = houseCards?.cards
+  const myCard = houseCards && [...houseCards.cards, ...houseCards.hidden].find((c) => c.userId === me)
   const action = houseAction(phase, group.id, owner.userId, me, house.sentBoxId)
+
+  const visit = useVisit()
+  const leaveCard = useLeaveCard()
+  const closeCard = () => leaveCard(houseHref(group.id, owner.userId))
+  const narrow = useMobileMap()
+  const sheet = useBottomSheet(narrow, cardId ? 'expanded' : leftCards.get(visit)?.snap)
+  const { snap, setSnap, bodyRef } = sheet
+  const expanded = snap === 'expanded'
+  const loaded = !!hung
+  useLayoutEffect(() => {
+    if (loaded && bodyRef.current) bodyRef.current.scrollTop = cardId ? 0 : (leftCards.get(visit)?.top ?? 0)
+  }, [loaded, visit, cardId, bodyRef])
+  // A card opens the sheet, and pulling the sheet down closes the card.
+  useEffect(() => {
+    if (cardId) setSnap('expanded')
+  }, [cardId, setSnap])
+  const onSnap = useEffectEvent(() => {
+    leftCards.set(visit, { top: 0, ...leftCards.get(visit), snap })
+    if (cardId && !expanded) closeCard()
+  })
+  useEffect(() => onSnap(), [snap])
+
+  const boxNote = house.boxes.length === 0 ? '아직 놓인 선물이 없어요' : canOpen ? '상자를 눌러 선물을 열어 보세요' : null
+  const closedNote = phase === 'waiting' && !mine ? '선물 놓기가 마감됐어요' : null
+  const actions = (
+    <>
+      {action &&
+        (house.notOpen ? (
+          <button type="button" disabled className="btn primary w-full">
+            {NOT_OPEN_MESSAGE}
+          </button>
+        ) : (
+          <Link to={action.to} className={house.sentBoxId ? 'btn w-full' : 'btn primary w-full'}>
+            {action.label}
+          </Link>
+        ))}
+      {!mine && !house.notOpen && <CardButton house={house} houseId={owner.userId} myCardId={myCard?.id} loading={cards.state.status === 'loading'} />}
+    </>
+  )
+  const [reporting, setReporting] = useState(false)
+
   return (
-    <div className="desk deskwide housepage">
-      <div className="room">
-        <Art html={room(house.boxes.length)} aria-hidden />
-        {house.boxes.length > 0 && (
-          // One picture for the whole pile, so a screen reader does not count the boxes either. Once the boxes are
-          // open, each box in my own house is mine to open, so each is a button, and so is the sleigh.
-          <div {...(canOpen ? { role: 'group', 'aria-label': '트리 아래 놓인 내 선물 상자들' } : { role: 'img', 'aria-label': '트리 아래 놓인 선물 상자들' })}>
-            {layout.sleigh?.map((spot) => (
-              <div key={house.boxes[spot.k].id} style={roomPlace(spot)}>
-                <RoomBoxArt box={house.boxes[spot.k]} k={spot.k} />
-              </div>
-            ))}
-            {layout.sleigh && <Art html={sleighFront()} className="roomlayer" aria-hidden />}
-            {layout.sleigh && canOpen && (
-              <button type="button" className="roomsleigh" style={roomArea(SLEIGH_AREA)} aria-label="썰매에 실린 선물 상자들" onClick={() => setSleighOpen(true)} />
-            )}
-            {layout.pile.map((spot) => {
-              const b = house.boxes[spot.k]
-              return canOpen ? (
+    <div ref={sheet.rootRef} className="desk deskwide housepage">
+      <AppBarExtra>
+        <Link className="iconbtn" to={`/groups/${group.id}`} aria-label="그룹 마을로 가기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M2 12l5-4.5 5 4.5M3.5 11v8h7v-8M12.5 9.5L17 5.5l5 4.5M20.5 9v10h-7M6 19v-3.5h2V19M16 19v-4h2v4" />
+          </svg>
+        </Link>
+      </AppBarExtra>
+      {narrow && (
+        <div className="gh-hud">
+          {phase !== 'opened' && (
+            <span className="chip gold tnum">
+              <Icon name="lock" />
+              {formatKst(house.openAt)}에 열려요
+            </span>
+          )}
+          {boxNote && <span className="chip">{boxNote}</span>}
+          {closedNote && <span className="chip">{closedNote}</span>}
+        </div>
+      )}
+      {narrow && !mine && (
+        <button type="button" className="iconbtn roomflag" aria-label="프로필 신고" onClick={() => setReporting(true)}>
+          <Icon name="flag" />
+        </button>
+      )}
+      {reporting && (
+        <Sheet aria-label={`${owner.nickname}님의 프로필 신고`} onClose={() => setReporting(false)}>
+          <SheetClose />
+          <h2 className="hand">{owner.nickname}님</h2>
+          <ProfileReport userId={owner.userId} notOpen={house.notOpen} />
+        </Sheet>
+      )}
+      <div className="housebase" style={narrow ? { paddingBottom: sheet.heights.peek } : undefined}>
+        <div className="room">
+          <Art html={room(house.boxes.length)} aria-hidden />
+          {hung && <HungCards cards={hung} />}
+          {house.boxes.length > 0 && (
+            // One picture for the whole pile, so a screen reader does not count the boxes either. Once the boxes are
+            // open, each box in my own house is mine to open, so each is a button, and so is the sleigh.
+            <div {...(canOpen ? { role: 'group', 'aria-label': '트리 아래 놓인 내 선물 상자들' } : { role: 'img', 'aria-label': '트리 아래 놓인 선물 상자들' })}>
+              {layout.sleigh?.map((spot) => (
+                <div key={house.boxes[spot.k].id} style={roomPlace(spot)}>
+                  <RoomBoxArt box={house.boxes[spot.k]} k={spot.k} />
+                </div>
+              ))}
+              {layout.sleigh && <Art html={sleighFront()} className="roomlayer" aria-hidden />}
+              {layout.sleigh && canOpen && (
+                <button type="button" className="roomsleigh" style={roomArea(SLEIGH_AREA)} aria-label="썰매에 실린 선물 상자들" onClick={() => setSleighOpen(true)} />
+              )}
+              {layout.pile.map((spot) => {
+                const b = house.boxes[spot.k]
+                return canOpen ? (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className="roombox"
+                    style={roomPlace(spot)}
+                    aria-label={`선물 상자 ${spot.k + 1}${b.openedAt ? ', 열어 봄' : ''}`}
+                    onClick={() => setPickedId(b.id)}
+                  >
+                    <RoomBoxArt box={b} k={spot.k} />
+                  </button>
+                ) : (
+                  <div key={b.id} style={roomPlace(spot)}>
+                    <RoomBoxArt box={b} k={spot.k} />
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          {sleighOpen && (
+            <SleighSheet
+              boxes={house.boxes.slice(ROOM_PILE_MAX)}
+              onPick={(id) => {
+                setSleighOpen(false)
+                setPickedId(id)
+              }}
+              onClose={() => setSleighOpen(false)}
+            />
+          )}
+          {picked >= 0 && (
+            <BoxSheet house={house} box={house.boxes[picked]} seed={picked + 9} onClose={() => setPickedId(null)} />
+          )}
+        </div>
+        <div className={`pad stack${cardId ? ' cardopen' : ''}`}>
+          {!narrow && (
+            <>
+              {boxNote && (
+                <p className="muted" style={{ margin: 0 }}>
+                  {boxNote}
+                </p>
+              )}
+              {phase !== 'opened' && (
+                <div className="notice">
+                  <Icon name="lock" />
+                  <span>
+                    선물 상자를 보낸 사람과 속은{' '}
+                    <b className="tnum" style={{ color: 'var(--ink)' }}>
+                      {formatKst(house.openAt)}
+                    </b>
+                    까지 잠겨 있어요
+                  </span>
+                </div>
+              )}
+              {closedNote && <p {...CENTER_NOTE}>{closedNote}</p>}
+              {actions}
+            </>
+          )}
+          {/* On a phone it slides up over the room; beside the room on a desk it is a frame that scrolls (snow.css). */}
+          <section ref={sheet.sheetRef} className="gh-sheet housecards" aria-labelledby="house-cards-title" data-snap={snap} style={sheet.sheetStyle}>
+            <div ref={sheet.barRef} className="gh-sheet-bar" {...sheet.barHandlers} onClick={() => narrow && setSnap(expanded ? 'peek' : 'expanded')}>
+              {narrow && (
+                <button type="button" className="gh-sheet-handle" aria-label={expanded ? '카드 목록 내리기' : '카드 목록 올리기'} aria-expanded={expanded}>
+                  <span aria-hidden="true" />
+                </button>
+              )}
+              <div className="row between">
+                <h2 id="house-cards-title" className="pen" style={{ fontSize: 26, margin: 0, fontWeight: 'inherit' }}>
+                  {mine ? '내 트리에 걸린 카드' : `${owner.nickname}님의 트리에 걸린 카드`}
+                </h2>
+                {cardId ? (
                 <button
-                  key={b.id}
                   type="button"
-                  className="roombox"
-                  style={roomPlace(spot)}
-                  aria-label={`선물 상자 ${spot.k + 1}${b.openedAt ? ', 열어 봄' : ''}`}
-                  onClick={() => setPickedId(b.id)}
+                  data-sheet-action
+                  className="iconbtn"
+                  aria-label="카드 닫기"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    closeCard()
+                  }}
                 >
-                  <RoomBoxArt box={b} k={spot.k} />
+                  <Icon name="close" />
                 </button>
               ) : (
-                <div key={b.id} style={roomPlace(spot)}>
-                  <RoomBoxArt box={b} k={spot.k} />
-                </div>
-              )
-            })}
-          </div>
-        )}
-        {sleighOpen && (
-          <SleighSheet
-            boxes={house.boxes.slice(ROOM_PILE_MAX)}
-            onPick={(id) => {
-              setSleighOpen(false)
-              setPickedId(id)
-            }}
-            onClose={() => setSleighOpen(false)}
-          />
-        )}
-        {picked >= 0 && (
-          <BoxSheet house={house} box={house.boxes[picked]} seed={picked + 9} onClose={() => setPickedId(null)} />
-        )}
-      </div>
-      <div className="pad stack">
-        <div className="pen" style={{ fontSize: 26 }}>
-          {mine ? '내 트리 아래' : `${owner.nickname}님의 트리 아래`}
+                !!hung?.length && <span className="muted tnum">{hung.length}장</span>
+              )}
+              </div>
+            </div>
+            <div
+              ref={bodyRef}
+              className="gh-sheet-body"
+              {...sheet.bodyHandlers}
+              onScroll={(e) => !cardId && leftCards.set(visit, { snap, top: e.currentTarget.scrollTop })}
+              // A mouse drag on a card pulls the sheet, not the card's link.
+              onDragStart={(e) => e.preventDefault()}
+              onFocus={(e) => narrow && e.target.matches(':focus-visible') && sheet.setSnap('expanded')}
+            >
+              {cardId && <CardView key={cardId} id={cardId} inHouse />}
+              {/* Kept behind an open card: building up to 30 cards again made closing it slow. */}
+              <div hidden={cardId !== null} className="min-w-0">
+                {narrow && !mine && <div className="gh-actions-row houseactions">{actions}</div>}
+                <HouseCardList load={cards} me={me} />
+              </div>
+            </div>
+          </section>
+          {!narrow && !mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}
         </div>
-        {canOpen && house.boxes.length > 0 && (
-          <p className="muted" style={{ margin: 0 }}>
-            상자를 눌러 선물을 열어 보세요
-          </p>
-        )}
-        {house.boxes.length === 0 && (
-          <p className="muted" style={{ margin: 0 }}>
-            아직 놓인 선물이 없어요
-          </p>
-        )}
-        {phase !== 'opened' && (
-          <div className="notice">
-            <Icon name="lock" />
-            <span>
-              보낸 사람·속은{' '}
-              <b className="tnum" style={{ color: 'var(--ink)' }}>
-                {formatKst(house.openAt)}
-              </b>
-              까지 잠겨 있어요
-            </span>
-          </div>
-        )}
-        {phase === 'waiting' && !mine && <p {...CENTER_NOTE}>선물 놓기가 마감됐어요</p>}
-        {action &&
-          (house.notOpen ? (
-            <button type="button" disabled className="btn primary w-full">
-              {NOT_OPEN_MESSAGE}
-            </button>
-          ) : (
-            <Link to={action.to} className={house.sentBoxId ? 'btn w-full' : 'btn primary w-full'}>
-              {action.label}
-            </Link>
-          ))}
-        {!mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}
       </div>
     </div>
+  )
+}
+
+// When the cards fail to load, the editor finds the card I already hung here, if any.
+function CardButton({ house, houseId, myCardId, loading }: { house: House; houseId: string; myCardId?: string; loading: boolean }) {
+  const visit = useVisit()
+  if (loading)
+    return (
+      <button type="button" disabled className="btn w-full">
+        확인 중…
+      </button>
+    )
+  if (!myCardId && new Date() >= house.treeDeadlineAt) return <p {...CENTER_NOTE}>카드 걸기가 마감됐어요</p>
+  return (
+    <Link to={myCardId ? cardHref(myCardId, true) : `${houseHref(house.group.id, houseId)}/cards/new`} state={myCardId ? { visit } : undefined} className="btn w-full">
+      <Icon name="cards" />
+      {myCardId ? '내 카드 보기' : '카드 걸기'}
+    </Link>
   )
 }
 

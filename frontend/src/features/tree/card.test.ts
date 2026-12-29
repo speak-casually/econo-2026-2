@@ -7,8 +7,6 @@ import {
   deckFrom,
   draftFrom,
   isDeck,
-  keysetAfter,
-  mergeBatch,
   saveFailure,
   shouldLeaveCardOnEscape,
   stepDeck,
@@ -55,8 +53,9 @@ test.each([
   [null, 'failed'],
 ])('saveFailure(%o) = %s', (e, reason) => expect(saveFailure(e)).toBe(reason))
 
-test('the deck starts at the current card and drops its duplicate', () => {
-  expect(deckFrom(['b', 'a', 'c'], 'a')).toEqual({ ids: ['a', 'b', 'c'], index: 0 })
+test('the deck is the house list, starting at the current card; a card the list leaves out goes first', () => {
+  expect(deckFrom(['b', 'a', 'c'], 'a')).toEqual({ ids: ['b', 'a', 'c'], index: 1 })
+  expect(deckFrom(['b', 'c'], 'a')).toEqual({ ids: ['a', 'b', 'c'], index: 0 })
   expect(deckFrom([], 'a')).toEqual({ ids: ['a'], index: 0 })
 })
 
@@ -77,20 +76,6 @@ test.each([
   [null, false],
   ['deck', false],
 ])('isDeck(%j) = %s', (value, ok) => expect(isDeck(value)).toBe(ok))
-
-test('keysetAfter', () => {
-  expect(keysetAfter('like_count', 3, 'abc')).toBe('like_count.lt."3",and(like_count.eq."3",id.gt.abc)')
-  expect(keysetAfter('created_at', '2026-12-01T00:00:00.123456+00:00', 'abc')).toBe(
-    'created_at.lt."2026-12-01T00:00:00.123456+00:00",and(created_at.eq."2026-12-01T00:00:00.123456+00:00",id.gt.abc)',
-  )
-})
-
-test('mergeBatch keeps cards where they are, updates them, and puts new ones in the places of those gone', () => {
-  const card = (id: string, likeCount = 0) => ({ id, likeCount })
-  expect(mergeBatch([], [card('b'), card('a')]).map((c) => c.id)).toEqual(['b', 'a'])
-  expect(mergeBatch([card('a'), card('b'), card('c')], [card('d'), card('c', 5), card('a'), card('e')])).toEqual([card('a'), card('d'), card('c', 5), card('e')])
-  expect(mergeBatch([card('a'), card('b')], [card('b')])).toEqual([card('b')])
-})
 
 test('Escape leaves card view only when unmodified and nothing else owns the key', () => {
   const esc = { key: 'Escape', defaultPrevented: false }

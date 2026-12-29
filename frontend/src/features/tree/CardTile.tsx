@@ -4,12 +4,14 @@ import { Avatar } from './Avatar'
 import type { TreeCard } from './api'
 import type { Deck } from './card'
 import { CardArt } from './CardPreview'
+import { cardHref, useVisit } from './cardPlace'
 
-// A card in the list grid: its front, the author and the like count. deck is the order ‹ › will walk. The link's name
+// A card in the list grid: its front, the author and the like and comment counts. deck is the order ‹ › will walk. The link's name
 // comes from what it shows plus hidden words, so the name a voice user reads off the tile works (WCAG 2.5.3).
 export function CardTile({ card, deck, mine, liked = false }: { card: TreeCard; deck: Deck; mine: boolean; liked?: boolean }) {
+  const visit = useVisit()
   return (
-    <Link className="mini" to={`/cards/${card.id}`} state={{ deck }}>
+    <Link className="mini" to={cardHref(card.id, true)} state={{ deck, visit }}>
       <div className="art">
         <CardArt template={card.template} drawingPath={card.drawingPath} stickers={card.stickers} lazy />
       </div>
@@ -33,6 +35,11 @@ export function CardTile({ card, deck, mine, liked = false }: { card: TreeCard; 
           <Icon name={liked ? 'heartFill' : 'heart'} />
           <span className="sr-only">, 좋아요 </span>
           {card.likeCount}
+        </span>
+        <span className="likes tnum">
+          <Icon name="chat" />
+          <span className="sr-only">, 댓글 </span>
+          {card.commentCount}
         </span>
       </div>
     </Link>

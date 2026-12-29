@@ -9,18 +9,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <script>
-      // The home's largest picture, fetched beside the code instead of after it. vite.config.ts fills in the built
-      // file names; the media query is TreeScene's DESKTOP_MEDIA.
-      if (location.pathname === '/') {
-        const tree = document.createElement('link')
-        tree.rel = 'preload'
-        tree.as = 'image'
-        tree.fetchPriority = 'high'
-        tree.href = matchMedia('(min-width: 960px) and (min-height: 600px)').matches ? '__tree-desktop.webp__' : '__tree-mobile.webp__'
-        document.head.append(tree)
-      }
       // Google's font list alone is about 90 KB: fetched once the first screen is up, so on a slow phone it does not
-      // hold back the code or the tree. Text shows in the system font until then.
+      // hold back the code. Text shows in the system font until then.
       addEventListener('load', () => {
         const fonts = document.createElement('link')
         fonts.rel = 'stylesheet'

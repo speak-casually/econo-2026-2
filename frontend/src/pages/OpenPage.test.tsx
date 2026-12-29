@@ -94,7 +94,7 @@ test('multi-group loadOpen and OpenView show both groups with the non-empty grou
   const shown = visibleText(markup)
 
   expect(shown).not.toContain('메리 크리스마스')
-  expect(shown).not.toContain('공개 트리 보러 가기')
+  expect(shown).not.toContain('친구 집 둘러보기')
   expect(shown).toContain('에코노베이션')
   expect(shown).toContain('강성윤 컴ㄴ온')
   expect(markup.indexOf('aria-label="에코노베이션"')).toBeLessThan(markup.indexOf('aria-label="강성윤 컴ㄴ온"'))
@@ -188,7 +188,7 @@ test('multi-group NothingReceived view omits the joined group subtitle and links
   expect(shown).toContain('강성윤 컴ㄴ온에 보낸 마니또 선물은 받을 친구가 없어 전달되지 않았어요')
   expect(markup).toContain('href="/me"')
   expect(shown).toContain('내가 보낸 선물 보기')
-  expect(shown).toContain('공개 트리 보러 가기')
+  expect(shown).toContain('친구 집 둘러보기')
 })
 
 test('loadOpen returns null for a group the user does not belong to, and returns all groups when groupId is omitted', async () => {

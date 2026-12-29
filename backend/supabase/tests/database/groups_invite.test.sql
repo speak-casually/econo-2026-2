@@ -1,6 +1,9 @@
 -- BE-06 그룹 만들기·초대·참여
 begin;
 select plan(28);
+-- 실제 마감일이 지나도 테스트가 돌도록 상대 시각으로 둔다
+update public.app_config set deadline_at = now() + interval '1 day', open_at = now() + interval '2 days',
+  tree_deadline_at = now() + interval '3 days', react_deadline_at = now() + interval '4 days';
 
 -- 준비: a 만든 사람, b 참여자, c 그룹 밖, e 관리자. 모두 프로필이 있다(멤버는 profiles를 가리킨다)
 insert into auth.users (id, email) values

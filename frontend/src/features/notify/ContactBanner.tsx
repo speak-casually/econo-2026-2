@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
 import { Icon } from '../../design/Svg'
 import { TOSS } from '../../lib/toss'
-import { fetchNotifyFallback, useNotifySheet, useNotifySheetCloses, type NotifyFallback } from './notify'
+import { fetchNotifyFallback, useNotifySheet, type NotifyFallback } from './notify'
 
 // FE-16: someone with no contact for the 12/25 notice, before open time. The locked sheet normally keeps this away;
 // it is the way back in after a sheet skipped on a load error.
@@ -27,21 +26,4 @@ export function ContactBanner({ me, onChange }: { me: string; onChange(f: Notify
       </div>
     </div>
   )
-}
-
-// The home's banner, which loads on its own and again whenever a sheet closes. beforeOpen comes from the home's config.
-export function HomeContactBanner({ me, beforeOpen }: { me: string; beforeOpen: boolean }) {
-  const closes = useNotifySheetCloses()
-  const [fallback, setFallback] = useState<NotifyFallback>(null)
-  useEffect(() => {
-    let stale = false
-    fetchNotifyFallback(me).then(
-      (f) => !stale && setFallback(f),
-      (e) => console.error('notify fallback load failed', e),
-    )
-    return () => {
-      stale = true
-    }
-  }, [me, closes])
-  return beforeOpen && fallback === 'banner' ? <ContactBanner me={me} onChange={setFallback} /> : null
 }

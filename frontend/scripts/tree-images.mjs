@@ -17,42 +17,9 @@ mkdirSync(outDir, { recursive: true })
 const load = async (file) =>
   (await runnerImport(join(root, 'src', file), { configFile: false, logLevel: 'error', plugins: light ? [seollalArt] : [] })).module
 const seollal = light && (await load('design/seollal.ts'))
-const { defs, forest, gift, treeFine } = seollal || evening
-
-const trees = forest({ seed: 31, W: 390, G: 500, rows: [['far', 9, 150], ['mid', 6, 190]] })
-const main = treeFine({ seed: 1225, cx: 195, top: 66, h: 400, w: 320, tiers: 5, density: 1.35 })
-const star = light ? '' : `<g filter="url(#crayon)" transform="translate(195 70)"><circle r="26" fill="url(#glow)"/><path d="M0 -17l4.6 10 11 1-8.2 7.4 2.4 10.8L0 6.6-9.8 12.2-7.4 1.4-15.6-6l11-1z" fill="#f6cf7a" stroke="#b88a2e" stroke-width="1.5" stroke-linejoin="round"/></g>`
-const glow = `<ellipse cx="195" cy="300" rx="190" ry="230" fill="url(#glow)" opacity=".55"/>`
-const gifts = (
-  light
-    ? [
-        ['#b3392d', '#d6a03a', 122, 486, 54],
-        ['#d6a03a', '#b3392d', 252, 490, 48],
-        ['#b3392d', '#fbf5e7', 218, 500, 36],
-        ['#4f7358', '#d6a03a', 86, 498, 36],
-      ]
-    : [
-        ['#c63428', '#f2c94c', 120, 470, 46],
-        ['#1b5e43', '#faf6ee', 248, 474, 40],
-        ['#233d5a', '#e6b84c', 278, 480, 34],
-        ['#7a2e46', '#f2d0a4', 92, 486, 30],
-      ]
-)
-  .map(([b, r, x, y, s], k) => `<g transform="translate(${x - s / 2} ${y - s * 0.85})">${gift(b, r, s, k + 3).replace('<svg ', '<svg overflow="visible" ')}</g>`)
-  .join('')
-const drift = `<path d="M0 492Q60 470 130 486T260 480T390 488V570H0Z" fill="${light ? '#fbf5e7' : '#dfe7f1'}" filter="url(#crayon)"/><path d="M0 506Q90 494 200 504T390 500" stroke="${light ? '#d8cbb0' : '#c6d2e1'}" stroke-width="3" fill="none" filter="url(#crayon)"/>`
-
-// The sun behind the pine and the sheep at its foot.
-const sun = light ? seollal.homeSun : ''
-const foot = light ? seollal.homeFoot : ''
-
-const MOBILE_BG = light
-  ? 'linear-gradient(180deg, #ecdcb8 0%, #f5ead0 50%, #fbf5e7 100%)'
-  : 'radial-gradient(120% 70% at 50% 70%, #23324d 0%, #111b2e 55%, #0a1120 100%)'
+const { defs, forest } = seollal || evening
 
 const TARGETS = [
-  { file: 'tree-mobile.webp', w: 390, h: 560, dpr: 2, quality: 80, bg: MOBILE_BG, svg: `${sun}${trees}${glow}${main}${star}${drift}${foot}${gifts}` },
-  { file: 'tree-desktop.webp', w: 390, h: 560, dpr: 1.5, quality: 80, bg: null, svg: `${glow}${main}${star}${foot}${gifts}` },
   { file: 'page-forest.webp', w: 1600, h: 420, dpr: 1, quality: 80, bg: null, svg: forest({ seed: 5, W: 1600, G: 360 }) },
   { file: 'hero-forest.webp', w: 390, h: 380, dpr: 2, quality: 80, bg: null, svg: forest({ seed: 88, W: 390, G: 350, rows: [['far', 10, 110], ['mid', 7, 140], ['near', 3, 170]] }) },
 ]

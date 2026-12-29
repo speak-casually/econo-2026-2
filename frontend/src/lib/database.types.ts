@@ -51,6 +51,58 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"card_comments": {
+                  Row: {
+                    "body": string,"card_id": string,"created_at": string,"hidden": boolean,"id": string,"like_count": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"card_id": string,"created_at"?: string,"hidden"?: boolean,"id"?: string,"like_count"?: number,"user_id"?: string
+                  }
+                  Update: {
+                    "body"?: string,"card_id"?: string,"created_at"?: string,"hidden"?: boolean,"id"?: string,"like_count"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "card_comments_card_id_fkey"
+      columns: ["card_id"]
+isOneToOne: false
+      referencedRelation: "tree_cards"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "card_comments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"comment_likes": {
+                  Row: {
+                    "comment_id": string,"created_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "comment_id": string,"created_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "comment_id"?: string,"created_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "comment_likes_comment_id_fkey"
+      columns: ["comment_id"]
+isOneToOne: false
+      referencedRelation: "card_comments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comment_likes_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"card_likes": {
                   Row: {
                     "card_id": string,"created_at": string,"user_id": string
@@ -239,20 +291,32 @@ isOneToOne: false
                   ]
                 },"tree_cards": {
                   Row: {
-                    "created_at": string,"drawing_path": string | null,"hidden": boolean,"id": string,"letter": string,"like_count": number,"stickers": NonNullable<Json>,"template": string,"updated_at": string,"user_id": string
+                    "comment_count": number,"created_at": string,"drawing_path": string | null,"group_id": string,"hidden": boolean,"house_id": string,"id": string,"letter": string,"like_count": number,"stickers": NonNullable<Json>,"template": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"drawing_path"?: string | null,"hidden"?: boolean,"id"?: string,"letter": string,"like_count"?: number,"stickers"?: NonNullable<Json>,"template": string,"updated_at"?: string,"user_id"?: string
+                    "comment_count"?: number,"created_at"?: string,"drawing_path"?: string | null,"group_id": string,"hidden"?: boolean,"house_id": string,"id"?: string,"letter": string,"like_count"?: number,"stickers"?: NonNullable<Json>,"template": string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"drawing_path"?: string | null,"hidden"?: boolean,"id"?: string,"letter"?: string,"like_count"?: number,"stickers"?: NonNullable<Json>,"template"?: string,"updated_at"?: string,"user_id"?: string
+                    "comment_count"?: number,"created_at"?: string,"drawing_path"?: string | null,"group_id"?: string,"hidden"?: boolean,"house_id"?: string,"id"?: string,"letter"?: string,"like_count"?: number,"stickers"?: NonNullable<Json>,"template"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "tree_cards_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tree_cards_house_id_fkey"
+      columns: ["house_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "tree_cards_user_id_fkey"
       columns: ["user_id"]
-isOneToOne: true
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
@@ -367,25 +431,6 @@ isOneToOne: true
 "place_gift":
 { Args: { "p_box": Json,"p_group_id": string,"p_kind": string,"p_recipient_id": string }; Returns: string
                            },
-"random_tree_cards":
-{ Args: { "p_limit"?: number }; Returns: {
-              "created_at": string,
-"drawing_path": string | null,
-"hidden": boolean,
-"id": string,
-"letter": string,
-"like_count": number,
-"stickers": NonNullable<Json>,
-"template": string,
-"updated_at": string,
-"user_id": string
-            }[]
-                          SetofOptions: {
-        from: "*"
-        to: "tree_cards"
-        isOneToOne: false
-        isSetofReturn: true
-      } },
 "send_inquiry":
 { Args: { "p_body": string }; Returns: {
               "body": string,

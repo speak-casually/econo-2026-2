@@ -2,9 +2,7 @@ import { useEffect } from 'react'
 import { useAuth } from '../auth/auth'
 import { avatarUrl, cardImageUrl } from '../features/tree/api'
 import { fetchAppConfig, phaseAt } from '../lib/time'
-import { warmCardList } from '../pages/CardListPage'
 import { warmGroupHome } from '../pages/GroupHomePage'
-import { warmHome } from '../pages/HomePage'
 import { warmMyPage } from '../pages/MyPage'
 import { warmOpen } from '../pages/OpenPage'
 
@@ -46,8 +44,6 @@ export function useWarmTabs(on: boolean): void {
     // 그룹 first: without a last group it takes two answers in a row (my groups, then the group), the others one.
     const tabs = [
       ...(me ? [() => warmGroupHome(me, isAdmin)] : []),
-      warmCardList,
-      warmHome,
       ...(me ? [async () => [await warmMyPage(me), { avatarPath }]] : []),
       ...(me
         ? [

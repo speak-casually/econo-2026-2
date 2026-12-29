@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import { OCCASION } from '../../lib/occasion'
-import { motif, sticker as stickerArt } from '../../design/art'
+import { sticker as stickerArt } from '../../design/art'
 import { Art } from '../../design/Svg'
 import { cardImageUrl } from './api'
 import { cardTemplate } from './card'
-import { exportSize } from './drawing'
+import { exportSize, templateArt } from './drawing'
 import type { CardSticker } from './stickers'
 
 export function StickerMarks({ stickers }: { stickers: readonly CardSticker[] }) {
@@ -42,7 +42,7 @@ export function CardArt({ template, drawingPath, stickers = [], lazy = false }: 
           <PaperGrain />
         </>
       ) : (
-        <Art html={motif(id, accent, 4)} />
+        <Art html={templateArt(id, accent)} />
       )}
       <StickerMarks stickers={stickers} />
     </div>

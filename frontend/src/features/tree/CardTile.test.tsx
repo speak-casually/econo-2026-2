@@ -8,11 +8,14 @@ import { CardTile } from './CardTile'
 const card: TreeCard = {
   id: 'c1',
   userId: 'u1',
+  groupId: 'g1',
+  houseId: 'u2',
   template: 'tree',
   drawingPath: 'u1/pic.png',
   stickers: [],
   letter: '메리 크리스마스',
   likeCount: 3,
+  commentCount: 2,
   hidden: false,
   createdAt: new Date(),
   author: { nickname: '루돌프', avatarPath: null },
@@ -24,7 +27,7 @@ const spoken = (html: string) => html.replace(/<span[^>]*aria-hidden="true"[^>]*
 test('a tile is named by the words it shows, so a voice user can say what they see', () => {
   const html = tile()
   expect(html).not.toContain('aria-label')
-  expect(spoken(html)).toBe('루돌프의 카드, 좋아요 3')
+  expect(spoken(html)).toBe('루돌프의 카드, 좋아요 3, 댓글 2')
 })
 
 test('a drawing in the list loads lazily at its stored size; elsewhere it loads at once', () => {

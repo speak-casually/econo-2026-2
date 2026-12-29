@@ -62,6 +62,8 @@ export function homeActions(phase: Phase, groupId: string, myManitoBoxId: string
   }
 }
 
+export const houseHref = (groupId: string, userId: string) => `/groups/${groupId}/members/${userId}`
+
 // null in my own house and once gifts can no longer change.
 export function houseAction(
   phase: Phase,

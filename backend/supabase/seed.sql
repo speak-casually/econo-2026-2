@@ -58,14 +58,14 @@ insert into public.gift_boxes (id, group_id, recipient_id, kind, box_color, ribb
 insert into public.gift_box_contents (box_id, sender_id, letter) values
   ('31000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '루돌프야 메리 크리스마스!');
 
--- BE-03 공개 트리 (산타·루돌프 카드 각 1장, 루돌프가 산타 카드에 좋아요, 금칙어 예시)
+-- 집에 건 카드 (산타·루돌프가 서로의 집에 각 1장, 루돌프가 산타 카드에 좋아요, 금칙어 예시)
 -- id 규칙: 카드 41…
 insert into public.banned_words (word) values ('나쁜말'), ('바보');
 
-insert into public.tree_cards (id, user_id, template, letter, stickers) values
-  ('41000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'snowman',
+insert into public.tree_cards (id, group_id, house_id, user_id, template, letter, stickers) values
+  ('41000000-0000-0000-0000-000000000001', '21000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'snowman',
    '모두 메리 크리스마스! 🎅', '[{"id":"star","x":0.5,"y":0.1}]'),
-  ('41000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'tree',
+  ('41000000-0000-0000-0000-000000000002', '21000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', 'tree',
    '썰매 끌 준비 완료 🦌', '[]');
 
 insert into public.card_likes (card_id, user_id) values
