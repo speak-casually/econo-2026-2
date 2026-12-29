@@ -72,7 +72,7 @@ test('while gifts are being sent the date shows to all, and only the leader can 
   const group = home({ members: [me, friend], round: { id: 'r1', openAt, undelivered: null } })
   const leader = html(<GroupHomeView home={{ ...group, leader: me }} me="me" />)
   expect(leader).toContain('12/25 12:25 개봉')
-  expect(leader).toMatch(/마니또 선물 보내기.*선물, 언제 함께 열까요\?/s)
+  expect(leader).toMatch(/마니또 선물 보내기.*개봉일 다시 정하기/s)
   const member = html(<GroupHomeView home={group} me="me" />)
   expect(member).toContain('12/25 12:25 개봉')
   expect(member).not.toContain('언제 함께 열까요')

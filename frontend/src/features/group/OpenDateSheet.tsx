@@ -6,22 +6,7 @@ import { fromKstInputs, kstInputs } from '../../lib/kst'
 import { correctScreens } from '../../lib/screenData'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
 import { setOpenDate, type Round } from './home'
-
-const MINUTE = 60 * 1000
-const DAY = 24 * 60 * MINUTE
-
-// The bounds set_open_date checks. A year is 365 days here, so a leap day never lets through what the server refuses.
-export const openDateAllowed = (openAt: Date, now: Date): boolean =>
-  openAt.getTime() >= now.getTime() + 10 * MINUTE && openAt.getTime() <= now.getTime() + 365 * DAY
-
-const OUT_OF_RANGE = '지금부터 10분 뒤에서 1년 안으로 골라 주세요'
-
-const FAILURE: Record<string, string> = {
-  invalid_open_date: OUT_OF_RANGE,
-  not_leader: '그룹장만 개봉일을 정할 수 있어요',
-  already_opened: '방금 선물이 열렸어요. 다음 개봉일은 닫고 다시 정해 주세요',
-  not_opened_yet: '아직 열리지 않은 개봉일이 있어요. 잠시 후 다시 확인해 주세요',
-}
+import { DAY, OPEN_DATE_FAILURE, openDateError } from './openDate'
 
 // moving: the round whose date changes; null sets a new round's. hasGifts: gifts from the last round still lie in the
 // houses and go to 지난 선물 with it. Both stay as they were when the sheet opened: the round may open meanwhile, and a
@@ -39,14 +24,15 @@ export function OpenDateSheet({
   onClose(): void
 }) {
   const [{ moving, hasGifts }] = useState(opened)
-  const [now] = useState(() => new Date())
+  const [openedAt] = useState(() => new Date())
   const [picked, setPicked] = useState(() =>
-    moving ? kstInputs(moving.openAt) : { date: kstInputs(new Date(now.getTime() + 7 * DAY)).date, time: '20:00' },
+    moving ? kstInputs(moving.openAt) : { date: kstInputs(new Date(openedAt.getTime() + 7 * DAY)).date, time: '20:00' },
   )
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const openAt = fromKstInputs(picked.date, picked.time)
-  const allowed = !!openAt && openDateAllowed(openAt, now)
+  const validationError = openAt ? openDateError(openAt, openedAt, moving?.openAt) : null
+  const allowed = !!openAt && !validationError
   const [, month, day] = picked.date.split('-').map(Number)
 
   function pick(next: Partial<typeof picked>) {
@@ -56,8 +42,8 @@ export function OpenDateSheet({
 
   async function save() {
     if (!openAt || saving) return
-    // The sheet may have been open for a while.
-    if (!openDateAllowed(openAt, new Date())) return setFailure(OUT_OF_RANGE)
+    const liveError = openDateError(openAt, new Date(), moving?.openAt)
+    if (liveError) return setFailure(OPEN_DATE_FAILURE[liveError])
     setSaving(true)
     try {
       onSet(await setOpenDate(groupId, openAt, moving))
@@ -65,12 +51,12 @@ export function OpenDateSheet({
       console.error('open date save failed', e)
       // The group on screen is out of date: load it again behind the sheet.
       if (['already_opened', 'not_opened_yet'].includes(raisedMessage(e) ?? '')) correctScreens((_, entry) => ({ ...entry, at: 0 }))
-      setFailure(FAILURE[raisedMessage(e) ?? ''] ?? SAVE_FAILURE_MESSAGE.failed)
+      setFailure(OPEN_DATE_FAILURE[raisedMessage(e) ?? ''] ?? SAVE_FAILURE_MESSAGE.failed)
       setSaving(false)
     }
   }
 
-  const warning = failure ?? (openAt && !allowed ? OUT_OF_RANGE : null)
+  const warning = failure ?? (validationError ? OPEN_DATE_FAILURE[validationError] : null)
   return (
     <Sheet aria-labelledby="open-date-title" locked={saving} onClose={onClose}>
       <h2 className="hand" id="open-date-title">
@@ -83,8 +69,8 @@ export function OpenDateSheet({
             className="input grow min-w-0"
             aria-label="개봉 날짜"
             value={picked.date}
-            min={kstInputs(now).date}
-            max={kstInputs(new Date(now.getTime() + 365 * DAY)).date}
+            min={kstInputs(openedAt).date}
+            max={kstInputs(new Date(openedAt.getTime() + 365 * DAY)).date}
             readOnly={saving}
             onChange={(e) => pick({ date: e.target.value })}
           />
@@ -99,6 +85,12 @@ export function OpenDateSheet({
         </div>
         <p className="muted small" style={{ margin: 0 }}>
           이 시각까지 선물을 보낼 수 있어요
+          {!moving && (
+            <>
+              <br />
+              정하고 나면 24시간 안으로는 앞당길 수 없어요
+            </>
+          )}
           {hasGifts && (
             <>
               <br />

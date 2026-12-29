@@ -68,6 +68,8 @@
   .treehero { background: linear-gradient(180deg, #ecdcb8 0%, #f5ead0 55%, #fbf5e7 100%); }
 
   .btn.primary:hover { background: #83241c; }
+  .btn.date-btn { background: #f7eae8; border-color: rgb(158 46 36 / .35); color: #9e2e24; font-weight: 600; }
+  .btn.date-btn:hover { background: #f1ddd9; }
   .chip.warn, .kpi.alert .v { color: #7a2140; }
   .chip.ok { color: #9e2e24; }
   .avatar { background: rgb(158 46 36 / .12); color: #9e2e24; }
