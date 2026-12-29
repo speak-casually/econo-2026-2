@@ -14,6 +14,7 @@ import {
   ratePercent,
   resetProfile,
   setCardHidden,
+  setCommentHidden,
   type AdminData,
   type GroupStatus,
   type Metric,
@@ -138,7 +139,12 @@ function AdminBoard() {
         <Reports
           rows={data.reports}
           busy={busy}
-          onHide={(r, hidden) => act(() => setCardHidden(r.id, hidden), hidden ? '카드를 숨겼어요' : '숨김을 풀었어요')}
+          onHide={(r, hidden) => 
+            act(
+              () => (r.target === 'comment' ? setCommentHidden : setCardHidden)(r.id, hidden),
+              hidden ? r.target === 'comment' ? '댓글을 숨겼어요' : '카드를 숨겼어요' : '숨김을 풀었어요',
+            )
+          }
           onReset={setResetting}
         />
       )}
@@ -174,12 +180,12 @@ function AdminBoard() {
   )
 }
 
-const TARGET_LABEL: Record<ReportRow['target'], string> = { card: '카드', profile: '프로필', gift: '선물' }
+const TARGET_LABEL: Record<ReportRow['target'], string> = { card: '카드', comment: '댓글', profile: '프로필', gift: '선물' }
 
 // What a gift holds is for its recipient alone, so a gift report names the box and never shows what is in it.
 function previewOf(r: ReportRow): string {
   if (r.target === 'gift') return `받은 사람이 신고한 상자 · ${r.id.slice(0, 8)}`
-  if (r.preview === null) return r.target === 'card' ? '지워진 카드' : '지워진 프로필'
+  if (r.preview === null) return `지워진 ${TARGET_LABEL[r.target]}`
   return r.target === 'profile' ? `닉네임: ${r.preview}` : r.preview
 }
 
@@ -252,7 +258,7 @@ function Reports({
                     )}
                   </td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                    {r.target === 'card' && (
+                    {(r.target === 'card' || r.target === 'comment') && (
                       <button type="button" className="btn sm" disabled={busy} onClick={() => onHide(r, !r.hidden)}>
                         {r.hidden ? '숨김 해제' : '숨기기'}
                       </button>

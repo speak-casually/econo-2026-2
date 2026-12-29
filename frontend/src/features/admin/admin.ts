@@ -3,9 +3,9 @@ import { raisedMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import { REPORT_REASONS } from '../tree/api'
 
-export type ReportTarget = 'card' | 'profile' | 'gift'
+export type ReportTarget = 'card' | 'comment' | 'profile' | 'gift'
 
-// preview is null when the target is gone. hidden: a hidden card or a reset profile; never true for a gift.
+// preview is null when the target is gone. hidden: a hidden card or comment, or a reset profile; never true for a gift.
 export type ReportRow = {
   target: ReportTarget
   id: string
@@ -42,7 +42,7 @@ const time = (v: unknown): Date => {
   return d
 }
 
-const TARGETS: readonly string[] = ['card', 'profile', 'gift'] satisfies ReportTarget[]
+const TARGETS: readonly string[] = ['card', 'comment', 'profile', 'gift'] satisfies ReportTarget[]
 const REASON_LABEL: Record<string, string> = Object.fromEntries(REPORT_REASONS.map((r) => [r.id, r.label]))
 
 // Reasons in the order the report buttons list them; one the app does not know keeps its raw name, after those.
@@ -137,6 +137,9 @@ export async function fetchAdminData(): Promise<AdminData> {
 
 export const setCardHidden = (cardId: string, hidden: boolean): Promise<unknown> =>
   rpc('admin_set_card_hidden', { p_card_id: cardId, p_hidden: hidden })
+
+export const setCommentHidden = (commentId: string, hidden: boolean): Promise<unknown> =>
+  rpc('admin_set_comment_hidden', { p_comment_id: commentId, p_hidden: hidden })
 
 export const resetProfile = (userId: string): Promise<unknown> => rpc('admin_reset_profile', { p_user_id: userId })
 

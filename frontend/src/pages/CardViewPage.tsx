@@ -14,17 +14,15 @@ import {
   fetchLikers,
   keptCard,
   likeCard,
-  report,
-  REPORT_REASONS,
   unlikeCard,
-  type ReportReason,
-  type ReportResult,
-  type ReportTarget,
   type TreeCard,
 } from '../features/tree/api'
 import { CardPreview } from '../features/tree/CardPreview'
 import { cardHref, useLeaveCard } from '../features/tree/cardPlace'
 import { deckFrom, isDeck, SAVE_FAILURE_MESSAGE, shouldLeaveCardOnEscape, stepDeck, swipeStep, type Deck } from '../features/tree/card'
+import { Comments } from '../features/tree/Comments'
+import { commentsKey, fetchComments } from '../features/tree/commentApi'
+import { ReportReasons, useReport } from '../features/tree/Report'
 import { useMyLikes } from '../features/tree/useMyLikes'
 import { errorCode, NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
 import { keptScreens, useCorrected, useScreenData } from '../lib/screenData'
@@ -194,51 +192,6 @@ export function CardView({ id, inHouse = false }: { id: string; inHouse?: boolea
   }
 }
 
-const REPORT_NOTICE: Record<Exclude<ReportResult, 'missing'>, string> = {
-  ok: '신고했어요',
-  already: '이미 신고했어요',
-  rate_limited: '잠시 후 다시 시도해 주세요',
-}
-const MISSING_TARGET: Record<ReportTarget, string> = { card: '카드를 찾을 수 없어요', profile: '프로필을 찾을 수 없어요' }
-
-// Results show as toasts, which sit above an open sheet too.
-function useReport(targetType: ReportTarget, targetId: string, notOpen: boolean) {
-  const [picking, setPicking] = useState(false)
-  const [busy, setBusy] = useState(false)
-
-  async function send(reason: ReportReason) {
-    setPicking(false)
-    setBusy(true)
-    try {
-      const result = await report(targetType, targetId, reason)
-      toast(result === 'missing' ? MISSING_TARGET[targetType] : REPORT_NOTICE[result])
-    } catch (e) {
-      console.error('report failed', e)
-      toast(refusedBeforeOpen(e, notOpen) ? NOT_OPEN_MESSAGE : FAILED)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return { start: () => setPicking(true), send, cancel: () => setPicking(false), picking, busy }
-}
-
-function ReportReasons({ reporting }: { reporting: ReturnType<typeof useReport> }) {
-  if (!reporting.picking) return null
-  return (
-    <div className="reasons" role="group" aria-label="신고 사유">
-      {REPORT_REASONS.map(({ id, label }) => (
-        <button key={id} type="button" onClick={() => reporting.send(id)} className="btn sm">
-          {label}
-        </button>
-      ))}
-      <button type="button" onClick={reporting.cancel} className="btn sm" style={{ background: 'transparent' }}>
-        취소
-      </button>
-    </div>
-  )
-}
-
 function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boolean; onLeave(): void }) {
   const navigate = useNavigate()
   const { state } = useLocation()
@@ -268,6 +221,9 @@ function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boole
   // fails, as the server refuses early writes anyway.
   const [beforeOpen, setBeforeOpen] = useState<boolean | null>(null)
   const notOpen = beforeOpen !== false
+  const commentsId = useId()
+  const { state: comments, retry: retryComments } = useScreenData(commentsKey(card.id), () => fetchComments(card.id))
+  const commentCount = comments.status === 'ready' ? (comments.data ?? []).filter((c) => !c.hidden).length : card.commentCount
   const [busy, setBusy] = useState(false)
   const cardReport = useReport('card', card.id, notOpen)
   const [overlay, setOverlay] = useState<'author' | 'delete' | null>(null)
@@ -509,6 +465,16 @@ function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boole
             <span className="tnum">{likeCount}</span>
             <span className="sr-only">개</span>
           </button>
+          <button
+            type="button"
+            onClick={() => document.getElementById(commentsId)?.scrollIntoView({ block: 'start', behavior: 'smooth' })}
+            className="btn sm"
+          >
+            <Icon name="chat" />
+            <span className="sr-only">댓글 </span>
+            <span className="tnum">{commentCount}</span>
+            <span className="sr-only">개 보기</span>
+          </button>
           {!mine && (
             <button type="button" onClick={cardReport.start} disabled={notOpen || authLoading || cardReport.busy || cardReport.picking} className="btn sm">
               신고
@@ -520,13 +486,13 @@ function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boole
 
         {beforeOpen && (
           <p role="status" className="muted small" style={{ margin: '-4px 0 0' }}>
-            {NOT_OPEN_MESSAGE} · 그때부터 좋아요와 신고를 할 수 있어요
+            {NOT_OPEN_MESSAGE} · 그때부터 좋아요와 댓글, 신고를 할 수 있어요
           </p>
         )}
 
         {likesClosed && (
           <p role="status" className="muted small" style={{ margin: '-4px 0 0' }}>
-            좋아요는 마감됐어요{reactDeadline && ` · ${formatKst(reactDeadline)}까지 누를 수 있었어요`}
+            좋아요와 댓글은 마감됐어요{reactDeadline && ` · ${formatKst(reactDeadline)}까지 할 수 있었어요`}
           </p>
         )}
 
@@ -544,6 +510,9 @@ function CardDetail({ card, inHouse, onLeave }: { card: TreeCard; inHouse: boole
           </>
         )}
 
+        {userId && (
+          <Comments id={commentsId} cardId={card.id} userId={userId} notOpen={notOpen} load={comments} retry={retryComments} closed={likesClosed} />
+        )}
       </div>
       {overlay === 'author' && <AuthorSheet card={card} mine={mine} notOpen={notOpen} onClose={() => setOverlay(null)} />}
       {overlay === 'delete' && <DeleteModal onConfirm={remove} onClose={() => setOverlay(null)} />}
@@ -558,7 +527,7 @@ function DeleteModal({ onConfirm, onClose }: { onConfirm(): void; onClose(): voi
       <h2 id={title} className="hand">
         카드를 삭제할까요?
       </h2>
-      <p className="muted">삭제하면 좋아요도 사라져요</p>
+      <p className="muted">삭제하면 좋아요와 댓글도 사라져요</p>
       <div className="row" style={{ marginTop: 14 }}>
         <form method="dialog" className="w-full">
           <button type="submit" className="btn w-full">

@@ -51,6 +51,58 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"card_comments": {
+                  Row: {
+                    "body": string,"card_id": string,"created_at": string,"hidden": boolean,"id": string,"like_count": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"card_id": string,"created_at"?: string,"hidden"?: boolean,"id"?: string,"like_count"?: number,"user_id"?: string
+                  }
+                  Update: {
+                    "body"?: string,"card_id"?: string,"created_at"?: string,"hidden"?: boolean,"id"?: string,"like_count"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "card_comments_card_id_fkey"
+      columns: ["card_id"]
+isOneToOne: false
+      referencedRelation: "tree_cards"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "card_comments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"comment_likes": {
+                  Row: {
+                    "comment_id": string,"created_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "comment_id": string,"created_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "comment_id"?: string,"created_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "comment_likes_comment_id_fkey"
+      columns: ["comment_id"]
+isOneToOne: false
+      referencedRelation: "card_comments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comment_likes_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"card_likes": {
                   Row: {
                     "card_id": string,"created_at": string,"user_id": string
@@ -239,14 +291,14 @@ isOneToOne: false
                   ]
                 },"tree_cards": {
                   Row: {
-                    "created_at": string,"drawing_path": string | null,"group_id": string,"hidden": boolean,"house_id": string,"id": string,"letter": string,"like_count": number,"stickers": NonNullable<Json>,"template": string,"updated_at": string,"user_id": string
+                    "comment_count": number,"created_at": string,"drawing_path": string | null,"group_id": string,"hidden": boolean,"house_id": string,"id": string,"letter": string,"like_count": number,"stickers": NonNullable<Json>,"template": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"drawing_path"?: string | null,"group_id": string,"hidden"?: boolean,"house_id": string,"id"?: string,"letter": string,"like_count"?: number,"stickers"?: NonNullable<Json>,"template": string,"updated_at"?: string,"user_id"?: string
+                    "comment_count"?: number,"created_at"?: string,"drawing_path"?: string | null,"group_id": string,"hidden"?: boolean,"house_id": string,"id"?: string,"letter": string,"like_count"?: number,"stickers"?: NonNullable<Json>,"template": string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"drawing_path"?: string | null,"group_id"?: string,"hidden"?: boolean,"house_id"?: string,"id"?: string,"letter"?: string,"like_count"?: number,"stickers"?: NonNullable<Json>,"template"?: string,"updated_at"?: string,"user_id"?: string
+                    "comment_count"?: number,"created_at"?: string,"drawing_path"?: string | null,"group_id"?: string,"hidden"?: boolean,"house_id"?: string,"id"?: string,"letter"?: string,"like_count"?: number,"stickers"?: NonNullable<Json>,"template"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {

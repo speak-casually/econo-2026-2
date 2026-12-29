@@ -17,6 +17,7 @@ export type TreeCard = {
   stickers: CardSticker[]
   letter: string
   likeCount: number
+  commentCount: number
   hidden: boolean
   createdAt: Date
   author: { nickname: string; avatarPath: string | null }
@@ -42,6 +43,7 @@ const toTreeCard = (row: CardRow): TreeCard => ({
   stickers: parseStickers(row.stickers),
   letter: row.letter,
   likeCount: row.like_count,
+  commentCount: row.comment_count,
   hidden: row.hidden,
   createdAt: new Date(row.created_at),
   author: { nickname: row.profiles.nickname, avatarPath: row.profiles.avatar_path },
@@ -305,7 +307,7 @@ export async function fetchLikers(cardId: string): Promise<Liker[]> {
   return data.map(({ user_id, profiles }) => ({ userId: user_id, nickname: profiles.nickname, avatarPath: profiles.avatar_path }))
 }
 
-export type ReportTarget = 'card' | 'profile'
+export type ReportTarget = 'card' | 'comment' | 'profile'
 
 // Ids match the reports.reason check in BE-03.
 export const REPORT_REASONS = [

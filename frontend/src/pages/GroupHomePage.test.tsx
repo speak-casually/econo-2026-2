@@ -244,6 +244,7 @@ const cardBy = (userId: string, i = 0): TreeCard => ({
   stickers: [],
   letter: '편지',
   likeCount: 0,
+  commentCount: 0,
   hidden: false,
   createdAt: new Date(),
   author: { nickname: `${userId}${i}`, avatarPath: null },

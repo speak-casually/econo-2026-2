@@ -1009,7 +1009,7 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
       {!mine && !house.notOpen && <CardButton house={house} houseId={owner.userId} myCardId={myCard?.id} loading={cards.state.status === 'loading'} />}
     </>
   )
-  const profileReport = !mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />
+  const [reporting, setReporting] = useState(false)
 
   return (
     <div ref={sheet.rootRef} className="desk deskwide housepage">
@@ -1031,6 +1031,18 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
           {boxNote && <span className="chip">{boxNote}</span>}
           {closedNote && <span className="chip">{closedNote}</span>}
         </div>
+      )}
+      {narrow && !mine && (
+        <button type="button" className="iconbtn roomflag" aria-label="프로필 신고" onClick={() => setReporting(true)}>
+          <Icon name="flag" />
+        </button>
+      )}
+      {reporting && (
+        <Sheet aria-label={`${owner.nickname}님의 프로필 신고`} onClose={() => setReporting(false)}>
+          <SheetClose />
+          <h2 className="hand">{owner.nickname}님</h2>
+          <ProfileReport userId={owner.userId} notOpen={house.notOpen} />
+        </Sheet>
       )}
       <div className="housebase" style={narrow ? { paddingBottom: sheet.heights.peek } : undefined}>
         <div className="room">
@@ -1152,11 +1164,10 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
               <div hidden={cardId !== null} className="min-w-0">
                 {narrow && !mine && <div className="gh-actions-row houseactions">{actions}</div>}
                 <HouseCardList load={cards} me={me} />
-                {narrow && profileReport}
               </div>
             </div>
           </section>
-          {!narrow && profileReport}
+          {!narrow && !mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}
         </div>
       </div>
     </div>
