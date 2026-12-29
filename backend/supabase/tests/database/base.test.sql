@@ -15,6 +15,9 @@ select is((select count(*)::int from public.app_config), 1, 'app_config has one 
 select is((select deadline_at from public.app_config), '2026-12-24 23:59:00+09'::timestamptz, 'deadline is 12/24 23:59 KST');
 select is((select open_at from public.app_config), '2026-12-25 12:25:00+09'::timestamptz, 'open is 12/25 12:25 KST');
 select is((select tree_deadline_at from public.app_config), '2026-12-25 23:59:00+09'::timestamptz, 'tree deadline is 12/25 23:59 KST');
+-- 실제 마감일이 지나도 테스트가 돌도록 상대 시각으로 둔다
+update public.app_config set deadline_at = now() + interval '1 day', open_at = now() + interval '2 days',
+  tree_deadline_at = now() + interval '3 days', react_deadline_at = now() + interval '4 days';
 
 -- 비로그인
 set local role anon;

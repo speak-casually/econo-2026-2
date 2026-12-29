@@ -2,6 +2,9 @@
 -- 공개 전 잠금, 좋아요 반응 마감, 신고 사유, 쓰기 횟수 제한
 begin;
 select plan(24);
+-- 실제 마감일이 지나도 테스트가 돌도록 상대 시각으로 둔다
+update public.app_config set deadline_at = now() + interval '1 day', open_at = now() + interval '2 days',
+  tree_deadline_at = now() + interval '3 days', react_deadline_at = now() + interval '4 days';
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local'),
