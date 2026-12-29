@@ -208,8 +208,8 @@ test('the group name always opens my groups: to switch with a second group, or t
 test('after the open everyone gets 선물 열기, and the leader the next date', () => {
   const opened = home({ members: [me, friend] }, 'opened')
   expect(text(<GroupHomeView home={opened} me="me" />)).toContain('선물 열기')
-  expect(text(<GroupHomeView home={opened} me="me" />)).not.toContain('다음 개봉일 정하기')
-  expect(text(<GroupHomeView home={{ ...opened, leader: me }} me="me" />)).toContain('다음 개봉일 정하기')
+  expect(text(<GroupHomeView home={opened} me="me" />)).not.toContain('다음 특별한 날을 정해볼까요?')
+  expect(text(<GroupHomeView home={{ ...opened, leader: me }} me="me" />)).toContain('다음 특별한 날을 정해볼까요?')
 })
 
 test('an undelivered manito box shows the notice once the draw ran', () => {

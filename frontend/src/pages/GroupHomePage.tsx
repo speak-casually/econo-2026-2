@@ -329,7 +329,7 @@ const SENT_LEGEND = '내가 선물을 놓은 집'
 const DATE_LABEL: Record<Phase, string> = {
   none: '개봉일 정하기',
   gifting: '선물, 언제 함께 열까요?',
-  opened: '다음 개봉일 정하기',
+  opened: '다음 특별한 날을 정해볼까요?',
 }
 const CENTER_NOTE = { className: 'muted small', style: { textAlign: 'center', margin: 0 } } as const
 
