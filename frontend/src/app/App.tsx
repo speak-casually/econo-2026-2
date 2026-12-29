@@ -4,13 +4,11 @@ import { RequireAuth, RequireProfile } from '../auth/guards'
 import { AdminPage } from '../pages/AdminPage'
 import { AuthCallbackPage } from '../pages/AuthCallbackPage'
 import { CardEditorPage } from '../pages/CardEditorPage'
-import { CardListPage } from '../pages/CardListPage'
 import { CardViewPage } from '../pages/CardViewPage'
 import { ContactSetupPage } from '../pages/ContactSetupPage'
 import { GiftEditorPage } from '../pages/GiftEditorPage'
 import { GroupCreatePage } from '../pages/GroupCreatePage'
 import { GroupHomePage, GroupsPage, HousePage } from '../pages/GroupHomePage'
-import { HomePage } from '../pages/HomePage'
 import { InquiryPage } from '../pages/InquiryPage'
 import { InvitePage } from '../pages/InvitePage'
 import { LoginPage } from '../pages/LoginPage'
@@ -35,18 +33,18 @@ const guard: Record<Access, (element: ReactNode) => ReactNode> = {
 // A path needs an entry in chrome.ts (its app bar and tab), or this does not compile.
 type Screen = { path: Exclude<RoutePattern, '*'>; access: Access; element: ReactNode }
 const screens: Screen[] = [
-  { path: '/', access: 'public', element: <HomePage /> },
+  // The home is the village: signed out goes to log in first.
+  { path: '/', access: 'profile', element: <GroupsPage /> },
   { path: '/login', access: 'public', element: <LoginPage /> },
   { path: '/profile/setup', access: 'auth', element: <ProfileSetupPage /> },
-  { path: '/cards', access: 'public', element: <CardListPage /> },
-  { path: '/cards/new', access: 'profile', element: <CardEditorPage /> },
-  { path: '/cards/:id', access: 'public', element: <CardViewPage /> },
+  { path: '/cards/:id', access: 'profile', element: <CardViewPage /> },
   { path: '/cards/:id/edit', access: 'profile', element: <CardEditorPage /> },
   { path: '/groups', access: 'profile', element: <GroupsPage /> },
   { path: '/groups/new', access: 'profile', element: <GroupCreatePage /> },
   { path: '/g/:code', access: 'public', element: <InvitePage /> },
   { path: '/groups/:groupId', access: 'profile', element: <GroupHomePage /> },
   { path: '/groups/:groupId/members/:userId', access: 'profile', element: <HousePage /> },
+  { path: '/groups/:groupId/members/:userId/cards/new', access: 'profile', element: <CardEditorPage /> },
   { path: '/groups/:groupId/gifts/new', access: 'profile', element: <GiftEditorPage /> },
   { path: '/groups/:groupId/gifts/:boxId/edit', access: 'profile', element: <GiftEditorPage /> },
   { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage /> },

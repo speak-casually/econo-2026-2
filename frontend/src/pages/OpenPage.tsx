@@ -330,7 +330,7 @@ function NothingReceived({ data }: { data: OpenData }) {
         </div>
         <p className="muted" style={{ margin: 0 }}>
           {hasSent && OCCASION.sentAnyway}
-          공개 트리에 걸린 마음들도 둘러보세요.
+          친구 집에 걸린 카드들도 둘러보세요.
         </p>
         {hasSent && (
           <Link to="/me" className="btn w-full">
@@ -338,7 +338,7 @@ function NothingReceived({ data }: { data: OpenData }) {
           </Link>
         )}
         <Link to="/" className="btn primary w-full">
-          공개 트리 보러 가기
+          친구 집 둘러보기
         </Link>
       </div>
     </div>

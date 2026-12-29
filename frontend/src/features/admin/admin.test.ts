@@ -65,7 +65,7 @@ test('a group that has not been drawn has no draw time', () => {
 })
 
 test('group metrics are named by group kind, and an unknown metric keeps its name', () => {
-  expect(metricLabel('card_rate')).toBe('공개 트리 카드 작성률')
+  expect(metricLabel('card_rate')).toBe('카드 작성률')
   expect(metricLabel('gift_sent_rate_normal')).toBe('일반 그룹 · 선물 1회 이상 멤버')
   expect(metricLabel('groups_all_received_all_manito')).toBe('마니또 그룹 · 미수령자 0명 그룹')
   expect(parseMetrics([{ metric: 'new_metric', basis: 'B', numerator: 1, denominator: 2 }])).toEqual([

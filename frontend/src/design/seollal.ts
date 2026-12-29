@@ -218,9 +218,6 @@ const stamens = (s: number) =>
 const blossom = (x: number, y: number, s: number, c = RED) =>
   `<g transform="translate(${f(x)} ${f(y)})">${petals(s, SHELL)}${petals(s, c)}${[0, 72, 144, 216, 288].map((a) => `<path d="M0 ${f(-3 * s)}V${f(-9 * s)}" transform="rotate(${a + 8})" stroke="${INK}" stroke-width="${f(0.5 * s)}" opacity=".35"/>`).join('')}${stamens(s)}</g>`
 
-const sun = (x: number, y: number, r: number) =>
-  `<g filter="url(#wash)"><circle cx="${x}" cy="${y}" r="${r}" fill="#c4483a"/></g>`
-
 // The year's animal, the way folk painting (민화) has it: a sheep at rest, its fleece a bank of cloud curls, with a gold
 // horn, a cord in the accent colour and a gold bell. In a 120-wide box, resting on y 118.
 const spiral = (x: number, y: number, r: number, turns: number, dir: 1 | -1, from: number): number[] => {
@@ -394,11 +391,6 @@ export const sleighFront = `<g stroke-linecap="round" stroke-linejoin="round">
     ${lines([[92, 252, 168, 254, 244, 252], [92, 252, 97, 276, 102, 300], [244, 252, 240, 276, 236, 300], [102, 300, 168, 301, 236, 300]], 3)}<g opacity=".6">${lines([[96, 268, 168, 270, 240, 268], [99, 284, 168, 286, 238, 284], [124, 254, 126, 276, 128, 299], [212, 254, 210, 276, 208, 299]], 2)}</g>
     <path d="${brush([92, 253, 168, 263, 244, 253], 8, 3, 'even')}" fill="${RED}"/>
     ${[126, 210].map((x) => `<circle cx="${x}" cy="300" r="21" fill="#d8bd90"/><path d="M${x} 282V318M${x - 18} 300H${x + 18}M${x - 13} 287L${x + 13} 313M${x + 13} 287L${x - 13} 313" stroke="#6d4c38" stroke-width="2.6"/>${lines([[x - 21, 300, x - 15, 285, x, 279, x + 15, 285, x + 21, 300], [x + 21, 300, x + 15, 315, x, 321, x - 15, 315, x - 21, 300]], 5.5, INK, 'even')}<circle cx="${x}" cy="300" r="4.5" fill="${RED}"/>`).join('')}</g>`
-
-// ---------- the home's picture (scripts/tree-images.mjs) ----------
-// The red sun over misty hills.
-export const homeSun = `${sun(300, 118, 44)}${hills(rng(12), 390, 470, 200, 'far')}<ellipse cx="150" cy="420" rx="190" ry="26" fill="#fbf3e0" opacity=".9" filter="url(#mist)"/>`
-export const homeFoot = `<g transform="translate(272 404) scale(.92)">${sheep()}</g><g transform="translate(-4 438) scale(.6)"><g transform="translate(120 0) scale(-1 1)">${sheep(GOLD)}</g></g>`
 
 // The drawing tool: a flat brush held at a slant, so a line thickens and thins as it turns, and runs dry at its edges.
 export const brushStroke: typeof base.brushStroke = (ctx, x0, y0, x1, y1, width, color, random) => {

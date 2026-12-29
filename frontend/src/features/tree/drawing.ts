@@ -139,6 +139,15 @@ const PAPERS = {
   kraft: { fill: '#c9a27a', grain: 0.3, flat: '#ab8a68' },
 } as const
 
+// A template's art. Drawing one takes a phone tens of milliseconds and a house shows it on up to 30 cards, so each is
+// drawn once.
+const templates = new Map<string, string>()
+export function templateArt(id: string, accent: string): string {
+  const art = templates.get(id) ?? motif(id, accent, 4)
+  templates.set(id, art)
+  return art
+}
+
 // The base as an SVG string, for <Art>. grain false is the base renderDrawing stores, the paper flat: noise does not
 // compress, so baked in it made a one-stroke picture about 470 kB. A saved picture gets PaperGrain drawn over it.
 export function baseArt(base: Exclude<DrawBase, 'saved'>, template: StoredTemplate, grain = true): string {
@@ -148,7 +157,7 @@ export function baseArt(base: Exclude<DrawBase, 'saved'>, template: StoredTempla
     return grain ? paper(p.fill, p.grain, extra) : paper(p.flat, 0, extra)
   }
   const { id, accent } = cardTemplate(template)
-  return motif(id, accent, 4)
+  return templateArt(id, accent)
 }
 
 // Fixed paper tooth: the same spots stay bare under every crayon stroke, like real paper.

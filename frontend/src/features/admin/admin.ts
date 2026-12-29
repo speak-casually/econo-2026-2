@@ -77,7 +77,7 @@ export function parseGroupStatus(data: unknown): GroupStatus[] {
 }
 
 const METRIC_LABEL: Record<string, string> = {
-  card_rate: '공개 트리 카드 작성률',
+  card_rate: '카드 작성률',
   gift_sent_rate: '선물 1회 이상 멤버',
   groups_all_sent: '미작성자 0명 그룹',
   groups_all_received: '미수령자 0명 그룹',

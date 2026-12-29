@@ -52,7 +52,7 @@ const { data: auth, error: authError } = await client.auth.signInWithPassword({ 
 if (authError) throw new Error(`sign-in failed: ${authError.message}`)
 const me = auth.user.id
 
-const cardRow = () => JSON.parse(sql(`select row_to_json(c) from (select id, template, letter, stickers, drawing_path from tree_cards where user_id = '${me}') c`))
+const cardRow = () => JSON.parse(sql(`select row_to_json(c) from (select id, group_id, house_id, template, letter, stickers, drawing_path from tree_cards where user_id = '${me}') c`))
 const objects = () => sql(`select name from storage.objects where bucket_id = 'card-images' and name like '${me}/%' order by name`).split('\n').filter(Boolean)
 const objectMeta = (name) => sql(`select metadata ->> 'mimetype' || ' ' || (metadata ->> 'size') from storage.objects where bucket_id = 'card-images' and name = '${name}'`)
 
@@ -245,9 +245,10 @@ try {
   )
   const storageCalls = []
   page.on('response', (r) => r.url().includes('/storage/v1/object/card-images') && storageCalls.push(`${r.request().method()} ${r.status()}`))
-  await page.goto(`${APP}/cards/new`, { waitUntil: 'networkidle' })
+  const newUrl = `/groups/${original.group_id}/members/${original.house_id}/cards/new`
+  await page.goto(`${APP}${newUrl}`, { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: '트리에 걸기' }).waitFor()
-  check(new URL(page.url()).pathname === '/cards/new' && (await page.getByRole('button', { name: '카드 삭제' }).count()) === 0, 'the new-card screen opens with 트리에 걸기 and no 카드 삭제')
+  check(new URL(page.url()).pathname === newUrl && (await page.getByRole('button', { name: '카드 삭제' }).count()) === 0, 'the new-card screen opens with 트리에 걸기 and no 카드 삭제')
   await page.evaluate(() => document.fonts.ready)
   const shots = resolve(frontend, '..', '..', 'shots', 'app')
   mkdirSync(shots, { recursive: true })

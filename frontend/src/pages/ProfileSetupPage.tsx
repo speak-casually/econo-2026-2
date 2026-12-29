@@ -164,7 +164,7 @@ export function ProfileSetupPage() {
           프로필 설정
         </h2>
         <p className="muted" style={{ margin: '2px 0 0' }}>
-          트리와 그룹에서 이렇게 보여요
+          그룹에서 이렇게 보여요
         </p>
       </div>
 

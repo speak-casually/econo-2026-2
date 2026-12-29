@@ -54,7 +54,7 @@ export function LoginPage() {
             시작하기
           </h2>
           <p className="muted" style={{ margin: '2px 0 0', textWrap: 'balance' }}>
-            모두가 보는 트리에 편지를 걸고, 친구끼리 선물 상자를 주고받아요
+            친구 집 트리에 카드를 걸고, 선물 상자를 주고받아요
           </p>
         </div>
         {failed && (

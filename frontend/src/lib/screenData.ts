@@ -53,16 +53,6 @@ export function useCorrected(tell: (before: Map<string, Kept>) => void): void {
   }, [])
 }
 
-// Asks once per `ms` for a small answer that several screens share; a failure is asked again next time.
-export function keepFor<T>(key: string, ms: number, ask: () => Promise<T>): Promise<T> {
-  const held = kept.get(key)
-  if (held && isFresh(held, ms)) return held.data as Promise<T>
-  const answer = ask()
-  kept.set(key, { data: answer, at: Date.now() })
-  answer.catch(() => kept.get(key)?.data === answer && kept.delete(key))
-  return answer
-}
-
 // Loads a screen before it is opened, so its first visit shows at once. Returns what it loaded; null when the screen is
 // kept or already warming, or the load failed, and the screen then loads as usual when opened.
 export async function warmScreen<T>(key: string, load: () => Promise<T | null>): Promise<T | null> {

@@ -31,15 +31,6 @@ export const CARD_TEMPLATES: readonly CardTemplate[] = TOSS
 export const cardTemplate = (id: StoredTemplate): CardTemplate =>
   CARD_TEMPLATES.find((t) => t.id === id) ?? CARD_TEMPLATES[0]
 
-// A new random batch over the one on screen: a card in both stays where it is, and the others fill the rest, so the
-// screen does not reshuffle under a finger.
-export function mergeBatch<T extends { id: string }>(shown: T[], batch: T[]): T[] {
-  const ids = new Set(shown.map((c) => c.id))
-  const now = new Map(batch.map((c) => [c.id, c]))
-  const rest = batch.filter((c) => !ids.has(c.id))
-  return [...shown.map((c) => now.get(c.id) ?? rest.shift()).filter((c) => c !== undefined), ...rest]
-}
-
 // Keeps a stored id this build doesn't know, so saving only the letter doesn't overwrite it with the fallback.
 export const draftFrom = (card: { template: StoredTemplate; letter: string } | null) => ({
   template: card?.template ?? CARD_TEMPLATES[0].id,
@@ -89,14 +80,14 @@ export const SAVE_FAILURE_MESSAGE: Record<SaveFailure, string> = {
   failed: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요',
 }
 
-// ‹ › walk a fixed shuffled order that starts at the card first opened, so ‹ returns to the card ‹ came from.
-// ponytail: one batch of random ids, so past that many cards the walk loops; fetch more at the end if the tree grows large.
+// ‹ › walk one house's cards in the order its list shows them.
 export type Deck = { ids: string[]; index: number }
 
-export const deckFrom = (randomIds: string[], currentId: string): Deck => ({
-  ids: [currentId, ...randomIds.filter((id) => id !== currentId)],
-  index: 0,
-})
+// A card missing from its house's list (hidden, shown only to its author) goes first.
+export const deckFrom = (houseIds: string[], currentId: string): Deck => {
+  const index = houseIds.indexOf(currentId)
+  return index < 0 ? { ids: [currentId, ...houseIds], index: 0 } : { ids: houseIds, index }
+}
 
 // Wraps at both ends.
 export const stepDeck = ({ ids, index }: Deck, dir: 1 | -1): Deck => ({
@@ -119,10 +110,6 @@ export const isDeck = (value: unknown): value is Deck => {
     deck.index < deck.ids.length
   )
 }
-
-// PostgREST or() filter for rows after (column desc, id asc) = (value, id). Quoted so timestamps parse.
-export const keysetAfter = (column: string, value: string | number, id: string): string =>
-  `${column}.lt."${value}",and(${column}.eq."${value}",id.gt.${id})`
 
 export type EscapeKeyLike = {
   key: string

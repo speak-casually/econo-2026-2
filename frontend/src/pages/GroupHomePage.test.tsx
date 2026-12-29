@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { NotifySheetContext } from '../features/notify/notify'
 import { giftHex } from '../features/gift/gift'
+import { houseCardsKey, type TreeCard } from '../features/tree/api'
+import { keptScreens } from '../lib/screenData'
 import type { Phase } from '../lib/time'
 import { GroupHomeView, HouseView, type GroupHome } from './GroupHomePage'
 
@@ -84,13 +86,14 @@ test('a house draws each box in its own colors, with no count', () => {
     // Fixed times with no 4 in them: the lock copy shows the deadline, and a clock time like 18:42 would match.
     deadlineAt: new Date('2099-12-20T12:00:00+09:00'),
     openAt: new Date('2099-12-25T12:25:00+09:00'),
+    treeDeadlineAt: new Date('2099-12-20T12:00:00+09:00'),
   }
   const markup = renderToStaticMarkup(
     <MemoryRouter>
       <HouseView house={house} me="me" />
     </MemoryRouter>,
   )
-  expect(text(<HouseView house={house} me="me" />)).toContain('산타님의 트리 아래')
+  expect(text(<HouseView house={house} me="me" />)).toContain('산타님의 트리에 걸린 카드')
   for (const hex of [giftHex('box', 'green'), giftHex('ribbon', 'silver'), giftHex('box', 'navy'), giftHex('ribbon', 'white'), giftHex('box', 'pink')]) {
     expect(markup).toContain(`fill="${hex}"`)
   }
@@ -124,6 +127,7 @@ const houseOf = (phase: Phase, over: Partial<Parameters<typeof HouseView>[0]['ho
   sentBoxId: null,
   notOpen: false,
   ...at(phase),
+  treeDeadlineAt: new Date(Date.now() + HOUR),
   ...over,
 })
 
@@ -158,7 +162,7 @@ test('before the service opens the group home shows the opening date instead of 
 
 test('my own house has no gift button and no report', () => {
   const shown = text(<HouseView house={houseOf('gifting', { owner: me })} me="me" />)
-  expect(shown).toContain('내 트리 아래')
+  expect(shown).toContain('내 트리에 걸린 카드')
   expect(shown).not.toContain('선물 상자 만들기')
   expect(shown).not.toContain('프로필 신고')
 })
@@ -228,4 +232,57 @@ test('boxes past the pile ride in the sleigh, each in its own colors, and only m
   // A friend's house, or mine before the boxes open, shows the sleigh but nothing to press.
   expect(html(<HouseView house={houseOf('opened', { boxes })} me="me" />)).not.toContain('썰매에 실린')
   expect(html(<HouseView house={{ ...houseOf('gifting', { boxes }), owner: me }} me="me" />)).not.toContain('썰매에 실린')
+})
+
+const cardBy = (userId: string, i = 0): TreeCard => ({
+  id: `c-${userId}-${i}`,
+  userId,
+  groupId: 'g1',
+  houseId: 'f',
+  template: 'tree',
+  drawingPath: null,
+  stickers: [],
+  letter: '편지',
+  likeCount: 0,
+  hidden: false,
+  createdAt: new Date(),
+  author: { nickname: `${userId}${i}`, avatarPath: null },
+})
+const hang = (houseId: string, cards: TreeCard[], hidden: TreeCard[] = []) =>
+  keptScreens().set(houseCardsKey({ groupId: 'g1', houseId }), { data: { cards, hidden }, at: Date.now() })
+const many = (n: number) => Array.from({ length: n }, (_, i) => cardBy('x', i))
+
+test('the tree holds up to eight cards and the list below shows them all, before the boxes open', () => {
+  for (const [n, hung] of [[0, 0], [3, 3], [8, 8], [30, 8]]) {
+    hang('f', many(n))
+    const markup = html(<HouseView house={houseOf('gifting')} me="me" />)
+    expect(markup.match(/class="hungcard"/g) ?? []).toHaveLength(hung)
+    expect(markup.match(/class="mini"/g) ?? []).toHaveLength(n)
+    expect(markup.includes('아직 걸린 카드가 없어요')).toBe(n === 0)
+  }
+})
+
+test("a friend's house offers to hang a card, or shows mine once it hangs", () => {
+  hang('f', many(2))
+  expect(html(<HouseView house={houseOf('gifting')} me="me" />)).toContain('href="/groups/g1/members/f/cards/new"')
+  hang('f', [cardBy('me'), ...many(2)])
+  const mine = html(<HouseView house={houseOf('gifting')} me="me" />)
+  expect(mine).toContain('내 카드 보기')
+  expect(mine).not.toContain('/cards/new')
+})
+
+test('my card hidden by an admin is in no list, but still counts as mine', () => {
+  hang('f', [], [cardBy('me')])
+  const markup = html(<HouseView house={houseOf('gifting')} me="me" />)
+  expect(markup).toContain('내 카드 보기')
+  expect(markup).toContain('아직 걸린 카드가 없어요')
+})
+
+test('no card is offered in my own house, before the service opens, or past the card deadline', () => {
+  hang('f', [])
+  hang('me', [])
+  const past = new Date(Date.now() - HOUR)
+  for (const house of [houseOf('gifting', { owner: me }), houseOf('gifting', { notOpen: true }), houseOf('opened', { treeDeadlineAt: past })])
+    expect(html(<HouseView house={house} me="me" />)).not.toContain('/cards/new')
+  expect(text(<HouseView house={houseOf('opened', { treeDeadlineAt: past })} me="me" />)).toContain('카드 걸기가 마감됐어요')
 })

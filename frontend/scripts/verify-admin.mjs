@@ -148,7 +148,7 @@ try {
   check((await page.getByRole('columnheader', { name: '추첨' }).count()) === 1, '현황: the group table shows the draw status')
   check((await page.getByRole('button', { name: /추첨/ }).count()) === 0, '현황: nothing on the screen runs a draw')
   await page.getByRole('button', { name: '지표' }).click()
-  check((await page.getByText('공개 트리 카드 작성률').count()) === 1, '지표: the metrics table is shown')
+  check((await page.getByText('카드 작성률').count()) === 1, '지표: the metrics table is shown')
   await page.context().close()
 
   const visitor = await open(user, '/admin')
