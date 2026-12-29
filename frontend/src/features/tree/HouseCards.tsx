@@ -42,24 +42,13 @@ export function HungCards({ cards }: { cards: TreeCard[] }) {
   })
 }
 
-// On a wide screen the list scrolls on its own, beside the room (snow.css). By visit, as the tree's cards are, so coming
-// back from a card finds the same place.
-const scrolledTo = new Map<string, number>()
-
 // Every card of the house, including those the tree had no room for.
-export function HouseCardList({ title, load, me }: { title: string; load: ReturnType<typeof useHouseCards>; me: string }) {
+export function HouseCardList({ load, me }: { load: ReturnType<typeof useHouseCards>; me: string }) {
   const { state, retry } = load
-  const { key } = useLocation()
   const liked = new Set(useMyLikes(me).cardIds)
   const cards = state.status === 'ready' ? (state.data?.cards ?? []) : null
   return (
-    <section className="stack housecards" aria-labelledby="house-cards-title">
-      <div className="row between">
-        <h2 id="house-cards-title" className="pen" style={{ fontSize: 26, margin: 0, fontWeight: 'inherit' }}>
-          {title}
-        </h2>
-        {!!cards?.length && <span className="muted tnum">{cards.length}장</span>}
-      </div>
+    <>
       {state.status === 'loading' && (
         <p role="status" className="muted m-0 py-6 text-center">
           카드를 불러오는 중이에요
@@ -75,18 +64,12 @@ export function HouseCardList({ title, load, me }: { title: string; load: Return
       )}
       {cards?.length === 0 && <p className="muted m-0 py-6 text-center">아직 걸린 카드가 없어요</p>}
       {!!cards?.length && (
-        <div
-          className="cardgrid"
-          ref={(el) => {
-            if (el) el.scrollTop = scrolledTo.get(key) ?? 0
-          }}
-          onScroll={(e) => scrolledTo.set(key, e.currentTarget.scrollTop)}
-        >
+        <div className="cardgrid">
           {cards.map((card, i) => (
             <CardTile key={card.id} card={card} deck={deckAt(cards, i)} mine={card.userId === me} liked={liked.has(card.id)} />
           ))}
         </div>
       )}
-    </section>
+    </>
   )
 }

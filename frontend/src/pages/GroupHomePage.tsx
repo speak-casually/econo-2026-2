@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { AppBarExtra, useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
@@ -330,8 +330,9 @@ type SheetDrag = {
   downOnly: boolean
 }
 
-function useVillageSheet(active: boolean) {
-  const [snap, setSnap] = useState<VillageSheetSnap>('peek')
+// above is what the sheet stands under: at rest it takes the room left below it. Without one it takes a third.
+function useBottomSheet(active: boolean, initial: VillageSheetSnap = 'peek', above?: RefObject<HTMLElement | null>) {
+  const [snap, setSnap] = useState<VillageSheetSnap>(initial)
   const [heights, setHeights] = useState<VillageSheetHeights>(DEFAULT_SHEET_HEIGHTS)
   const rootRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -342,8 +343,8 @@ function useVillageSheet(active: boolean) {
   const clearDraggedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    if (snap !== 'expanded' && bodyRef.current) bodyRef.current.scrollTop = 0
-  }, [snap])
+    if (active && snap !== 'expanded' && bodyRef.current) bodyRef.current.scrollTop = 0
+  }, [active, snap])
 
   useEffect(
     () => () => {
@@ -368,7 +369,10 @@ function useVillageSheet(active: boolean) {
       const rootH = root.clientHeight
       const collapsed = Math.max(56, Math.round(barRef.current?.offsetHeight || 68))
       const expanded = Math.max(collapsed, Math.round(sheetEl.offsetHeight))
-      const targetPeek = Math.min(228, Math.max(collapsed + 44, Math.round(rootH * 0.32)))
+      const aboveEl = above?.current
+      const targetPeek = aboveEl
+        ? Math.max(collapsed + 44, rootH - aboveEl.offsetTop - aboveEl.offsetHeight)
+        : Math.min(228, Math.max(collapsed + 44, Math.round(rootH * 0.32)))
       const peek = expanded <= targetPeek + 28 ? expanded : Math.min(expanded, Math.max(collapsed, targetPeek))
       setHeights((prev) =>
         prev.collapsed === collapsed && prev.peek === peek && prev.expanded === expanded
@@ -382,13 +386,14 @@ function useVillageSheet(active: boolean) {
     ro.observe(root)
     ro.observe(sheetEl)
     if (barRef.current) ro.observe(barRef.current)
+    if (above?.current) ro.observe(above.current)
     return () => {
       ro.disconnect()
       dragRef.current = null
       sheetEl.classList.remove('dragging')
       sheetEl.style.transform = ''
     }
-  }, [active])
+  }, [active, above])
 
   const startDrag = (id: number, clientY: number, timeStamp: number, downOnly: boolean) => {
     const startTranslateY = sheetTranslateY(snap, heights)
@@ -543,6 +548,7 @@ function useVillageSheet(active: boolean) {
 
   return {
     snap,
+    setSnap,
     heights,
     rootRef,
     sheetRef,
@@ -617,7 +623,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
     if (!solo && drawVillage) paintedGroups.add(group.id)
   }, [solo, drawVillage, group.id])
   const isMobileMap = useMobileMap()
-  const villageSheet = useVillageSheet(!solo && isMobileMap)
+  const villageSheet = useBottomSheet(!solo && isMobileMap)
   const openInvite = useCallback(() => setSheet('invite'), [])
 
   const headerCol = (
@@ -932,6 +938,9 @@ export function HouseView({ house, me }: { house: House; me: string }) {
   return <HouseRoom house={house} owner={owner} me={me} />
 }
 
+// The card list as each visit left it, so coming back from a card finds the same place.
+const leftCards = new Map<string, { snap: VillageSheetSnap; top: number }>()
+
 function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: string }) {
   const { group } = house
   const phase = usePhase(house)
@@ -949,96 +958,138 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
   const hung = houseCards?.cards
   const myCard = houseCards && [...houseCards.cards, ...houseCards.hidden].find((c) => c.userId === me)
   const action = houseAction(phase, group.id, owner.userId, me, house.sentBoxId)
+
+  const { key } = useLocation()
+  const narrow = useMobileMap()
+  const aboveRef = useRef<HTMLDivElement>(null)
+  const sheet = useBottomSheet(narrow, leftCards.get(key)?.snap, aboveRef)
+  const { snap, bodyRef } = sheet
+  const expanded = snap === 'expanded'
+  const loaded = !!hung
+  useLayoutEffect(() => {
+    if (loaded && bodyRef.current) bodyRef.current.scrollTop = leftCards.get(key)?.top ?? 0
+  }, [loaded, key, bodyRef])
+  useEffect(() => {
+    leftCards.set(key, { top: 0, ...leftCards.get(key), snap })
+  }, [key, snap])
   return (
-    <div className="desk deskwide housepage">
-      <div className="room">
-        <Art html={room(house.boxes.length)} aria-hidden />
-        {hung && <HungCards cards={hung} />}
-        {house.boxes.length > 0 && (
-          // One picture for the whole pile, so a screen reader does not count the boxes either. Once the boxes are
-          // open, each box in my own house is mine to open, so each is a button, and so is the sleigh.
-          <div {...(canOpen ? { role: 'group', 'aria-label': '트리 아래 놓인 내 선물 상자들' } : { role: 'img', 'aria-label': '트리 아래 놓인 선물 상자들' })}>
-            {layout.sleigh?.map((spot) => (
-              <div key={house.boxes[spot.k].id} style={roomPlace(spot)}>
-                <RoomBoxArt box={house.boxes[spot.k]} k={spot.k} />
-              </div>
-            ))}
-            {layout.sleigh && <Art html={sleighFront()} className="roomlayer" aria-hidden />}
-            {layout.sleigh && canOpen && (
-              <button type="button" className="roomsleigh" style={roomArea(SLEIGH_AREA)} aria-label="썰매에 실린 선물 상자들" onClick={() => setSleighOpen(true)} />
-            )}
-            {layout.pile.map((spot) => {
-              const b = house.boxes[spot.k]
-              return canOpen ? (
-                <button
-                  key={b.id}
-                  type="button"
-                  className="roombox"
-                  style={roomPlace(spot)}
-                  aria-label={`선물 상자 ${spot.k + 1}${b.openedAt ? ', 열어 봄' : ''}`}
-                  onClick={() => setPickedId(b.id)}
-                >
-                  <RoomBoxArt box={b} k={spot.k} />
-                </button>
-              ) : (
-                <div key={b.id} style={roomPlace(spot)}>
-                  <RoomBoxArt box={b} k={spot.k} />
+    <div ref={sheet.rootRef} className="desk deskwide housepage">
+      <div className="housebase" style={narrow ? { paddingBottom: sheet.heights.peek } : undefined}>
+        <div className="room">
+          <Art html={room(house.boxes.length)} aria-hidden />
+          {hung && <HungCards cards={hung} />}
+          {house.boxes.length > 0 && (
+            // One picture for the whole pile, so a screen reader does not count the boxes either. Once the boxes are
+            // open, each box in my own house is mine to open, so each is a button, and so is the sleigh.
+            <div {...(canOpen ? { role: 'group', 'aria-label': '트리 아래 놓인 내 선물 상자들' } : { role: 'img', 'aria-label': '트리 아래 놓인 선물 상자들' })}>
+              {layout.sleigh?.map((spot) => (
+                <div key={house.boxes[spot.k].id} style={roomPlace(spot)}>
+                  <RoomBoxArt box={house.boxes[spot.k]} k={spot.k} />
                 </div>
-              )
-            })}
-          </div>
-        )}
-        {sleighOpen && (
-          <SleighSheet
-            boxes={house.boxes.slice(ROOM_PILE_MAX)}
-            onPick={(id) => {
-              setSleighOpen(false)
-              setPickedId(id)
-            }}
-            onClose={() => setSleighOpen(false)}
-          />
-        )}
-        {picked >= 0 && (
-          <BoxSheet house={house} box={house.boxes[picked]} seed={picked + 9} onClose={() => setPickedId(null)} />
-        )}
-      </div>
-      <div className="pad stack">
-        {canOpen && house.boxes.length > 0 && (
-          <p className="muted" style={{ margin: 0 }}>
-            상자를 눌러 선물을 열어 보세요
-          </p>
-        )}
-        {house.boxes.length === 0 && (
-          <p className="muted" style={{ margin: 0 }}>
-            아직 놓인 선물이 없어요
-          </p>
-        )}
-        {phase !== 'opened' && (
-          <div className="notice">
-            <Icon name="lock" />
-            <span>
-              선물 상자를 보낸 사람과 속은{' '}
-              <b className="tnum" style={{ color: 'var(--ink)' }}>
-                {formatKst(house.openAt)}
-              </b>
-              까지 잠겨 있어요
-            </span>
-          </div>
-        )}
-        {phase === 'waiting' && !mine && <p {...CENTER_NOTE}>선물 놓기가 마감됐어요</p>}
-        {action &&
-          (house.notOpen ? (
-            <button type="button" disabled className="btn primary w-full">
-              {NOT_OPEN_MESSAGE}
-            </button>
-          ) : (
-            <Link to={action.to} className={house.sentBoxId ? 'btn w-full' : 'btn primary w-full'}>
-              {action.label}
-            </Link>
-          ))}
-        {!mine && !house.notOpen && <CardButton house={house} houseId={owner.userId} myCardId={myCard?.id} loading={cards.state.status === 'loading'} />}
-        <HouseCardList title={mine ? '내 트리에 걸린 카드' : `${owner.nickname}님의 트리에 걸린 카드`} load={cards} me={me} />
-        {!mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}
+              ))}
+              {layout.sleigh && <Art html={sleighFront()} className="roomlayer" aria-hidden />}
+              {layout.sleigh && canOpen && (
+                <button type="button" className="roomsleigh" style={roomArea(SLEIGH_AREA)} aria-label="썰매에 실린 선물 상자들" onClick={() => setSleighOpen(true)} />
+              )}
+              {layout.pile.map((spot) => {
+                const b = house.boxes[spot.k]
+                return canOpen ? (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className="roombox"
+                    style={roomPlace(spot)}
+                    aria-label={`선물 상자 ${spot.k + 1}${b.openedAt ? ', 열어 봄' : ''}`}
+                    onClick={() => setPickedId(b.id)}
+                  >
+                    <RoomBoxArt box={b} k={spot.k} />
+                  </button>
+                ) : (
+                  <div key={b.id} style={roomPlace(spot)}>
+                    <RoomBoxArt box={b} k={spot.k} />
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          {sleighOpen && (
+            <SleighSheet
+              boxes={house.boxes.slice(ROOM_PILE_MAX)}
+              onPick={(id) => {
+                setSleighOpen(false)
+                setPickedId(id)
+              }}
+              onClose={() => setSleighOpen(false)}
+            />
+          )}
+          {picked >= 0 && (
+            <BoxSheet house={house} box={house.boxes[picked]} seed={picked + 9} onClose={() => setPickedId(null)} />
+          )}
+        </div>
+        <div ref={aboveRef} className="pad stack">
+          {canOpen && house.boxes.length > 0 && (
+            <p className="muted" style={{ margin: 0 }}>
+              상자를 눌러 선물을 열어 보세요
+            </p>
+          )}
+          {house.boxes.length === 0 && (
+            <p className="muted" style={{ margin: 0 }}>
+              아직 놓인 선물이 없어요
+            </p>
+          )}
+          {phase !== 'opened' && (
+            <div className="notice">
+              <Icon name="lock" />
+              <span>
+                선물 상자를 보낸 사람과 속은{' '}
+                <b className="tnum" style={{ color: 'var(--ink)' }}>
+                  {formatKst(house.openAt)}
+                </b>
+                까지 잠겨 있어요
+              </span>
+            </div>
+          )}
+          {phase === 'waiting' && !mine && <p {...CENTER_NOTE}>선물 놓기가 마감됐어요</p>}
+          {action &&
+            (house.notOpen ? (
+              <button type="button" disabled className="btn primary w-full">
+                {NOT_OPEN_MESSAGE}
+              </button>
+            ) : (
+              <Link to={action.to} className={house.sentBoxId ? 'btn w-full' : 'btn primary w-full'}>
+                {action.label}
+              </Link>
+            ))}
+          {!mine && !house.notOpen && <CardButton house={house} houseId={owner.userId} myCardId={myCard?.id} loading={cards.state.status === 'loading'} />}
+          {/* On a phone it slides up over the room; beside the room on a desk it is a frame that scrolls (snow.css). */}
+          <section ref={sheet.sheetRef} className="gh-sheet housecards" aria-labelledby="house-cards-title" data-snap={snap} style={sheet.sheetStyle}>
+            <div ref={sheet.barRef} className="gh-sheet-bar" {...sheet.barHandlers} onClick={() => sheet.setSnap(expanded ? 'peek' : 'expanded')}>
+              {narrow && (
+                <button type="button" className="gh-sheet-handle" aria-label={expanded ? '카드 목록 내리기' : '카드 목록 올리기'} aria-expanded={expanded}>
+                  <span aria-hidden="true" />
+                </button>
+              )}
+              <div className="row between">
+                <h2 id="house-cards-title" className="pen" style={{ fontSize: 26, margin: 0, fontWeight: 'inherit' }}>
+                  {mine ? '내 트리에 걸린 카드' : `${owner.nickname}님의 트리에 걸린 카드`}
+                </h2>
+                {!!hung?.length && <span className="muted tnum">{hung.length}장</span>}
+              </div>
+            </div>
+            <div
+              ref={bodyRef}
+              className="gh-sheet-body"
+              {...sheet.bodyHandlers}
+              onScroll={(e) => leftCards.set(key, { snap, top: e.currentTarget.scrollTop })}
+              // A mouse drag on a card pulls the sheet, not the card's link.
+              onDragStart={(e) => e.preventDefault()}
+              onFocus={(e) => narrow && e.target.matches(':focus-visible') && sheet.setSnap('expanded')}
+            >
+              <HouseCardList load={cards} me={me} />
+            </div>
+          </section>
+          {!mine && <ProfileReport userId={owner.userId} notOpen={house.notOpen} />}
+        </div>
       </div>
     </div>
   )

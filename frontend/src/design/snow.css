@@ -495,6 +495,12 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .gh-actions-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
   .grouphome.hasmap .gh-sub { margin-top: 0; }
   .grouphome.hasmap .ghdock { position: static; padding: 0; background: none; }
+
+  /* A house: the cards slide up over the room. clip, so focus on a card below the edge cannot scroll the page. */
+  main.view:has(> .housepage) { overflow: hidden; display: flex; flex-direction: column; }
+  .housepage { position: relative; flex: 1; min-height: 0; overflow: clip; display: block; }
+  .housebase { height: 100%; overflow-y: auto; }
+  .housecards.gh-sheet { max-height: calc(100% - 40px); }
 }
 
 /* open */
@@ -765,7 +771,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   .notice.warn { background: linear-gradient(rgb(236 106 98 / .08), rgb(236 106 98 / .08)) var(--card); }
 
   /* A page that is one .pad, and every card beside or under something. The closed screens ask for 70% of a phone. */
-  main.view > .pad:not(p, .deskwide), .deskcard, :is(.deskstand, .desksplit, .housepage) > .pad { background: var(--page); border: 1px solid var(--line-strong); border-radius: 28px;
+  main.view > .pad:not(p, .deskwide), .deskcard, :is(.deskstand, .desksplit, .housebase) > .pad { background: var(--page); border: 1px solid var(--line-strong); border-radius: 28px;
     box-shadow: 0 30px 80px -30px rgb(0 0 0 / .8); padding: 28px; }
   main.view > .pad { flex: none; width: min(560px, 100%); margin: auto; min-height: 0 !important; }
 
@@ -840,11 +846,13 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
   /* a house */
   main.view > .housepage { grid-template-columns: minmax(0, min(640px, calc((100vh - 152px) * 390 / 360))) 360px; justify-content: center; align-items: start; }
   .housepage .room { border-radius: 28px; border: 1px solid var(--line-strong); }
+  .housebase { display: contents; }
   /* As tall as the room, however many cards: they scroll inside, under their title. */
-  .housepage > .pad { display: flex; flex-direction: column; height: 0; min-height: 100%; overflow-y: auto; scrollbar-width: thin; }
-  .housepage > .pad > * { flex: none; }
-  .housepage > .pad > .housecards { flex: 1 0 200px; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
-  .housecards .cardgrid { overflow-y: auto; grid-auto-rows: max-content; margin-right: -14px; padding: 2px 14px 2px 0; scrollbar-width: thin; }
+  .housebase > .pad { display: flex; flex-direction: column; height: 0; min-height: 100%; overflow-y: auto; scrollbar-width: thin; }
+  .housebase > .pad > * { flex: none; }
+  .housebase > .pad > .housecards { flex: 1 0 200px; min-height: 0; display: flex; flex-direction: column; gap: 12px; box-shadow: none; }
+  .housecards .gh-sheet-bar { display: block; }
+  .housecards .gh-sheet-body { display: block; flex: 1; min-height: 0; overflow-y: auto; margin-right: -14px; padding: 2px 14px 2px 0; scrollbar-width: thin; }
 
   /* gift editor: the box on the left stays in sight while its steps change on the right */
   main.view > .giftedit { grid-template: auto 1fr / minmax(0, 1fr) 560px; }
