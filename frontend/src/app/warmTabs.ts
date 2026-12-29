@@ -1,13 +1,11 @@
 import { useEffect } from 'react'
 import { useAuth } from '../auth/auth'
 import { avatarUrl, cardImageUrl } from '../features/tree/api'
-import { fetchAppConfig, phaseAt } from '../lib/time'
 import { warmGroupHome } from '../pages/GroupHomePage'
 import { warmMyPage } from '../pages/MyPage'
-import { warmOpen } from '../pages/OpenPage'
 
 // Late enough that the screen opened first has its answer, so warming does not slow it. The random part spreads the
-// warming of everyone who opens the app at once from the same notification (the 12/25 opening) over five seconds.
+// warming of everyone who opens the app at once from the same notification over five seconds.
 const WARM_AFTER_MS = 1500
 const WARM_SPREAD_MS = 5000
 // What a phone shows of a tab before scrolling (7 on the card list at 390x844). Pictures, not the API, are what the
@@ -45,15 +43,6 @@ export function useWarmTabs(on: boolean): void {
     const tabs = [
       ...(me ? [() => warmGroupHome(me, isAdmin)] : []),
       ...(me ? [async () => [await warmMyPage(me), { avatarPath }]] : []),
-      ...(me
-        ? [
-            async () => {
-              const config = await fetchAppConfig().catch(() => null)
-              if (!config || phaseAt(config, new Date()) !== 'opened') return null
-              return warmOpen(me)
-            },
-          ]
-        : []),
     ]
     let stopped = false
     const timer = setTimeout(async () => {

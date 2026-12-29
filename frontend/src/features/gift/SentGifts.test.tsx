@@ -8,6 +8,7 @@ const gift = (over: Partial<SentGift>): SentGift => ({
   id: 'b1',
   kind: 'designated',
   groupName: '우리 동아리',
+  openAt: new Date('2027-01-10T20:00:00+09:00'),
   recipient: { nickname: '산타', avatarPath: null },
   boxColor: 'red',
   ribbonColor: 'gold',
@@ -40,14 +41,14 @@ test('nothing shows when I sent nothing, and a failed load is not shown as no gi
 })
 
 test('fetchSentGifts matches each reply to the box it answers', async () => {
-  const box = { kind: 'manito', box_color: 'red', ribbon_color: 'gold', stickers: [], faces: {}, groups: { name: 'g' }, profiles: null }
+  const box = { kind: 'manito', box_color: 'red', ribbon_color: 'gold', stickers: [], faces: {}, groups: { name: 'g' }, gift_rounds: { open_at: '2027-01-10T11:00:00Z' }, profiles: null }
   const rows: Record<string, unknown[]> = {
     gift_box_contents: [{ box_id: 'a', gift_boxes: box }, { box_id: 'b', gift_boxes: box }],
     // 'z' answers a box I received: I wrote it, so it must not show up.
     gift_replies: [{ box_id: 'z', message: '내가 쓴 답장' }, { box_id: 'b', message: '고마워요' }],
   }
   vi.spyOn(supabase, 'from').mockImplementation(((table: string) => {
-    const chain = { select: () => chain, eq: () => chain, order: () => chain, then: (f: (v: unknown) => unknown) => f({ data: rows[table], error: null }) }
+    const chain = { select: () => chain, eq: () => chain, lte: () => chain, order: () => chain, then: (f: (v: unknown) => unknown) => f({ data: rows[table], error: null }) }
     return chain
   }) as never)
   expect((await fetchSentGifts('me')).map((g) => [g.id, g.reply])).toEqual([['a', null], ['b', '고마워요']])

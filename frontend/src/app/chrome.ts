@@ -32,7 +32,7 @@ export const CHROME = {
   '/groups/:groupId/gifts/new': { title: '선물상자 꾸미기', back: '/groups/:groupId', tab: null },
   '/groups/:groupId/gifts/:boxId/edit': { title: '선물상자 꾸미기', back: '/groups/:groupId', tab: null },
   '/groups/:groupId/open': { title: '개봉까지', back: '/groups/:groupId', tab: 'groups' },
-  '/open': { title: '개봉까지', back: '/', backToPrevious: true, tab: 'groups' },
+  '/open': { title: '', tab: 'groups' },
   '/me': { title: '마이페이지', tab: 'me' },
   // A chat: the message box takes the tab bar's place at the bottom.
   '/inquiry': { title: '문의하기', back: '/me', tab: null },

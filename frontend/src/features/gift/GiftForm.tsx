@@ -15,21 +15,18 @@ import { Avatar } from '../tree/Avatar'
 import { matchNickname, SEARCH_FROM } from '../group/search'
 import { useNotifySheet, type NotifyPrompt } from '../notify/notify'
 import { CopyLetter } from '../tree/CopyLetter'
-import { deleteGift, giftFaceUrl, lookupYoutube, placeGift, removeGiftFace, signGiftPhotos, updateGift, uploadGiftFace, uploadGiftPhoto } from './api'
+import { deleteGift, giftFaceUrl, lookupYoutube, placeGift, removeGiftFace, updateGift, uploadGiftFace, uploadGiftPhoto } from './api'
 import {
   addSticker,
   DRAFT_PROBLEM_MESSAGE,
   draftProblem,
-  forgetEntryDraft,
   GIFT_FAILURE,
   GIFT_PHOTO_EDGE,
   GIFT_PHOTO_MAX,
   giftColor,
   giftFailure,
   isOverBox,
-  loadEntryDraft,
   PUT_MESSAGE,
-  storeEntryDraft,
   toGiftBoxInput,
   type GiftBoxInput,
   type GiftDraft,
@@ -54,12 +51,7 @@ import {
 import { canGoTo, currentStep, followingStep, goToStep, goToStepId, nextStep, previousStep, startSteps, STEP_LABEL, type StepId } from './steps'
 import { drawStroke, faceCanvas, PEN_COLORS_KEY, PEN_DEFAULTS, redoStroke, undoStroke, wiped, type Stroke } from './strokes'
 
-// new and edit save through BE-07's RPCs and return to the group. entry is the all-manito box made before
-// create_group or join_group: submit runs that call with the box and moves on, and throws to keep the user here.
-// The entry box is kept in the browser under draftKey until it goes through or the deadline refuses it (F8-10);
-// the caller asks for the notify channel once its own screens are done.
-// ponytail: the caller shows entry mode as a step in its own state, so the browser back button leaves that page
-// instead of returning to its form; push a history entry for the step if testers trip on it.
+// Both save through BE-07's RPCs and return to the group.
 export type EditorMode =
   | {
       kind: 'new'
@@ -71,7 +63,7 @@ export type EditorMode =
       candidates: GiftCandidate[]
       hasManito: boolean
       prompt: NotifyPrompt
-      deadlineAt?: Date
+      openAt: Date
     }
   | {
       kind: 'edit'
@@ -82,11 +74,11 @@ export type EditorMode =
       recipient: Member | null
       deletable: boolean
       prompt: NotifyPrompt
-      deadlineAt?: Date
+      // Missing once the gift has opened.
+      openAt?: Date
       // The drawing the box is stored with, deleted once a save replaces it.
       face?: string | null
     }
-  | { kind: 'entry'; draftKey: string; deadlineMessage: string; submit(box: GiftBoxInput): Promise<void>; cancel(): void }
 
 // What the notify sheet hands back through router state after a trip to Kakao's consent screen.
 // to: the member picked on the 받는 사람 step, when the address named none.
@@ -103,7 +95,7 @@ const revokePreview = (p: GiftPhoto) => {
   if (p.preview?.startsWith('blob:')) URL.revokeObjectURL(p.preview)
 }
 
-const MANITO_LABEL = '🎁 마니또로 보내기 — 마감 후 그룹 안 한 명에게 가요'
+const MANITO_LABEL = '🎁 마니또로 보내기 — 열릴 때 그룹 안 한 명에게 가요'
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -132,7 +124,7 @@ export function GiftForm({
   const openNotifySheet = useNotifySheet()
   const auth = useAuth()
   const userId = auth.session?.user.id ?? ''
-  const [draft, setDraft] = useState(() => (mode.kind === 'entry' && loadEntryDraft(mode.draftKey)) || initial)
+  const [draft, setDraft] = useState(initial)
   const [kind, setKind] = useState(initialKind)
   const [picked, setPicked] = useState<Member | null>(null)
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
@@ -166,26 +158,6 @@ export function GiftForm({
     },
     [],
   )
-  const draftKey = mode.kind === 'entry' ? mode.draftKey : null
-  useEffect(() => {
-    if (draftKey) storeEntryDraft(draftKey, draft)
-  }, [draftKey, draft])
-
-  // An entry box read back from the browser knows its photos by path only; without a preview they still send.
-  const unsigned = useEffectEvent(() => draft.photos.flatMap((p) => (p.status === 'ready' && !p.preview ? [p.path] : [])))
-  useEffect(() => {
-    const paths = draftKey ? unsigned() : []
-    if (paths.length === 0) return
-    signGiftPhotos(paths).then(
-      (urls) =>
-        setDraft((d) => ({
-          ...d,
-          photos: d.photos.map((p) => (p.status === 'ready' && !p.preview ? { ...p, preview: urls.get(p.path) ?? null } : p)),
-        })),
-      (e: unknown) => console.error('gift photo signing failed', e),
-    )
-  }, [draftKey])
-
   // The stored drawing is a picture, not strokes. It is painted under new strokes, and has to load with CORS or
   // the canvas could not be exported again.
   const storedFace = draft.face
@@ -237,9 +209,9 @@ export function GiftForm({
   const candidates = mode.kind === 'new' ? mode.candidates : []
   const [query, setQuery] = useState('')
   const found = matchNickname(candidates, query, (c) => c.member.nickname)
-  const recipient = mode.kind === 'entry' ? null : (mode.recipient ?? picked)
+  const recipient = mode.recipient ?? picked
   const unpicked = mode.kind === 'new' && kind === 'designated' && !recipient
-  const groupHome = mode.kind === 'entry' ? '' : `/groups/${mode.groupId}`
+  const groupHome = `/groups/${mode.groupId}`
   const sentTo = mode.kind === 'edit' ? mode.giftKind : kind
   const done = recipient && sentTo === 'designated' ? `${groupHome}/members/${recipient.userId}` : groupHome
   const step = currentStep(steps)
@@ -378,15 +350,10 @@ export function GiftForm({
       return
     }
     const box = toGiftBoxInput(draft, face)
-    if (mode.kind !== 'entry' && mode.prompt === 'before_save') {
+    if (mode.prompt === 'before_save') {
       if (!(await openNotifySheet())) return setSubmit({ status: 'idle' })
     }
     try {
-      if (mode.kind === 'entry') {
-        await mode.submit(box)
-        forgetEntryDraft(mode.draftKey)
-        return
-      }
       if (mode.kind === 'new') {
         await placeGift(mode.groupId, kind, recipient?.userId ?? null, box)
         toast(kind === 'manito' || !recipient ? '마니또 선물을 놓았어요' : `${recipient.nickname}님의 집에 선물을 놓았어요`)
@@ -400,8 +367,6 @@ export function GiftForm({
     } catch (e) {
       console.error('gift save failed', e)
       const reason = giftFailure(e)
-      // F5-03, F6-05: the deadline drops the stored entry box; a full group keeps it.
-      if (mode.kind === 'entry' && reason === 'deadline_passed') forgetEntryDraft(mode.draftKey)
       if (GIFT_FAILURE[reason].settled) {
         setTab('letter')
         // No retry will use the upload, so it is not left behind.
@@ -430,33 +395,18 @@ export function GiftForm({
   }
 
   const letterLength = countChars(draft.letter.trim())
-  const failure =
-    submit.status !== 'failed' ? null
-    : mode.kind === 'entry' && submit.reason === 'deadline_passed' ? mode.deadlineMessage
-    : GIFT_FAILURE[submit.reason].message
+  const failure = submit.status === 'failed' ? GIFT_FAILURE[submit.reason].message : null
   const who =
-    mode.kind === 'entry' ? '🎁 마니또 · 그룹 안 누군가'
-    : sentTo === 'manito' || (mode.kind === 'new' && !recipient) ? '🎁 마니또 선물 · 마감 후 그룹 안 한 명'
+    sentTo === 'manito' || (mode.kind === 'new' && !recipient) ? '🎁 마니또 선물 · 열릴 때 그룹 안 한 명'
     : `${recipient?.nickname ?? '알 수 없는 멤버'}님에게`
   const letterTo =
-    mode.kind === 'entry' || (mode.kind === 'edit' && !mode.deletable) ? '나의 마니또에게'
+    mode.kind === 'edit' && !mode.deletable ? '나의 마니또에게'
     : sentTo === 'manito' || !recipient ? '받을 친구에게'
     : `${recipient.nickname}에게`
 
   const preview = (size: number) => (
     <div role="img" aria-label="꾸민 선물 상자">
       <GiftBoxArt boxColor={draft.boxColor} ribbonColor={draft.ribbonColor} stickers={draft.stickers} art={art} size={size} />
-    </div>
-  )
-
-  const entryNotice = (
-    <div className="notice">
-      <Icon name="group" />
-      <span>
-        <b style={{ color: 'var(--ink)' }}>🎁 마니또 선물</b>
-        <br />
-        이 선물은 그룹 안 누군가에게 랜덤으로 가요. 다 만들면 그룹에 들어가요
-      </span>
     </div>
   )
 
@@ -503,23 +453,19 @@ export function GiftForm({
       />
     )
 
-  // After the deadline, or once a save is refused for good: no steps, everything on one read-only page.
+  // Once the gift has opened, or once a save is refused for good: no steps, everything on one read-only page.
   if (readOnly || kept)
     return (
       <div className="pad stack">
         {preview(130)}
-        {mode.kind === 'entry' ? (
-          entryNotice
-        ) : (
-          <div className="panel row">
-            <span className="muted small" style={{ flex: 'none' }}>
-              받는 사람
-            </span>
-            <b className="grow" style={{ fontWeight: 500, textAlign: 'right' }}>
-              {who}
-            </b>
-          </div>
-        )}
+        <div className="panel row">
+          <span className="muted small" style={{ flex: 'none' }}>
+            받는 사람
+          </span>
+          <b className="grow" style={{ fontWeight: 500, textAlign: 'right' }}>
+            {who}
+          </b>
+        </div>
         {tabs.length > 1 && <InsideTabs tabs={tabs} tab={tab} draft={draft} onTab={setTab} />}
         {pane(true)}
         {kept ? (
@@ -529,16 +475,11 @@ export function GiftForm({
               <span>{failure} · 쓰던 편지는 지우지 않고 남겨 뒀어요</span>
             </div>
             <CopyLetter letter={draft.letter} />
-            {mode.kind === 'entry' && (
-              <button type="button" className="btn block" onClick={mode.cancel}>
-                취소
-              </button>
-            )}
           </>
         ) : (
           <div className="notice">
             <Icon name="lock" />
-            <span>마감돼서 더 고칠 수 없어요</span>
+            <span>이미 열린 선물이라 고칠 수 없어요</span>
           </div>
         )}
       </div>
@@ -698,7 +639,7 @@ export function GiftForm({
           </p>
         )}
         <button type="button" className="btn primary block" onClick={save} disabled={locked || !!problem || manitoTaken}>
-          {busy ? '저장 중…' : mode.kind === 'entry' ? '이 선물로 참여하기' : mode.kind === 'edit' ? '수정하기' : '보내기'}
+          {busy ? '저장 중…' : mode.kind === 'edit' ? '수정하기' : '보내기'}
         </button>
         {mode.kind === 'edit' &&
           (mode.deletable ? (
@@ -710,9 +651,9 @@ export function GiftForm({
               마니또 선물은 고칠 수만 있고 취소할 수 없어요
             </p>
           ))}
-        {mode.kind !== 'entry' && mode.deadlineAt && (
+        {mode.openAt && (
           <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
-            마감 {formatKst(mode.deadlineAt)}
+            {formatKst(mode.openAt)}까지 고칠 수 있어요
           </p>
         )}
       </>
@@ -724,16 +665,11 @@ export function GiftForm({
       <button type="button" className="btn block" disabled={busy} onClick={() => move(previousStep(steps))}>
         이전
       </button>
-    ) : mode.kind === 'entry' ? (
-      <button type="button" className="btn block" disabled={busy} onClick={mode.cancel}>
-        취소
-      </button>
     ) : null
 
   return (
     <div className="pad stack deskwide giftedit">
       <div className="deskcol">
-        {mode.kind === 'entry' && step !== 'check' && entryNotice}
         <ol className="gesteps" aria-label="꾸미기 단계">
           {steps.steps.map((id, i) => (
             <li key={id}>
@@ -796,16 +732,11 @@ export function GiftForm({
         ) : (
           back
         )}
-        {mode.kind === 'entry' && steps.at > 0 && (
-          <button type="button" className="btn block" style={{ background: 'transparent', borderColor: 'transparent', color: 'var(--muted)' }} disabled={busy} onClick={mode.cancel}>
-            취소
-          </button>
-        )}
       </div>
       {confirmingDelete && (
         <Modal aria-label="선물 취소" onClose={() => setConfirmingDelete(false)}>
           <h2 className="hand">이 선물을 삭제할까요?</h2>
-          <p className="muted">마감 전이라 다시 만들 수 있어요</p>
+          <p className="muted">개봉 전이라 다시 만들 수 있어요</p>
           <div className="row" style={{ marginTop: 14 }}>
             <button type="button" className="btn block" onClick={() => setConfirmingDelete(false)}>
               닫기

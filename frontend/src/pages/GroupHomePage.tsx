@@ -5,20 +5,20 @@ import { useAuth } from '../auth/auth'
 import { Art, Icon } from '../design/Svg'
 import { toast } from '../design/toast'
 import { Sheet } from '../design/ui'
-import { giftFaceUrl } from '../features/gift/api'
+import { fetchReceivedGifts, giftFaceUrl, type ReceivedGift } from '../features/gift/api'
 import { giftHex } from '../features/gift/gift'
 import { GiftBoxArt } from '../features/gift/GiftBoxArt'
 import {
-  fetchDraw,
   fetchGroup,
   fetchGroupBoxes,
+  fetchLeaderId,
   fetchMyGroups,
   fetchReceivedBoxes,
   fetchSentBoxes,
   findMyManitoBox,
   findMySentBox,
   forgetGroup,
-  homeActions,
+  homeAction,
   houseAction,
   houseHref,
   openBoxHref,
@@ -29,12 +29,13 @@ import {
   rememberGroup,
   sentHouseIds,
   type BoxLook,
-  type Draw,
   type Group,
   type MyGroup,
   type Member,
+  type Round,
 } from '../features/group/home'
 import { GROUP_MEMBER_MAX } from '../features/group/group'
+import { OpenDateSheet } from '../features/group/OpenDateSheet'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { matchNickname, SEARCH_FROM } from '../features/group/search'
 import {
@@ -57,7 +58,8 @@ import { HouseCardList, HungCards, useHouseCards } from '../features/tree/HouseC
 import { SAVE_FAILURE_MESSAGE } from '../features/tree/card'
 import { cardHref, useLeaveCard, useVisit } from '../features/tree/cardPlace'
 import { NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
-import { keptScreens, useScreenData, warmScreen } from '../lib/screenData'
+import { correctScreens, keptScreens, useScreenData, warmScreen } from '../lib/screenData'
+import { formatKstDay } from '../lib/kst'
 import { supabase } from '../lib/supabase'
 import { usePainted } from '../lib/usePainted'
 import {
@@ -66,25 +68,22 @@ import {
   formatKst,
   isBeforeOpen,
   msUntilNextKstDay,
-  nextPhaseChange,
   phaseAt,
   type Phase,
-  type PhaseTimes,
 } from '../lib/time'
 import { CardView } from './CardViewPage'
 
 export type GroupHome = {
   group: Group
+  // Who may set the open date.
+  leader: Member | null
   myGroups: MyGroup[]
   myManitoBoxId: string | null
-  // Box outsides by the member they sit in front of, and the members I put a designated box at.
+  // This round's box outsides by the member they sit in front of, and the members I put a designated box at.
   boxes: Record<string, BoxLook[]>
   sentTo: string[]
-  draw: Draw | null
   // Before service_open_at a non-admin may look but not send gifts.
   notOpen: boolean
-  deadlineAt: Date
-  openAt: Date
   notifyFallback: NotifyFallback
 }
 
@@ -93,22 +92,19 @@ export type House = {
   // null when the user in the URL is not in this group.
   owner: Member | null
   boxes: BoxLook[]
+  // The gifts I got in earlier rounds, only in my own house.
+  past: ReceivedGift[]
   sentBoxId: string | null
   notOpen: boolean
-  deadlineAt: Date
-  // No card can be hung from then on.
-  openAt: Date
 }
 
 // Both loaders return null when I am not a member of the group.
 export async function loadGroupHome(groupId: string, me: string, isAdmin: boolean, shown: GroupHome | null = null): Promise<GroupHome | null> {
-  const [config, group, myGroups, sent, boxes, draw, notifyFallback] = await Promise.all([
+  const [config, { group, sent, boxes }, leaderId, myGroups, notifyFallback] = await Promise.all([
     fetchAppConfig(),
-    fetchGroup(groupId),
+    loadRound(groupId, me),
+    fetchLeaderId(groupId),
     fetchMyGroups(me),
-    fetchSentBoxes(me),
-    fetchGroupBoxes(groupId),
-    fetchDraw(groupId),
     // The banner is a hint, so failing to read the channel drops it, or keeps the one
     // on screen, and still loads the group.
     fetchNotifyFallback(me).catch((e): NotifyFallback => {
@@ -122,36 +118,54 @@ export async function loadGroupHome(groupId: string, me: string, isAdmin: boolea
   }
   return {
     group,
+    leader: group.members.find((m) => m.userId === leaderId) ?? null,
     myGroups,
-    myManitoBoxId: findMyManitoBox(sent, groupId),
+    myManitoBoxId: findMyManitoBox(sent),
     boxes,
-    sentTo: sentHouseIds(sent, groupId),
-    draw,
+    sentTo: sentHouseIds(sent),
     notOpen: isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin),
-    deadlineAt: config.deadlineAt,
-    openAt: config.openAt,
     notifyFallback,
   }
 }
 
+// ponytail: the boxes wait for the group, one more trip to the server. Only it knows the round, and loading it may run
+// the draw that gives the manito boxes their houses. Join them in one RPC if this load gets slow.
+async function loadRound(groupId: string, me: string) {
+  const group = await fetchGroup(groupId)
+  const round = group?.round
+  if (!round) return { group, sent: [], boxes: {} }
+  const [sent, boxes] = await Promise.all([fetchSentBoxes(round.id, me), fetchGroupBoxes(round.id)])
+  return { group, sent, boxes }
+}
+
 async function loadHouse(groupId: string, userId: string, me: string, isAdmin: boolean): Promise<House | null> {
-  const [config, group, sent, boxes] = await Promise.all([
-    fetchAppConfig(),
-    fetchGroup(groupId),
-    fetchSentBoxes(me),
-    fetchReceivedBoxes(groupId, userId),
-  ])
+  const [config, group] = await Promise.all([fetchAppConfig(), fetchGroup(groupId)])
   if (!group) return null
-  const owner = group.members.find((m) => m.userId === userId) ?? null
+  const { round } = group
+  const mine = userId === me
+  const [gifts, boxes, sent] = await Promise.all([
+    mine ? fetchReceivedGifts(groupId, me) : [],
+    !mine && round ? fetchReceivedBoxes(round.id, userId) : [],
+    !mine && round ? fetchSentBoxes(round.id, me) : [],
+  ])
   return {
     group,
-    owner,
-    boxes,
-    sentBoxId: findMySentBox(sent, groupId, userId),
+    owner: group.members.find((m) => m.userId === userId) ?? null,
+    boxes: mine ? gifts.filter((g) => g.round.id === round?.id) : boxes,
+    past: gifts.filter((g) => g.round.id !== round?.id),
+    sentBoxId: findMySentBox(sent, userId),
     notOpen: isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin),
-    deadlineAt: config.deadlineAt,
-    openAt: config.openAt,
   }
+}
+
+// The leader set a date: the open group home shows it at once, and every kept screen loads again.
+export function showOpenDate(groupId: string, round: Round): void {
+  correctScreens((_, entry) => {
+    const home = entry.data as Partial<GroupHome> | null
+    if (home?.group?.id !== groupId || !('sentTo' in home)) return { ...entry, at: 0 }
+    const started = home.group.round?.id !== round.id
+    return { at: 0, data: { ...home, group: { ...home.group, round }, ...(started && { boxes: {}, sentTo: [], myManitoBoxId: null }) } }
+  })
 }
 
 // The 그룹 tab lands here when it knows of no last group, so the tap answers at once while my groups load. The tap may
@@ -254,17 +268,29 @@ export function GroupLoader<T>({
   }
 }
 
-// Re-renders when the deadline or open_at passes, so a screen left open drops the gift and invite buttons on time.
-function usePhase(times: PhaseTimes): Phase {
+// Re-renders when open_at passes, so a screen left open drops the gift buttons on time, and loads again: the first to do
+// so runs the draw. Spread over 1-3s so a whole group looking on does not ask at once.
+function usePhase(openAt: Date | null): Phase {
   const [now, setNow] = useState(() => new Date())
+  const phase = phaseAt(openAt, now)
+  // The open time that passed on this screen; a later round may pass on it too.
+  const [passed, setPassed] = useState(0)
   useEffect(() => {
-    const next = nextPhaseChange(times, now)
-    if (!next) return
+    if (!openAt || phase !== 'gifting') return
     // setTimeout overflows past ~24.8 days; waking early just schedules again.
-    const timer = setTimeout(() => setNow(new Date()), Math.min(next.getTime() - now.getTime(), 2 ** 31 - 1))
+    const wake = () => {
+      setNow(new Date())
+      if (Date.now() >= openAt.getTime()) setPassed(openAt.getTime())
+    }
+    const timer = setTimeout(wake, Math.max(0, Math.min(openAt.getTime() - Date.now(), 2 ** 31 - 1)))
     return () => clearTimeout(timer)
-  }, [times, now])
-  return phaseAt(times, now)
+  }, [openAt, phase, now])
+  useEffect(() => {
+    if (!passed) return
+    const timer = setTimeout(() => correctScreens((_, entry) => ({ ...entry, at: 0 })), 1000 + Math.random() * 2000)
+    return () => clearTimeout(timer)
+  }, [passed])
+  return phase
 }
 
 // The village's place on the screen before it is drawn: the same box, so nothing moves when the map comes.
@@ -296,7 +322,7 @@ function GroupHomeFrame() {
   )
 }
 
-type OpenSheet = 'invite' | 'members' | 'groups' | null
+type OpenSheet = 'invite' | 'members' | 'groups' | 'date' | null
 
 const boxHex = (b: BoxLook) => ({ box: giftHex('box', b.boxColor), ribbon: giftHex('ribbon', b.ribbonColor) })
 const SENT_LEGEND = '내가 선물을 놓은 집'
@@ -376,7 +402,8 @@ function useBottomSheet(active: boolean, initial: VillageSheetSnap = 'peek') {
       const collapsed = Math.max(56, Math.round(barRef.current?.offsetHeight || 68))
       const expanded = Math.max(collapsed, Math.round(sheetEl.offsetHeight))
       const targetPeek = Math.min(228, Math.max(collapsed + 44, Math.round(rootH * 0.32)))
-      const peek = expanded <= targetPeek + 28 ? expanded : Math.min(expanded, Math.max(collapsed, targetPeek))
+      // A sheet one row of buttons taller than the peek opens whole, instead of cutting that row in half.
+      const peek = expanded <= targetPeek + 60 ? expanded : Math.min(expanded, Math.max(collapsed, targetPeek))
       setHeights((prev) =>
         prev.collapsed === collapsed && prev.peek === peek && prev.expanded === expanded
           ? prev
@@ -593,8 +620,10 @@ function useMarkHomeVisit(me: string) {
 }
 
 export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
-  const { group } = home
-  const phase = usePhase(home)
+  const { group, leader } = home
+  const { round } = group
+  const phase = usePhase(round?.openAt ?? null)
+  const leads = leader?.userId === me && !home.notOpen
   const [sheet, setSheet] = useState<OpenSheet>(null)
   // Recomputed at KST midnight so D-n moves on while the page stays open, as the home chip does.
   const [today, setToday] = useState(() => new Date())
@@ -605,11 +634,11 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   // The 그룹 tab comes back to this group.
   useEffect(() => rememberGroup(me, group.id), [me, group.id])
   useMarkHomeVisit(me)
-  const dLabel = dDayLabel(today, home.openAt)
+  const dLabel = round && phase === 'gifting' ? dDayLabel(today, round.openAt) : null
+  const dateLabel = !round ? '개봉일 미정' : `${formatKst(round.openAt)}${phase === 'opened' ? '에 열렸어요' : ' 개봉'}`
   // A full group turns people away, so it stops asking for them.
-  const full = group.members.length >= GROUP_MEMBER_MAX
-  const actions = homeActions(phase, group.id, home.myManitoBoxId).filter((a) => !(full && a.kind === 'invite'))
-  const canInvite = actions.some((a) => a.kind === 'invite')
+  const canInvite = group.members.length < GROUP_MEMBER_MAX
+  const action = homeAction(phase, group.id, home.myManitoBoxId)
   const solo = group.members.length <= 1
   // Set once I register a contact here; until then the loaded value counts, which a reload may change.
   const [picked, setPicked] = useState<{ fallback: NotifyFallback } | null>(null)
@@ -635,11 +664,17 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const isMobileMap = useMobileMap()
   const villageSheet = useBottomSheet(isMobileMap)
   const openInvite = useCallback(() => setSheet('invite'), [])
+  const changeDate = leads && phase === 'gifting' && (
+    <button type="button" data-sheet-action className="btn sm" aria-label="개봉일 바꾸기" onClick={() => setSheet('date')}>
+      바꾸기
+    </button>
+  )
 
   const headerCol = (
     <div className="deskcol">
       <div className="row gh-desk-only" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <span className="chip gold tnum">{[dLabel, `${formatKst(home.openAt)} 개봉`].filter(Boolean).join(' · ')}</span>
+        <span className="chip gold tnum">{[dLabel, dateLabel].filter(Boolean).join(' · ')}</span>
+        {changeDate}
         {group.allManito && <span className="chip">마니또</span>}
       </div>
       <div className="gh-desk-only">
@@ -674,7 +709,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
         </div>
       )}
 
-      {isUndelivered(home.draw, home.myManitoBoxId) && (
+      {isUndelivered(round, home.myManitoBoxId) && (
         <div className="notice warn" role="status">
           <Icon name="info" />
           <span>받을 사람이 없어 전달되지 않았어요</span>
@@ -685,22 +720,29 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
     </div>
   )
 
-  const primaryActions = actions.filter((a) => a.kind === 'link')
   const showInviteBtn = canInvite && !solo
 
   const actionsCol = (
     <div className="deskcol">
-      {phase === 'waiting' && <p {...CENTER_NOTE}>선물 놓기가 마감됐어요 · {formatKst(home.openAt)}에 함께 열어요</p>}
-      {primaryActions.map((a) =>
-        home.notOpen ? (
-          <button key={a.to} type="button" disabled className="btn primary w-full">
-            {NOT_OPEN_MESSAGE}
-          </button>
-        ) : (
-          <Link key={a.to} to={a.to} className="btn primary w-full">
-            {a.label}
+      {home.notOpen ? (
+        <button type="button" disabled className="btn primary w-full">
+          {NOT_OPEN_MESSAGE}
+        </button>
+      ) : (
+        action && (
+          <Link to={action.to} className="btn primary w-full">
+            {action.label}
           </Link>
-        ),
+        )
+      )}
+      {leads && phase !== 'gifting' && (
+        <button type="button" className={phase === 'none' ? 'btn primary w-full' : 'btn w-full'} onClick={() => setSheet('date')}>
+          <Icon name="cal" />
+          {phase === 'none' ? '개봉일 정하기' : '다음 개봉일 정하기'}
+        </button>
+      )}
+      {!leads && phase === 'none' && !home.notOpen && (
+        <p {...CENTER_NOTE}>{leader ? `${leader.nickname}님이 개봉일을 정하면` : '개봉일이 정해지면'} 선물을 보낼 수 있어요</p>
       )}
       <div className="gh-actions-row">
         {showInviteBtn && (
@@ -736,9 +778,7 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
                   <Art html={soloHouse()} />
                 </div>
                 <div className="pen" style={{ fontSize: 22, lineHeight: 1.3 }}>
-                  {!canInvite ? (
-                    '아무도 참여하지 않아 주고받은 선물이 없어요'
-                  ) : group.allManito ? (
+                  {group.allManito ? (
                     '친구를 초대해야 내 마니또 선물이 전달돼요'
                   ) : (
                     <>
@@ -748,11 +788,9 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
                     </>
                   )}
                 </div>
-                {canInvite && (
-                  <button type="button" onClick={openInvite} className="btn primary">
-                    초대하기
-                  </button>
-                )}
+                <button type="button" onClick={openInvite} className="btn primary">
+                  초대하기
+                </button>
               </div>
             ) : (
               <>
@@ -802,8 +840,9 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
               </button>
               <div className="gh-sheet-bar-row">
                 <button type="button" className="gh-sheet-summary tnum" onClick={villageSheet.toggleSnap}>
-                  멤버 {group.members.length}명 · {formatKst(home.openAt)} 개봉
+                  멤버 {group.members.length}명 · {dateLabel}
                 </button>
+                {villageSheet.snap !== 'collapsed' && changeDate}
                 {villageSheet.snap === 'collapsed' && (
                   <button
                     type="button"
@@ -827,7 +866,20 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
       {sheet === 'invite' && (
         <InviteSheet title="친구를 초대해요" code={group.inviteCode} groupName={group.name} onClose={() => setSheet(null)} />
       )}
-      {sheet === 'groups' && <GroupSheet current={group.id} groups={home.myGroups} openAt={home.openAt} onClose={() => setSheet(null)} />}
+      {sheet === 'groups' && <GroupSheet current={group.id} groups={home.myGroups} onClose={() => setSheet(null)} />}
+      {sheet === 'date' && (
+        <OpenDateSheet
+          groupId={group.id}
+          moving={phase === 'gifting' ? round : null}
+          hasGifts={phase === 'opened' && Object.keys(home.boxes).length > 0}
+          onSet={(next) => {
+            showOpenDate(group.id, next)
+            setSheet(null)
+            toast('개봉일을 정했어요')
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
       {sheet === 'members' && <MemberSheet group={group} me={me} sentTo={home.sentTo} onClose={() => setSheet(null)} />}
     </>
   )
@@ -845,7 +897,7 @@ function SheetClose() {
 }
 
 // My groups, moved here from the my page: each with its member count, and the way to make another.
-function GroupSheet({ current, groups, openAt, onClose }: { current: string; groups: MyGroup[]; openAt: Date; onClose(): void }) {
+function GroupSheet({ current, groups, onClose }: { current: string; groups: MyGroup[]; onClose(): void }) {
   return (
     <Sheet aria-label="내 그룹" onClose={onClose}>
       <SheetClose />
@@ -859,7 +911,7 @@ function GroupSheet({ current, groups, openAt, onClose }: { current: string; gro
             {g.name}
             <br />
             <span className="muted small tnum">
-              멤버 {g.memberCount}명 · {formatKst(openAt)} 개봉
+              멤버 {g.memberCount}명 · {g.openAt ? `${formatKst(g.openAt)} 개봉` : '개봉일 미정'}
             </span>
           </span>
           {g.id === current ? <span className="chip gold">지금 그룹</span> : <Icon name="right" />}
@@ -932,13 +984,15 @@ const leftCards = new Map<string, { snap: VillageSheetSnap; top: number }>()
 
 function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: string }) {
   const { group } = house
-  const phase = usePhase(house)
+  const openAt = group.round?.openAt ?? null
+  const phase = usePhase(openAt)
   const mine = owner.userId === me
   useAppBarTitle(mine ? '내 집' : `${owner.nickname}님의 집`)
   // By id: a reload may bring in a box ahead of it.
   const [pickedId, setPickedId] = useState<string | null>(null)
   const picked = house.boxes.findIndex((b) => b.id === pickedId)
   const [sleighOpen, setSleighOpen] = useState(false)
+  const [pastOpen, setPastOpen] = useState(false)
   const layout = roomLayout(house.boxes.length)
   const canOpen = mine && phase === 'opened'
 
@@ -970,8 +1024,11 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
   })
   useEffect(() => onSnap(), [snap])
 
-  const boxNote = house.boxes.length === 0 ? '아직 놓인 선물이 없어요' : canOpen ? '상자를 눌러 선물을 열어 보세요' : null
-  const closedNote = phase === 'waiting' && !mine ? '선물 놓기가 마감됐어요' : null
+  const boxNote =
+    phase === 'none' && !mine ? '개봉일이 정해지면 선물을 놓을 수 있어요'
+    : house.boxes.length === 0 ? '아직 놓인 선물이 없어요'
+    : canOpen ? '상자를 눌러 선물을 열어 보세요'
+    : null
   const actions = (
     <>
       {action &&
@@ -985,6 +1042,12 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
           </Link>
         ))}
       {!mine && !house.notOpen && <CardButton place={place} todayId={todaysCard(houseCards?.mine ?? null, new Date())} loading={cards.state.status === 'loading'} />}
+      {house.past.length > 0 && (
+        <button type="button" className="btn w-full" onClick={() => setPastOpen(true)}>
+          <Icon name="gift" />
+          지난 선물
+        </button>
+      )}
     </>
   )
   const [reporting, setReporting] = useState(false)
@@ -1000,14 +1063,13 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
       </AppBarExtra>
       {narrow && (
         <div className="gh-hud">
-          {phase !== 'opened' && (
+          {openAt && phase === 'gifting' && (
             <span className="chip gold tnum">
               <Icon name="lock" />
-              {formatKst(house.openAt)}에 열려요
+              {formatKst(openAt)}에 열려요
             </span>
           )}
           {boxNote && <span className="chip">{boxNote}</span>}
-          {closedNote && <span className="chip">{closedNote}</span>}
         </div>
       )}
       {narrow && !mine && (
@@ -1022,6 +1084,7 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
           <ProfileReport userId={owner.userId} notOpen={house.notOpen} />
         </Sheet>
       )}
+      {pastOpen && <PastSheet groupId={group.id} gifts={house.past} onClose={() => setPastOpen(false)} />}
       <div className="housebase" style={narrow ? { paddingBottom: sheet.heights.peek } : undefined}>
         <div className="room">
           <Art html={room(house.boxes.length)} aria-hidden />
@@ -1082,19 +1145,18 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
                   {boxNote}
                 </p>
               )}
-              {phase !== 'opened' && (
+              {openAt && phase === 'gifting' && (
                 <div className="notice">
                   <Icon name="lock" />
                   <span>
                     선물 상자를 보낸 사람과 속은{' '}
                     <b className="tnum" style={{ color: 'var(--ink)' }}>
-                      {formatKst(house.openAt)}
+                      {formatKst(openAt)}
                     </b>
                     까지 잠겨 있어요
                   </span>
                 </div>
               )}
-              {closedNote && <p {...CENTER_NOTE}>{closedNote}</p>}
               {actions}
             </>
           )}
@@ -1140,7 +1202,7 @@ function HouseRoom({ house, owner, me }: { house: House; owner: Member; me: stri
               {cardId && <CardView key={cardId} id={cardId} inHouse />}
               {/* Kept behind an open card: building the whole list again made closing it slow. */}
               <div hidden={cardId !== null} className="min-w-0">
-                {narrow && !mine && <div className="gh-actions-row houseactions">{actions}</div>}
+                {narrow && (!mine || house.past.length > 0) && <div className="gh-actions-row houseactions">{actions}</div>}
                 <HouseCardList load={cards} place={place} me={me} />
               </div>
             </div>
@@ -1206,6 +1268,37 @@ function SleighSheet({ boxes, onPick, onClose }: { boxes: BoxLook[]; onPick(id: 
           >
             <RoomBoxArt box={b} k={ROOM_PILE_MAX + i} />
           </button>
+        ))}
+      </div>
+    </Sheet>
+  )
+}
+
+// My gifts from earlier rounds, the newest first. Each leads to the open page, opened before or not.
+function PastSheet({ groupId, gifts, onClose }: { groupId: string; gifts: ReceivedGift[]; onClose(): void }) {
+  const rounds = new Map<string, ReceivedGift[]>()
+  for (const g of gifts.toSorted((a, b) => b.round.openAt.getTime() - a.round.openAt.getTime()))
+    rounds.set(g.round.id, [...(rounds.get(g.round.id) ?? []), g])
+  return (
+    <Sheet aria-labelledby="past-title" onClose={onClose}>
+      <SheetClose />
+      <h2 className="hand" id="past-title">
+        지난 선물
+      </h2>
+      <div className="stack">
+        {[...rounds.values()].map((round) => (
+          <section key={round[0].round.id} aria-label={`${formatKstDay(round[0].round.openAt)}에 연 선물`}>
+            <h3 className="muted small tnum" style={{ margin: '0 0 8px' }}>
+              {formatKstDay(round[0].round.openAt)}
+            </h3>
+            <div className="sleighgrid">
+              {round.map((b, i) => (
+                <Link key={b.id} to={openBoxHref(groupId, b.id)} className={`roombox${b.openedAt ? ' opened' : ''}`} aria-label={`선물 상자 ${i + 1}${b.openedAt ? ', 열어 봄' : ''}`}>
+                  <RoomBoxArt box={b} k={i} />
+                </Link>
+              ))}
+            </div>
+          </section>
         ))}
       </div>
     </Sheet>

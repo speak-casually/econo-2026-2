@@ -1,13 +1,11 @@
 import { expect, test } from 'vitest'
 import { canGoTo, currentStep, followingStep, goToStep, goToStepId, nextStep, previousStep, startSteps } from './steps'
 
-test('a new gift starts at 받는 사람; an edit and an entry box start at 상자', () => {
+test('a new gift starts at 받는 사람; an edit starts at 상자', () => {
   expect(startSteps('new').steps).toEqual(['to', 'box', 'deco', 'inside', 'check'])
   expect(currentStep(startSteps('new'))).toBe('to')
-  for (const flow of ['edit', 'entry'] as const) {
-    expect(startSteps(flow).steps).toEqual(['box', 'deco', 'inside', 'check'])
-    expect(currentStep(startSteps(flow))).toBe('box')
-  }
+  expect(startSteps('edit').steps).toEqual(['box', 'deco', 'inside', 'check'])
+  expect(currentStep(startSteps('edit'))).toBe('box')
 })
 
 test('a new gift opens steps one at a time, and a step once opened stays reachable', () => {
@@ -23,13 +21,12 @@ test('a new gift opens steps one at a time, and a step once opened stays reachab
   expect(currentStep(goToStep(s, 2))).toBe('deco')
 })
 
-test('an edit can jump to any step from the start; an entry box cannot', () => {
+test('an edit can jump to any step from the start', () => {
   expect(currentStep(goToStep(startSteps('edit'), 3))).toBe('check')
-  expect(currentStep(goToStep(startSteps('entry'), 3))).toBe('box')
 })
 
 test('next stops at 확인 and previous stops at the first step', () => {
-  let s = startSteps('entry')
+  let s = startSteps('edit')
   for (let i = 0; i < 10; i++) s = nextStep(s)
   expect(currentStep(s)).toBe('check')
   expect(followingStep(s)).toBeNull()

@@ -1,4 +1,4 @@
-import { isPermissionDenied, isUniqueViolation, raisedMessage } from '../../lib/errors'
+import { isUniqueViolation, raisedMessage } from '../../lib/errors'
 import { countChars } from '../../lib/text'
 import { formatKst } from '../../lib/time'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
@@ -64,11 +64,8 @@ export function validateReply(raw: string): ReplyProblem | null {
   return countChars(message) > REPLY_MAX ? 'too_long' : null
 }
 
-export const REPLY_CLOSED_MESSAGE = '답장은 마감됐어요'
-
-// The insert policy refuses a reply from react_deadline_at on (BE-11); the page may have been open across it.
 export const replyFailureMessage = (e: unknown): string =>
-  isUniqueViolation(e) ? '이미 답장했어요' : isPermissionDenied(e) ? REPLY_CLOSED_MESSAGE : SAVE_FAILURE_MESSAGE.failed
+  isUniqueViolation(e) ? '이미 답장했어요' : SAVE_FAILURE_MESSAGE.failed
 
 // What a tap on a report reason came to. already: this account reported the box before, now or in an earlier visit.
 export type ReportOutcome = 'reported' | 'already' | 'rate_limited' | 'not_recipient' | 'not_opened_yet'
@@ -118,44 +115,4 @@ export function stepGiftTab(tabs: readonly GiftContentTab[], current: GiftConten
   const idx = tabs.indexOf(current)
   const next = ((idx < 0 ? 0 : idx) + delta + tabs.length) % tabs.length
   return tabs[next]
-}
-
-export type OpenGroup<B extends { groupId: string } = { groupId: string }> = {
-  id: string
-  name: string
-  boxes: B[]
-  undelivered: boolean
-}
-
-export function buildOpenGroups<B extends { groupId: string }>(
-  myGroups: { id: string; name: string }[],
-  boxes: B[],
-  undeliveredGroupIds: ReadonlySet<string>,
-  focusGroupId?: string | null,
-): OpenGroup<B>[] {
-  const byGroup = new Map<string, B[]>()
-  for (const box of boxes) {
-    const list = byGroup.get(box.groupId)
-    if (list) list.push(box)
-    else byGroup.set(box.groupId, [box])
-  }
-  const withBoxes: OpenGroup<B>[] = []
-  const withoutBoxes: OpenGroup<B>[] = []
-  for (const g of myGroups) {
-    const groupBoxes = byGroup.get(g.id) ?? []
-    const entry: OpenGroup<B> = {
-      id: g.id,
-      name: g.name,
-      boxes: groupBoxes,
-      undelivered: undeliveredGroupIds.has(g.id),
-    }
-    if (groupBoxes.length > 0) withBoxes.push(entry)
-    else withoutBoxes.push(entry)
-  }
-  const prioritize = (list: OpenGroup<B>[]) => {
-    if (!focusGroupId) return list
-    const idx = list.findIndex((g) => g.id === focusGroupId)
-    return idx > 0 ? [list[idx], ...list.slice(0, idx), ...list.slice(idx + 1)] : list
-  }
-  return [...prioritize(withBoxes), ...prioritize(withoutBoxes)]
 }

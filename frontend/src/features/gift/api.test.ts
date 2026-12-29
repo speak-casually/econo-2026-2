@@ -110,7 +110,7 @@ test('a drawing no box shows is deleted', async () => {
   expect(remove).toHaveBeenCalledWith(['stray.png'])
 })
 
-test('fetchReceivedGifts loads boxes across all groups with groupId and without group_id filter or created_at', async () => {
+test('fetchReceivedGifts loads my boxes of every round of the group, without created_at', async () => {
   selectSpy.mockReset()
   eqSpy.mockReset()
   orderSpy.mockReset()
@@ -118,7 +118,7 @@ test('fetchReceivedGifts loads boxes across all groups with groupId and without 
     data: [
       {
         id: 'b1',
-        group_id: 'g2',
+        gift_rounds: { id: 'r2', open_at: '2026-12-25T03:25:00Z' },
         kind: 'manito',
         box_color: 'red',
         ribbon_color: 'gold',
@@ -128,7 +128,7 @@ test('fetchReceivedGifts loads boxes across all groups with groupId and without 
       },
       {
         id: 'b2',
-        group_id: 'g1',
+        gift_rounds: { id: 'r1', open_at: '2026-06-01T03:25:00Z' },
         kind: 'designated',
         box_color: 'green',
         ribbon_color: 'silver',
@@ -139,15 +139,14 @@ test('fetchReceivedGifts loads boxes across all groups with groupId and without 
     ],
     error: null,
   })
-  const boxes = await fetchReceivedGifts('me')
-  expect(selectSpy).toHaveBeenCalledWith('gift_boxes', 'id, group_id, kind, box_color, ribbon_color, stickers, faces, opened_at')
-  expect(eqSpy).toHaveBeenCalledTimes(1)
-  expect(eqSpy).toHaveBeenCalledWith('recipient_id', 'me')
+  const boxes = await fetchReceivedGifts('g1', 'me')
+  expect(selectSpy).toHaveBeenCalledWith('gift_boxes', 'id, kind, box_color, ribbon_color, stickers, faces, opened_at, gift_rounds(id, open_at)')
+  expect(eqSpy.mock.calls).toEqual([['group_id', 'g1'], ['recipient_id', 'me']])
   expect(orderSpy).toHaveBeenCalledWith('id')
   expect(boxes).toEqual([
     {
       id: 'b1',
-      groupId: 'g2',
+      round: { id: 'r2', openAt: new Date('2026-12-25T03:25:00Z') },
       kind: 'manito',
       boxColor: 'red',
       ribbonColor: 'gold',
@@ -157,7 +156,7 @@ test('fetchReceivedGifts loads boxes across all groups with groupId and without 
     },
     {
       id: 'b2',
-      groupId: 'g1',
+      round: { id: 'r1', openAt: new Date('2026-06-01T03:25:00Z') },
       kind: 'designated',
       boxColor: 'green',
       ribbonColor: 'silver',

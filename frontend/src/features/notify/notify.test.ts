@@ -95,7 +95,7 @@ test('the server codes map to what the sheet says; an unknown one is a plain fai
 })
 
 test('the required sheet skips someone registered and anything after open time', () => {
-  const config = { deadlineAt: new Date('2026-12-24T00:00:00Z'), openAt: new Date('2026-12-25T03:25:00Z') }
+  const config = { openAt: new Date('2026-12-25T03:25:00Z') }
   const before = new Date('2026-12-25T03:24:59Z')
   const after = new Date('2026-12-25T03:25:00Z')
   expect(requiredSheetSkips(none, config, before)).toBe(false)

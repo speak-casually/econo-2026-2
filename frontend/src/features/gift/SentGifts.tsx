@@ -1,3 +1,4 @@
+import { formatKstDay } from '../../lib/kst'
 import { Avatar } from '../tree/Avatar'
 import { giftFaceUrl, type SentGift } from './api'
 import { GiftBoxArt } from './GiftBoxArt'
@@ -20,7 +21,7 @@ function Row({ gift: g }: { gift: SentGift }) {
           <span>{receiver(g)}</span>
         </div>
         <div className="muted small">
-          {g.groupName}
+          {g.groupName} · {formatKstDay(g.openAt)}
           {g.kind === 'manito' && ' · 🎁 마니또'}
         </div>
         {g.reply !== null && (

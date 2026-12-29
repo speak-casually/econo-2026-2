@@ -8,9 +8,6 @@ export function countdown(target: Date, now: Date): Countdown {
   return { h: Math.floor(left / 3600), m: Math.floor(left / 60) % 60, s: left % 60, done: left === 0 }
 }
 
-export const formatCountdown = ({ h, m, s }: Countdown): string =>
-  [h, m, s].map((n) => String(n).padStart(2, '0')).join(':')
-
 // Ticks every second until done, then stops.
 export function useCountdown(target: Date): Countdown {
   const [now, setNow] = useState(() => new Date())

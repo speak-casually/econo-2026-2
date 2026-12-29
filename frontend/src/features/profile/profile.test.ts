@@ -43,11 +43,7 @@ test.each([
   ['🎄'.repeat(13), 'too_long'],
 ])('validateNickname(%j) = %s', (raw, problem) => expect(validateNickname(raw)).toBe(problem))
 
-test('a nickname change the deadline trigger refused is told apart from other failures', () => {
-  expect(profileSaveFailure({ code: 'P0001', message: 'deadline_passed' })).toBe('deadline_passed')
-  expect(profileSaveFailure({ code: 'XX000', message: 'deadline_passed' })).toBe('failed')
-  expect(profileSaveFailure(new Error('boom'))).toBe('failed')
-})
+test('any other refusal reads as failed', () => expect(profileSaveFailure(new Error('boom'))).toBe('failed'))
 
 test('the reserved nickname is told apart so the user is not asked to retry', () => {
   expect(profileSaveFailure({ code: 'P0001', message: 'nickname_reserved' })).toBe('nickname_reserved')

@@ -1,6 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { forgetAllEntryDrafts } from '../features/gift/gift'
 import { forgetScreens } from '../lib/screenData'
 import { supabase } from '../lib/supabase'
 import { AuthContext, authView, forgetKakaoToken, keepProfile, keptProfile, loadProfile, refreshedLoad, saveKakaoToken, type ProfileLoad } from './auth'
@@ -21,7 +20,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         forgetScreens()
         latest.current++
         keepProfile(null)
-        forgetAllEntryDrafts()
       }
       // A session can be gone without a SIGNED_OUT here (storage cleared, signed out while the page was closed), and the
       // kept profile should not outlive it on a shared device.

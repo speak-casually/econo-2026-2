@@ -27,7 +27,6 @@ const raised = (message: string) => ({ code: 'P0001', message })
 
 test.each([
   ['group_full', '가득 찼어요'],
-  ['deadline_passed', '아쉽지만 선물을 주고받는 시간이 끝났어요'],
   ['invite_not_found', '초대 링크를 찾을 수 없어요'],
   ['service_not_open', '12/21에 열려요'],
   ['not_authenticated', '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요'],
@@ -37,9 +36,7 @@ test('join failing without a response shows the generic message', () =>
   expect(JOIN_FAILURE_MESSAGE[joinFailure(new TypeError('Failed to fetch'))]).toBe(JOIN_FAILURE_MESSAGE.failed))
 
 test('create failures', () => {
-  expect(createFailure(raised('deadline_passed'))).toBe('closed')
-  expect(createFailure(raised('manito_box_required'))).toBe('failed')
-  expect(createFailure({ code: '42501', message: 'deadline_passed' })).toBe('failed')
+  expect(createFailure({ code: '42501', message: 'service_not_open' })).toBe('failed')
   expect(CREATE_FAILURE_MESSAGE.service_not_open).toBe('12/21에 열려요')
   expect(createFailure(raised('service_not_open'))).toBe('service_not_open')
 })

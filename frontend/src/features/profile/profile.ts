@@ -38,11 +38,11 @@ export async function uploadAvatar(userId: string, jpeg: Blob): Promise<string> 
 
 export const NICKNAME_RESERVED_MESSAGE = '쓸 수 없는 닉네임이에요'
 
-// After deadline_at a trigger refuses a nickname change (BE-01); another refuses the admin-reset nickname (BE-13).
+// A trigger refuses the admin-reset nickname (BE-13).
 // complete_profile refuses everyone but admins until service_open_at.
-export function profileSaveFailure(e: unknown): 'deadline_passed' | 'nickname_reserved' | 'service_not_open' | 'failed' {
+export function profileSaveFailure(e: unknown): 'nickname_reserved' | 'service_not_open' | 'failed' {
   const code = raisedMessage(e)
-  return code === 'deadline_passed' || code === 'nickname_reserved' || code === 'service_not_open' ? code : 'failed'
+  return code === 'nickname_reserved' || code === 'service_not_open' ? code : 'failed'
 }
 
 // What changed only: another device may have changed the rest since this one last loaded the profile.

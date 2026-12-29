@@ -1,11 +1,8 @@
 import type { PostgrestSingleResponse, SupabaseClient } from '@supabase/supabase-js'
 import type { GiftKind } from '../features/gift/gift'
-import type { Database } from './database.types'
 import { supabase } from './supabase'
 
-// RPCs, tables and columns the backend specs define but the DB does not have yet, typed from each spec's
-// interface section. When one ships: regenerate database.types.ts, delete its entry here, and move the callers
-// typecheck flags to supabase.rpc or supabase.from. Delete this file once all three maps are empty.
+// What an RPC that returns jsonb answers with, which database.types.ts can only call Json.
 export type PendingRpcs = {
   // BE-11
   open_gift: {
@@ -22,45 +19,6 @@ export type PendingRpcs = {
   }
 }
 
-// Row types.
-export type PendingTables = {
-  // BE-10
-  draws: {
-    group_id: string
-    seed: number
-    mode: 'manual' | 'auto'
-    assigned_box_ids: string[]
-    undelivered_box_ids: string[]
-    executed_at: string
-  }
-  // BE-11
-  gift_replies: { box_id: string; message: string; created_at: string }
-}
-
-// What the client may insert into a pending table; a table missing here is read-only.
-type PendingInserts = {
-  gift_replies: { box_id: string; message: string }
-}
-
-// Columns the specs add to tables that already exist; the client only reads these.
-export type PendingColumns = Record<never, never>
-
-type Public = Database['public']
-type WithPendingTables = Omit<Database, 'public'> & {
-  public: Omit<Public, 'Tables'> & {
-    Tables: Public['Tables'] & {
-      [T in keyof PendingTables]: {
-        Row: PendingTables[T]
-        Insert: T extends keyof PendingInserts ? PendingInserts[T] : Record<string, never>
-        Update: Record<string, never>
-        Relationships: []
-      }
-    } & {
-      [T in keyof PendingColumns]: { Row: PendingColumns[T] }
-    }
-  }
-}
-
 const untyped = supabase as unknown as SupabaseClient
 
 export async function pendingRpc<N extends keyof PendingRpcs>(
@@ -69,14 +27,3 @@ export async function pendingRpc<N extends keyof PendingRpcs>(
 ): Promise<PostgrestSingleResponse<PendingRpcs[N]['returns']>> {
   return untyped.rpc(name, args)
 }
-
-const withPendingTables = supabase as unknown as SupabaseClient<WithPendingTables>
-
-export const pendingFrom = <T extends keyof PendingTables | keyof PendingColumns>(table: T) =>
-  withPendingTables.from(table)
-
-// PostgREST's code for a table missing from its schema cache, which a pending table is until it ships.
-export const PENDING_TABLE_MISSING = 'PGRST205'
-
-// Postgres's undefined_column, which PostgREST returns as 400 when a select names a pending column.
-export const PENDING_COLUMN_MISSING = '42703'

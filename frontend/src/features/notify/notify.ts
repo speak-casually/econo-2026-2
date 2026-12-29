@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react'
 import { raisedMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import { countChars } from '../../lib/text'
-import { phaseAt, type AppConfig, type Phase, type PhaseTimes } from '../../lib/time'
+import { phaseAt, type AppConfig, type Phase } from '../../lib/time'
 
 // Where the 12/25 notice goes: a text, a mail, or both.
 export type ContactChannel = 'sms' | 'email'
@@ -31,7 +31,7 @@ export function contactPromptTiming({
 // The prompt for a card or gift editor. settings is null when I have no settings row yet (no profile).
 export const notifyPrompt = (settings: NotifySettings | null, config: AppConfig, hasSaved: boolean): NotifyPrompt =>
   settings &&
-  contactPromptTiming({ registered: isRegistered(settings), beforeOpen: phaseAt(config, new Date()) !== 'opened', hasSaved })
+  contactPromptTiming({ registered: isRegistered(settings), beforeOpen: phaseAt(config.openAt, new Date()) !== 'opened', hasSaved })
 
 export const EMAIL_MAX = 254
 
@@ -76,8 +76,8 @@ export async function fetchNotifySettings(userId: string): Promise<NotifySetting
 }
 
 // FE-18: the required sheet asks only while nothing is registered and the boxes have not opened.
-export const requiredSheetSkips = (settings: NotifySettings, config: PhaseTimes, now: Date): boolean =>
-  isRegistered(settings) || phaseAt(config, now) === 'opened'
+export const requiredSheetSkips = (settings: NotifySettings, config: Pick<AppConfig, 'openAt'>, now: Date): boolean =>
+  isRegistered(settings) || phaseAt(config.openAt, now) === 'opened'
 
 // What a home shows for the 12/25 notice: a banner asking someone with nowhere to receive it for a contact, or nothing.
 export type NotifyFallback = 'banner' | null

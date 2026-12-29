@@ -31,19 +31,23 @@ import { fetchAppConfig, formatKst, phaseAt, type Phase } from '../lib/time'
 // notify is null when I have no settings row.
 export type MyPageData = {
   cards: MyCard[]
-  // Empty until gifts open, since no reply can exist before that; null when they could not be loaded.
+  // Only those that have opened, since no reply can exist before that; null when they could not be loaded.
   sentGifts: SentGift[] | null
   notify: NotifySettings | null
   // An operator reply I have not read: a dot on 문의하기.
   inquiryUnread: boolean
+  // The website's one open time, for its 12/25 notice.
   phase: Phase
-  deadlineAt: Date
   openAt: Date
 }
 
 async function loadMyPage(userId: string, shown: MyPageData | null): Promise<MyPageData> {
-  const [{ config, phase, sentGifts }, cards, notify, inquiryUnread] = await Promise.all([
-    loadSentGifts(userId, shown),
+  const [config, sentGifts, cards, notify, inquiryUnread] = await Promise.all([
+    fetchAppConfig(),
+    fetchSentGifts(userId).catch((e: unknown) => {
+      console.error('sent gifts load failed', e)
+      return shown?.sentGifts ?? null
+    }),
     fetchMyCards(userId),
     fetchNotifySettings(userId),
     // Only a dot: without it the page still shows.
@@ -52,21 +56,7 @@ async function loadMyPage(userId: string, shown: MyPageData | null): Promise<MyP
       return false
     }),
   ])
-  return { cards, notify, inquiryUnread, sentGifts, phase, deadlineAt: config.deadlineAt, openAt: config.openAt }
-}
-
-// Sent gifts show only once the boxes are open, so they alone wait for the config.
-async function loadSentGifts(userId: string, shown: MyPageData | null) {
-  const config = await fetchAppConfig()
-  const phase = phaseAt(config, new Date())
-  const sentGifts =
-    phase === 'opened'
-      ? await fetchSentGifts(userId).catch((e: unknown) => {
-          console.error('sent gifts load failed', e)
-          return shown?.phase === 'opened' ? shown.sentGifts : null
-        })
-      : []
-  return { config, phase, sentGifts }
+  return { cards, notify, inquiryUnread, sentGifts, phase: phaseAt(config.openAt, new Date()), openAt: config.openAt }
 }
 
 const myPageKey = (userId: string) => `me:${userId}`
@@ -234,11 +224,7 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
 
       </div>
       {editing && (
-        <ProfileEditSheet
-          profile={profile}
-          nicknameLockedAt={data.phase === 'gifting' ? null : data.deadlineAt}
-          onClose={() => setEditing(false)}
-        />
+        <ProfileEditSheet profile={profile} onClose={() => setEditing(false)} />
       )}
       {clearing && (
         <Modal aria-labelledby="clear-contact-title" onClose={() => setClearing(null)}>
