@@ -18,11 +18,11 @@ test('an initial or next-round open date is 10 minutes to a year away', () => {
   const check = (ms: number, currentOpenAt: Date | null = null) =>
     openDateError(new Date(now.getTime() + ms), now, currentOpenAt)
 
-  expect(check(-1)).toBe('invalid_open_date')
-  expect(check(10 * MINUTE - 1)).toBe('invalid_open_date')
+  expect(check(-1)).toBe('past')
+  expect(check(10 * MINUTE - 1)).toBe('too_soon')
   expect(check(10 * MINUTE)).toBeNull()
   expect(check(YEAR)).toBeNull()
-  expect(check(YEAR + 1)).toBe('invalid_open_date')
+  expect(check(YEAR + 1)).toBe('too_far')
   expect(check(10 * MINUTE, null)).toBeNull()
 })
 
@@ -33,7 +33,8 @@ test('pulling an existing open date earlier requires at least 24 hours left', ()
   expect(openDateError(new Date(now.getTime() + 24 * HOUR), now, current)).toBeNull()
   expect(openDateError(new Date(now.getTime() + 24 * HOUR - SECOND), now, current)).toBe('open_date_too_soon')
   expect(openDateError(new Date('2027-01-05T20:00:00+09:00'), now, current)).toBe('open_date_too_soon')
-  expect(openDateError(new Date(now.getTime() - 1), now, current)).toBe('invalid_open_date')
+  expect(openDateError(new Date(now.getTime() - 1), now, current)).toBe('past')
+  expect(openDateError(new Date(now.getTime() + YEAR + 1), now, current)).toBe('too_far')
 })
 
 test('under 24 hours left, pushing later within 24 hours is allowed while pulling earlier is blocked', () => {
@@ -45,6 +46,9 @@ test('under 24 hours left, pushing later within 24 hours is allowed while pullin
 })
 
 test('OpenDateSheet shows the warning alert and disables submit when the picked date is invalid', () => {
+  expect(OPEN_DATE_FAILURE.past).toBe('이미 지난 시각은 고를 수 없어요')
+  expect(OPEN_DATE_FAILURE.too_far).toBe('지금부터 1년 안으로 골라 주세요')
+  expect(OPEN_DATE_FAILURE.too_soon).toBe('지금부터 10분 이후로 골라 주세요')
   expect(OPEN_DATE_FAILURE.open_date_too_soon).toBe('앞당길 때는 친구들이 준비할 수 있게 24시간 넘게 남겨 주세요')
 
   const now = new Date('2027-01-05T12:00:00+09:00')
@@ -68,10 +72,20 @@ test('OpenDateSheet shows the warning alert and disables submit when the picked 
     expect(validHtml).toMatch(/<button[^>]*class="btn primary block tnum"[^>]*>1월 8일 12:00에 열기<\/button>/)
     expect(validHtml).not.toMatch(/<button[^>]*class="btn primary block tnum"[^>]*disabled/)
 
-    const outOfRangeHtml = renderSheet(new Date(now.getTime() + 5 * MINUTE))
-    expect(outOfRangeHtml).toContain('role="alert"')
-    expect(outOfRangeHtml).toContain(OPEN_DATE_FAILURE.invalid_open_date)
-    expect(outOfRangeHtml).toMatch(/<button[^>]*class="btn primary block tnum"[^>]*disabled/)
+    const pastHtml = renderSheet(new Date(now.getTime() - MINUTE))
+    expect(pastHtml).toContain('role="alert"')
+    expect(pastHtml).toContain(OPEN_DATE_FAILURE.past)
+    expect(pastHtml).toMatch(/<button[^>]*class="btn primary block tnum"[^>]*disabled/)
+
+    const tooFarHtml = renderSheet(new Date(now.getTime() + YEAR + DAY))
+    expect(tooFarHtml).toContain('role="alert"')
+    expect(tooFarHtml).toContain(OPEN_DATE_FAILURE.too_far)
+    expect(tooFarHtml).toMatch(/<button[^>]*class="btn primary block tnum"[^>]*disabled/)
+
+    const under10MinHtml = renderSheet(new Date(now.getTime() + 5 * MINUTE))
+    expect(under10MinHtml).toContain('role="alert"')
+    expect(under10MinHtml).toContain(OPEN_DATE_FAILURE.too_soon)
+    expect(under10MinHtml).toMatch(/<button[^>]*class="btn primary block tnum"[^>]*disabled/)
 
     const subMinuteUnder24h = new Date(now.getTime() + 12 * HOUR + 30 * SECOND)
     const tooSoonHtml = renderSheet(subMinuteUnder24h)
