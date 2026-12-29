@@ -72,7 +72,7 @@ test('while gifts are being sent the date shows to all, and only the leader can 
   const group = home({ members: [me, friend], round: { id: 'r1', openAt, undelivered: null } })
   const leader = html(<GroupHomeView home={{ ...group, leader: me }} me="me" />)
   expect(leader).toContain('12/25 12:25 개봉')
-  expect(leader).toContain('aria-label="개봉일 바꾸기"')
+  expect(leader).toContain('개봉일 바꾸기')
   const member = html(<GroupHomeView home={group} me="me" />)
   expect(member).toContain('12/25 12:25 개봉')
   expect(member).not.toContain('개봉일 바꾸기')
@@ -284,7 +284,8 @@ test("a friend's house offers a new card each day, and today's once it hangs", (
     hang('f', many(2), { mine: createdAt && { id: 'mine', createdAt } })
     return html(<HouseView house={houseOf('gifting')} me="me" />)
   }
-  const todayStart = new Date(Date.now() + msUntilNextKstDay(new Date()) - 24 * HOUR)
+  const now = new Date()
+  const todayStart = new Date(now.getTime() + msUntilNextKstDay(now) - 24 * HOUR)
   for (const none of [null, new Date(todayStart.getTime() - 1000)]) {
     expect(offers(none)).toContain('href="/groups/g1/members/f/cards/new"')
     expect(offers(none)).not.toContain('오늘 건 카드')

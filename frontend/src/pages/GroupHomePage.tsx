@@ -665,8 +665,8 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const villageSheet = useBottomSheet(isMobileMap)
   const openInvite = useCallback(() => setSheet('invite'), [])
   const changeDate = leads && phase === 'gifting' && (
-    <button type="button" data-sheet-action className="btn sm" aria-label="개봉일 바꾸기" onClick={() => setSheet('date')}>
-      바꾸기
+    <button type="button" data-sheet-action className="btn sm" onClick={() => setSheet('date')}>
+      개봉일 바꾸기
     </button>
   )
 
