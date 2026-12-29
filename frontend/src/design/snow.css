@@ -376,7 +376,8 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .house:hover { background: rgb(var(--lift) / .04); }
 .house svg { width: 100%; height: auto; }
 .house .nm { font-family: var(--pen); font-size: 22px; line-height: 1; }
-.room { position: relative; background: linear-gradient(180deg, #2a1f1a 0%, #3a2a20 62%, #4a3324 62%, #3a281c 100%); overflow: hidden; }
+:root { --room-wall: #2a1f1a; --room-floor: #3a281c; }
+.room { position: relative; background: linear-gradient(180deg, var(--room-wall) 0%, #3a2a20 62%, #4a3324 62%, var(--room-floor) 100%); overflow: hidden; }
 .room svg { display: block; width: 100%; height: auto; }
 
 /* group home (⑦): forest village map */
@@ -457,6 +458,7 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
     border: 1px solid var(--line-strong);
     box-shadow: 0 8px 20px -8px rgb(0 0 0 / .6);
   }
+  .gh-hud .chip svg { width: 14px; height: 14px; flex: none; }
   .gh-hud .chip.gold { background: rgb(var(--veil) / .88); border-color: rgb(var(--lamp) / .45); color: var(--accent); }
   .gh-sheet {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
@@ -499,8 +501,14 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 
   /* A house: the cards slide up over the room. clip, so focus on a card below the edge cannot scroll the page. */
   main.view:has(> .housepage) { overflow: hidden; display: flex; flex-direction: column; }
-  .housepage { position: relative; flex: 1; min-height: 0; overflow: clip; display: block; }
-  .housebase { height: 100%; overflow-y: auto; }
+  main.view > .housepage { position: relative; flex: 1; min-height: 0; overflow: clip; display: block; }
+  /* The room fills the screen behind the sheet: the wall goes on above its picture, the floor below it. */
+  .housebase { height: 100%; overflow-y: auto; display: flex; flex-direction: column; background: var(--room-floor); }
+  .housebase > .room { flex: none; }
+  .housebase::before { content: ''; flex: 3 0 0px; background: var(--room-wall); }
+  .housebase::after { content: ''; flex: 2 0 0px; }
+  .housebase > .pad { padding: 0; }
+  .houseactions { margin-bottom: 12px; }
   .housecards.gh-sheet { max-height: calc(100% - 40px); }
   .housecards .cardview { margin: 0 -16px; padding: 0 16px; }
 }

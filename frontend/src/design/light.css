@@ -10,6 +10,8 @@
   --hand: 'Song Myung', 'Gowun Batang', serif;
   --pen: 'Nanum Brush Script', 'Eveday Pen', 'Nanum Pen Script', cursive;
   --well: #f3e8cf;
+  --room-wall: #f1e7d0;
+  --room-floor: #a98560;
   --veil: 255 255 255;
   --veil-2: 255 255 255;
   --veil-3: 255 255 255;
@@ -97,7 +99,7 @@
   .treehero > img { translate: 0 9%; }
 
   /* A house by day: pale walls, a light floor and the morning in the window. */
-  .room { background: linear-gradient(180deg, #f1e7d0 0%, #e6d8bb 62%, #c4a47c 62%, #a98560 100%); }
+  .room { background: linear-gradient(180deg, var(--room-wall) 0%, #e6d8bb 62%, #c4a47c 62%, var(--room-floor) 100%); }
   .room rect[fill="#0d1628"] { fill: #efe3c6; }
 
   /* The invitation's border, red and gold. */
