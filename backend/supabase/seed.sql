@@ -6,7 +6,7 @@
 --   user@local.test  / password123  (일반 사용자, 닉네임 "루돌프")
 --   new@local.test   / password123  (프로필 없음: 가입 직후 상태)
 --
--- id 규칙: seed는 사용자 10…, 그룹 21…, 상자 31…, 카드 41…. pgTAP 테스트는 00…, 20…, 30…을 쓴다.
+-- id 규칙: seed는 사용자 10…, 그룹 21…, 상자 31…, 카드 41…, 회차 51…. pgTAP 테스트는 00…, 20…, 30…을 쓴다.
 -- 테스트는 seed가 들어간 DB에서 돌기 때문에 같은 id를 쓰면 pk 충돌로 테스트가 깨진다.
 
 -- 로컬에서는 공개(12/21) 전이라도 일반 계정으로 쓰기를 시험할 수 있게 공개 시각을 과거로 둔다.
@@ -51,8 +51,11 @@ insert into public.group_members (group_id, user_id) values
   ('21000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001'),
   ('21000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002');
 
-insert into public.gift_boxes (id, group_id, recipient_id, kind, box_color, ribbon_color, stickers) values
-  ('31000000-0000-0000-0000-000000000001', '21000000-0000-0000-0000-000000000001',
+insert into public.gift_rounds (id, group_id, open_at) values
+  ('51000000-0000-0000-0000-000000000001', '21000000-0000-0000-0000-000000000001', now() + interval '7 days');
+
+insert into public.gift_boxes (id, round_id, group_id, recipient_id, kind, box_color, ribbon_color, stickers) values
+  ('31000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000001', '21000000-0000-0000-0000-000000000001',
    '10000000-0000-0000-0000-000000000002', 'designated', 'red', 'gold', '[{"id":"star","x":0.4,"y":0.2}]');
 
 insert into public.gift_box_contents (box_id, sender_id, letter) values
