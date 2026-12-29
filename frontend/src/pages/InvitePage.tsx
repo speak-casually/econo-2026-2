@@ -19,6 +19,7 @@ import {
   type JoinFailure,
 } from '../features/group/group'
 import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
+import { SIGNING_OUT_STATE } from '../features/landing/steps'
 import { useNotifySheet } from '../features/notify/notify'
 import { NOT_OPEN_MESSAGE, raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
@@ -153,10 +154,10 @@ function InviteCard({
   const full = invite.memberCount >= GROUP_MEMBER_MAX
   const canJoin = !notOpen && !closed && !full && !settled && join.status !== 'joining'
 
-  function toLogin() {
+  function toLogin(signingOut = false) {
     rememberPendingJoin(code)
-    // Login sends a user without a profile through profile setup before coming back here.
-    navigate(`/login?returnTo=${encodeURIComponent(`/g/${code}?join=1`)}`)
+    // Show the service landing first; its 로그인하기 CTA preserves returnTo through login and profile setup.
+    navigate(`/?returnTo=${encodeURIComponent(`/g/${code}?join=1`)}`, signingOut ? { state: SIGNING_OUT_STATE } : undefined)
   }
 
   async function start() {
@@ -175,7 +176,7 @@ function InviteCard({
       if (raisedMessage(e) === 'not_authenticated') {
         // The session is dead; dropping it keeps /login from sending the user straight back here.
         await supabase.auth.signOut({ scope: 'local' })
-        return toLogin()
+        return toLogin(true)
       }
       setJoin({ status: 'failed', reason: joinFailure(e) })
     }

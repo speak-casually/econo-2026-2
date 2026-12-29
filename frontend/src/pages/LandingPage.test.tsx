@@ -4,7 +4,8 @@ import { MemoryRouter, type InitialEntry } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AuthContext, type AuthState } from '../auth/auth'
 import { LANDING_FINALE, LANDING_HERO, LANDING_OVERVIEW, LANDING_STEPS, SIGNING_OUT_STATE } from '../features/landing/steps'
-import { LANDING_LOGIN_HREF, LandingPage, landingRedirect } from './LandingPage'
+import invitePageSource from './InvitePage.tsx?raw'
+import { LANDING_LOGIN_HREF, LandingPage, landingLoginHref, landingRedirect } from './LandingPage'
 import myPageSource from './MyPage.tsx?raw'
 
 beforeEach(() => {
@@ -80,4 +81,23 @@ test('logout navigation to / skips the signed-in redirect so sign-out lands on t
   )
   expect(html).toContain(LANDING_HERO.ctaLabel)
   expect(myPageSource).toContain("navigate('/', { replace: true, flushSync: true, state: SIGNING_OUT_STATE })")
+})
+
+test('invite returnTo flows through landing CTAs and signed-in redirects safely, while rejecting external URLs', () => {
+  const inviteReturn = '/g/abc123?join=1'
+  const expectedLoginHref = `/login?returnTo=${encodeURIComponent(inviteReturn)}`
+
+  expect(landingLoginHref(null)).toBe(LANDING_LOGIN_HREF)
+  expect(landingLoginHref('/')).toBe(LANDING_LOGIN_HREF)
+  expect(landingLoginHref('https://evil.example/phish')).toBe(LANDING_LOGIN_HREF)
+  expect(landingLoginHref(inviteReturn)).toBe(expectedLoginHref)
+
+  expect(landingRedirect({ session: fakeSession, profile: fakeProfile, returnTo: inviteReturn })).toBe(inviteReturn)
+  expect(landingRedirect({ session: fakeSession, profile: null, returnTo: inviteReturn })).toBe(
+    `/profile/setup?returnTo=${encodeURIComponent(inviteReturn)}`,
+  )
+
+  const html = renderLanding({}, [`/?returnTo=${encodeURIComponent(inviteReturn)}`])
+  expect(html).toContain(`href="${expectedLoginHref}"`)
+  expect(invitePageSource).toContain('navigate(`/?returnTo=${encodeURIComponent(`/g/${code}?join=1`)}`')
 })

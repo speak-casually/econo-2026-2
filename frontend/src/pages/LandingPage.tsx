@@ -1,26 +1,39 @@
 import { useEffect, useRef } from 'react'
-import { Link, Navigate, useLocation } from 'react-router'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 import { AppBarExtra } from '../app/chrome'
 import { SceneHeader } from '../app/pages'
 import { postLoginPath, useAuth, type AuthState } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
 import { Art } from '../design/Svg'
 import { LANDING_FINALE, LANDING_HERO, LANDING_OVERVIEW, LANDING_STEPS } from '../features/landing/steps'
+import { safeReturnTo } from '../lib/returnTo'
 
 export const LANDING_LOGIN_HREF = '/login?returnTo=%2Fgroups'
+
+function landingDestination(rawReturnTo: string | null): string {
+  const safe = safeReturnTo(rawReturnTo)
+  return safe === '/' ? '/groups' : safe
+}
+
+export function landingLoginHref(rawReturnTo: string | null): string {
+  return `/login?returnTo=${encodeURIComponent(landingDestination(rawReturnTo))}`
+}
 
 export function landingRedirect({
   session,
   profile,
   signingOut = false,
-}: Pick<AuthState, 'session' | 'profile'> & { signingOut?: boolean }): string | null {
+  returnTo = null,
+}: Pick<AuthState, 'session' | 'profile'> & { signingOut?: boolean; returnTo?: string | null }): string | null {
   if (signingOut) return null
-  return session ? postLoginPath(profile, '/groups') : null
+  return session ? postLoginPath(profile, landingDestination(returnTo)) : null
 }
 
 export function LandingPage() {
   const { session, profile, loading, error } = useAuth()
   const { state } = useLocation()
+  const [params] = useSearchParams()
+  const returnTo = params.get('returnTo')
   const signingOut = Boolean((state as { signingOut?: unknown } | null)?.signingOut)
   const rootRef = useRef<HTMLDivElement>(null)
   const guideRef = useRef<HTMLDivElement>(null)
@@ -56,8 +69,10 @@ export function LandingPage() {
 
   if (loading || error) return <AuthPending />
 
-  const redirectTo = landingRedirect({ session, profile, signingOut })
+  const redirectTo = landingRedirect({ session, profile, signingOut, returnTo })
   if (redirectTo) return <Navigate to={redirectTo} replace />
+
+  const loginHref = landingLoginHref(returnTo)
 
   const scrollToGuide = () => {
     guideRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -66,7 +81,7 @@ export function LandingPage() {
   return (
     <div className="landing" ref={rootRef}>
       <AppBarExtra>
-        <Link to={LANDING_LOGIN_HREF} className="btn primary landing-nav-cta">
+        <Link to={loginHref} className="btn primary landing-nav-cta">
           {LANDING_HERO.ctaLabel}
         </Link>
       </AppBarExtra>
@@ -135,7 +150,7 @@ export function LandingPage() {
             <span className="landing-sec-kicker">{LANDING_FINALE.eyebrow}</span>
             <h2 className="hand">{LANDING_FINALE.title}</h2>
             <p>{LANDING_FINALE.text}</p>
-            <Link to={LANDING_LOGIN_HREF} className="btn primary landing-finale-cta">
+            <Link to={loginHref} className="btn primary landing-finale-cta">
               {LANDING_FINALE.ctaLabel}
             </Link>
           </section>
@@ -143,7 +158,7 @@ export function LandingPage() {
       </div>
 
       <div className="landing-cta">
-        <Link to={LANDING_LOGIN_HREF} className="btn primary block">
+        <Link to={loginHref} className="btn primary block">
           {LANDING_HERO.ctaLabel}
         </Link>
       </div>
