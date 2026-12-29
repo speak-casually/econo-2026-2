@@ -1,6 +1,6 @@
 -- BE-01 막혀야 하는 경로: PR #5 리뷰와 PR #2 기획 리뷰(11/27)에서 나온 규칙
 begin;
-select plan(31);
+select plan(29);
 
 -- 준비 (postgres): a, b 일반 사용자, e 관리자
 insert into auth.users (id, email, raw_app_meta_data) values
@@ -79,19 +79,15 @@ select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id)
                     values ('avatars', '00000000-0000-0000-0000-00000000000b/me.png', '00000000-0000-0000-0000-00000000000a') $$,
   '42501', null, 'storage: upload to other user folder denied');
 
--- 마감 후 닉네임 수정 불가 (사진은 계속) --------------------------------------------------
+-- 별명과 사진은 옛 마감이 지나도 바꾼다 --------------------------------------------------
 reset role;
 update public.app_config set deadline_at = now() - interval '1 minute';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
-select throws_ok($$ update public.profiles set nickname = '바꿈' where id = auth.uid() $$, 'P0001', 'deadline_passed', 'nickname locked after deadline');
+select lives_ok($$ update public.profiles set nickname = '바꿈' where id = auth.uid() $$, 'nickname editable after the old deadline');
 select lives_ok($$ update public.profiles set avatar_path = '00000000-0000-0000-0000-00000000000a/new.png' where id = auth.uid() $$, 'avatar still editable after deadline');
-select lives_ok($$ update public.profiles set avatar_path = '00000000-0000-0000-0000-00000000000a/new.png', nickname = nickname where id = auth.uid() $$, 'unchanged nickname in update is fine after deadline');
 
--- 관리자 프로필 초기화(BE-13)는 security definer로 돌기 때문에 마감 후에도 닉네임을 바꿀 수 있어야 한다
 reset role;
-select lives_ok($$ update public.profiles set nickname = '초기화됨' where id = '00000000-0000-0000-0000-00000000000a' $$, 'definer role can reset nickname after deadline');
-
 -- 공개 전에는 아바타도 못 올린다
 update public.app_config set service_open_at = now() + interval '1 day';
 set local role authenticated;

@@ -1,9 +1,6 @@
 -- BE-17 선물상자 만들기 6단계: 크기·면 그림·위치(겉), 편지지 그림·배치(속)
 begin;
 select plan(36);
--- 실제 마감일이 지나도 테스트가 돌도록 상대 시각으로 둔다
-update public.app_config set deadline_at = now() + interval '1 day', open_at = now() + interval '2 days',
-  tree_deadline_at = now() + interval '3 days', react_deadline_at = now() + interval '4 days';
 
 -- a 보내는 사람, b 받는 사람, c 같은 그룹
 insert into auth.users (id, email) values
@@ -20,6 +17,8 @@ insert into public.group_members (group_id, user_id) values
   ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b'),
   ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000c');
 update public.app_config set service_open_at = now() - interval '1 day';
+-- 회차 id를 그룹 id와 같게 둔다
+insert into public.gift_rounds (id, group_id, open_at) select id, id, now() + interval '2 days' from public.groups where id::text like '20000000-%';
 -- 면 그림: a가 올린 새 이름(버킷 맨 위 uuid)과 예전 이름(본인 폴더) 하나씩, b가 올린 것 하나.
 -- 아래 저장·업로드가 a의 분당 횟수를 다 쓰므로, 횟수에 들지 않게 owner 없이 넣고 owner_id를 붙인다.
 insert into storage.objects (bucket_id, name) values
@@ -191,7 +190,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select is((select count(*)::int from storage.objects where bucket_id = 'gift-photos'), 0, 'recipient cannot see letter drawing before open');
 
 reset role;
-update public.app_config set deadline_at = now() - interval '1 minute', open_at = now() - interval '1 second';
+update public.gift_rounds set open_at = now() - interval '1 second';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 select is((select count(*)::int from storage.objects where bucket_id = 'gift-photos'), 1, 'recipient sees letter drawing after open');
@@ -201,11 +200,14 @@ select is(public.open_gift(current_setting('test.box')::uuid) -> 'layout', '{"le
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
 select is((select count(*)::int from storage.objects where bucket_id = 'gift-photos'), 0, 'other member cannot see letter drawing');
 
--- 마감 후 면 그림 올리기 거부 ---------------------------------------------------------------------
+-- 개봉된 상자의 면 그림은 보낸 사람도 바꾸거나 지울 수 없다 ---------------------------------------------
+reset role;
+update public.gift_boxes set faces = '{"front":"a1111111-1111-4111-8111-111111111111.png"}' where id = current_setting('test.box')::uuid;
+set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
-select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id)
-                    values ('gift-faces', 'f6666666-6666-4666-8666-666666666666.png', '00000000-0000-0000-0000-00000000000a') $$,
-  '42501', null, 'face upload rejected after deadline');
+select set_config('storage.allow_delete_query', 'true', true);
+select results_eq($$ with d as (delete from storage.objects where bucket_id = 'gift-faces' and name like 'a1111111%' returning 1) select count(*)::int from d $$,
+                  $$ values (0) $$, 'face of an opened box cannot be deleted');
 
 select * from finish();
 rollback;

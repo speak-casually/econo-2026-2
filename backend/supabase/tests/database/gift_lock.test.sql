@@ -1,9 +1,6 @@
 -- BE-02 개봉 전 잠금: 그룹·선물 테이블과 읽기 권한
 begin;
 select plan(26);
--- 실제 마감일이 지나도 테스트가 돌도록 상대 시각으로 둔다
-update public.app_config set deadline_at = now() + interval '1 day', open_at = now() + interval '2 days',
-  tree_deadline_at = now() + interval '3 days', react_deadline_at = now() + interval '4 days';
 
 -- 준비 (기본 역할 postgres): a 보낸 사람, b 받는 사람, c 같은 그룹, d 그룹 밖
 insert into auth.users (id, email) values
@@ -27,16 +24,19 @@ insert into public.group_members (group_id, user_id) values
   ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b'),
   ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000c');
 
-insert into public.gift_boxes (id, group_id, recipient_id, kind, box_color, ribbon_color) values
-  ('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001',
+-- 회차 id를 그룹 id와 같게 둔다
+insert into public.gift_rounds (id, group_id, open_at) select id, id, now() + interval '2 days' from public.groups where id::text like '20000000-%';
+
+insert into public.gift_boxes (id, group_id, round_id, recipient_id, kind, box_color, ribbon_color) values
+  ('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001',
    '00000000-0000-0000-0000-00000000000b', 'designated', 'red', 'gold');
 
 insert into public.gift_box_contents (box_id, sender_id, letter) values
   ('30000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', '메리 크리스마스');
 
 -- 제약은 속 없는 상자에 넣어 본다 (이미 속이 있는 상자면 PK 충돌과 헷갈린다)
-insert into public.gift_boxes (id, group_id, recipient_id, kind, box_color, ribbon_color) values
-  ('30000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001',
+insert into public.gift_boxes (id, group_id, round_id, recipient_id, kind, box_color, ribbon_color) values
+  ('30000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001',
    '00000000-0000-0000-0000-00000000000c', 'designated', 'red', 'gold');
 
 select throws_ok(
@@ -99,8 +99,8 @@ select is((select count(*)::int from public.gift_box_contents), 0, 'recipient ca
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select is((select count(*)::int from public.gift_box_contents), 1, 'sender always sees contents');
 select throws_ok(
-  $$ insert into public.gift_boxes (group_id, recipient_id, kind, box_color, ribbon_color) values
-     ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'designated', 'red', 'gold') $$,
+  $$ insert into public.gift_boxes (group_id, round_id, recipient_id, kind, box_color, ribbon_color) values
+     ('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'designated', 'red', 'gold') $$,
   '42501', null, 'client cannot insert boxes directly');
 select throws_ok(
   $$ update public.gift_box_contents set letter = '바꿈' $$,
@@ -111,7 +111,7 @@ select throws_ok(
 
 -- 개봉 시각을 과거로 옮긴다
 reset role;
-update public.app_config set open_at = now() - interval '1 minute';
+update public.gift_rounds set open_at = now() - interval '1 second';
 set local role authenticated;
 
 -- b, 개봉 후

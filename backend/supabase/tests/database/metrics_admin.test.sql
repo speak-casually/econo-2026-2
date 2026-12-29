@@ -66,9 +66,11 @@ select is((select numerator || '/' || denominator from m where metric = 'groups_
 
 -- g1: a만 보냄 → 0, 둘 다 보냄 → 1. g2(모두 마니또): c만 보냄
 reset role;
-insert into public.gift_boxes (id, group_id, recipient_id, kind, box_color, ribbon_color) values
-  ('30000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'designated', 'red', 'gold'),
-  ('30000000-0000-0000-0000-0000000000cc', '20000000-0000-0000-0000-000000000002', null, 'manito', 'red', 'gold');
+-- 회차 id를 그룹 id와 같게 둔다
+insert into public.gift_rounds (id, group_id, open_at) select id, id, now() - interval '1 hour' from public.groups where id::text like '20000000-%';
+insert into public.gift_boxes (id, group_id, round_id, recipient_id, kind, box_color, ribbon_color) values
+  ('30000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'designated', 'red', 'gold'),
+  ('30000000-0000-0000-0000-0000000000cc', '20000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000002', null, 'manito', 'red', 'gold');
 insert into public.gift_box_contents (box_id, sender_id, letter) values
   ('30000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'a→b'),
   ('30000000-0000-0000-0000-0000000000cc', '00000000-0000-0000-0000-00000000000c', 'c 마니또');
@@ -81,8 +83,8 @@ select is((select numerator || '/' || denominator from m1 where metric = 'gift_s
 select is((select numerator || '/' || denominator from m1 where metric = 'groups_all_sent_all_manito'), '0/1', 'all-manito group with one sender: 0');
 
 reset role;
-insert into public.gift_boxes (id, group_id, recipient_id, kind, box_color, ribbon_color) values
-  ('30000000-0000-0000-0000-00000000000b', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'designated', 'blue', 'gold');
+insert into public.gift_boxes (id, group_id, round_id, recipient_id, kind, box_color, ribbon_color) values
+  ('30000000-0000-0000-0000-00000000000b', '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'designated', 'blue', 'gold');
 insert into public.gift_box_contents (box_id, sender_id, letter) values
   ('30000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000b', 'b→a');
 set local role authenticated;
@@ -94,7 +96,7 @@ select is((select numerator || '/' || denominator from m2 where metric = 'groups
 
 -- 추첨 후 g1은 모두 받음
 reset role;
-insert into public.draws (group_id, seed) values ('20000000-0000-0000-0000-000000000001', 1);
+insert into public.draws (round_id, group_id, seed) values ('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 1);
 set local role authenticated;
 select is((select numerator || '/' || denominator from public.admin_metrics() where metric = 'groups_all_received_normal'), '1/1', 'after draw all received: 1');
 select is((select numerator || '/' || denominator from public.admin_metrics() where metric = 'groups_all_received_all_manito'), '0/1', 'undrawn all-manito group not counted');
@@ -149,12 +151,9 @@ select public.admin_set_card_hidden('10000000-0000-0000-0000-00000000000a', fals
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 select is((select count(*)::int from public.tree_cards where id = '10000000-0000-0000-0000-00000000000a'), 1, 'member sees card after unhide');
 
--- 프로필 초기화 (닉네임 마감 뒤에도 된다) ------------------------------------------------------
-reset role;
-update public.app_config set deadline_at = now() - interval '1 day';
-set local role authenticated;
+-- 프로필 초기화 ------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e","role":"authenticated","app_metadata":{"role":"admin"}}', true);
-select lives_ok($$ select public.admin_reset_profile('00000000-0000-0000-0000-00000000000a') $$, 'admin resets profile after deadline');
+select lives_ok($$ select public.admin_reset_profile('00000000-0000-0000-0000-00000000000a') $$, 'admin resets profile');
 select is((select nickname from public.profiles where id = '00000000-0000-0000-0000-00000000000a'), '숨김 사용자', 'nickname reset');
 select is((select avatar_path from public.profiles where id = '00000000-0000-0000-0000-00000000000a'), null, 'avatar cleared');
 select throws_ok($$ select public.admin_reset_profile('00000000-0000-0000-0000-0000000000ff') $$, 'P0001', 'target_not_found', 'admin reset of unknown user fails');
@@ -165,9 +164,6 @@ select is((select hidden from public.admin_list_reports() where target_type = 'p
           true, 'reset profile shows hidden');
 
 -- 사용자는 '숨김 사용자'를 고를 수 없다 (스스로 처리된 것처럼 보이는 것을 막는다)
-reset role;
-update public.app_config set deadline_at = now() + interval '1 day';
-set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 select throws_ok($$ update public.profiles set nickname = '숨김 사용자' where id = auth.uid() $$, 'P0001', 'nickname_reserved', 'user cannot take reserved nickname');
 reset role;

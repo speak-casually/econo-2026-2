@@ -1,9 +1,6 @@
 -- BE-07 선물상자 놓기·수정·삭제, 사진 저장소
 begin;
-select plan(60);
--- 실제 마감일이 지나도 테스트가 돌도록 상대 시각으로 둔다
-update public.app_config set deadline_at = now() + interval '1 day', open_at = now() + interval '2 days',
-  tree_deadline_at = now() + interval '3 days', react_deadline_at = now() + interval '4 days';
+select plan(59);
 
 -- 준비 (postgres) ---------------------------------------------------------------------
 -- a 보내는 사람, b 받는 사람, c 같은 그룹, d 그룹 밖
@@ -29,8 +26,10 @@ insert into public.group_members (group_id, user_id) values
   ('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a'),
   ('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000b');
 update public.app_config set service_open_at = now() - interval '1 day';
+-- 회차 id를 그룹 id와 같게 둔다
+insert into public.gift_rounds (id, group_id, open_at) select id, id, now() + interval '2 days' from public.groups where id::text like '20000000-%';
 
--- 모두 마니또 그룹의 입장 상자. 실제로는 join_group(BE-08)이 만들지만, 여기서는 BE-07 규칙만 보려고 내부 함수로 넣는다
+-- 모두 마니또 그룹에서 보낸 마니또 상자. 횟수에 들지 않게 내부 함수로 넣는다
 select public._insert_gift_box('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a', 'manito', null,
   '{"box_color":"red","ribbon_color":"gold","stickers":[],"letter":"입장 상자","photo_paths":[],"youtube_id":null}');
 
@@ -145,7 +144,7 @@ select is((select count(*)::int from storage.objects where bucket_id = 'gift-pho
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
 select is((select count(*)::int from storage.objects where bucket_id = 'gift-photos'), 0, 'other member cannot see photo');
 
--- 바꾸기(이름 바꾸기·옮기기)는 Storage에서 update다. 본인 폴더 안에서, 마감 전에만.
+-- 바꾸기(이름 바꾸기·옮기기)는 Storage에서 update다. 본인 폴더 안에서, 개봉된 선물에 쓰이지 않은 파일만.
 -- 준비 파일은 owner_id 없이 넣어 a의 업로드 횟수에 세지 않는다. 정책은 경로의 첫 폴더만 본다.
 reset role;
 select lives_ok($$ insert into storage.objects (bucket_id, name) values
@@ -166,9 +165,9 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select is((select count(*)::int from storage.objects where bucket_id = 'gift-photos' and name = '00000000-0000-0000-0000-00000000000a/m2.jpg'),
           1, 'renamed photo in place, untouched by other user');
 
--- 마감 후 ------------------------------------------------------------------------------
+-- 개봉 후 ------------------------------------------------------------------------------
 reset role;
-update public.app_config set deadline_at = now() - interval '1 minute', open_at = now() - interval '1 second';
+update public.gift_rounds set open_at = now() - interval '1 second';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 select is((select count(*)::int from storage.objects where bucket_id = 'gift-photos'), 1, 'recipient sees photo after open');
@@ -181,16 +180,15 @@ select throws_ok($$ select public.place_gift('20000000-0000-0000-0000-0000000000
 select throws_ok(format($$ select public.update_gift(%L, '{"box_color":"red","ribbon_color":"gold","letter":"늦음"}') $$, current_setting('test.box')),
                  'P0001', 'deadline_passed', 'update rejected after deadline');
 select throws_ok(format($$ select public.delete_gift(%L) $$, current_setting('test.box')), 'P0001', 'deadline_passed', 'delete rejected after deadline');
-select throws_ok($$ insert into storage.objects (bucket_id, name, owner_id)
-                    values ('gift-photos', '00000000-0000-0000-0000-00000000000a/late.jpg', '00000000-0000-0000-0000-00000000000a') $$,
-  '42501', null, 'upload rejected after deadline');
-select throws_ok($$ update storage.objects set bucket_id = 'gift-photos'
-                     where bucket_id = 'avatars' and name = '00000000-0000-0000-0000-00000000000a/av.jpg' $$,
-                 '42501', null, 'move from another bucket into gift-photos rejected after deadline');
-select lives_ok($$ update storage.objects set bucket_id = 'avatars'
-                    where bucket_id = 'gift-photos' and name = '00000000-0000-0000-0000-00000000000a/m2.jpg' $$, 'move out after deadline runs');
-select is((select bucket_id from storage.objects where name = '00000000-0000-0000-0000-00000000000a/m2.jpg'),
-          'gift-photos', 'photo cannot leave gift-photos after deadline');
+select results_eq($$ with u as (update storage.objects set name = '00000000-0000-0000-0000-00000000000a/swap.jpg'
+                      where bucket_id = 'gift-photos' and name = '00000000-0000-0000-0000-00000000000a/p1.jpg' returning 1) select count(*)::int from u $$,
+                  $$ values (0) $$, 'photo of an opened gift cannot be replaced');
+select throws_ok($$ update storage.objects set name = '00000000-0000-0000-0000-00000000000a/p1.jpg'
+                     where bucket_id = 'gift-photos' and name = '00000000-0000-0000-0000-00000000000a/m2.jpg' $$,
+                 null, null, 'nor another photo moved over it');
+select set_config('storage.allow_delete_query', 'true', true);
+select results_eq($$ with d as (delete from storage.objects where bucket_id = 'gift-photos' returning name) select name from d $$,
+                  $$ values ('00000000-0000-0000-0000-00000000000a/m2.jpg') $$, 'only a photo in no opened gift can be deleted');
 
 -- 업로드 횟수: Storage는 행을 service_role로 쓰고 올린 사람은 owner_id에만 남는다. 그 상태를 그대로 흉내 낸다.
 reset role;
