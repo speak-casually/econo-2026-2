@@ -9,11 +9,11 @@ export type Tab = 'groups' | 'me'
 // (opened from more than one place), whose back button returns to the screen it came from and falls back to back
 // only when it was opened directly. tab: the lit tab, or null to hide the tab bar. wide: the shell takes the full
 // width on a desktop (the admin dashboard).
-export type Chrome = { title: string; back?: string; backToPrevious?: true; tab: Tab | null; wide?: boolean }
+export type Chrome = { title: string; back?: string; backToPrevious?: true; tab: Tab | null; wide?: boolean; hideGuide?: true }
 
 // The app bar and tab bar of every route in App.tsx, keyed by its path. '*' is the 404 screen.
 export const CHROME = {
-  '/': { title: 'Eveday', tab: 'groups' },
+  '/': { title: 'Eveday', tab: null, hideGuide: true },
   '/login': { title: '로그인', tab: null },
   '/auth/callback': { title: '', tab: null },
   '/contact/setup': { title: '알림 연락처 등록', tab: null },

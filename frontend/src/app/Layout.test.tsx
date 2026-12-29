@@ -40,6 +40,16 @@ test('the evening scene forest renders as a lazy image instead of an inline svg'
   expect(html).not.toMatch(/<svg[^>]*class="forest"/)
 })
 
+test('the landing route hides the bottom tab bar and the guide button, while other routes keep the guide button', () => {
+  const landing = render('/')
+  expect(landing).not.toContain('aria-label="하단 탭"')
+  expect(landing).not.toContain('aria-label="이용 가이드"')
+
+  const me = render('/me')
+  expect(me).toContain('aria-label="하단 탭"')
+  expect(me).toContain('aria-label="이용 가이드"')
+})
+
 test('the tab bar has 그룹 and 마이, and lights the one showing', () => {
   const tabs = (path: string) => [...render(path).matchAll(/<a [^>]*?(aria-current="page")?[^>]*><svg.*?<\/svg><span>(.*?)<\/span><\/a>/g)].map((m) => `${m[2]}${m[0].includes('aria-current') ? '*' : ''}`)
   expect(tabs('/groups/g1')).toEqual(['그룹*', '마이'])
