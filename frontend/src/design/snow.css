@@ -975,21 +975,24 @@ dialog.sheet::backdrop, dialog.modal::backdrop { background: rgb(3 6 12 / .55); 
 .landing-cta { flex: none; padding: 12px 16px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line);
   background: rgb(var(--veil-3) / .96); }
 .landing-cta .btn { height: 52px; }
+.landing-nav-cta { display: none; }
 @media (min-width: 960px) and (min-height: 600px) {
   #scene:has(~ .stage .landing)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 38%, rgb(var(--veil) / .52) 78%); }
-  main.view > .landing { flex: none; display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr;
-    gap: 0 56px; width: min(1180px, 100%); height: auto; margin: auto; overflow: visible; background: none; border: 0; border-radius: 0; box-shadow: none; }
+  .landing-nav-cta { display: inline-flex; height: 40px; padding: 0 20px; font-size: 14px; border-radius: 12px; }
+  .landing-cta { display: none; }
+  main.view > .landing { flex: none; display: flex; flex-direction: column; width: min(860px, 100%); height: auto; margin: 0 auto;
+    gap: 32px; padding-bottom: 48px; overflow: visible; background: none; border: 0; border-radius: 0; box-shadow: none; }
   .landing-scroll { display: contents; }
-  .landing-hero { grid-column: 1; grid-row: 2; }
+  .landing-hero { padding: 12px 0 4px; }
   .landing-hero .treehero { height: auto !important; overflow: visible; background: none; }
   .landing-hero .treehero > :is(svg, img, canvas) { display: none; }
-  .landing-hero .herotext { position: static !important; text-align: left !important; text-shadow: none !important; }
-  .landing-hero .landing-brand { font-size: clamp(64px, 6.2vw, 92px); }
-  .landing-hero .landing-sub { font-size: 32px; margin-top: 10px; }
-  .landing-hero .landing-desc { margin: 14px 0 0; max-width: 320px; font-size: 15.5px; line-height: 1.6; }
-  .landing-cta { grid-column: 1; grid-row: 3; margin-top: 28px; padding: 0; border: 0; background: none; max-width: 280px; }
-  .landing-cta .btn { box-shadow: 0 14px 30px -12px rgb(var(--lamp) / .55); }
-  .landing-steps { grid-column: 2; grid-row: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 0; }
-  .landing-card { padding: 20px 18px 18px; }
-  .landing-card h2 { font-size: 21px; }
+  .landing-hero .herotext { position: static !important; text-align: center !important; text-shadow: none !important; }
+  .landing-hero .landing-brand { font-size: clamp(64px, 6vw, 84px); }
+  .landing-hero .landing-sub { font-size: 32px; margin-top: 8px; }
+  .landing-hero .landing-desc { margin: 12px auto 0; max-width: 420px; font-size: 16px; line-height: 1.6; }
+  .landing-steps { grid-template-columns: 1fr; gap: 22px; padding: 0; }
+  .landing-card { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: center; gap: 28px; padding: 26px 26px 26px 28px; }
+  .landing-copy h2 { font-size: 25px; margin: 12px 0 8px; }
+  .landing-copy p { margin: 0; font-size: 15px; line-height: 1.65; }
+  .landing-art { margin-top: 0; }
 }

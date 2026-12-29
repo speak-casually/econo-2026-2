@@ -1,4 +1,5 @@
 import { Link, Navigate, useLocation } from 'react-router'
+import { AppBarExtra } from '../app/chrome'
 import { SceneHeader } from '../app/pages'
 import { postLoginPath, useAuth, type AuthState } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
@@ -27,6 +28,11 @@ export function LandingPage() {
 
   return (
     <div className="landing">
+      <AppBarExtra>
+        <Link to={LANDING_LOGIN_HREF} className="btn primary landing-nav-cta">
+          {LANDING_HERO.ctaLabel}
+        </Link>
+      </AppBarExtra>
       <div className="landing-scroll">
         <div className="landing-hero">
           <SceneHeader height={270}>
@@ -40,12 +46,14 @@ export function LandingPage() {
           {LANDING_STEPS.map((step) => (
             <li key={step.id}>
               <article className="landing-card">
-                <div className="landing-kicker">
-                  <span className="landing-seal hand">{step.seal}</span>
-                  <span className="landing-label hand">{step.label}</span>
+                <div className="landing-copy">
+                  <div className="landing-kicker">
+                    <span className="landing-seal hand">{step.seal}</span>
+                    <span className="landing-label hand">{step.label}</span>
+                  </div>
+                  <h2 className="hand">{step.title}</h2>
+                  <p>{step.text}</p>
                 </div>
-                <h2 className="hand">{step.title}</h2>
-                <p>{step.text}</p>
                 <div className="landing-art">
                   <Art html={step.art} />
                 </div>

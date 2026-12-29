@@ -36,6 +36,7 @@ test('landingRedirect sends signed-in users to /groups or /profile/setup, and ke
 test('signed-out visitors see the hero, all four storybook cards, and the login CTA link', () => {
   const html = renderLanding()
   expect(html).toContain('class="landing-hero"')
+  expect(html).toContain('class="landing-copy"')
   expect(html).toContain(LANDING_HERO.brand)
   expect(html).toContain(LANDING_HERO.subtitle)
   expect(html).toContain(LANDING_HERO.description)
