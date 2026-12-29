@@ -5,9 +5,6 @@
 -- 4) 멤버가 0명이 된 그룹은 지워진다(이름·초대 코드가 남지 않는다)
 begin;
 select plan(26);
--- 실제 마감일이 지나도 테스트가 돌도록 상대 시각으로 둔다
-update public.app_config set deadline_at = now() + interval '1 day', open_at = now() + interval '2 days',
-  tree_deadline_at = now() + interval '3 days', react_deadline_at = now() + interval '4 days';
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000c1', 'creator@test.local'),
@@ -41,6 +38,9 @@ insert into public.group_members (group_id, user_id) values
   ('20000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f2'),
   ('20000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f3'),
   ('20000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f4');
+
+-- 회차 id를 그룹 id와 같게 둔다
+insert into public.gift_rounds (id, group_id, open_at) select id, id, now() + interval '2 days' from public.groups where id::text like '20000000-%';
 
 -- 보낸이 → 받는이 지정 선물, 보낸이의 마니또, 받는이 → 만든이(delete_gift로 지울 것), 만든이 → 받는이(받는 사람 삭제)
 select public._insert_gift_box('20000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000a1', 'designated',

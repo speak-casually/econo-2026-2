@@ -1,13 +1,10 @@
 import { TOSS } from './toss'
 
-// What the website says about Christmas 2026 and the Toss app about Seollal 2027. The open time
-// itself comes from app_config in both.
+// What the website says about Christmas 2026 and the Toss app about Seollal 2027. When gifts
+// open is each group's own date.
 const CHRISTMAS = {
-  day: '크리스마스에',
-  greeting: '메리 크리스마스',
   letterHead: 'Merry Christmas',
   letters: '크리스마스 편지',
-  sentAnyway: '올해 마음을 건넨 것만으로도 충분히 따뜻한 크리스마스예요. ',
   groupExample: '우리 동아리 크리스마스',
   notOpen: '12/21에 열려요',
   notOpenFrom: '12/21 00:00부터 ',
@@ -16,11 +13,8 @@ const CHRISTMAS = {
 }
 
 const SEOLLAL: typeof CHRISTMAS = {
-  day: '설날에',
-  greeting: '새해 복 많이 받으세요',
   letterHead: '새해 복 많이 받으세요',
   letters: '새해 편지',
-  sentAnyway: '새해 인사를 건넨 것만으로도 충분히 따뜻한 설날이에요. ',
   groupExample: '우리 동아리 설날',
   notOpen: '아직 열리지 않았어요',
   notOpenFrom: '문을 열면 ',

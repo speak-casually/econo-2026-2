@@ -1,6 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
-import { errorCode, isInvalidUuid, isUniqueViolation, raisedMessage } from '../../lib/errors'
-import { PENDING_TABLE_MISSING, pendingFrom, pendingRpc } from '../../lib/pending'
+import { isInvalidUuid, isUniqueViolation, raisedMessage } from '../../lib/errors'
+import { pendingRpc } from '../../lib/pending'
 import { onForgetScreens } from '../../lib/screenData'
 import { supabase } from '../../lib/supabase'
 import type { ReportReason } from '../tree/api'
@@ -121,13 +121,13 @@ export async function signGiftPhotos(paths: string[]): Promise<Map<string, strin
   return urls
 }
 
-export type MyGift = { id: string; groupId: string; kind: GiftKind; recipientId: string | null; box: GiftBoxInput }
+export type MyGift = { id: string; groupId: string; roundId: string; kind: GiftKind; recipientId: string | null; box: GiftBoxInput }
 
 // null when the box does not exist or I did not send it: the contents row is readable by its sender only.
 export async function fetchMyGift(boxId: string, userId: string): Promise<MyGift | null> {
   const { data, error } = await supabase
     .from('gift_box_contents')
-    .select('box_id, letter, photo_paths, youtube_id, gift_boxes(group_id, kind, recipient_id, box_color, ribbon_color, stickers, faces)')
+    .select('box_id, letter, photo_paths, youtube_id, gift_boxes(group_id, round_id, kind, recipient_id, box_color, ribbon_color, stickers, faces)')
     .eq('box_id', boxId)
     .eq('sender_id', userId)
     .maybeSingle()
@@ -139,6 +139,7 @@ export async function fetchMyGift(boxId: string, userId: string): Promise<MyGift
   return {
     id: data.box_id,
     groupId: outside.group_id,
+    roundId: outside.round_id,
     // The table's check constraint allows only these two kinds.
     kind: outside.kind === 'manito' ? 'manito' : 'designated',
     recipientId: outside.recipient_id,
@@ -202,7 +203,7 @@ export async function lookupYoutube(raw: string): Promise<{ music: GiftMusic } |
 // kind is part of the outside. openedAt is set once I open it.
 export type ReceivedGift = {
   id: string
-  groupId: string
+  round: { id: string; openAt: Date }
   kind: GiftKind
   boxColor: string
   ribbonColor: string
@@ -211,17 +212,19 @@ export type ReceivedGift = {
   openedAt: string | null
 }
 
-export async function fetchReceivedGifts(recipientId: string): Promise<ReceivedGift[]> {
+// Those of every round of the group: the newest is what lies in my house, the others are my past gifts.
+export async function fetchReceivedGifts(groupId: string, recipientId: string): Promise<ReceivedGift[]> {
   const { data, error } = await supabase
     .from('gift_boxes')
-    .select('id, group_id, kind, box_color, ribbon_color, stickers, faces, opened_at')
+    .select('id, kind, box_color, ribbon_color, stickers, faces, opened_at, gift_rounds(id, open_at)')
+    .eq('group_id', groupId)
     .eq('recipient_id', recipientId)
     // created_at is not readable: it equals the sender's joined_at in an all-manito group (BE-02).
     .order('id')
   if (error) throw error
   return data.map((b) => ({
     id: b.id,
-    groupId: b.group_id,
+    round: { id: b.gift_rounds.id, openAt: new Date(b.gift_rounds.open_at) },
     kind: b.kind === 'manito' ? 'manito' : 'designated',
     boxColor: b.box_color,
     ribbonColor: b.ribbon_color,
@@ -295,13 +298,7 @@ export async function fetchReply(boxId: string): Promise<string | null> {
   const pending = replyInFlight.get(boxId)
   if (pending) return pending
   const req = (async (): Promise<string | null> => {
-    const { data, error } = await pendingFrom('gift_replies').select('message').eq('box_id', boxId).maybeSingle()
-    // ponytail: until BE-11 creates gift_replies, PostgREST answers 404 PGRST205. Read that as "no reply yet" so the
-    // box still opens; delete this line with the PendingTables entry.
-    if (errorCode(error) === PENDING_TABLE_MISSING) {
-      cachedReplies.set(boxId, null)
-      return null
-    }
+    const { data, error } = await supabase.from('gift_replies').select('message').eq('box_id', boxId).maybeSingle()
     if (error) throw error
     const message = data?.message ?? null
     cachedReplies.set(boxId, message)
@@ -330,52 +327,53 @@ export type SentGift = {
   id: string
   kind: GiftKind
   groupName: string
-  // null for a manito gift the draw found no one for.
+  openAt: Date
+  // null for a manito gift the draw found no one for, or one not drawn yet.
   recipient: { nickname: string; avatarPath: string | null } | null
   boxColor: string
   ribbonColor: string
   stickers: GiftSticker[]
   face: string | null
   reply: string | null
+  // The first member to come in after the opening draws; until then a manito gift has no recipient.
+  drawn: boolean
 }
 
-// Every box I sent, with the thank-you line its recipient wrote. Policies let me read only replies to boxes I sent
+// Every box I sent that has opened, the newest round first, with the thank-you line its recipient wrote. Policies let me read only replies to boxes I sent
 // or received, so they are read unfiltered and matched by box.
 export async function fetchSentGifts(userId: string): Promise<SentGift[]> {
   const [sent, replies] = await Promise.all([
     supabase
       .from('gift_box_contents')
-      .select('box_id, gift_boxes(kind, box_color, ribbon_color, stickers, faces, groups(name), profiles(nickname, avatar_path))')
+      .select('box_id, gift_boxes!inner(kind, box_color, ribbon_color, stickers, faces, groups(name), gift_rounds!inner(open_at, draws(round_id)), profiles(nickname, avatar_path))')
+      .lte('gift_boxes.gift_rounds.open_at', new Date().toISOString())
       .eq('sender_id', userId)
       .order('box_id'),
-    pendingFrom('gift_replies').select('box_id, message'),
+    supabase.from('gift_replies').select('box_id, message'),
   ])
   if (sent.error) throw sent.error
   if (replies.error) throw replies.error
   const messages = new Map(replies.data.map((r) => [r.box_id, r.message]))
-  // As in fetchSentBoxes, a box whose outside RLS hides from me is skipped.
-  return sent.data.flatMap(({ box_id, gift_boxes: b }) =>
-    b
-      ? [
-          {
-            id: box_id,
-            kind: b.kind === 'manito' ? ('manito' as const) : ('designated' as const),
-            groupName: b.groups.name,
-            recipient: b.profiles && { nickname: b.profiles.nickname, avatarPath: b.profiles.avatar_path },
-            boxColor: b.box_color,
-            ribbonColor: b.ribbon_color,
-            stickers: parseStickers(b.stickers),
-            face: frontFace(b.faces),
-            reply: messages.get(box_id) ?? null,
-          },
-        ]
-      : [],
-  )
+  return sent.data
+    .map(({ box_id, gift_boxes: b }) => ({
+      id: box_id,
+      kind: b.kind === 'manito' ? ('manito' as const) : ('designated' as const),
+      groupName: b.groups.name,
+      openAt: new Date(b.gift_rounds.open_at),
+      recipient: b.profiles && { nickname: b.profiles.nickname, avatarPath: b.profiles.avatar_path },
+      boxColor: b.box_color,
+      ribbonColor: b.ribbon_color,
+      stickers: parseStickers(b.stickers),
+      face: frontFace(b.faces),
+      reply: messages.get(box_id) ?? null,
+      drawn: b.gift_rounds.draws.length > 0,
+    }))
+    .sort((a, b) => b.openAt.getTime() - a.openAt.getTime())
 }
 
 export async function sendReply(boxId: string, message: string): Promise<void> {
   const trimmed = message.trim()
-  const { error } = await pendingFrom('gift_replies').insert({ box_id: boxId, message: trimmed })
+  const { error } = await supabase.from('gift_replies').insert({ box_id: boxId, message: trimmed })
   if (error) throw error
   cachedReplies.set(boxId, trimmed)
 }

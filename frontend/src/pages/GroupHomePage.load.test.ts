@@ -4,13 +4,12 @@ import { forgetScreens, keptScreens } from '../lib/screenData'
 import { loadGroupHome, warmGroupHome } from './GroupHomePage'
 
 const openAt = new Date('2026-12-25T12:25:00+09:00')
-const group = { id: 'g1', name: '우리 동아리', inviteCode: 'ab12cd34', allManito: false, members: [] }
+const group = { id: 'g1', name: '우리 동아리', inviteCode: 'ab12cd34', allManito: false, members: [], round: null }
 
 vi.mock('../lib/time', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/time')>()),
   fetchAppConfig: async () => ({
     serviceOpenAt: new Date('2099-12-21T00:00:00+09:00'),
-    deadlineAt: new Date('2099-12-24T23:59:00+09:00'),
     openAt,
   }),
 }))
@@ -20,7 +19,7 @@ vi.mock('../features/group/home', async (importOriginal) => ({
   fetchMyGroups: vi.fn(async () => []),
   fetchSentBoxes: async () => [],
   fetchGroupBoxes: async () => ({}),
-  fetchDraw: async () => null,
+  fetchLeaderId: async () => null,
 }))
 vi.mock('../features/notify/notify', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../features/notify/notify')>()),
@@ -50,7 +49,7 @@ test('with no last group the 그룹 tab warms my groups, then the first of them'
   expect(keptScreens().get(myGroupsKey('me'))?.data).toEqual([])
 
   forgetScreens()
-  vi.mocked(fetchMyGroups).mockResolvedValueOnce([{ id: 'g1', name: '우리 동아리', memberCount: 1 }])
+  vi.mocked(fetchMyGroups).mockResolvedValueOnce([{ id: 'g1', name: '우리 동아리', memberCount: 1, openAt: null }])
   expect((await warmGroupHome('me', false))?.group).toEqual(group)
   expect(keptScreens().has('group:me:g1')).toBe(true)
 })

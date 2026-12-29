@@ -1,5 +1,7 @@
 # BE-10 마니또 추첨 (수동 실행)
 
+> 토스 버전(`toss/main`)에는 맞지 않는다. 개봉일은 그룹장이 정하고 추첨은 자동이라 `run_draw`와 `draw_undo.sql`이 없다. [토스 버전 설계](../../docs/superpowers/specs/2026-12-29-toss-group-open-date-design.md)를 본다.
+
 - 주차: 2주차 (12/4~12/5) · 우선순위: P0
 - 근거: 요구사항 8.2절, 기술 4.3절
 - 선행: BE-07, BE-08 · 이 작업을 쓰는 작업: BE-11, BE-13, BE-14, FE-09

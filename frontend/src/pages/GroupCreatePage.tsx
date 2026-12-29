@@ -13,23 +13,20 @@ import {
   type CreatedGroup,
   type CreateFailure,
 } from '../features/group/group'
-import { emptyDraft, entryDraftKey } from '../features/gift/gift'
-import { GiftForm } from '../features/gift/GiftForm'
 import { InviteSheet } from '../features/group/InviteSheet'
 import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
-import { useNotifySheet } from '../features/notify/notify'
 import { countChars } from '../lib/text'
 import { NOT_OPEN_MESSAGE, raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
-import { fetchAppConfig, formatKst, isBeforeOpen, phaseAt } from '../lib/time'
+import { fetchAppConfig, isBeforeOpen } from '../lib/time'
 
-type Load = { status: 'loading' | 'error' } | { status: 'not_open' | 'open' | 'closed'; openAt: Date }
+type Load = { status: 'loading' | 'error' | 'not_open' | 'open' }
 
 type Submit =
   | { status: 'idle' }
   | { status: 'saving' }
-  | { status: 'failed'; reason: Exclude<CreateFailure, 'closed'> }
-  | { status: 'created'; group: CreatedGroup; name: string; withBox: boolean }
+  | { status: 'failed'; reason: CreateFailure }
+  | { status: 'created'; group: CreatedGroup; name: string }
 
 export function GroupCreatePage() {
   const isAdmin = useAuth().session?.user.app_metadata.role === 'admin'
@@ -40,13 +37,7 @@ export function GroupCreatePage() {
     let stale = false
     fetchAppConfig().then(
       (config) => {
-        if (stale) return
-        const now = new Date()
-        const status =
-          isBeforeOpen(config.serviceOpenAt, now, isAdmin) ? 'not_open'
-          : phaseAt(config, now) === 'gifting' ? 'open'
-          : 'closed'
-        setLoad({ status, openAt: config.openAt })
+        if (!stale) setLoad({ status: isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin) ? 'not_open' : 'open' })
       },
       (e) => {
         console.error('app config load failed', e)
@@ -84,28 +75,16 @@ export function GroupCreatePage() {
           </Link>
         </StopView>
       )
-    case 'closed':
-      return (
-        <StopView title="그룹 만들기가 마감됐어요" text={`그룹 만들기와 참여가 끝났어요. 선물은 ${formatKst(load.openAt)}에 열려요.`}>
-          <Link to="/" {...STOP_ACTION}>
-            홈으로
-          </Link>
-        </StopView>
-      )
     case 'open':
-      return <GroupForm openAt={load.openAt} onClosed={() => setLoad({ status: 'closed', openAt: load.openAt })} />
+      return <GroupForm />
   }
 }
 
-function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
-  const userId = useAuth().session?.user.id ?? ''
+function GroupForm() {
   const navigate = useNavigate()
-  const openNotifySheet = useNotifySheet()
   const [name, setName] = useState('')
   const [allManito, setAllManito] = useState(false)
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' })
-  // An all-manito group is created together with the creator's manito box, made first in the editor's entry mode.
-  const [boxStep, setBoxStep] = useState(false)
 
   const problem = validateGroupName(name)
   // create_group has no idempotency key, so after a timeout the user checks 내 그룹 instead of pressing 만들기 again.
@@ -117,54 +96,17 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
   async function create(e: FormEvent) {
     e.preventDefault()
     if (!ready) return
-    if (allManito) {
-      setBoxStep(true)
-      return
-    }
     setSubmit({ status: 'saving' })
     try {
       const group = await createGroup(name, allManito)
-      setSubmit({ status: 'created', group, name: name.trim(), withBox: false })
+      setSubmit({ status: 'created', group, name: name.trim() })
     } catch (err) {
       console.error('group create failed', err)
       // RequireProfile sends the dropped session to /login and back here.
       if (raisedMessage(err) === 'not_authenticated') return void supabase.auth.signOut({ scope: 'local' })
-      const reason = createFailure(err)
-      // The deadline will not move on a retry, so show the closed screen instead of a live 만들기.
-      if (reason === 'closed') return onClosed()
-      setSubmit({ status: 'failed', reason })
+      setSubmit({ status: 'failed', reason: createFailure(err) })
     }
   }
-
-  if (boxStep)
-    return (
-      <GiftForm
-        mode={{
-          kind: 'entry',
-          draftKey: entryDraftKey(userId, null),
-          deadlineMessage: '그룹 만들기가 마감됐어요',
-          cancel: () => setBoxStep(false),
-          // Throws to keep the user on the box screen with the backend's message.
-          submit: async (box) => {
-            let group: CreatedGroup
-            try {
-              group = await createGroup(name, true, box)
-            } catch (err) {
-              if (createFailure(err) === 'timed_out') {
-                setBoxStep(false)
-                setSubmit({ status: 'failed', reason: 'timed_out' })
-              }
-              throw err
-            }
-            setBoxStep(false)
-            setSubmit({ status: 'created', group, name: name.trim(), withBox: true })
-          },
-        }}
-        initial={emptyDraft()}
-        initialKind="manito"
-        readOnly={false}
-      />
-    )
 
   return (
     <>
@@ -205,7 +147,7 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
             <div className="grow">
               <div>마니또</div>
               <div className="muted small">
-                켜면 모든 멤버가 마니또 선물을 1개씩 만들어야 들어올 수 있어요. 만든 뒤에는 바꿀 수 없어요
+                켜면 모두가 마니또 선물을 하나씩 준비하는 그룹이 돼요. 만든 뒤에는 바꿀 수 없어요
               </div>
             </div>
             <label className="switch">
@@ -230,9 +172,9 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
         <div className="notice">
           <Icon name="info" />
           <span>
-            {formatKst(openAt)}에 모든 선물이 함께 열려요
+            그룹을 만든 사람이 그룹장이 되어 개봉일을 정해요
             <br />
-            최대 {GROUP_MEMBER_MAX}명 · 만든 사람도 일반 멤버예요
+            개봉일은 만든 뒤에 정해요 · 최대 {GROUP_MEMBER_MAX}명
           </span>
         </div>
 
@@ -264,11 +206,7 @@ function GroupForm({ openAt, onClosed }: { openAt: Date; onClosed(): void }) {
           title="🎉 그룹이 만들어졌어요!"
           code={submit.group.inviteCode}
           groupName={submit.name}
-          onClose={() => {
-            navigate(`/groups/${submit.group.groupId}`, { replace: true })
-            // The box was a first save (FE-10); the notify sheet waits for the invite sheet so the two never stack.
-            if (submit.withBox) void openNotifySheet()
-          }}
+          onClose={() => navigate(`/groups/${submit.group.groupId}`, { replace: true })}
         />
       )}
     </>

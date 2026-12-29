@@ -245,7 +245,7 @@ export function ContactSetupPage() {
       ([settings, config]) => {
         if (stale) return
         const registered = settings !== null && isRegistered(settings)
-        const opened = config !== null && phaseAt(config, new Date()) === 'opened'
+        const opened = config !== null && phaseAt(config.openAt, new Date()) === 'opened'
         setLoad({ status: 'ready', skip: registered || opened, config })
       },
       (e: unknown) => {

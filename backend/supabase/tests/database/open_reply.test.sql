@@ -1,6 +1,6 @@
 -- BE-11 개봉과 고마워요 답장: 받는 사람만 개봉 시각 뒤에 열고, 처음 연 시각만 남는다
 begin;
-select plan(29);
+select plan(28);
 
 -- a: 지정 선물을 보낸 사람, b: 받는 사람, c: 마니또를 보낸 같은 그룹 멤버, d: 그룹 밖
 insert into auth.users (id, email) values
@@ -18,17 +18,17 @@ insert into public.group_members (group_id, user_id) values
   ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b'),
   ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000c');
 -- 지정 a→b, 마니또 c→b(추첨으로 배정된 상태)
-insert into public.gift_boxes (id, group_id, recipient_id, kind, box_color, ribbon_color) values
-  ('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'designated', 'red', 'gold'),
-  ('30000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'manito', 'blue', 'gold');
+-- 회차 id를 그룹 id와 같게 둔다
+insert into public.gift_rounds (id, group_id, open_at) select id, id, now() + interval '1 hour' from public.groups where id::text like '20000000-%';
+insert into public.gift_boxes (id, group_id, round_id, recipient_id, kind, box_color, ribbon_color) values
+  ('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'designated', 'red', 'gold'),
+  ('30000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'manito', 'blue', 'gold');
 insert into public.gift_box_contents (box_id, sender_id, letter, photo_paths, youtube_id) values
   ('30000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', '메리 크리스마스',
    '{00000000-0000-0000-0000-00000000000a/p.jpg}', 'dQw4w9WgXcQ'),
   ('30000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000c', '나는 마니또', '{}', null);
 
-update public.app_config set service_open_at = now() - interval '10 days',
-                             open_at = now() + interval '1 hour',
-                             react_deadline_at = now() + interval '2 days';
+update public.app_config set service_open_at = now() - interval '10 days';
 
 -- 개봉 전 (b) ------------------------------------------------------------------------
 set local role authenticated;
@@ -41,7 +41,7 @@ select throws_ok($$ insert into public.reports (target_type, target_id, reason) 
 reset role;
 select is((select opened_at from public.gift_boxes where id = '30000000-0000-0000-0000-000000000001'), null, 'rejected open leaves opened_at empty');
 
-update public.app_config set open_at = now() - interval '1 hour';
+update public.gift_rounds set open_at = now() - interval '1 hour';
 
 -- 개봉 후 (b) ------------------------------------------------------------------------
 set local role authenticated;
@@ -115,14 +115,6 @@ select lives_ok($$ insert into public.reports (target_type, target_id, reason) v
                 'recipient reports gift after open');
 select throws_ok($$ insert into public.reports (target_type, target_id, reason) values ('gift', '30000000-0000-0000-0000-000000000002', 'spam') $$,
                  '23505', null, 'duplicate gift report rejected');
-
--- 반응 마감 후 -----------------------------------------------------------------------------
-reset role;
-update public.app_config set react_deadline_at = now() - interval '1 minute';
-set local role authenticated;
-select throws_ok($$ insert into public.gift_replies (box_id, message) values ('30000000-0000-0000-0000-000000000002', '늦은 답장') $$,
-                 '42501', null, 'reply after react deadline rejected');
-reset role;
 
 select * from finish();
 rollback;

@@ -16,7 +16,7 @@ type GiftLoad =
   | { status: 'unavailable'; message: string; back: string }
   | {
       status: 'ready'
-      mode: Exclude<EditorMode, { kind: 'entry' }>
+      mode: EditorMode
       stored: GiftBoxInput | null
       previews: ReadonlyMap<string, string>
       musicMeta: GiftMusic['meta']
@@ -49,10 +49,9 @@ async function loadNewGift(
   isAdmin: boolean,
   carriedPaths: string[],
 ): Promise<GiftLoad | null> {
-  const [config, group, sent, settings, hungCard, previews] = await Promise.all([
+  const [config, group, settings, hungCard, previews] = await Promise.all([
     fetchAppConfig(),
     fetchGroup(groupId),
-    fetchSentBoxes(me),
     fetchNotifySettings(me),
     hasHungCard(me),
     signPreviews(carriedPaths),
@@ -60,11 +59,14 @@ async function loadNewGift(
   if (!group) return null
   const home = `/groups/${groupId}`
   if (isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin)) return { status: 'unavailable', message: NOT_OPEN_MESSAGE, back: home }
-  if (phaseAt(config, new Date()) !== 'gifting') return { status: 'unavailable', message: '마감됐어요', back: home }
-  const myManitoBoxId = findMyManitoBox(sent, groupId)
+  const { round } = group
+  if (!round) return { status: 'unavailable', message: '아직 개봉일이 정해지지 않았어요', back: home }
+  if (phaseAt(round.openAt, new Date()) === 'opened') return { status: 'unavailable', message: '이미 선물이 열렸어요', back: home }
+  const sent = await fetchSentBoxes(round.id, me)
+  const myManitoBoxId = findMyManitoBox(sent)
   const recipient = to === null ? null : (group.members.find((m) => m.userId === to && m.userId !== me) ?? null)
   if (to !== null && !recipient) return { status: 'unavailable', message: '받을 수 없는 사람이에요', back: home }
-  const existing = to === null ? myManitoBoxId : findMySentBox(sent, groupId, to)
+  const existing = to === null ? myManitoBoxId : findMySentBox(sent, to)
   if (existing) return { status: 'redirect', to: `${home}/gifts/${existing}/edit` }
   return {
     status: 'ready',
@@ -77,7 +79,7 @@ async function loadNewGift(
       candidates: recipient ? [] : giftCandidates(sent, group, me),
       hasManito: !!myManitoBoxId,
       prompt: notifyPrompt(settings, config, hungCard || sent.length > 0),
-      deadlineAt: config.deadlineAt,
+      openAt: round.openAt,
     },
     stored: null,
     previews,
@@ -105,6 +107,8 @@ async function loadEditGift(
   }
   const { photo_paths: paths, youtube_id: videoId } = gift.box
   const [previews, musicMeta] = await Promise.all([signPreviews([...paths, ...carriedPaths]), videoId ? lookupMeta(videoId) : null])
+  // A gift from an earlier round has been opened, whatever the newest round is doing.
+  const gifting = gift.roundId === group.round?.id && phaseAt(group.round.openAt, new Date()) === 'gifting'
   return {
     status: 'ready',
     mode: {
@@ -114,16 +118,16 @@ async function loadEditGift(
       boxId,
       giftKind: gift.kind,
       recipient: group.members.find((m) => m.userId === gift.recipientId) ?? null,
-      // An all-manito group's manito box is the price of membership (BE-08), so it can change but not go.
+      // In an all-manito group the manito box can change but not go (BE-08).
       deletable: !(group.allManito && gift.kind === 'manito'),
       prompt: notifyPrompt(settings, config, true),
-      deadlineAt: config.deadlineAt,
+      openAt: gifting ? group.round?.openAt : undefined,
       face: gift.box.faces?.front ?? null,
     },
     stored: gift.box,
     previews,
     musicMeta,
-    readOnly: phaseAt(config, new Date()) !== 'gifting' || isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin),
+    readOnly: !gifting || isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin),
   }
 }
 

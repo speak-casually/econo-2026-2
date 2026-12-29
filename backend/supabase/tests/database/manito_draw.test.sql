@@ -19,8 +19,8 @@ create function pg_temp.g(n int) returns uuid language sql immutable
 create function pg_temp.gift(p_group uuid, p_kind text, p_sender uuid, p_recipient uuid) returns uuid language plpgsql as $$
 declare v_id uuid;
 begin
-  insert into public.gift_boxes (group_id, recipient_id, kind, box_color, ribbon_color)
-  values (p_group, p_recipient, p_kind, 'red', 'gold') returning id into v_id;
+  insert into public.gift_boxes (group_id, round_id, recipient_id, kind, box_color, ribbon_color)
+  values (p_group, p_group, p_recipient, p_kind, 'red', 'gold') returning id into v_id;
   insert into public.gift_box_contents (box_id, sender_id, letter) values (v_id, p_sender, '메리 크리스마스');
   return v_id;
 end $$;
@@ -45,6 +45,20 @@ union all select pg_temp.g(4), pg_temp.u(n) from generate_series(12, 15) n
 union all select pg_temp.g(5), pg_temp.u(16)
 union all select pg_temp.g(6), pg_temp.u(n) from generate_series(17, 19) n
 union all select pg_temp.g(s), pg_temp.u(n) from (values (11, 1), (12, 2), (13, 3), (200, 100)) v(s, size), generate_series(1, size) n;
+
+-- 회차 id를 그룹 id와 같게 둔다
+insert into public.gift_rounds (id, group_id, open_at) select id, id, now() + interval '1 hour' from public.groups where id::text like '20000000-%';
+-- 개봉한 뒤 들어온 멤버는 받지 않으므로, 모두 전부터 있던 것으로 둔다
+update public.group_members set joined_at = now() - interval '1 day';
+
+-- 아직 추첨하지 않은 회차를 모두 추첨하고, 추첨한 회차를 돌려준다
+create function pg_temp.run_draw() returns table (group_id uuid) language plpgsql as $$
+begin
+  for group_id in select r.id from public.gift_rounds r where r.id::text like '20000000-%' and not exists (select 1 from public.draws d where d.round_id = r.id) loop
+    perform public._draw_round(group_id);
+    return next;
+  end loop;
+end $$;
 
 -- 예시: 지정 서준→민지, 민지→유나, 지호→민지. 마니또는 서준·민지·지호.
 select pg_temp.gift(pg_temp.g(1), 'designated', pg_temp.u(2), pg_temp.u(1));
@@ -72,73 +86,72 @@ select pg_temp.gift(pg_temp.g(6), 'manito', pg_temp.u(17), null);
 select pg_temp.gift(m.group_id, 'manito', m.user_id, null)
   from public.group_members m where m.group_id in (pg_temp.g(11), pg_temp.g(12), pg_temp.g(13), pg_temp.g(200));
 
--- 마감 전 -----------------------------------------------------------------------------
-update public.app_config set deadline_at = now() + interval '1 hour';
-select throws_ok($$ select * from public.run_draw() $$, 'P0001', 'draw_before_deadline', 'draw before deadline rejected');
-select is((select count(*)::int from public.draws), 0, 'nothing recorded before deadline');
-update public.app_config set deadline_at = now() - interval '1 hour';
+-- 개봉 전 -----------------------------------------------------------------------------
+select throws_ok($$ select * from pg_temp.run_draw() $$, 'P0001', 'not_opened_yet', 'draw before the open date rejected');
+select is((select count(*)::int from public.draws), 0, 'nothing recorded before the open date');
+update public.gift_rounds set open_at = now() - interval '1 hour';
 
--- 계산만 (_draw_group) -------------------------------------------------------------------
+-- 계산만 (_draw_assign) -------------------------------------------------------------------
 select is((select count(*)::int
              from generate_series(1, 20) s
-             cross join lateral public._draw_group(pg_temp.g(1), s) r
+             cross join lateral public._draw_assign(pg_temp.g(1), s) r
              join public.gift_box_contents c on c.box_id = r.box_id
             where r.recipient_id = c.sender_id
                or exists (select 1 from public.gift_boxes d join public.gift_box_contents dc on dc.box_id = d.id
                            where d.group_id = pg_temp.g(1) and d.kind = 'designated'
                              and dc.sender_id = c.sender_id and d.recipient_id = r.recipient_id)),
           0, 'example group seeds 1-20: manito never goes to self or designated recipient');
-select is((select count(*)::int from generate_series(1, 20) s cross join lateral public._draw_group(pg_temp.g(1), s) r),
+select is((select count(*)::int from generate_series(1, 20) s cross join lateral public._draw_assign(pg_temp.g(1), s) r),
           60, 'example group seeds 1-20: every manito box has a row');
 
 select is((select count(*)::int
              from generate_series(1, 20) s
-             cross join lateral public._draw_group(pg_temp.g(2), s) r
+             cross join lateral public._draw_assign(pg_temp.g(2), s) r
             where r.recipient_id is distinct from pg_temp.u(8) and r.recipient_id is distinct from pg_temp.u(9)),
           0, 'fewest-received rule: A manito goes to C or D for seeds 1-20');
 
 -- 앞에서 배정한 마니또도 받은 수에 들어간다: 3개를 4명에게 나누면 아무도 2개를 받지 않는다
 select is((select max(cnt)::int from (select s, r.recipient_id, count(*) cnt
-             from generate_series(1, 20) s cross join lateral public._draw_group(pg_temp.g(4), s) r
+             from generate_series(1, 20) s cross join lateral public._draw_assign(pg_temp.g(4), s) r
             group by s, r.recipient_id) t),
           1, 'earlier manito assignments count: nobody gets two of three boxes');
 
-select results_eq($$ select * from public._draw_group(pg_temp.g(1), 7) order by box_id $$,
-                  $$ select * from public._draw_group(pg_temp.g(1), 7) order by box_id $$,
+select results_eq($$ select * from public._draw_assign(pg_temp.g(1), 7) order by box_id $$,
+                  $$ select * from public._draw_assign(pg_temp.g(1), 7) order by box_id $$,
                   'same group and seed gives same result');
-select isnt((select array_agg(recipient_id order by box_id) from public._draw_group(pg_temp.g(200), 1)),
-            (select array_agg(recipient_id order by box_id) from public._draw_group(pg_temp.g(200), 2)),
+select isnt((select array_agg(recipient_id order by box_id) from public._draw_assign(pg_temp.g(200), 1)),
+            (select array_agg(recipient_id order by box_id) from public._draw_assign(pg_temp.g(200), 2)),
             'different seed gives different 100-member cycle');
 
 -- 3명 폴백에서도 받은 수가 적은 멤버에게 간다(18은 2개, 19는 1개 -> 시드 1~20 모두 19)
 select is((select count(*)::int
              from generate_series(1, 20) s
-             cross join lateral public._draw_group(pg_temp.g(6), s) r
+             cross join lateral public._draw_assign(pg_temp.g(6), s) r
             where r.recipient_id is distinct from pg_temp.u(19)),
           0, 'fallback prefers fewest-received member for seeds 1-20');
 
 -- 권한 -----------------------------------------------------------------------------
 set local role authenticated;
 select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', pg_temp.u(1)), true);
-select throws_ok($$ select * from public.run_draw() $$, '42501', null, 'logged-in user cannot run draw');
-select throws_ok($$ select * from public._draw_group(pg_temp.g(1), 1) $$, '42501', null, 'logged-in user cannot call _draw_group');
+select throws_ok($$ select public._draw_round(pg_temp.g(1)) $$, '42501', null, 'logged-in user cannot call _draw_round');
+select throws_ok($$ select * from public._draw_assign(pg_temp.g(1), 1) $$, '42501', null, 'logged-in user cannot call _draw_assign');
 reset role;
 
--- 실행 (run_draw) ---------------------------------------------------------------------
-create temp table first_run as select * from public.run_draw();
+-- 실행 (_draw_round) ---------------------------------------------------------------------
+create temp table first_run as select * from pg_temp.run_draw();
 select is((select count(*)::int from first_run where group_id in
              (pg_temp.g(1), pg_temp.g(2), pg_temp.g(3), pg_temp.g(4), pg_temp.g(5), pg_temp.g(6), pg_temp.g(11), pg_temp.g(12), pg_temp.g(13), pg_temp.g(200))),
           10, 'first run draws every test group');
 create temp table after_first as select id, recipient_id from public.gift_boxes;
 
-select is((select count(*)::int from public.run_draw()), 0, 'second run draws no group');
+select is((select count(*)::int from pg_temp.run_draw()), 0, 'second run draws no group');
 select is((select count(*)::int from public.gift_boxes b join after_first a using (id)
             where b.recipient_id is distinct from a.recipient_id), 0, 'second run changes no assignment');
 
 -- 기록한 시드로 다시 계산하면 실제 배정과 같다
 select is((select count(*)::int
              from public.draws d
-             cross join lateral public._draw_group(d.group_id, d.seed) r
+             cross join lateral public._draw_assign(d.group_id, d.seed) r
              join public.gift_boxes b on b.id = r.box_id
             where d.group_id = pg_temp.g(1) and b.recipient_id is distinct from r.recipient_id),
           0, 'recorded seed reproduces the assignment');

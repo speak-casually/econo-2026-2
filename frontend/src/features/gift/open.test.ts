@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest'
 import {
   boxButtonName,
-  buildOpenGroups,
   carolOnPlayerState,
   countdownParts,
   giftContentTabs,
@@ -46,12 +45,6 @@ test('a second reply says 이미 답장했어요', () => {
   expect(replyFailureMessage({ code: 'PGRST205', message: 'missing' })).toBe('요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요')
 })
 
-test('a reply the react deadline policy refused says replies are closed', () => {
-  expect(replyFailureMessage({ code: '42501', message: 'new row violates row-level security policy for table "gift_replies"' })).toBe(
-    '답장은 마감됐어요',
-  )
-})
-
 test('the countdown shows days apart from hours, two digits from hours down', () => {
   expect(countdownParts({ h: 86, m: 54, s: 9 })).toEqual([['3', '일'], ['14', '시간'], ['54', '분'], ['09', '초']])
   expect(countdownParts({ h: 0, m: 0, s: 1 })).toEqual([['0', '일'], ['00', '시간'], ['00', '분'], ['01', '초']])
@@ -83,33 +76,6 @@ test('startingBox opens the box asked for by link, else picks the first', () => 
   expect(startingBox(boxes, null)).toEqual({ id: 'a', open: false })
   expect(startingBox(boxes, 'gone')).toEqual({ id: 'a', open: false })
   expect(startingBox([boxes[2], boxes[0]], null)).toEqual({ id: 'c', open: true })
-})
-
-test('buildOpenGroups groups boxes by group, puts non-empty groups first, and prioritizes focusGroupId within its bucket', () => {
-  const myGroups = [
-    { id: 'g1', name: '강성윤 컴ㄴ온' },
-    { id: 'g2', name: '에코노베이션' },
-    { id: 'g3', name: '가족' },
-    { id: 'g4', name: '동아리' },
-  ]
-  const boxes = [
-    { id: 'b1', groupId: 'g2' },
-    { id: 'b2', groupId: 'g4' },
-    { id: 'b3', groupId: 'g2' },
-    { id: 'stray', groupId: 'unknown' },
-  ]
-  const undelivered = new Set(['g1', 'g4'])
-
-  const all = buildOpenGroups(myGroups, boxes, undelivered)
-  expect(all).toEqual([
-    { id: 'g2', name: '에코노베이션', boxes: [{ id: 'b1', groupId: 'g2' }, { id: 'b3', groupId: 'g2' }], undelivered: false },
-    { id: 'g4', name: '동아리', boxes: [{ id: 'b2', groupId: 'g4' }], undelivered: true },
-    { id: 'g1', name: '강성윤 컴ㄴ온', boxes: [], undelivered: true },
-    { id: 'g3', name: '가족', boxes: [], undelivered: false },
-  ])
-
-  expect(buildOpenGroups(myGroups, boxes, undelivered, 'g4').map((g) => g.id)).toEqual(['g4', 'g2', 'g1', 'g3'])
-  expect(buildOpenGroups(myGroups, boxes, undelivered, 'g3').map((g) => g.id)).toEqual(['g2', 'g4', 'g3', 'g1'])
 })
 
 test('giftContentTabs returns only present categories in letter, photo, music order and stepGiftTab wraps', () => {

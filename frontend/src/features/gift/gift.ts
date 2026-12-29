@@ -3,7 +3,7 @@ import { NOT_OPEN_MESSAGE, raisedMessage } from '../../lib/errors'
 import { normalTurn } from '../../design/turn'
 import { countChars } from '../../lib/text'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
-import { isStrokes, type Stroke } from './strokes'
+import { type Stroke } from './strokes'
 
 // r: clockwise turn in whole degrees, 1-359; left out when upright, so boxes saved before turning read the same.
 export type GiftSticker = { id: string; x: number; y: number; r?: number }
@@ -244,7 +244,7 @@ export const isGiftBoxInput = (value: unknown): value is GiftBoxInput => {
   )
 }
 
-// Codes from the backend error table that a gift save, or a create or join carrying a box, can raise.
+// Codes from the backend error table that a gift save can raise.
 export type GiftFailure =
   | 'already_sent'
   | 'empty_contents'
@@ -252,11 +252,9 @@ export type GiftFailure =
   | 'invalid_photo_path'
   | 'not_sender'
   | 'manito_box_locked'
-  | 'manito_box_required'
   | 'not_member'
   | 'deadline_passed'
-  | 'group_full'
-  | 'invite_not_found'
+  | 'no_open_date'
   | 'invalid_gift_box'
   | 'rate_limited'
   | 'service_not_open'
@@ -271,11 +269,9 @@ export const GIFT_FAILURE: Record<GiftFailure, { message: string; settled: boole
   invalid_photo_path: { message: '사진을 다시 올려 주세요', settled: false },
   not_sender: { message: '내가 보낸 선물만 고칠 수 있어요', settled: true },
   manito_box_locked: { message: '이 그룹의 마니또 선물은 지울 수 없어요', settled: true },
-  manito_box_required: { message: '마니또 선물을 먼저 만들어 주세요', settled: false },
   not_member: { message: '이 그룹의 멤버가 아니에요', settled: true },
-  deadline_passed: { message: '마감됐어요', settled: true },
-  group_full: { message: '가득 찼어요', settled: true },
-  invite_not_found: { message: '초대 링크를 찾을 수 없어요', settled: true },
+  deadline_passed: { message: '이미 선물이 열렸어요', settled: true },
+  no_open_date: { message: '아직 개봉일이 정해지지 않았어요', settled: false },
   invalid_gift_box: { message: '상자를 다시 꾸며 주세요', settled: false },
   rate_limited: { message: '잠시 후 다시 시도해 주세요', settled: false },
   service_not_open: { message: NOT_OPEN_MESSAGE, settled: false },
@@ -285,58 +281,6 @@ export const GIFT_FAILURE: Record<GiftFailure, { message: string; settled: boole
 export function giftFailure(e: unknown): GiftFailure {
   const code = raisedMessage(e)
   return code && Object.hasOwn(GIFT_FAILURE, code) ? (code as GiftFailure) : 'failed'
-}
-
-// F8-10: the entry-mode box survives a reload or a closed tab, kept per user and invite code plus one key per user
-// for group create, so another account in the same browser never sees it. Photos are kept as their uploaded paths.
-// The drawing is kept as its strokes, since nothing is uploaded until the box is sent.
-const ENTRY_PREFIX = 'giftEntry:'
-export const entryDraftKey = (userId: string, inviteCode: string | null): string =>
-  inviteCode ? `${ENTRY_PREFIX}${userId}:join:${inviteCode}` : `${ENTRY_PREFIX}${userId}:create`
-
-type StoredEntry = { box: GiftBoxInput; musicMeta: GiftMusic['meta']; strokes?: Stroke[] }
-
-const isMusicMeta = (value: unknown): value is GiftMusic['meta'] => {
-  const meta = value as GiftMusic['meta'] | undefined
-  return meta === null || (typeof meta?.title === 'string' && typeof meta.author === 'string')
-}
-
-// Storage that is full or blocked only costs the box its survival across a reload.
-export function storeEntryDraft(key: string, draft: GiftDraft): void {
-  const entry: StoredEntry = { box: toGiftBoxInput(draft), musicMeta: draft.music?.meta ?? null, strokes: draft.strokes }
-  try {
-    localStorage.setItem(key, JSON.stringify(entry))
-  } catch (e) {
-    console.error('entry draft store failed', e)
-  }
-}
-
-export function loadEntryDraft(key: string): GiftDraft | null {
-  try {
-    const entry = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<StoredEntry> | null
-    if (!isGiftBoxInput(entry?.box) || !isMusicMeta(entry.musicMeta)) return null
-    return { ...draftFrom(entry.box, new Map(), entry.musicMeta), strokes: isStrokes(entry.strokes) ? entry.strokes : [] }
-  } catch {
-    return null
-  }
-}
-
-export function forgetEntryDraft(key: string): void {
-  try {
-    localStorage.removeItem(key)
-  } catch (e) {
-    console.error('entry draft removal failed', e)
-  }
-}
-
-// On sign-out: the next person on this browser starts with no one's boxes.
-export function forgetAllEntryDrafts(): void {
-  try {
-    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
-    for (const key of keys) if (key?.startsWith(ENTRY_PREFIX)) localStorage.removeItem(key)
-  } catch (e) {
-    console.error('entry drafts removal failed', e)
-  }
 }
 
 export type YoutubeFailure = 'invalid_url' | 'not_playable' | 'failed'

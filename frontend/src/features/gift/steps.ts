@@ -1,11 +1,11 @@
 // The gift editor's steps as one machine: which steps a flow has, which can be opened, and where next and
-// previous lead. A box that can no longer be sent (after the deadline, or refused for good) has no steps at all;
+// previous lead. A box that can no longer be sent (opened already, or refused for good) has no steps at all;
 // GiftForm shows it as one read-only page.
 export type StepId = 'to' | 'box' | 'deco' | 'inside' | 'check'
 
-// new: a gift placed from a house or the group home. edit: a gift already placed. entry: the box made while
-// creating or joining an all-manito group. Only a new gift chooses who gets it.
-export type Flow = 'new' | 'edit' | 'entry'
+// new: a gift placed from a house or the group home. edit: a gift already placed.
+// Only a new gift chooses who gets it.
+export type Flow = 'new' | 'edit'
 
 export const STEP_LABEL: Record<StepId, string> = {
   to: '받는 사람',
@@ -18,7 +18,6 @@ export const STEP_LABEL: Record<StepId, string> = {
 const FLOW_STEPS: Record<Flow, readonly StepId[]> = {
   new: ['to', 'box', 'deco', 'inside', 'check'],
   edit: ['box', 'deco', 'inside', 'check'],
-  entry: ['box', 'deco', 'inside', 'check'],
 }
 
 // at: the step on screen. seen: the furthest step opened so far; steps up to it can be jumped to.

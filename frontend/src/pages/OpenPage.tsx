@@ -11,7 +11,6 @@ import {
   type ReactNode,
 } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { OCCASION } from '../lib/occasion'
 import { useAppBarTitle } from '../app/chrome'
 import { useAuth } from '../auth/auth'
 import { forest, gift } from '../design/art'
@@ -38,7 +37,6 @@ import type { GiftMusic } from '../features/gift/gift'
 import { GiftBoxArt } from '../features/gift/GiftBoxArt'
 import {
   boxButtonName,
-  buildOpenGroups,
   countdownParts,
   GIFT_CONTENT_LABEL,
   giftContentTabs,
@@ -55,41 +53,41 @@ import {
   type GiftContentTab,
   type OpenedGift,
   type OpenFailure,
-  type OpenGroup,
   type ReportOutcome,
 } from '../features/gift/open'
 import { preloadYoutubeApi, YoutubePlayer } from '../features/gift/YoutubePlayer'
-import { fetchDraws, fetchMyGroups, fetchSentBoxes, findMyManitoBox, isUndelivered } from '../features/group/home'
+import { fetchGroup, fetchSentBoxes, findMyManitoBox, isUndelivered, type Round } from '../features/group/home'
+import { STOP_ACTION, StopView } from '../features/group/StopView'
 import { REPORT_REASONS, type ReportReason } from '../features/tree/api'
 import { useCountdown, type Countdown } from '../lib/countdown'
-import { correctScreens, keptScreens, warmScreen } from '../lib/screenData'
+import { correctScreens, keptScreens } from '../lib/screenData'
+import { formatKstDay } from '../lib/kst'
 import { countChars } from '../lib/text'
-import { fetchAppConfig, formatKst, peekAppConfig, reactionsClosed } from '../lib/time'
+import { formatKst } from '../lib/time'
 import { GroupLoader } from './GroupHomePage'
 
 export type OpenData = {
-  groups: OpenGroup<ReceivedGift>[]
-  openAt: Date
+  group: { id: string; name: string }
+  // The group's newest round, null before its first open date.
+  round: Round | null
+  // Mine from every round, so a past gift opens here too.
+  gifts: ReceivedGift[]
+  // My manito gift of the newest round found no one.
+  undelivered: boolean
   hasSent: boolean
 }
 
-export async function loadOpen(groupId: string | undefined, me: string): Promise<OpenData | null> {
-  const [config, myGroups, boxes, sent, draws] = await Promise.all([
-    fetchAppConfig(),
-    fetchMyGroups(me),
-    fetchReceivedGifts(me),
-    fetchSentBoxes(me),
-    fetchDraws(),
-  ])
-  if (groupId && !myGroups.some((g) => g.id === groupId)) return null
-  const undeliveredGroupIds = new Set(
-    myGroups
-      .filter((g) => isUndelivered(draws[g.id] ?? null, findMyManitoBox(sent, g.id)))
-      .map((g) => g.id),
-  )
+export async function loadOpen(groupId: string, me: string): Promise<OpenData | null> {
+  // The group first: loading it runs the draw, which gives me my manito gift.
+  const group = await fetchGroup(groupId)
+  if (!group) return null
+  const { round } = group
+  const [gifts, sent] = await Promise.all([fetchReceivedGifts(groupId, me), round ? fetchSentBoxes(round.id, me) : []])
   return {
-    groups: buildOpenGroups(myGroups, boxes, undeliveredGroupIds, groupId),
-    openAt: config.openAt,
+    group: { id: group.id, name: group.name },
+    round,
+    gifts,
+    undelivered: isUndelivered(round, findMyManitoBox(sent)),
     hasSent: sent.some((b) => Boolean(b.recipientId)),
   }
 }
@@ -97,22 +95,14 @@ export async function loadOpen(groupId: string | undefined, me: string): Promise
 const OPEN_FRESH_MS = 5 * 60 * 1000
 const PREFETCH_BOXES = 3
 
-const openKey = (me: string, groupId?: string) => `open:${me}:${groupId ?? 'all'}`
-
-export const warmOpen = (me: string) => warmScreen(openKey(me), () => loadOpen(undefined, me))
+const openKey = (me: string, groupId: string) => `open:${me}:${groupId}`
 
 function markOpenedInKept(boxId: string, openedAt: string): void {
   correctScreens((key, entry) => {
     if (key.startsWith('open:')) {
       const data = entry.data as OpenData | undefined
-      if (!data?.groups) return entry
-      let changed = false
-      const groups = data.groups.map((g) => {
-        if (!g.boxes.some((b) => b.id === boxId && !b.openedAt)) return g
-        changed = true
-        return { ...g, boxes: g.boxes.map((b) => (b.id === boxId && !b.openedAt ? { ...b, openedAt } : b)) }
-      })
-      return changed ? { ...entry, data: { ...data, groups } } : entry
+      if (!data?.gifts.some((g) => g.id === boxId && !g.openedAt)) return entry
+      return { ...entry, data: { ...data, gifts: data.gifts.map((g) => (g.id === boxId ? { ...g, openedAt } : g)) } }
     }
     if (key.startsWith('house:')) return { ...entry, at: 0 }
     return entry
@@ -120,24 +110,22 @@ function markOpenedInKept(boxId: string, openedAt: string): void {
 }
 
 export function OpenPage() {
-  const { groupId } = useParams()
+  const { groupId = '' } = useParams()
   const me = useAuth().profile?.id
-  const [round, setRound] = useState(0)
+  const key = openKey(me ?? '', groupId)
+  // Once drawn, the gifts of a round no longer change.
   const [freshMs] = useState(() => {
-    const config = peekAppConfig()
-    return config && Date.now() >= config.openAt.getTime() ? OPEN_FRESH_MS : 0
+    const round = (keptScreens().get(key)?.data as OpenData | undefined)?.round
+    return round?.undelivered ? OPEN_FRESH_MS : 0
   })
   if (!me) return null
-  const key = openKey(me, groupId)
   return (
-    <GroupLoader key={`${key}:${round}`} keep={key} freshMs={freshMs} load={() => loadOpen(groupId, me)}>
+    <GroupLoader key={key} keep={key} freshMs={freshMs} load={() => loadOpen(groupId, me)}>
       {(data) => (
         <OpenView
           data={data}
-          onUnlock={() => {
-            keptScreens().delete(key)
-            setRound((n) => n + 1)
-          }}
+          // The group and its houses load again too: the draw moves the manito gifts.
+          onUnlock={() => correctScreens((_, entry) => ({ ...entry, at: 0 }))}
         />
       )}
     </GroupLoader>
@@ -174,35 +162,68 @@ function SceneHeader({ height, children }: { height: number; children: ReactNode
   )
 }
 
-const Undelivered = ({ groupName }: { groupName?: string }) => (
+const Undelivered = () => (
   <div role="status" className="notice">
     <Icon name="info" />
-    <span>{groupName ? `${groupName}에 보낸` : '내'} 마니또 선물은 받을 친구가 없어 전달되지 않았어요</span>
+    <span>내 마니또 선물은 받을 친구가 없어 전달되지 않았어요</span>
   </div>
 )
 
+// ?box= may name a gift from an earlier round (지난 선물); the page then shows that round.
 export function OpenView({ data, onUnlock }: { data: OpenData; onUnlock?(): void }) {
-  const left = useCountdown(data.openAt)
-  const [lockedAtLoad] = useState(!left.done)
-  const unlocked = lockedAtLoad && left.done
-  // Spread over 0-2s so every open page does not refetch in the same second.
+  const wanted = useSearchParams()[0].get('box')
+  const past = data.gifts.find((g) => g.id === wanted && g.round.id !== data.round?.id)?.round
+  const round = past ?? data.round
+  if (!round)
+    return (
+      <StopView title="아직 개봉일이 없어요" text="그룹장이 개봉일을 정하면 선물을 주고받을 수 있어요" icon="cal">
+        <Link to={`/groups/${data.group.id}`} {...STOP_ACTION}>
+          그룹 홈으로
+        </Link>
+      </StopView>
+    )
+  return <RoundView key={round.id} data={data} openAt={round.openAt} boxes={data.gifts.filter((g) => g.round.id === round.id)} past={!!past} onUnlock={onUnlock} />
+}
+
+function RoundView({ data, openAt, boxes, past, onUnlock }: { data: OpenData; openAt: Date; boxes: ReceivedGift[]; past: boolean; onUnlock?(): void }) {
+  const left = useCountdown(openAt)
+  // Opened here, but what is loaded is from before the draw.
+  const undrawn = left.done && !past && !data.round?.undelivered
+  const unlock = useEffectEvent(() => onUnlock?.())
+  // Spread over 0-2s so every open page does not refetch in the same second. Then again, ever more slowly: a phone whose
+  // clock runs ahead asks before the server has opened the round.
   useEffect(() => {
-    if (!unlocked || !onUnlock) return
-    const id = setTimeout(onUnlock, Math.random() * 2000)
+    if (!undrawn) return
+    let wait = Math.random() * 2000
+    let id = setTimeout(function ask() {
+      unlock()
+      wait = Math.min(Math.max(wait * 2, 3000), 60_000)
+      id = setTimeout(ask, wait)
+    }, wait)
     return () => clearTimeout(id)
-  }, [unlocked, onUnlock])
+  }, [undrawn])
   useAppBarTitle(left.done ? 'Eveday' : null)
-  const allBoxes = data.groups.flatMap((g) => g.boxes)
-  if (!left.done) return <Locked left={left} data={data} />
-  if (allBoxes.length === 0) return <NothingReceived data={data} />
-  const single = data.groups.length === 1 ? data.groups[0] : null
+  if (!left.done) return <Locked left={left} openAt={openAt} boxes={boxes} />
+  // The gifts loaded before the draw are not all of them: the manito ones come with it.
+  if (undrawn)
+    return (
+      <p className="pad muted" role="status" style={{ textAlign: 'center', paddingBlock: 64 }}>
+        선물을 나눠 드리고 있어요
+      </p>
+    )
+  if (boxes.length === 0) return <NothingReceived data={data} />
   return (
     <div className="pad stack deskwide openpage">
       <h2 className="hand" style={{ fontSize: 26, textAlign: 'center', color: 'var(--accent)', margin: 0 }}>
-        {single ? `${single.name} · 받은 선물` : '받은 선물'}
+        {data.group.name} · {past ? '지난 선물' : '받은 선물'}
       </h2>
-      {single?.undelivered && <Undelivered />}
-      <ReceivedBoxes groups={data.groups} openAt={data.openAt} />
+      {past && (
+        <p className="muted small tnum" style={{ textAlign: 'center', margin: '-8px 0 0' }}>
+          {formatKstDay(openAt)}에 열었어요
+        </p>
+      )}
+      {!past && data.undelivered && <Undelivered />}
+      <ReceivedBoxes boxes={boxes} groupName={data.group.name} openAt={openAt} />
     </div>
   )
 }
@@ -211,22 +232,19 @@ export function OpenView({ data, onUnlock }: { data: OpenData; onUnlock?(): void
 const ROW_SIZES = [92, 74, 66]
 const rowSize = (i: number) => ROW_SIZES[Math.min(i, ROW_SIZES.length - 1)]
 
-const boxArt = (b: ReceivedGift, i: number, groupIndex = 0) => (
+const boxArt = (b: ReceivedGift, i: number) => (
   <GiftBoxArt
     boxColor={b.boxColor}
     ribbonColor={b.ribbonColor}
     stickers={b.stickers}
     art={b.face ? giftFaceUrl(b.face) : ''}
     size={rowSize(i)}
-    seed={groupIndex * 31 + i + 20}
+    seed={i + 20}
   />
 )
 
-function Locked({ left, data }: { left: Countdown; data: OpenData }) {
+function Locked({ left, openAt, boxes }: { left: Countdown; openAt: Date; boxes: ReceivedGift[] }) {
   const parts = countdownParts(left)
-  const multiple = data.groups.length > 1
-  const allBoxes = data.groups.flatMap((g) => g.boxes)
-  const undeliveredGroups = data.groups.filter((g) => g.undelivered)
   return (
     <div className="desk deskstand">
       <SceneHeader height={230}>
@@ -234,12 +252,10 @@ function Locked({ left, data }: { left: Countdown; data: OpenData }) {
           조금만 기다려요
         </h2>
         <div className="pen tnum" style={{ fontSize: 24, color: 'var(--accent)' }}>
-          {formatKst(data.openAt)}에 열 수 있어요
+          {formatKst(openAt)}에 열 수 있어요
         </div>
       </SceneHeader>
       <div className="pad stack">
-        {(!multiple || allBoxes.length === 0) &&
-          undeliveredGroups.map((g) => <Undelivered key={g.id} groupName={multiple ? g.name : undefined} />)}
         <div className="panel">
           <h3 style={{ textAlign: 'center' }}>남은 시간</h3>
           <div className="countdown" role="timer" aria-label={`개봉까지 ${parts.map(([v, unit]) => `${Number(v)}${unit}`).join(' ')}`}>
@@ -251,33 +267,13 @@ function Locked({ left, data }: { left: Countdown; data: OpenData }) {
             ))}
           </div>
         </div>
-        {allBoxes.length === 0 ? (
+        {boxes.length === 0 ? (
           <p className="muted" style={{ textAlign: 'center', margin: 0 }}>
             아직 도착한 선물이 없어요
           </p>
-        ) : multiple ? (
-          data.groups.map((g, gi) => (
-            <section key={g.id} className="panel opengroup" aria-label={g.name}>
-              <h3 className="hand opengroup-title">{g.name}</h3>
-              {g.undelivered && <Undelivered />}
-              {g.boxes.length > 0 ? (
-                <div className="giftrow flex-wrap" role="img" aria-label="잠긴 선물">
-                  {g.boxes.map((b, i) => (
-                    <div key={b.id} className="giftbtn shrink-0">
-                      {boxArt(b, i, gi)}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
-                  아직 도착한 선물이 없어요
-                </p>
-              )}
-            </section>
-          ))
         ) : (
           <div className="giftrow flex-wrap" role="img" aria-label="잠긴 선물">
-            {allBoxes.map((b, i) => (
+            {boxes.map((b, i) => (
               <div key={b.id} className="giftbtn shrink-0">
                 {boxArt(b, i)}
               </div>
@@ -295,27 +291,19 @@ function Locked({ left, data }: { left: Countdown; data: OpenData }) {
 
 // Opening day's saddest screen, so it points somewhere instead of ending on "nothing".
 function NothingReceived({ data }: { data: OpenData }) {
-  const { groups, hasSent } = data
-  const multiple = groups.length > 1
-  const singleName = groups.length === 1 ? groups[0].name : null
+  const { group, hasSent } = data
   return (
     <div className="desk deskstand">
       <SceneHeader height={230}>
         <h2 className="hand" style={{ fontSize: 30, color: 'var(--snow)', margin: 0, lineHeight: 1.5 }}>
-          {OCCASION.greeting}
+          선물이 모두 열렸어요
         </h2>
-        {singleName && (
-          <div className="pen" style={{ fontSize: 22, color: 'var(--accent)' }}>
-            {singleName}
-          </div>
-        )}
+        <div className="pen" style={{ fontSize: 22, color: 'var(--accent)' }}>
+          {group.name}
+        </div>
       </SceneHeader>
       <div className="pad stack" style={{ textAlign: 'center' }}>
-        {groups
-          .filter((g) => g.undelivered)
-          .map((g) => (
-            <Undelivered key={g.id} groupName={multiple ? g.name : undefined} />
-          ))}
+        {data.undelivered && <Undelivered />}
         <div className="grid place-items-center opacity-55">
           <Art html={GREY_BOX} />
         </div>
@@ -329,7 +317,7 @@ function NothingReceived({ data }: { data: OpenData }) {
           )}
         </div>
         <p className="muted" style={{ margin: 0 }}>
-          {hasSent && OCCASION.sentAnyway}
+          {hasSent && '마음을 건넨 것만으로도 충분히 따뜻해요. '}
           친구 집에 걸린 카드들도 둘러보세요.
         </p>
         {hasSent && (
@@ -337,7 +325,7 @@ function NothingReceived({ data }: { data: OpenData }) {
             내가 보낸 선물 보기
           </Link>
         )}
-        <Link to="/" className="btn primary w-full">
+        <Link to={`/groups/${group.id}`} className="btn primary w-full">
           친구 집 둘러보기
         </Link>
       </div>
@@ -354,13 +342,12 @@ type Opening =
   | { status: 'failed'; failure: OpenFailure }
   | { status: 'opened'; gift: OpenedGift }
 
-function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; openAt: Date }) {
+function ReceivedBoxes({ boxes, groupName, openAt }: { boxes: ReceivedGift[]; groupName: string; openAt: Date }) {
   const [params] = useSearchParams()
   const wanted = params.get('box')
-  const allBoxes = groups.flatMap((g) => g.boxes)
   const wide = useWide()
-  const [start] = useState(() => startingBox(allBoxes, wanted))
-  const [wantedMatched] = useState(() => Boolean(wanted && allBoxes.some((b) => b.id === wanted)))
+  const [start] = useState(() => startingBox(boxes, wanted))
+  const [wantedMatched] = useState(() => Boolean(wanted && boxes.some((b) => b.id === wanted)))
   const initialOpen = start.open && (wide || wantedMatched)
   const [openedAt, setOpenedAt] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState(start.id)
@@ -372,7 +359,7 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
   })
   const [senders, setSenders] = useState<Record<string, string>>(() => {
     const known: Record<string, string> = {}
-    for (const b of allBoxes) {
+    for (const b of boxes) {
       const hit = cachedOpenedGift(b.id)
       if (hit) known[b.id] = hit.sender.nickname
     }
@@ -436,7 +423,7 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
   useEffect(() => loadFirst(), [])
 
   const syncWanted = useEffectEvent((nextWanted: string | null) => {
-    if (!nextWanted || !allBoxes.some((b) => b.id === nextWanted)) return
+    if (!nextWanted || !boxes.some((b) => b.id === nextWanted)) return
     setPicked(nextWanted)
     if (!wide) setSheetOpen(true)
     open(nextWanted)
@@ -447,25 +434,13 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
     syncWanted(wanted)
   }, [wanted])
 
-  const multiple = groups.length > 1
-  const openedGroupName =
-    multiple && opening.status === 'opened'
-      ? groups.find((g) => g.boxes.some((b) => b.id === opening.gift.boxId))?.name
-      : undefined
-
-  const pickedEntry = (() => {
-    for (let gi = 0; gi < groups.length; gi++) {
-      const g = groups[gi]
-      const bi = g.boxes.findIndex((b) => b.id === picked)
-      if (bi >= 0) return { group: g, groupIndex: gi, box: g.boxes[bi], boxIndex: bi }
-    }
-    return { group: groups[0], groupIndex: 0, box: allBoxes[0], boxIndex: 0 }
-  })()
+  const pickedIndex = Math.max(0, boxes.findIndex((b) => b.id === picked))
+  const pickedBox = boxes[pickedIndex]
 
   const syncWide = useEffectEvent((nowWide: boolean) => {
     if (nowWide) {
       setSheetOpen(false)
-      if (opening.status === 'idle' && isOpened(pickedEntry.box)) open(picked)
+      if (opening.status === 'idle' && isOpened(pickedBox)) open(picked)
     } else if (opening.status === 'opened' || opening.status === 'opening') {
       setSheetOpen(true)
     }
@@ -477,7 +452,7 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
   }, [wide])
 
   const prefetchOpened = useEffectEvent(() => {
-    const targets = allBoxes.filter((b) => b.openedAt && b.id !== start.id).slice(0, PREFETCH_BOXES)
+    const targets = boxes.filter((b) => b.openedAt && b.id !== start.id).slice(0, PREFETCH_BOXES)
     for (const b of targets) warmOpenedGift(b.id, preloadYoutubeApi)
   })
   useEffect(() => {
@@ -485,7 +460,7 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
     return () => clearTimeout(id)
   }, [])
 
-  const renderBox = (b: ReceivedGift, i: number, groupIndex: number) => {
+  const renderBox = (b: ReceivedGift, i: number) => {
     const opened = isOpened(b)
     const { shown, rest } = boxButtonName(b.kind, senders[b.id], i + 1, opened)
     const warm = () => {
@@ -501,7 +476,7 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
         onFocus={warm}
         onClick={() => pick(b)}
       >
-        {boxArt(b, i, groupIndex)}
+        {boxArt(b, i)}
         <span>{shown}</span>
         <span className="sr-only">{rest}</span>
       </button>
@@ -513,7 +488,6 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
       <GiftContents
         key={opening.gift.boxId}
         gift={opening.gift}
-        groupName={openedGroupName}
         initialTab={tabByBox[opening.gift.boxId]}
         onTabChange={(next) =>
           setTabByBox((cur) => (cur[opening.gift.boxId] === next ? cur : { ...cur, [opening.gift.boxId]: next }))
@@ -521,18 +495,17 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
       />
     ) : (
       <div className="panel giftpreview">
-        {multiple && <div className="muted small">{pickedEntry.group.name}</div>}
         <h3 className="hand" style={{ fontSize: 26, color: 'var(--accent)', margin: 0 }}>
-          {pickedEntry.box.kind === 'manito' ? '마니또 선물' : '도착한 선물'}
+          {pickedBox.kind === 'manito' ? '마니또 선물' : '도착한 선물'}
         </h3>
         <div className="giftpreview-art">
           <GiftBoxArt
-            boxColor={pickedEntry.box.boxColor}
-            ribbonColor={pickedEntry.box.ribbonColor}
-            stickers={pickedEntry.box.stickers}
-            art={pickedEntry.box.face ? giftFaceUrl(pickedEntry.box.face) : ''}
+            boxColor={pickedBox.boxColor}
+            ribbonColor={pickedBox.ribbonColor}
+            stickers={pickedBox.stickers}
+            art={pickedBox.face ? giftFaceUrl(pickedBox.face) : ''}
             size={144}
-            seed={pickedEntry.groupIndex * 31 + pickedEntry.boxIndex + 20}
+            seed={pickedIndex + 20}
           />
         </div>
         {opening.status === 'idle' && (
@@ -575,43 +548,18 @@ function ReceivedBoxes({ groups, openAt }: { groups: OpenGroup<ReceivedGift>[]; 
   return (
     <>
       <div className="deskcol openside">
-        {multiple ? (
-          <>
-            <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
-              상자를 눌러 열어 보세요
-            </p>
-            <div className="stack" ref={row}>
-              {groups.map((g, gi) => (
-                <section key={g.id} className="panel opengroup" aria-label={g.name}>
-                  <h3 className="hand opengroup-title">{g.name}</h3>
-                  {g.undelivered && <Undelivered />}
-                  {g.boxes.length > 0 ? (
-                    <div className="giftrow flex-wrap">{g.boxes.map((b, i) => renderBox(b, i, gi))}</div>
-                  ) : (
-                    <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
-                      이번엔 도착한 선물이 없어요
-                    </p>
-                  )}
-                </section>
-              ))}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="giftrow flex-wrap" ref={row}>
-              {groups[0].boxes.map((b, i) => renderBox(b, i, 0))}
-            </div>
-            <p className="muted small" style={{ textAlign: 'center', margin: '-6px 0 0' }}>
-              상자를 눌러 열어 보세요
-            </p>
-          </>
-        )}
+        <div className="giftrow flex-wrap" ref={row}>
+          {boxes.map(renderBox)}
+        </div>
+        <p className="muted small" style={{ textAlign: 'center', margin: '-6px 0 0' }}>
+          상자를 눌러 열어 보세요
+        </p>
       </div>
       {wide ? (
         <div className="deskcol giftcontents">{stage}</div>
       ) : (
         sheetOpen && (
-          <Sheet aria-label={pickedEntry.group.name} onClose={() => setSheetOpen(false)}>
+          <Sheet aria-label={groupName} onClose={() => setSheetOpen(false)}>
             <form method="dialog" className="sheetclose">
               <button type="submit" aria-label="닫기" className="iconbtn">
                 <Icon name="close" />
@@ -663,12 +611,10 @@ function GiftMusic({ videoId }: { videoId: string }) {
 
 export function GiftContents({
   gift,
-  groupName,
   initialTab,
   onTabChange,
 }: {
   gift: OpenedGift
-  groupName?: string
   initialTab?: GiftContentTab
   onTabChange?(tab: GiftContentTab): void
 }) {
@@ -910,11 +856,6 @@ export function GiftContents({
   return (
     <>
       <div className="panel" style={{ textAlign: 'center' }}>
-        {groupName && (
-          <div className="muted small" style={{ marginBottom: 4 }}>
-            {groupName}
-          </div>
-        )}
         <h2 className="hand" style={{ fontSize: 26, color: 'var(--accent)', margin: 0 }}>
           {openTitle(gift.kind, gift.sender.nickname)}
         </h2>
@@ -1028,18 +969,13 @@ function PhotoZoom({ urls, index, onIndex, onClose }: { urls: string[]; index: n
 type ReplyState =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'closed' }
   | { status: 'writing'; sending: boolean; error: string | null }
   | { status: 'sent'; message: string }
 
 function initialReplyState(boxId: string): ReplyState {
   const message = cachedReply(boxId)
-  const config = peekAppConfig()
-  if (message === undefined || !config) return { status: 'loading' }
-  if (message !== null) return { status: 'sent', message }
-  return reactionsClosed(new Date(), config.reactDeadlineAt)
-    ? { status: 'closed' }
-    : { status: 'writing', sending: false, error: null }
+  if (message === undefined) return { status: 'loading' }
+  return message !== null ? { status: 'sent', message } : { status: 'writing', sending: false, error: null }
 }
 
 // One thank-you line per box (BE-11, P2). It cannot be changed once sent, so the form goes away.
@@ -1054,12 +990,9 @@ function Reply({ boxId, to }: { boxId: string; to: string }) {
   useEffect(() => {
     if (attempt === 0 && initialReplyState(boxId).status !== 'loading') return
     let stale = false
-    const writing: ReplyState = { status: 'writing', sending: false, error: null }
-    Promise.all([fetchReply(boxId), fetchAppConfig()]).then(
-      ([message, config]) => {
-        if (stale) return
-        if (message !== null) return setState({ status: 'sent', message })
-        setState(reactionsClosed(new Date(), config.reactDeadlineAt) ? { status: 'closed' } : writing)
+    fetchReply(boxId).then(
+      (message) => {
+        if (!stale) setState(message !== null ? { status: 'sent', message } : { status: 'writing', sending: false, error: null })
       },
       (e: unknown) => {
         console.error('reply load failed', e)
@@ -1071,8 +1004,7 @@ function Reply({ boxId, to }: { boxId: string; to: string }) {
     }
   }, [boxId, attempt])
 
-  // Past react_deadline_at the insert is refused, so no form is offered.
-  if (state.status === 'loading' || state.status === 'closed') return null
+  if (state.status === 'loading') return null
   // Not a blank form: sending would then fail as "already replied" when a reply exists.
   if (state.status === 'error')
     return (

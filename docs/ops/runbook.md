@@ -1,5 +1,7 @@
 # 운영 매뉴얼 (BE-14)
 
+> 토스 버전(`toss/main`)에는 맞지 않는다. 개봉일은 그룹장이 정하고 추첨은 자동이라 `run_draw`와 `draw_undo.sql`이 없다. [토스 버전 설계](../superpowers/specs/2026-12-29-toss-group-open-date-design.md)를 본다.
+
 명세: [BE-14](../../backend/spec/BE-14-ops-scripts.md) · 환경과 키 위치: [environments.md](environments.md) · 스크립트: `backend/supabase/scripts/`
 
 ## 일정표

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import { RequireAuth, RequireProfile } from '../auth/guards'
 import { AdminPage } from '../pages/AdminPage'
 import { AuthCallbackPage } from '../pages/AuthCallbackPage'
@@ -48,7 +48,8 @@ const screens: Screen[] = [
   { path: '/groups/:groupId/gifts/new', access: 'profile', element: <GiftEditorPage /> },
   { path: '/groups/:groupId/gifts/:boxId/edit', access: 'profile', element: <GiftEditorPage /> },
   { path: '/groups/:groupId/open', access: 'profile', element: <OpenPage /> },
-  { path: '/open', access: 'profile', element: <OpenPage /> },
+  // Each group opens on its own day, so there is no one page of every group's gifts. Old links still arrive here.
+  { path: '/open', access: 'profile', element: <Navigate to="/groups" replace /> },
   { path: '/me', access: 'profile', element: <MyPage /> },
   { path: '/inquiry', access: 'profile', element: <InquiryPage /> },
   { path: '/credits', access: 'public', element: <CarolCreditsPage /> },

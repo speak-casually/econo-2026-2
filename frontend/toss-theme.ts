@@ -56,7 +56,7 @@ export const tossTheme: Plugin[] = [
     },
     transformIndexHtml: (html) =>
       html
-        .replace('12/25 12:25, 함께 여는 크리스마스 선물', '설날에 함께 여는 복주머니')
+        .replace('12/25 12:25, 함께 여는 크리스마스 선물', '우리가 정한 날 함께 여는 복주머니')
         .replace(/ *<!-- Crawlers need[^]*?og:image:alt[^>]*>\n/, '')
         .replace('family=Gaegu:wght@700&family=Nanum+Pen+Script', 'family=Song+Myung&family=Nanum+Brush+Script&family=Nanum+Pen+Script')
         .replace('<html lang="ko">', '<html lang="ko" data-theme="light">')

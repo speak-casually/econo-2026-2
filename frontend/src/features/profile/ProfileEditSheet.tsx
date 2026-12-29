@@ -3,7 +3,6 @@ import { useAuth, type Profile } from '../../auth/auth'
 import { Icon } from '../../design/Svg'
 import { Sheet } from '../../design/ui'
 import { resizeImage } from '../../lib/image'
-import { formatKst } from '../../lib/time'
 import { avatarUrl } from '../tree/api'
 import { NOT_OPEN_MESSAGE } from '../../lib/errors'
 import { SAVE_FAILURE_MESSAGE } from '../tree/card'
@@ -24,11 +23,10 @@ import { AvatarField, NicknameField } from './ProfileFields'
 // keep: the saved photo stays. new: path is set once uploaded, so a retry does not upload the same photo twice.
 type PhotoEdit = { kind: 'keep' } | { kind: 'default' } | { kind: 'new'; blob: Blob; url: string; path: string | null }
 
-type Submit = 'idle' | 'saving' | 'photo_failed' | 'deadline_passed' | 'nickname_reserved' | 'service_not_open' | 'failed'
+type Submit = 'idle' | 'saving' | 'photo_failed' | 'nickname_reserved' | 'service_not_open' | 'failed'
 
 const SUBMIT_MESSAGE: Partial<Record<Submit, string>> = {
   photo_failed: '사진을 올리지 못했어요. 다시 시도하거나 기본 이미지로 바꿔 주세요',
-  deadline_passed: '마감됐어요',
   nickname_reserved: NICKNAME_RESERVED_MESSAGE,
   service_not_open: NOT_OPEN_MESSAGE,
   failed: SAVE_FAILURE_MESSAGE.failed,
@@ -36,14 +34,11 @@ const SUBMIT_MESSAGE: Partial<Record<Submit, string>> = {
 
 // Opens as a modal as soon as it mounts; 닫기, Esc, the backdrop and a successful save all call onClose.
 // While saving nothing closes it, so the save's own onClose cannot close a sheet opened again.
-// nicknameLockedAt: set once the deadline has passed, when only the photo can change.
 export function ProfileEditSheet({
   profile,
-  nicknameLockedAt,
   onClose,
 }: {
   profile: Profile
-  nicknameLockedAt: Date | null
   onClose(): void
 }) {
   const { refreshProfile } = useAuth()
@@ -138,8 +133,8 @@ export function ProfileEditSheet({
 
         <NicknameField
           value={nickname}
-          hint={nicknameLockedAt ? `${formatKst(nicknameLockedAt)}까지만 바꿀 수 있어요` : `최대 ${NICKNAME_MAX}자`}
-          readOnly={submit === 'saving' || !!nicknameLockedAt}
+          hint={`최대 ${NICKNAME_MAX}자`}
+          readOnly={submit === 'saving'}
           errorId={submit === 'nickname_reserved' ? 'profile-edit-error' : undefined}
           onChange={setNickname}
         />

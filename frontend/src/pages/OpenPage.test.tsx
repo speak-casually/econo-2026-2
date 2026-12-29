@@ -3,24 +3,17 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { AuthContext, type AuthState } from '../auth/auth'
 import type { ReceivedGift } from '../features/gift/api'
-import type { Draw, MyGroup, SentBox } from '../features/group/home'
+import type { Group, Round, SentBox } from '../features/group/home'
+import type { OpenData } from './OpenPage'
 
-const fetchAppConfig = vi.fn()
-const fetchMyGroups = vi.fn<() => Promise<MyGroup[]>>()
+const fetchGroup = vi.fn<() => Promise<Group | null>>()
 const fetchReceivedGifts = vi.fn<() => Promise<ReceivedGift[]>>()
 const fetchSentBoxes = vi.fn<() => Promise<SentBox[]>>()
-const fetchDraws = vi.fn<() => Promise<Record<string, Draw>>>()
-
-vi.mock('../lib/time', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../lib/time')>()),
-  fetchAppConfig: () => fetchAppConfig(),
-}))
 
 vi.mock('../features/group/home', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../features/group/home')>()),
-  fetchMyGroups: () => fetchMyGroups(),
+  fetchGroup: () => fetchGroup(),
   fetchSentBoxes: () => fetchSentBoxes(),
-  fetchDraws: () => fetchDraws(),
 }))
 
 vi.mock('../features/gift/api', async (importOriginal) => ({
@@ -31,18 +24,27 @@ vi.mock('../features/gift/api', async (importOriginal) => ({
 
 const { GiftContents, loadOpen, OpenView } = await import('./OpenPage')
 
-const PAST_OPEN_AT = new Date('2020-12-25T12:25:00+09:00')
-const FUTURE_OPEN_AT = new Date('2099-12-25T12:25:00+09:00')
+const OPENED: Round = { id: 'r1', openAt: new Date('2020-12-25T12:25:00+09:00'), undelivered: [] }
+const PREPARING: Round = { id: 'r2', openAt: new Date('2099-12-25T12:25:00+09:00'), undelivered: null }
 
-const box = (id: string, groupId: string, over: Partial<ReceivedGift> = {}): ReceivedGift => ({
+const box = (id: string, over: Partial<ReceivedGift> = {}): ReceivedGift => ({
   id,
-  groupId,
+  round: OPENED,
   kind: 'designated',
   boxColor: 'red',
   ribbonColor: 'gold',
   stickers: [],
   face: null,
   openedAt: null,
+  ...over,
+})
+
+const open = (over: Partial<OpenData> = {}): OpenData => ({
+  group: { id: 'g1', name: '에코노베이션' },
+  round: OPENED,
+  gifts: [],
+  undelivered: false,
+  hasSent: false,
   ...over,
 })
 
@@ -54,7 +56,7 @@ const AUTH: AuthState = {
   refreshProfile: async () => {},
 }
 
-const html = (ui: React.ReactNode, entry = '/open') =>
+const html = (ui: React.ReactNode, entry = '/groups/g1/open') =>
   renderToStaticMarkup(
     <AuthContext value={AUTH}>
       <MemoryRouter initialEntries={[entry]}>{ui}</MemoryRouter>
@@ -69,157 +71,76 @@ const visibleText = (markup: string) =>
     .trim()
 
 beforeEach(() => {
-  fetchAppConfig.mockReset()
-  fetchMyGroups.mockReset()
-  fetchReceivedGifts.mockReset()
-  fetchSentBoxes.mockReset()
-  fetchDraws.mockReset()
-  fetchAppConfig.mockResolvedValue({ openAt: PAST_OPEN_AT })
-  fetchSentBoxes.mockResolvedValue([])
-  fetchDraws.mockResolvedValue({})
+  fetchGroup.mockReset()
+  fetchReceivedGifts.mockReset().mockResolvedValue([])
+  fetchSentBoxes.mockReset().mockResolvedValue([])
 })
 
-test('multi-group loadOpen and OpenView show both groups with the non-empty group first and no gift count', async () => {
-  fetchMyGroups.mockResolvedValue([
-    { id: 'g1', name: '강성윤 컴ㄴ온', memberCount: 2 },
-    { id: 'g2', name: '에코노베이션', memberCount: 5 },
+test('loadOpen reads the group first, since loading it runs the draw, and gives null to a non-member', async () => {
+  const group: Group = { id: 'g1', name: '에코노베이션', inviteCode: 'c', allManito: false, members: [], round: { ...OPENED, undelivered: ['m1'] } }
+  fetchGroup.mockImplementation(async () => {
+    expect(fetchReceivedGifts).not.toHaveBeenCalled()
+    return group
+  })
+  fetchReceivedGifts.mockResolvedValue([box('b1')])
+  fetchSentBoxes.mockResolvedValue([
+    { id: 'm1', kind: 'manito', recipientId: null },
+    { id: 'd1', kind: 'designated', recipientId: 'u2' },
   ])
-  fetchReceivedGifts.mockResolvedValue([box('b1', 'g2'), box('b2', 'g2', { kind: 'manito' })])
+  expect(await loadOpen('g1', 'me')).toEqual(open({ round: group.round, gifts: [box('b1')], undelivered: true, hasSent: true }))
+  fetchGroup.mockResolvedValue(null)
+  expect(await loadOpen('unknown', 'me')).toBeNull()
+})
 
-  const data = await loadOpen('g1', 'me')
-  expect(data).not.toBeNull()
-  expect(data!.groups.map((g) => g.id)).toEqual(['g2', 'g1'])
-
-  const markup = html(<OpenView data={data!} />, '/groups/g1/open')
+test('an opened round shows its boxes under the group name, with no count', () => {
+  const markup = html(<OpenView data={open({ gifts: [box('b1'), box('b2', { kind: 'manito' })] })} />)
   const shown = visibleText(markup)
-
-  expect(shown).not.toContain('메리 크리스마스')
-  expect(shown).not.toContain('친구 집 둘러보기')
-  expect(shown).toContain('에코노베이션')
-  expect(shown).toContain('강성윤 컴ㄴ온')
-  expect(markup.indexOf('aria-label="에코노베이션"')).toBeLessThan(markup.indexOf('aria-label="강성윤 컴ㄴ온"'))
+  expect(shown).toContain('에코노베이션 · 받은 선물')
   expect(markup.match(/class="giftbtn /g)).toHaveLength(2)
   expect(shown).not.toMatch(/\d/)
-})
-
-test('multi-group OpenView renders each group boxes cleanly on narrow viewports without inline open buttons', () => {
-  const data = {
-    openAt: PAST_OPEN_AT,
-    hasSent: false,
-    groups: [
-      { id: 'g1', name: '동아리', boxes: [box('b1', 'g1'), box('b2', 'g1')], undelivered: false },
-      { id: 'g2', name: '가족', boxes: [box('b3', 'g2', { kind: 'manito' })], undelivered: false },
-    ],
-  }
-  const markup = html(<OpenView data={data} />)
-  const sections = markup.match(/<section[^>]*class="panel opengroup"[^>]*>[\s\S]*?<\/section>/g) ?? []
-  expect(sections).toHaveLength(2)
-  const [first, second] = sections
-  expect(first).toContain('aria-label="동아리"')
-  expect(first?.match(/class="giftbtn /g)).toHaveLength(2)
-  expect(first).not.toContain('선물 개봉하기')
-  expect(second).toContain('aria-label="가족"')
-  expect(second?.match(/class="giftbtn /g)).toHaveLength(1)
   expect(markup).not.toContain('<dialog')
-  expect(visibleText(markup)).not.toMatch(/\d/)
 })
 
-test('multi-group OpenView with ?box= targets a box in the second group and opens the mobile sheet', () => {
-  const data = {
-    openAt: PAST_OPEN_AT,
-    hasSent: false,
-    groups: [
-      { id: 'g1', name: '동아리', boxes: [box('b1', 'g1')], undelivered: false },
-      { id: 'g2', name: '가족', boxes: [box('b2', 'g2', { kind: 'manito' })], undelivered: false },
-    ],
-  }
-  const markup = html(<OpenView data={data} />, '/groups/g2/open?box=b2')
-  const sections = markup.match(/<section[^>]*class="panel opengroup"[^>]*>[\s\S]*?<\/section>/g) ?? []
-  expect(sections[0]).toContain('aria-pressed="false"')
-  expect(sections[1]).toContain('aria-pressed="true"')
+test('?box= opens the mobile sheet on that box', () => {
+  const markup = html(<OpenView data={open({ gifts: [box('b1'), box('b2', { kind: 'manito' })] })} />, '/groups/g1/open?box=b2')
   expect(markup).toContain('<dialog')
-  expect(markup).toContain('class="sheet"')
   expect(markup).toContain('마니또 선물')
   expect(markup).toContain('상자를 여는 중이에요')
   expect(markup).not.toContain('선물 개봉하기')
 })
 
-test('single-group OpenView keeps the group name heading', () => {
-  const data = {
-    openAt: PAST_OPEN_AT,
-    hasSent: false,
-    groups: [{ id: 'g1', name: '에코노베이션', boxes: [box('b1', 'g1')], undelivered: false }],
-  }
-  const shown = visibleText(html(<OpenView data={data} />, '/groups/g1/open'))
-  expect(shown).toContain('에코노베이션 · 받은 선물')
+test('?box= of an earlier round opens that round while the next one is still locked', () => {
+  const data = open({ round: PREPARING, gifts: [box('old'), box('new', { round: PREPARING })] })
+  const past = html(<OpenView data={data} />, '/groups/g1/open?box=old')
+  expect(visibleText(past)).toContain('에코노베이션 · 지난 선물')
+  expect(past.match(/class="giftbtn /g)).toHaveLength(1)
+  const locked = html(<OpenView data={data} />)
+  expect(visibleText(locked)).toContain('12/25 12:25에 열 수 있어요')
+  expect(locked).toContain('aria-label="잠긴 선물"')
+  expect(locked.match(/class="giftbtn /g)).toHaveLength(1)
 })
 
-test('multi-group Locked view before openAt renders each group locked boxes separately', () => {
-  const data = {
-    openAt: FUTURE_OPEN_AT,
-    hasSent: false,
-    groups: [
-      { id: 'g1', name: '에코노베이션', boxes: [box('b1', 'g1')], undelivered: false },
-      { id: 'g2', name: '강성윤 컴ㄴ온', boxes: [], undelivered: true },
-    ],
-  }
-  const markup = html(<OpenView data={data} />)
-  const sections = markup.match(/<section[^>]*class="panel opengroup"[^>]*>[\s\S]*?<\/section>/g) ?? []
-  expect(sections).toHaveLength(2)
-  expect(sections[0]).toContain('aria-label="에코노베이션"')
-  expect(sections[0]).toContain('aria-label="잠긴 선물"')
-  expect(sections[1]).toContain('aria-label="강성윤 컴ㄴ온"')
-  expect(sections[1]).toContain('전달되지 않았어요')
-  expect(sections[1]).toContain('아직 도착한 선물이 없어요')
+test('without a date there is nothing to open yet', () =>
+  expect(visibleText(html(<OpenView data={open({ round: null })} />))).toContain('아직 개봉일이 없어요'))
+
+test('an opened round not drawn yet waits, and never says nothing came', () => {
+  const markup = html(<OpenView data={open({ round: { ...OPENED, undelivered: null } })} />)
+  expect(markup).toContain('선물을 나눠 드리고 있어요')
+  expect(markup).not.toContain('도착한 선물이 없어요')
 })
 
-test('multi-group NothingReceived view omits the joined group subtitle and links sent gifts to /me in one button', () => {
-  const data = {
-    openAt: PAST_OPEN_AT,
-    groups: [
-      { id: 'g1', name: '강성윤 컴ㄴ온', boxes: [], undelivered: true },
-      { id: 'g2', name: '에코노베이션', boxes: [], undelivered: false },
-    ],
-    hasSent: true,
-  }
-  const markup = html(<OpenView data={data} />)
+test('nothing received links to what I sent and to the group', () => {
+  const markup = html(<OpenView data={open({ undelivered: true, hasSent: true })} />)
   const shown = visibleText(markup)
-  expect(shown).not.toContain('강성윤 컴ㄴ온 · 에코노베이션')
-  expect(shown).toContain('강성윤 컴ㄴ온에 보낸 마니또 선물은 받을 친구가 없어 전달되지 않았어요')
+  expect(shown).toContain('내 마니또 선물은 받을 친구가 없어 전달되지 않았어요')
   expect(markup).toContain('href="/me"')
-  expect(shown).toContain('내가 보낸 선물 보기')
+  expect(markup).toContain('href="/groups/g1"')
   expect(shown).toContain('친구 집 둘러보기')
-})
-
-test('loadOpen returns null for a group the user does not belong to, and returns all groups when groupId is omitted', async () => {
-  fetchMyGroups.mockResolvedValue([
-    { id: 'g1', name: '동아리', memberCount: 3 },
-    { id: 'g2', name: '가족', memberCount: 2 },
-  ])
-  fetchReceivedGifts.mockResolvedValue([box('b1', 'g2')])
-  fetchSentBoxes.mockResolvedValue([
-    { id: 'm1', groupId: 'g1', kind: 'manito', recipientId: null },
-    { id: 'd1', groupId: 'g2', kind: 'designated', recipientId: 'u2' },
-  ])
-  fetchDraws.mockResolvedValue({ g1: { undeliveredBoxIds: ['m1'] } })
-
-  expect(await loadOpen('unknown', 'me')).toBeNull()
-
-  const all = await loadOpen(undefined, 'me')
-  expect(all).toEqual({
-    openAt: PAST_OPEN_AT,
-    groups: [
-      { id: 'g2', name: '가족', boxes: [box('b1', 'g2')], undelivered: false },
-      { id: 'g1', name: '동아리', boxes: [], undelivered: true },
-    ],
-    hasSent: true,
-  })
 })
 
 test('GiftContents renders horizontal slide panels for letter, photo, music with prev/next buttons and omits slides when only one exists', () => {
   const full = html(
     <GiftContents
-      groupName="에코노베이션"
       gift={{
         boxId: 'b1',
         kind: 'designated',
@@ -263,14 +184,7 @@ test('GiftContents renders horizontal slide panels for letter, photo, music with
 })
 
 test('unmatched ?box= on narrow viewports does not auto-open the mobile sheet or open boxes[0]', () => {
-  const data = {
-    openAt: PAST_OPEN_AT,
-    hasSent: false,
-    groups: [
-      { id: 'g1', name: '동아리', boxes: [box('b1', 'g1', { openedAt: '2026-12-25T03:30:00Z' })], undelivered: false },
-    ],
-  }
-  const markup = html(<OpenView data={data} />, '/open?box=does-not-exist')
+  const markup = html(<OpenView data={open({ gifts: [box('b1', { openedAt: '2026-12-25T03:30:00Z' })] })} />, '/groups/g1/open?box=does-not-exist')
   expect(markup).not.toContain('<dialog')
   expect(markup).not.toContain('상자를 여는 중이에요')
 })

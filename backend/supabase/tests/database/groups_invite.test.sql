@@ -1,9 +1,6 @@
 -- BE-06 그룹 만들기·초대·참여
 begin;
-select plan(28);
--- 실제 마감일이 지나도 테스트가 돌도록 상대 시각으로 둔다
-update public.app_config set deadline_at = now() + interval '1 day', open_at = now() + interval '2 days',
-  tree_deadline_at = now() + interval '3 days', react_deadline_at = now() + interval '4 days';
+select plan(25);
 
 -- 준비: a 만든 사람, b 참여자, c 그룹 밖, e 관리자. 모두 프로필이 있다(멤버는 profiles를 가리킨다)
 insert into auth.users (id, email) values
@@ -51,8 +48,7 @@ select is((select char_length(current_setting('test.group_code'))), 8, 'invite c
 select throws_ok($$ select * from public.create_group('123456789012345678901', false) $$, '23514', null, '21-char name rejected');
 select throws_ok($$ select * from public.create_group('   ', false) $$, '23514', null, 'whitespace-only name rejected');
 select throws_ok($$ select * from public.create_group('　　', false) $$, '23514', null, 'full-width-space-only name rejected');
-select throws_ok($$ select * from public.create_group('모두 마니또', true) $$, 'P0001', 'manito_box_required', 'all-manito without box rejected');
-select is((select count(*)::int from public.groups where name = '모두 마니또'), 0, 'no group left behind');
+select lives_ok($$ select * from public.create_group('모두 마니또', true) $$, 'all-manito group needs no box');
 
 -- 직접 쓰기는 막힌다
 select throws_ok($$ insert into public.groups (name, created_by) values ('직접', auth.uid()) $$, '42501', null, 'direct insert into groups denied');
@@ -80,13 +76,12 @@ select is((select group_id::text from public.get_invite(current_setting('test.gr
           'member gets group id from invite');
 select throws_ok($$ select public.join_group('zzzzzzzz') $$, 'P0001', 'invite_not_found', 'unknown code rejected');
 
--- 모두 마니또 그룹은 상자 없이 코드만으로 들어갈 수 없다
+-- 모두 마니또 그룹도 선물 없이 들어간다
 reset role;
-insert into public.groups (name, all_manito, created_by) values ('모두 마니또 그룹', true, '00000000-0000-0000-0000-00000000000a');
-select set_config('test.manito_code', (select invite_code from public.groups where name = '모두 마니또 그룹'), true);
+select set_config('test.manito_code', (select invite_code from public.groups where name = '모두 마니또'), true);
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
-select throws_ok(format($$ select public.join_group(%L) $$, current_setting('test.manito_code')), 'P0001', 'manito_box_required', 'all-manito join without box rejected');
+select lives_ok(format($$ select public.join_group(%L) $$, current_setting('test.manito_code')), 'all-manito join needs no box');
 
 -- 정원 100명 ----------------------------------------------------------------------------
 -- 지금 2명(a, b). 97명을 더 넣어 99명을 만들고, 100번째는 들어오고 101번째는 막힌다
@@ -102,19 +97,6 @@ select throws_ok(format($$ select public.join_group(%L) $$, current_setting('tes
 -- 이미 멤버인 사람은 정원이 차도 에러 없이 들어온다(정원 검사보다 먼저)
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 select is(public.join_group(current_setting('test.group_code'))::text, current_setting('test.group_id'), 'existing member passes even when full');
-
--- 마감 후 -------------------------------------------------------------------------------
-reset role;
-update public.app_config set deadline_at = now() - interval '1 minute';
-set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
-select throws_ok($$ select * from public.create_group('늦은 그룹', false) $$, 'P0001', 'deadline_passed', 'create rejected after deadline');
-reset role;
-delete from public.group_members where group_id = current_setting('test.group_id')::uuid
-   and user_id = '00000000-0000-0000-0000-0000000f0028';
-set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
-select throws_ok(format($$ select public.join_group(%L) $$, current_setting('test.group_code')), 'P0001', 'deadline_passed', 'join rejected after deadline');
 
 -- 비로그인은 만들기·참여 불가
 set local role anon;

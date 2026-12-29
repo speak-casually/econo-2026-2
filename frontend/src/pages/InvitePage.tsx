@@ -1,12 +1,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
-import { OCCASION } from '../lib/occasion'
 import { useAuth } from '../auth/auth'
 import { AuthPending } from '../auth/AuthPending'
 import { forest, sticker } from '../design/art'
 import { Art, Icon, Snow } from '../design/Svg'
-import { emptyDraft, entryDraftKey } from '../features/gift/gift'
-import { GiftForm } from '../features/gift/GiftForm'
 import {
   fetchInvite,
   GROUP_MEMBER_MAX,
@@ -20,18 +17,16 @@ import {
 } from '../features/group/group'
 import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
 import { SIGNING_OUT_STATE } from '../features/landing/steps'
-import { useNotifySheet } from '../features/notify/notify'
 import { NOT_OPEN_MESSAGE, raisedMessage } from '../lib/errors'
 import { supabase } from '../lib/supabase'
-import { formatCountdown, useCountdown } from '../lib/countdown'
-import { fetchAppConfig, isBeforeOpen, phaseAt } from '../lib/time'
+import { fetchAppConfig, formatKst, isBeforeOpen } from '../lib/time'
 
 type Landing =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'not_found' }
   | { status: 'member'; groupId: string }
-  | { status: 'ready'; invite: Invite; notOpen: boolean; closed: boolean; deadlineAt: Date }
+  | { status: 'ready'; invite: Invite; notOpen: boolean }
 
 type Join = { status: 'idle' } | { status: 'joining' } | { status: 'failed'; reason: JoinFailure }
 
@@ -39,14 +34,7 @@ async function loadLanding(code: string, isAdmin: boolean): Promise<Landing> {
   const [config, invite] = await Promise.all([fetchAppConfig(), fetchInvite(code)])
   if (!invite) return { status: 'not_found' }
   if (invite.groupId) return { status: 'member', groupId: invite.groupId }
-  const now = new Date()
-  return {
-    status: 'ready',
-    invite,
-    notOpen: isBeforeOpen(config.serviceOpenAt, now, isAdmin),
-    closed: phaseAt(config, now) !== 'gifting',
-    deadlineAt: config.deadlineAt,
-  }
+  return { status: 'ready', invite, notOpen: isBeforeOpen(config.serviceOpenAt, new Date(), isAdmin) }
 }
 
 const LOADING = <Loading>초대장을 불러오는 중이에요</Loading>
@@ -121,38 +109,21 @@ function InviteLanding({ code, isAdmin }: { code: string; isAdmin: boolean }) {
     case 'member':
       return <Navigate to={`/groups/${landing.groupId}`} replace />
     case 'ready':
-      return (
-        <InviteCard code={code} invite={landing.invite} notOpen={landing.notOpen} closed={landing.closed} deadlineAt={landing.deadlineAt} />
-      )
+      return <InviteCard code={code} invite={landing.invite} notOpen={landing.notOpen} />
   }
 }
 
-function InviteCard({
-  code,
-  invite,
-  notOpen,
-  closed,
-  deadlineAt,
-}: {
-  code: string
-  invite: Invite
-  notOpen: boolean
-  closed: boolean
-  deadlineAt: Date
-}) {
-  const { profile, session } = useAuth()
+function InviteCard({ code, invite, notOpen }: { code: string; invite: Invite; notOpen: boolean }) {
+  const { profile } = useAuth()
   const navigate = useNavigate()
-  const openNotifySheet = useNotifySheet()
   const [params, setParams] = useSearchParams()
   const [join, setJoin] = useState<Join>({ status: 'idle' })
-  // An all-manito group takes the joiner's manito box with the join, made first in the editor's entry mode.
-  const [boxStep, setBoxStep] = useState(false)
   const autoJoined = useRef(false)
 
-  // A full group, the deadline or a vanished code will not change on a retry.
+  // A full group or a vanished code will not change on a retry.
   const settled = join.status === 'failed' && join.reason !== 'failed'
   const full = invite.memberCount >= GROUP_MEMBER_MAX
-  const canJoin = !notOpen && !closed && !full && !settled && join.status !== 'joining'
+  const canJoin = !notOpen && !full && !settled && join.status !== 'joining'
 
   function toLogin(signingOut = false) {
     rememberPendingJoin(code)
@@ -162,11 +133,6 @@ function InviteCard({
 
   async function start() {
     if (!profile) return toLogin()
-    if (invite.allManito) {
-      // A full group never gets here (canJoin); join_group still checks with the box.
-      setBoxStep(true)
-      return
-    }
     setJoin({ status: 'joining' })
     try {
       const groupId = await joinGroup(code)
@@ -201,31 +167,9 @@ function InviteCard({
     joinOnArrival()
   }, [])
 
-  if (boxStep)
-    return (
-      <GiftForm
-        mode={{
-          kind: 'entry',
-          draftKey: entryDraftKey(session?.user.id ?? '', code),
-          deadlineMessage: JOIN_FAILURE_MESSAGE.deadline_passed,
-          cancel: () => setBoxStep(false),
-          // Throws to keep the user on the box screen with the backend's message.
-          submit: async (box) => {
-            const groupId = await joinGroup(code, box)
-            navigate(`/groups/${groupId}`, { replace: true })
-            // The box was a first save (FE-10); the sheet skips itself when a channel is saved.
-            void openNotifySheet()
-          },
-        }}
-        initial={emptyDraft()}
-        initialKind="manito"
-        readOnly={false}
-      />
-    )
-
-  const warn = (message: string, role: 'alert' | 'status' = 'alert') => (
-    <div className="notice warn" role={role}>
-      <Icon name={role === 'status' ? 'lock' : 'info'} />
+  const warn = (message: string) => (
+    <div className="notice warn" role="alert">
+      <Icon name="info" />
       <span>{message}</span>
     </div>
   )
@@ -262,48 +206,26 @@ function InviteCard({
           <p style={{ margin: 0, fontSize: 14, textWrap: 'balance' }}>
             마음을 담아 꾸민 선물 상자를 서로 주고받고,
             <br />
-            {OCCASION.day} 다 함께 열어요
+            {invite.openAt ? `${formatKst(invite.openAt)}에` : '우리가 정한 날'} 다 함께 열어요
           </p>
           <div className="invite-rule" aria-hidden="true">
             <Art html={sticker('star')} />
           </div>
-          <DeadlineLeft deadlineAt={deadlineAt} />
         </div>
         <div className="stack" style={{ marginTop: 16 }}>
-          {closed ? (
-            warn(JOIN_FAILURE_MESSAGE.deadline_passed, 'status')
+          {full && warn(JOIN_FAILURE_MESSAGE.group_full)}
+          {join.status === 'failed' && warn(JOIN_FAILURE_MESSAGE[join.reason])}
+          {notOpen ? (
+            <button type="button" disabled className="btn primary w-full">
+              {NOT_OPEN_MESSAGE}
+            </button>
           ) : (
-            <>
-              {full && warn(JOIN_FAILURE_MESSAGE.group_full)}
-              {join.status === 'failed' && warn(JOIN_FAILURE_MESSAGE[join.reason])}
-              {notOpen ? (
-                <button type="button" disabled className="btn primary w-full">
-                  {NOT_OPEN_MESSAGE}
-                </button>
-              ) : (
-                <button type="button" onClick={start} disabled={!canJoin} className="btn primary w-full">
-                  {join.status === 'joining' ? '참여하는 중…' : '참여하기'}
-                </button>
-              )}
-            </>
+            <button type="button" onClick={start} disabled={!canJoin} className="btn primary w-full">
+              {join.status === 'joining' ? '참여하는 중…' : '참여하기'}
+            </button>
           )}
         </div>
       </div>
-    </div>
-  )
-}
-
-// Its own component so the one-second tick re-renders this line, not the whole card.
-function DeadlineLeft({ deadlineAt }: { deadlineAt: Date }) {
-  const left = useCountdown(deadlineAt)
-  return (
-    <div style={{ margin: '14px 0' }}>
-      <div className="small" style={{ color: '#6b6256' }}>
-        선물 마감까지
-      </div>
-      <b className="tnum" role="timer" style={{ fontSize: 18 }}>
-        {left.done ? '마감됐어요' : formatCountdown(left)}
-      </b>
     </div>
   )
 }
