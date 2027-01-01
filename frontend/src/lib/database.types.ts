@@ -371,6 +371,40 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"toss_push_logs": {
+                  Row: {
+                    "error": string | null,"message_id": string | null,"round_id": string,"status": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "error"?: string | null,"message_id"?: string | null,"round_id": string,"status"?: string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "error"?: string | null,"message_id"?: string | null,"round_id"?: string,"status"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "toss_push_logs_round_id_fkey"
+      columns: ["round_id"]
+isOneToOne: false
+      referencedRelation: "gift_rounds"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"toss_push_subscriptions": {
+                  Row: {
+                    "agreed_at": string,"anon_key": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agreed_at"?: string,"anon_key": string,"user_id": string
+                  }
+                  Update: {
+                    "agreed_at"?: string,"anon_key"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"tree_cards": {
                   Row: {
                     "comment_count": number,"created_at": string,"drawing_path": string | null,"group_id": string,"hidden": boolean,"house_id": string,"id": string,"letter": string,"like_count": number,"stickers": NonNullable<Json>,"template": string,"updated_at": string,"user_id": string
@@ -460,6 +494,11 @@ isOneToOne: false
 "_draw_round":
 { Args: { "p_round_id": string,"p_seed"?: number }; Returns: undefined
                            },
+"_due_open_pushes":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "anon_key": string,"group_id": string,"round_id": string,"user_id": string
+            }[]
+                           },
 "_has_banned_word":
 { Args: { "p_text": string }; Returns: boolean
                            },
@@ -542,6 +581,11 @@ isOneToOne: false
 "claim_notifications":
 { Args: { "p_before"?: string,"p_limit"?: number,"p_mode": string }; Returns: {
               "channel": string,"user_id": string
+            }[]
+                           },
+"claim_open_pushes":
+{ Args: { "p_limit": number }; Returns: {
+              "anon_key": string,"group_id": string,"round_id": string,"user_id": string
             }[]
                            },
 "clear_contact":
