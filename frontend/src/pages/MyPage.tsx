@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { OCCASION } from '../lib/occasion'
+import { OCCASION, WEB_PURGE_ON } from '../lib/occasion'
 import { StopView } from '../app/pages'
 import { signOut, useAuth, type Profile } from '../auth/auth'
 import { Icon } from '../design/Svg'
@@ -227,10 +227,11 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
           </button>
         </section>
 
-        <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
-          <span className="tnum">{OCCASION.purgeOn}</span>에 모든 데이터가 삭제돼요
-        </p>
-
+        {!TOSS && (
+          <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+            <span className="tnum">{WEB_PURGE_ON}</span>에 모든 데이터가 삭제돼요
+          </p>
+        )}
       </div>
       {editing && (
         <ProfileEditSheet profile={profile} onClose={() => setEditing(false)} />

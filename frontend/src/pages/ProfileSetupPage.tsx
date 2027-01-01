@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
-import { OCCASION } from '../lib/occasion'
+import { OCCASION, WEB_PURGE_ON } from '../lib/occasion'
 import { StopView } from '../app/pages'
 import { contactSetupPath, useAuth } from '../auth/auth'
 import {
@@ -226,9 +226,11 @@ export function ProfileSetupPage() {
         </label>
       </div>
 
-      <p className="muted small tnum" style={{ textAlign: 'center', margin: 0 }}>
-        모든 데이터는 {OCCASION.purgeOn}에 삭제돼요
-      </p>
+      {!TOSS && (
+        <p className="muted small tnum" style={{ textAlign: 'center', margin: 0 }}>
+          모든 데이터는 {WEB_PURGE_ON}에 삭제돼요
+        </p>
+      )}
 
       {message && (
         <div className="notice warn" role="alert" id="profile-error">
