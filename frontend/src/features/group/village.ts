@@ -269,9 +269,6 @@ export function villageMap(ms: Villager[], lot: boolean): { picture: string; svg
   }
 }
 
-// The member's own house, lit, for the empty state.
-export const soloHouse = (): string => A.house(5, A.ROOFS[0]).replace(MY_WALL, '$1#eadfc6')
-
 export const ROOM = { w: 390, h: 360 }
 
 // Up to this many boxes sit under the tree. The rest ride in the sleigh beside it, where only the top of the load

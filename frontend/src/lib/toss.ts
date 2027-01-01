@@ -1,4 +1,4 @@
-import { APP_NAME, PUSH_TEMPLATE } from './tossApp'
+import { APP_NAME, PUSH_READY, PUSH_TEMPLATE } from './tossApp'
 
 // True only in the Apps in Toss bundle (`vite build --mode toss`). A constant at build time, so neither build carries
 // the other's code.
@@ -15,6 +15,7 @@ export async function tossAuthCode(): Promise<string> {
 
 // Older Toss apps (before 5.255.0) have no consent sheet.
 export async function tossPushSupported(): Promise<boolean> {
+  if (!PUSH_READY) return false
   const { Notification } = await sdk()
   return Notification.requestAgreement.isSupported()
 }

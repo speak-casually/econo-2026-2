@@ -4,6 +4,7 @@ import { Icon } from '../../design/Svg'
 import { countChars, firstChar } from '../../lib/text'
 import { NICKNAME_MAX, validateNickname } from './profile'
 import { TOSS } from '../../lib/toss'
+import { PUSH_READY } from '../../lib/tossApp'
 
 const DEFAULT_TONE = '#2E6F5E'
 
@@ -146,7 +147,7 @@ export function PrivacyNotice() {
       {TOSS ? (
         <>
           <li>수집 항목: 토스가 주는 사용자 식별키(이름·전화번호는 받지 않아요), 닉네임, 프로필 사진, 작성한 카드와 선물</li>
-          <li>이용 목적: 서비스 제공, 선물 개봉 알림(켠 사람만)</li>
+          <li>이용 목적: 서비스 제공{PUSH_READY && ', 선물 개봉 알림(켠 사람만)'}</li>
         </>
       ) : (
         <>

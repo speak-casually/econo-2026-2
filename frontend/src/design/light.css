@@ -93,7 +93,6 @@
   .landing-kicker::after { background: linear-gradient(90deg, rgb(158 46 36 / .32), rgb(70 54 38 / .08) 70%, transparent); }
   .landing-tags li { background: #f6edd9; border-color: rgb(70 54 38 / .12); color: var(--ink-2); }
   .vmap { background: #e6dabd; }
-  .vsolo { background: radial-gradient(80% 70% at 50% 40%, #ffffff 0%, #f7ecd2 55%, #e6d4ab 100%); color: var(--ink); }
   .vtag.lot rect { stroke: rgb(70 54 38 / .5); }
   .ghdock .btn, .gh-pill, .gh-hud .chip { box-shadow: 0 6px 16px -8px rgb(70 54 38 / .4); }
   .gh-sheet { box-shadow: 0 -10px 30px -12px rgb(70 54 38 / .35); }
