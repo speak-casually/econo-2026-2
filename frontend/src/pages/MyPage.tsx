@@ -215,7 +215,7 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
             <span className="grow">{TOSS ? '개인정보 안내' : '캐롤 출처'}</span>
             <Icon name="right" />
           </Link>
-          {isAdmin && !TOSS && (
+          {isAdmin && (
             <Link className="listrow" to="/admin">
               <Icon name="list" />
               <span className="grow">관리 화면</span>

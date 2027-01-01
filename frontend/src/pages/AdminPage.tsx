@@ -15,11 +15,13 @@ import {
   resetProfile,
   setCardHidden,
   setCommentHidden,
+  setGiftHidden,
   type AdminData,
   type GroupStatus,
   type Metric,
   type ReportRow,
 } from '../features/admin/admin'
+import { Inquiries } from '../features/admin/Inquiries'
 import { formatKst } from '../lib/time'
 
 // FE-17. The role here only decides what to draw; every admin function checks it again on the server. The route is
@@ -46,7 +48,7 @@ function NoSuchPage({ pending = false }: { pending?: boolean }) {
 
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: AdminData; at: Date }
 
-type Tab = 'reports' | 'groups' | 'metrics'
+type Tab = 'reports' | 'inquiries' | 'groups' | 'metrics'
 
 function AdminBoard() {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
@@ -97,8 +99,10 @@ function AdminBoard() {
 
   const data = load.status === 'ready' ? load.data : null
   const pending = data?.reports.filter((r) => !r.hidden).length
+  const waiting = data?.inquiries.filter((t) => t.waiting).length
   const tabs: [Tab, string][] = [
     ['reports', pending === undefined ? '신고' : `신고 ${pending}`],
+    ['inquiries', waiting === undefined ? '문의' : `문의 ${waiting}`],
     ['groups', '현황'],
     ['metrics', '지표'],
   ]
@@ -139,15 +143,14 @@ function AdminBoard() {
         <Reports
           rows={data.reports}
           busy={busy}
-          onHide={(r, hidden) => 
-            act(
-              () => (r.target === 'comment' ? setCommentHidden : setCardHidden)(r.id, hidden),
-              hidden ? r.target === 'comment' ? '댓글을 숨겼어요' : '카드를 숨겼어요' : '숨김을 풀었어요',
-            )
-          }
+          onHide={(r, hidden) => {
+            const hide = { card: setCardHidden, comment: setCommentHidden, gift: setGiftHidden, profile: null }[r.target]
+            if (hide) void act(() => hide(r.id, hidden), hidden ? '숨겼어요' : '숨김을 풀었어요')
+          }}
           onReset={setResetting}
         />
       )}
+      {data && tab === 'inquiries' && <Inquiries rows={data.inquiries} onChanged={() => void reload()} />}
       {data && tab === 'groups' && <Groups rows={data.groups} />}
       {data && tab === 'metrics' && <Metrics rows={data.metrics} />}
 
@@ -209,13 +212,14 @@ function Reports({
         <table className="tbl">
           <thead>
             <tr>
+              {/* First, so a phone shows the button without scrolling the table sideways. */}
+              <th />
               <th>종류</th>
               <th>대상</th>
               <th className="num">신고</th>
               <th>사유별</th>
               <th>마지막 신고</th>
               <th>상태</th>
-              <th />
             </tr>
           </thead>
           <tbody>
@@ -230,6 +234,21 @@ function Reports({
               const preview = previewOf(r)
               return (
                 <tr key={`${r.target}:${r.id}`} className={r.hidden ? 'dim' : undefined}>
+                  <td style={NOWRAP}>
+                    {r.target !== 'profile' && (
+                      <button type="button" className="btn sm" disabled={busy} onClick={() => onHide(r, !r.hidden)}>
+                        {r.hidden ? '숨김 해제' : '숨기기'}
+                      </button>
+                    )}
+                    {r.target === 'profile' &&
+                      (r.hidden ? (
+                        <span className="chip">초기화함</span>
+                      ) : (
+                        <button type="button" className="btn sm" disabled={busy} onClick={() => onReset(r)}>
+                          프로필 초기화
+                        </button>
+                      ))}
+                  </td>
                   <td style={NOWRAP}>{TARGET_LABEL[r.target]}</td>
                   <td style={{ maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={preview}>
                     {preview}
@@ -249,29 +268,13 @@ function Reports({
                     {formatKst(r.lastAt)}
                   </td>
                   <td style={NOWRAP}>
-                    {r.target === 'gift' ? (
-                      <span className="chip">비공개</span>
-                    ) : r.hidden ? (
+                    {r.hidden ? (
                       <span className="chip">{r.target === 'profile' ? '초기화됨' : '숨김'}</span>
+                    ) : r.target === 'gift' ? (
+                      <span className="chip">받은 사람만</span>
                     ) : (
                       <span className="chip warn">공개 중</span>
                     )}
-                  </td>
-                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                    {(r.target === 'card' || r.target === 'comment') && (
-                      <button type="button" className="btn sm" disabled={busy} onClick={() => onHide(r, !r.hidden)}>
-                        {r.hidden ? '숨김 해제' : '숨기기'}
-                      </button>
-                    )}
-                    {r.target === 'profile' &&
-                      (r.hidden ? (
-                        <span className="chip">초기화함</span>
-                      ) : (
-                        <button type="button" className="btn sm" disabled={busy} onClick={() => onReset(r)}>
-                          프로필 초기화
-                        </button>
-                      ))}
-                    {r.target === 'gift' && <span className="muted small">내용은 받은 사람만 봐요</span>}
                   </td>
                 </tr>
               )

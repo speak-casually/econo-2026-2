@@ -1,11 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { raisedMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
+import { TOSS } from '../../lib/toss'
+import type { InquiryMessage } from '../inquiry/inquiry'
 import { REPORT_REASONS } from '../tree/api'
 
 export type ReportTarget = 'card' | 'comment' | 'profile' | 'gift'
 
-// preview is null when the target is gone. hidden: a hidden card or comment, or a reset profile; never true for a gift.
+// preview is null when the target is gone. hidden: a hidden card, comment or gift, or a reset profile.
 export type ReportRow = {
   target: ReportTarget
   id: string
@@ -20,7 +22,10 @@ export type GroupStatus = { id: string; name: string; members: number; boxes: nu
 
 export type Metric = { label: string; numerator: number; denominator: number }
 
-export type AdminData = { reports: ReportRow[]; groups: GroupStatus[]; metrics: Metric[] }
+// One user's thread. waiting: it holds a message no operator has answered or closed.
+export type InquiryThread = { userId: string; nickname: string; lastBody: string; lastAt: Date; waiting: boolean }
+
+export type AdminData = { reports: ReportRow[]; inquiries: InquiryThread[]; groups: GroupStatus[]; metrics: Metric[] }
 
 type Raw = Record<string, unknown>
 
@@ -63,6 +68,26 @@ export function parseReports(data: unknown): ReportRow[] {
       hidden: r.hidden === true,
     }
   })
+}
+
+export function parseInquiries(data: unknown): InquiryThread[] {
+  return rows(data).map((r) => ({
+    userId: text(r.user_id),
+    nickname: text(r.nickname),
+    lastBody: text(r.last_body),
+    lastAt: time(r.last_at),
+    waiting: r.waiting === true,
+  }))
+}
+
+export function parseThread(data: unknown): InquiryMessage[] {
+  return rows(data).map((r) => ({
+    id: int(r.id),
+    sender: r.sender === 'admin' ? 'admin' : 'user',
+    body: text(r.body),
+    createdAt: time(r.created_at),
+    readAt: r.read_at == null ? null : time(r.read_at),
+  }))
 }
 
 export function parseGroupStatus(data: unknown): GroupStatus[] {
@@ -116,7 +141,7 @@ export function formatRate(numerator: number, denominator: number): string {
   return `${percent === null ? '-' : `${percent.toFixed(1)}%`} (${numerator}/${denominator})`
 }
 
-// The generated database types predate BE-13, so the five admin functions are called through an untyped client and
+// The generated database types predate BE-13, so the admin functions are called through an untyped client and
 // their rows are parsed above.
 const untyped = supabase as unknown as SupabaseClient
 
@@ -127,12 +152,19 @@ async function rpc(name: string, args?: Record<string, unknown>): Promise<unknow
 }
 
 export async function fetchAdminData(): Promise<AdminData> {
-  const [reports, groups, metrics] = await Promise.all([
+  const [reports, inquiries, groups, metrics] = await Promise.all([
     rpc('admin_list_reports'),
+    rpc('admin_list_inquiries'),
     rpc('admin_group_status'),
     rpc('admin_metrics'),
   ])
-  return { reports: parseReports(reports), groups: parseGroupStatus(groups), metrics: parseMetrics(metrics) }
+  return {
+    reports: parseReports(reports),
+    inquiries: parseInquiries(inquiries),
+    groups: parseGroupStatus(groups),
+    // open_rate counts what was opened by 12/25, which says nothing where each group picks its own day.
+    metrics: parseMetrics(TOSS ? rows(metrics).filter((r) => !String(r.metric).startsWith('open_rate')) : metrics),
+  }
 }
 
 export const setCardHidden = (cardId: string, hidden: boolean): Promise<unknown> =>
@@ -140,6 +172,19 @@ export const setCardHidden = (cardId: string, hidden: boolean): Promise<unknown>
 
 export const setCommentHidden = (commentId: string, hidden: boolean): Promise<unknown> =>
   rpc('admin_set_comment_hidden', { p_comment_id: commentId, p_hidden: hidden })
+
+export const setGiftHidden = (boxId: string, hidden: boolean): Promise<unknown> =>
+  rpc('admin_set_gift_hidden', { p_box_id: boxId, p_hidden: hidden })
+
+export const fetchThread = async (userId: string): Promise<InquiryMessage[]> =>
+  parseThread(await rpc('admin_get_inquiry', { p_user_id: userId }))
+
+// lastId: the newest message on screen. One that came after it stays waiting.
+export const replyInquiry = (userId: string, body: string, lastId: number): Promise<unknown> =>
+  rpc('admin_reply_inquiry', { p_user_id: userId, p_body: body, p_last_id: lastId })
+
+export const closeInquiry = (userId: string, lastId: number): Promise<unknown> =>
+  rpc('admin_close_inquiry', { p_user_id: userId, p_last_id: lastId })
 
 export const resetProfile = (userId: string): Promise<unknown> => rpc('admin_reset_profile', { p_user_id: userId })
 

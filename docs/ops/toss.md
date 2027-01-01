@@ -50,3 +50,22 @@
 6. 콘솔에 `.ait`를 올리고 QR로 토스 앱에서 연다. 한 번 이상 테스트해야 검토를 요청할 수 있다.
    확인할 것: 시작하기(로그인), 사진 올리기, 초대 링크 보내기와 받은 링크로 열기, 링크 복사, 뒤로가기, 노래 재생,
    알림 받기(동의창), 개봉 푸시가 오고 누르면 그 그룹의 개봉 화면으로 가는지, 마이에서 끄면 오지 않는지.
+
+## 운영: 신고와 문의
+
+설계는 [2027-01-02-toss-admin-design.md](../superpowers/specs/2027-01-02-toss-admin-design.md)에 있다.
+
+- **운영자 지정.** 토스 앱에서 시작하기와 프로필 만들기를 마친 뒤 SQL 편집기에서 한 번 실행한다. 별명은 겹칠 수 있으니 먼저 id를 확인한다.
+  ```sql
+  select id, nickname, created_at from public.profiles where nickname = '<내 별명>';
+  update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where id = '<위의 id>';
+  ```
+  로그아웃했다가 다시 시작하면 마이 > 관리 화면이 보인다. 다시 로그인해도 유지된다. 빼려면 `raw_app_meta_data - 'role'`로 바꾼다.
+- **Discord 알림.** 웹훅 주소를 아는 사람은 누구나 그 채널에 글을 쓸 수 있다. 저장소에 남기지 않고 Vault에만 넣는다.
+  ```sql
+  select vault.create_secret('<웹훅 주소>', 'discord_webhook_url');
+  -- 바꿀 때
+  select vault.update_secret((select id from vault.secrets where name = 'discord_webhook_url'), '<새 주소>');
+  ```
+  알림이 오지 않으면 `select status_code, error_msg, created from net._http_response order by created desc limit 5;`를 본다. 성공은 204다.
+- **데이터 삭제 요청.** 문의로 받는다. [runbook.md](runbook.md)의 "계정 삭제 요청" 순서대로 한다.
