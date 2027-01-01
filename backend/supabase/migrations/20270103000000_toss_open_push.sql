@@ -74,8 +74,8 @@ $$;
 revoke execute on function public.claim_open_pushes(int) from public, anon, authenticated;
 grant execute on function public.claim_open_pushes(int) to postgres, service_role;
 
--- 12/25 문자·메일 발송은 토스 버전에 없다.
-select cron.unschedule('open-notifications');
+-- 12/25 문자·메일 발송은 토스 버전에 없다. 이미 손으로 지운 DB에서도 멈추지 않게 있을 때만 지운다.
+select cron.unschedule(jobname) from cron.job where jobname = 'open-notifications';
 
 -- 1분마다 보되, 보낼 것이 있을 때만 함수를 부른다. project_url과 service_role_key는 Vault에서 읽는다(docs/ops/toss.md).
 select cron.schedule(
