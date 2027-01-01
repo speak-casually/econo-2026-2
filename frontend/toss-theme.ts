@@ -60,6 +60,8 @@ export const tossTheme: Plugin[] = [
         .replace(/ *<!-- Crawlers need[^]*?og:image:alt[^>]*>\n/, '')
         .replace('family=Gaegu:wght@700&family=Nanum+Pen+Script', 'family=Song+Myung&family=Nanum+Brush+Script&family=Nanum+Pen+Script')
         .replace('<html lang="ko">', '<html lang="ko" data-theme="light">')
-        .replace('content="#0b1220"', 'content="#fbf5e7"'),
+        .replace('content="#0b1220"', 'content="#fbf5e7"')
+        // Toss's review asks for no pinch zoom. The website keeps it.
+        .replace('initial-scale=1.0,', 'initial-scale=1.0, maximum-scale=1, user-scalable=no,'),
   },
 ]
