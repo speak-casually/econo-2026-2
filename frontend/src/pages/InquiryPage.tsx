@@ -194,10 +194,10 @@ export function InquiryPage() {
   )
 }
 
-function Bubble({ mine, body, note }: { mine: boolean; body: string; note: string }) {
+export function Bubble({ mine, body, note, from = '운영진' }: { mine: boolean; body: string; note: string; from?: string }) {
   return (
     <div className={mine ? 'bubble mine' : 'bubble'}>
-      {!mine && <span className="small muted">운영진</span>}
+      {!mine && <span className="small muted">{from}</span>}
       <p>{body}</p>
       <span className="small muted tnum">{note}</span>
     </div>

@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { adminFailureMessage, formatRate, metricLabel, parseGroupStatus, parseMetrics, parseReports } from './admin'
+import { adminFailureMessage, formatRate, metricLabel, parseGroupStatus, parseInquiries, parseThread, parseMetrics, parseReports } from './admin'
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
 
@@ -77,4 +77,13 @@ test('a refused call says why', () => {
   expect(adminFailureMessage({ code: 'P0001', message: 'forbidden' })).toBe('관리자만 볼 수 있어요')
   expect(adminFailureMessage({ code: 'P0001', message: 'target_not_found' })).toBe('대상을 찾을 수 없어요')
   expect(adminFailureMessage(new Error('network'))).toBe('잠시 후 다시 시도해 주세요')
+})
+
+test('inquiries: a thread waits only when the server says so, and a message with no read time is unread', () => {
+  const row = { user_id: 'u1', nickname: '하나', last_body: '안 돼요', last_at: '2027-01-02T00:00:00Z' }
+  expect(parseInquiries([{ ...row, waiting: true }, { ...row, waiting: null }]).map((t) => t.waiting)).toEqual([true, false])
+  expect(parseThread([{ id: 3, sender: 'user', body: '안 돼요', created_at: '2027-01-02T00:00:00Z', read_at: null }])).toEqual([
+    { id: 3, sender: 'user', body: '안 돼요', createdAt: new Date('2027-01-02T00:00:00Z'), readAt: null },
+  ])
+  expect(() => parseInquiries([{ ...row, nickname: null }])).toThrow()
 })

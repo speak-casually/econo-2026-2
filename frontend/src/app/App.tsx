@@ -53,14 +53,14 @@ const screens: Screen[] = [
   { path: '/me', access: 'profile', element: <MyPage /> },
   { path: '/inquiry', access: 'profile', element: <InquiryPage /> },
   { path: '/credits', access: 'public', element: <CarolCreditsPage /> },
-  // Not in the Toss bundle: the Kakao callback, the contact for texts and mails, and the operators' screen.
+  // AdminPage guards itself: anyone but an admin, signed out included, gets the 404.
+  { path: '/admin', access: 'public', element: <AdminPage /> },
+  // Not in the Toss bundle: the Kakao callback and the contact for texts and mails.
   ...(TOSS
     ? []
     : ([
         { path: '/auth/callback', access: 'public', element: <AuthCallbackPage /> },
         { path: '/contact/setup', access: 'auth', element: <ContactSetupPage /> },
-        // AdminPage guards itself: anyone but an admin, signed out included, gets the 404.
-        { path: '/admin', access: 'public', element: <AdminPage /> },
       ] satisfies Screen[])),
 ]
 
