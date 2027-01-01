@@ -4,6 +4,8 @@ import { raisedMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import { countChars } from '../../lib/text'
 import { phaseAt, type AppConfig, type Phase } from '../../lib/time'
+import { TOSS } from '../../lib/toss'
+import { fetchPush } from './tossPush'
 
 // Where the 12/25 notice goes: a text, a mail, or both.
 export type ContactChannel = 'sms' | 'email'
@@ -86,6 +88,8 @@ export const notifyFallback = (settings: NotifySettings | null): NotifyFallback 
   settings && !isRegistered(settings) ? 'banner' : null
 
 export async function fetchNotifyFallback(userId: string): Promise<NotifyFallback> {
+  // Toss asks for its push instead of a contact.
+  if (TOSS) return (await fetchPush(userId)) === false ? 'banner' : null
   return notifyFallback(await fetchNotifySettings(userId))
 }
 

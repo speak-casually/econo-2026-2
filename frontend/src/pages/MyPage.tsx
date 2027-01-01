@@ -20,6 +20,7 @@ import {
   type ContactChannel,
   type NotifySettings,
 } from '../features/notify/notify'
+import { fetchPush, turnOffPush, useTurnOnPush } from '../features/notify/tossPush'
 import { ProfileEditSheet } from '../features/profile/ProfileEditSheet'
 import { ProfileAvatar } from '../features/profile/ProfileFields'
 import { avatarUrl, fetchMyCards, type MyCard } from '../features/tree/api'
@@ -34,6 +35,8 @@ export type MyPageData = {
   // Only those that have opened, since no reply can exist before that; null when they could not be loaded.
   sentGifts: SentGift[] | null
   notify: NotifySettings | null
+  // The Toss gift-open push: on, off, or null to hide it.
+  push: boolean | null
   // An operator reply I have not read: a dot on 문의하기.
   inquiryUnread: boolean
   // The website's one open time, for its 12/25 notice.
@@ -42,7 +45,7 @@ export type MyPageData = {
 }
 
 async function loadMyPage(userId: string, shown: MyPageData | null): Promise<MyPageData> {
-  const [config, sentGifts, cards, notify, inquiryUnread] = await Promise.all([
+  const [config, sentGifts, cards, notify, push, inquiryUnread] = await Promise.all([
     fetchAppConfig(),
     fetchSentGifts(userId).catch((e: unknown) => {
       console.error('sent gifts load failed', e)
@@ -50,13 +53,17 @@ async function loadMyPage(userId: string, shown: MyPageData | null): Promise<MyP
     }),
     fetchMyCards(userId),
     fetchNotifySettings(userId),
+    fetchPush(userId).catch((e: unknown) => {
+      console.error('push load failed', e)
+      return shown?.push ?? null
+    }),
     // Only a dot: without it the page still shows.
     fetchInquiryUnread().catch((e: unknown) => {
       console.error('inquiry unread load failed', e)
       return false
     }),
   ])
-  return { cards, notify, inquiryUnread, sentGifts, phase: phaseAt(config.openAt, new Date()), openAt: config.openAt }
+  return { cards, notify, push, inquiryUnread, sentGifts, phase: phaseAt(config.openAt, new Date()), openAt: config.openAt }
 }
 
 const myPageKey = (userId: string) => `me:${userId}`
@@ -157,6 +164,8 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
       </div>
       <div className="deskcol">
         <SentGifts gifts={data.sentGifts} />
+
+        {TOSS && data.push !== null && <PushPanel userId={profile.id} on={data.push} reload={reload} />}
 
         {contact && !TOSS && (
           <section className="panel">
@@ -272,5 +281,35 @@ function MyPageView({ profile, isAdmin, data, reload }: { profile: Profile; isAd
         </Modal>
       )}
     </div>
+  )
+}
+
+function PushPanel({ userId, on, reload }: { userId: string; on: boolean; reload(): void }) {
+  const { turnOn, pending } = useTurnOnPush(reload)
+  const [stopping, setStopping] = useState(false)
+  async function turnOff() {
+    setStopping(true)
+    try {
+      await turnOffPush(userId)
+      reload()
+    } catch (e) {
+      console.error('push turn-off failed', e)
+      toast('알림을 끄지 못했어요. 다시 눌러 주세요')
+    } finally {
+      setStopping(false)
+    }
+  }
+  return (
+    <section className="panel">
+      <div className="row" style={{ alignItems: 'center' }}>
+        <Icon name="bell" />
+        <div className="grow">
+          선물 개봉 알림 · <span className={on ? undefined : 'muted'}>{on ? '켜짐' : '꺼짐'}</span>
+        </div>
+        <button type="button" className="btn sm" onClick={on ? turnOff : turnOn} disabled={pending || stopping}>
+          {on ? '끄기' : '알림 받기'}
+        </button>
+      </div>
+    </section>
   )
 }

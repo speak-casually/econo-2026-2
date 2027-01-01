@@ -61,6 +61,7 @@ import { NOT_OPEN_MESSAGE, refusedBeforeOpen } from '../lib/errors'
 import { correctScreens, keptScreens, useScreenData, warmScreen } from '../lib/screenData'
 import { formatKstDay } from '../lib/kst'
 import { supabase } from '../lib/supabase'
+import { TOSS } from '../lib/toss'
 import { usePainted } from '../lib/usePainted'
 import {
   dDayLabel,
@@ -648,7 +649,8 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   // Set once I register a contact here; until then the loaded value counts, which a reload may change.
   const [picked, setPicked] = useState<{ fallback: NotifyFallback } | null>(null)
   // The 12/25 notice is no help once the boxes are open.
-  const fallback = phase === 'opened' ? null : picked ? picked.fallback : home.notifyFallback
+  // Nor is the Toss push any before there is a date.
+  const fallback = phase === 'opened' || (TOSS && phase === 'none') ? null : picked ? picked.fallback : home.notifyFallback
   const villagers = useMemo(
     (): Villager[] =>
       group.members.map((m) => ({

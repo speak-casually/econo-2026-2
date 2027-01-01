@@ -24,16 +24,28 @@
    supabase db push --remote --dry-run && supabase db push --remote
    supabase secrets set TOSS_MTLS_CERT_B64="$(base64 < 받은파일_public.crt | tr -d '\n')" \
                         TOSS_MTLS_KEY_B64="$(base64 < 받은파일_private.key | tr -d '\n')"
-   supabase functions deploy toss-login youtube-meta --use-api
+   supabase functions deploy toss-login youtube-meta toss-push-subscribe send-open-push --use-api
    ```
    `db push`는 링크된 프로젝트에 적용된다. 실행 전에 ref가 토스 프로젝트인지 확인한다.
 3. `app_config`의 `service_open_at`을 토스 버전을 여는 시각으로 바꾼다. 나머지 네 시각은 토스 버전 화면이 쓰지 않는다.
    개봉일은 그룹장이 앱에서 정하고, 마니또 추첨은 개봉 시각이 지난 뒤 멤버가 처음 들어올 때 DB가 한다. 운영자가 돌릴 것은 없다.
-4. `frontend/.env.toss.local`에 토스 프로젝트의 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`를 넣고 빌드한다.
+4. 개봉 푸시를 준비한다. 나중에 해도 로그인과 선물은 그대로 된다.
+   - 앱인토스 콘솔 > 푸시알림에서 발송 코드 `eveday-gift-open`인 기능성 메시지와 알림 동의문을 만들고 검수를 받는다.
+     이동 화면은 `groups/{{groupId}}/open`이다. 승인 전에는 테스트 발송도 되지 않는다.
+     발송 코드가 다르면 `frontend/src/lib/tossApp.ts`와 `backend/supabase/functions/send-open-push/index.ts`를 함께 고친다.
+   - SQL 편집기에서 예약 작업이 쓸 값을 넣는다. 이 SQL은 저장소에 남기지 않는다.
+     ```sql
+     select vault.create_secret('https://<ref>.supabase.co', 'project_url');
+     select vault.create_secret('<service_role key>', 'service_role_key');
+     ```
+   - 결과는 `select status, error, count(*) from toss_push_logs group by 1, 2;`로 본다.
+     `failed`와 `sending`은 자동으로 다시 보내지 않는다. 기록이 아예 없으면 `select * from net._http_response order by created desc limit 5;`를 본다.
+5. `frontend/.env.toss.local`에 토스 프로젝트의 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`를 넣고 빌드한다.
    ```bash
    cd frontend
    npm ci && npm run build:toss
    ```
    `eveday.ait`가 생긴다. `appName`은 `src/lib/tossApp.ts`에 있고 콘솔에 등록한 값과 같아야 한다.
-5. 콘솔에 `.ait`를 올리고 QR로 토스 앱에서 연다. 한 번 이상 테스트해야 검토를 요청할 수 있다.
-   확인할 것: 시작하기(로그인), 사진 올리기, 초대 링크 보내기와 받은 링크로 열기, 링크 복사, 뒤로가기, 노래 재생.
+6. 콘솔에 `.ait`를 올리고 QR로 토스 앱에서 연다. 한 번 이상 테스트해야 검토를 요청할 수 있다.
+   확인할 것: 시작하기(로그인), 사진 올리기, 초대 링크 보내기와 받은 링크로 열기, 링크 복사, 뒤로가기, 노래 재생,
+   알림 받기(동의창), 개봉 푸시가 오고 누르면 그 그룹의 개봉 화면으로 가는지, 마이에서 끄면 오지 않는지.
