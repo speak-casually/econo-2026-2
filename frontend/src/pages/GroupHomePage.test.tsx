@@ -38,11 +38,11 @@ const text = (ui: React.ReactNode) =>
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
 
-test('a group I just made shows the empty state with 초대하기 instead of the map', () => {
+test('a group I just made already shows my house on the map, with 초대하기', () => {
   const shown = text(<GroupHomeView home={home()} me="me" />)
-  expect(shown).toContain('아직 아무도 없어요. 친구를 초대해야 선물을 주고받을 수 있어요')
+  expect(shown).toContain('친구를 초대해야 선물을 주고받을 수 있어요')
   expect(shown).toContain('초대하기')
-  expect(shown).not.toContain('내 집')
+  expect(shown).toContain('내 집')
 })
 
 test('an all-manito group alone shows its own empty copy', () =>
@@ -82,7 +82,7 @@ test('with a friend the map shows each house, mine as 내 집', () => {
   const shown = text(<GroupHomeView home={home({ members: [me, friend] })} me="me" />)
   expect(shown).toContain('내 집')
   expect(shown).toContain('산타')
-  expect(shown).not.toContain('아직 아무도 없어요')
+  expect(shown).not.toContain('친구를 초대해야')
 })
 
 test('a house draws each box in its own colors, with no count', () => {

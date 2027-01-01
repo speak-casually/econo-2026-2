@@ -47,7 +47,7 @@ import {
   type VillageSheetSnap,
 } from '../features/group/sheet'
 import { Loading, STOP_ACTION, StopView } from '../features/group/StopView'
-import { ROOM, ROOM_PILE_MAX, room, roomLayout, SLEIGH_AREA, sleighFront, soloHouse, type RoomBox, type Villager } from '../features/group/village'
+import { ROOM, ROOM_PILE_MAX, room, roomLayout, SLEIGH_AREA, sleighFront, type RoomBox, type Villager } from '../features/group/village'
 import { VillageMap } from '../features/group/VillageMap'
 import { ContactBanner } from '../features/notify/ContactBanner'
 import { fetchNotifyFallback, type NotifyFallback } from '../features/notify/notify'
@@ -666,8 +666,8 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
   const painted = usePainted()
   const drawVillage = painted || paintedGroups.has(group.id)
   useEffect(() => {
-    if (!solo && drawVillage) paintedGroups.add(group.id)
-  }, [solo, drawVillage, group.id])
+    if (drawVillage) paintedGroups.add(group.id)
+  }, [drawVillage, group.id])
   const isMobileMap = useMobileMap()
   const villageSheet = useBottomSheet(isMobileMap)
   const openInvite = useCallback(() => setSheet('invite'), [])
@@ -721,8 +721,6 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
     </div>
   )
 
-  const showInviteBtn = canInvite && !solo
-
   const actionsCol = (
     <div className="deskcol">
       {home.notOpen ? (
@@ -745,8 +743,11 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
       {!leads && phase === 'none' && !home.notOpen && (
         <p {...CENTER_NOTE}>{leader ? `${leader.nickname}님이 개봉일을 정하면` : '개봉일이 정해지면'} 선물을 보낼 수 있어요</p>
       )}
+      {solo && (
+        <p {...CENTER_NOTE}>{group.allManito ? '친구를 초대해야 내 마니또 선물이 전달돼요' : '친구를 초대해야 선물을 주고받을 수 있어요'}</p>
+      )}
       <div className="gh-actions-row">
-        {showInviteBtn && (
+        {canInvite && (
           <button key="invite" type="button" onClick={openInvite} className="btn w-full">
             초대하기
           </button>
@@ -773,45 +774,23 @@ export function GroupHomeView({ home, me }: { home: GroupHome; me: string }) {
       <div ref={villageSheet.rootRef} className="desk deskwide grouphome hasmap">
         <div className="pad stack gh">
           <div className="deskcol villagecol">
-            {solo ? (
-              <div className="vsolo">
-                <div className="vsolo-house">
-                  <Art html={soloHouse()} />
-                </div>
-                <div className="pen" style={{ fontSize: 22, lineHeight: 1.3 }}>
-                  {group.allManito ? (
-                    '친구를 초대해야 내 마니또 선물이 전달돼요'
-                  ) : (
-                    <>
-                      아직 아무도 없어요.
-                      <br />
-                      친구를 초대해야 선물을 주고받을 수 있어요
-                    </>
-                  )}
-                </div>
-                <button type="button" onClick={openInvite} className="btn primary">
-                  초대하기
-                </button>
+            {!solo && (
+              <div className="legend">
+                <span>
+                  <i style={{ background: 'var(--accent)' }} />
+                  {SENT_LEGEND}
+                </span>
               </div>
+            )}
+            {drawVillage ? (
+              <VillageMap
+                name={group.name}
+                villagers={villagers}
+                onInvite={canInvite ? openInvite : null}
+                bottomInset={isMobileMap ? 200 : 0}
+              />
             ) : (
-              <>
-                <div className="legend">
-                  <span>
-                    <i style={{ background: 'var(--accent)' }} />
-                    {SENT_LEGEND}
-                  </span>
-                </div>
-                {drawVillage ? (
-                  <VillageMap
-                    name={group.name}
-                    villagers={villagers}
-                    onInvite={canInvite ? openInvite : null}
-                    bottomInset={isMobileMap ? 200 : 0}
-                  />
-                ) : (
-                  VILLAGE_SPACE
-                )}
-              </>
+              VILLAGE_SPACE
             )}
           </div>
           <div className="gh-hud">
