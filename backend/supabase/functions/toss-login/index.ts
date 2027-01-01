@@ -3,26 +3,15 @@
 // 일회용 token_hash를 돌려준다. 프론트는 auth.verifyOtp로 세션을 받는다.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders, json } from "../_shared/http.ts";
-import { exchangeAnonKey, tossEmail } from "../_shared/toss.ts";
-
-// 앱인토스 콘솔에서 받은 인증서와 키 파일을 base64로 넣는다 (PEM의 줄바꿈이 환경 변수에서 깨지지 않게).
-function mtlsClient(): Deno.HttpClient {
-  const pem = (name: string) => {
-    const value = Deno.env.get(name);
-    if (!value) throw new Error(`${name} is not set`);
-    return atob(value);
-  };
-  return Deno.createHttpClient({ cert: pem("TOSS_MTLS_CERT_B64"), key: pem("TOSS_MTLS_KEY_B64") });
-}
-
-let client: Deno.HttpClient | undefined;
+import { exchangeAnonKey, tossEmail, tossFetch } from "../_shared/toss.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
 
+  let post: typeof fetch;
   try {
-    client ??= mtlsClient();
+    post = tossFetch();
   } catch (e) {
     console.error(e);
     return json(500, { error: "server_misconfigured" });
@@ -32,7 +21,7 @@ Deno.serve(async (req) => {
   const code: unknown = body?.code;
   if (typeof code !== "string" || code === "" || code.length > 2000) return json(400, { error: "missing_code" });
 
-  const exchanged = await exchangeAnonKey(code, (url, init) => fetch(url, { ...init, client }));
+  const exchanged = await exchangeAnonKey(code, post);
   if (!exchanged.ok) return json(exchanged.error === "invalid_code" ? 401 : 502, { error: exchanged.error });
 
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {

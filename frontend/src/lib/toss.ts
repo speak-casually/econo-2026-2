@@ -1,4 +1,4 @@
-import { APP_NAME } from './tossApp'
+import { APP_NAME, PUSH_TEMPLATE } from './tossApp'
 
 // True only in the Apps in Toss bundle (`vite build --mode toss`). A constant at build time, so neither build carries
 // the other's code.
@@ -11,6 +11,25 @@ const sdk = () => import('@apps-in-toss/web-framework')
 export async function tossAuthCode(): Promise<string> {
   const { User } = await sdk()
   return (await User.createAnonymousKeyAuthCode()).code
+}
+
+// Older Toss apps (before 5.255.0) have no consent sheet.
+export async function tossPushSupported(): Promise<boolean> {
+  const { Notification } = await sdk()
+  return Notification.requestAgreement.isSupported()
+}
+
+// Shows Toss's own consent sheet for the gift-open push. true once the user agrees, or had already.
+export async function askTossPush(): Promise<boolean> {
+  const { Notification } = await sdk()
+  let cleanup: (() => void) | undefined
+  return new Promise<boolean>((resolve, reject) => {
+    cleanup = Notification.requestAgreement({
+      options: { templateCode: PUSH_TEMPLATE },
+      onEvent: ({ type }) => resolve(type !== 'agreementRejected'),
+      onError: reject,
+    })
+  }).finally(() => cleanup?.())
 }
 
 // A mini app has no address of its own to share: Toss makes a link that opens the given path inside its app.
